@@ -21,6 +21,10 @@ func _ready() -> void:
 	camera.global_position = player.global_position
 	player.shot_fired.connect(func(_dir: Vector2) -> void: camera.add_shake(1.2))
 	_spawn_dummy()
+	# Line-of-sight fog, built in code so main.tscn is untouched.
+	var fog := FogOfWar.new()
+	fog.setup(level, player, camera)
+	add_child(fog)
 
 
 func _spawn_dummy() -> void:

@@ -11,6 +11,10 @@ var color := Color.WHITE
 var gravity := 0.0
 var text := ""
 var _parts: Array[Dictionary] = [] # {p: Vector2, v: Vector2}
+## Sparks are judged at the impact point nudged 3 px back along the hit normal,
+## so a spark on a visible wall face is not culled (W3).
+var fog_point := Vector2.ZERO
+var _has_fog_point := false
 
 
 static func spark(parent: Node, at: Vector2, normal: Vector2, col := Color(1.0, 0.85, 0.4)) -> void:
@@ -20,6 +24,8 @@ static func spark(parent: Node, at: Vector2, normal: Vector2, col := Color(1.0, 
 	for i in 5:
 		var dir := normal.rotated(randf_range(-1.1, 1.1))
 		f._parts.append({"p": Vector2.ZERO, "v": dir * randf_range(60.0, 160.0)})
+	f.fog_point = at + normal * 3.0
+	f._has_fog_point = true
 	_add(parent, f, at)
 
 
@@ -45,8 +51,14 @@ static func number(parent: Node, at: Vector2, value: float, col := Color(1, 1, 1
 
 static func _add(parent: Node, f: Fx, at: Vector2) -> void:
 	f.z_index = 10
+	FogOfWar.register(f)
 	parent.add_child(f)
 	f.global_position = at
+
+
+## Bursts and numbers are judged by their origin (no per-particle occlusion).
+func fog_sample_points() -> PackedVector2Array:
+	return PackedVector2Array([fog_point if _has_fog_point else global_position])
 
 
 func _process(delta: float) -> void:

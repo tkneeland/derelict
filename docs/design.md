@@ -21,6 +21,14 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - Side view, pixel art: 16px tiles, 640×360 base resolution, integer scaling.
 - **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
   where they are.
+  - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so
+    crouching behind cover lowers your view. Only solid tiles block sight; one-way platforms and ladders do not (the
+    same rule as bullets). Terrain fog is tile-granular (16 px blocks): tiles in sight are clear, terrain you have
+    seen stays dimly visible (explored memory), and never-seen terrain is opaque. Enemies, bullets and hit effects are
+    shown only while one of their sample points is exactly in sight, and are never remembered; a wall spark is judged
+    3 px in front of the wall. Extract zones, their labels and the power switch are world features: they are dimmed
+    and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
+    extraction.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, ~35 min raids (the prototype raid is 25 min). First playable: ~10×6 screens, 6–10 players.

@@ -28,6 +28,10 @@ func setup(origin: Vector2, muzzle: Vector2, vel: Vector2, dmg: float, exclude: 
 	_exclude = exclude
 
 
+func _ready() -> void:
+	FogOfWar.register(self)
+
+
 func _physics_process(delta: float) -> void:
 	_life += delta
 	if _life > max_life:
