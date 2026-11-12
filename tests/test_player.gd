@@ -16,6 +16,7 @@ func _initialize() -> void:
 	await test_debug_weight_keys_gated()
 	await test_debug_raid_keys_gated()
 	await test_hud_hides_debug_readouts()
+	await test_collider_is_per_instance()
 	print("player tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -117,4 +118,26 @@ func test_hud_hides_debug_readouts() -> void:
 	check(label.text.contains("A/D run") and label.text.contains("jump x"), "HUD shows hints and weight readout with the gate on")
 	Player.debug_enabled = OS.is_debug_build()
 	main.queue_free()
+	await frames(1)
+
+
+func test_collider_is_per_instance() -> void:
+	var w := make_world(6 * T + 8, 66 * T)
+	var a: Player = w.player
+	var b: Player = PLAYER_SCENE.instantiate()
+	b.level_path = NodePath("../Level")
+	w.root.add_child(b)
+	b.global_position = Vector2(30 * T, 3 * T) # mid-air for the whole test, so it cannot crouch
+	var shape_a: RectangleShape2D = a.get_node("CollisionShape2D").shape
+	var shape_b: RectangleShape2D = b.get_node("CollisionShape2D").shape
+	shape_a.size = Vector2(4, 4)
+	check(shape_b.size == Player.STAND_SIZE, "resizing one player's shape leaves another's untouched")
+	shape_a.size = Player.STAND_SIZE
+	await frames(5) # a settles on the floor
+	Input.action_press("move_down")
+	await frames(3)
+	check(a.crouching, "grounded player crouches")
+	check(not b.crouching, "airborne player does not crouch")
+	check(shape_a.size == Player.CROUCH_SIZE and shape_b.size == Player.STAND_SIZE, "crouching one player does not shrink another's collider")
+	teardown(w)
 	await frames(1)

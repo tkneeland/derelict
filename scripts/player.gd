@@ -111,7 +111,8 @@ func _ready() -> void:
 	hp = max_hp
 	ammo = magazine_size
 	_collider = $CollisionShape2D
-	_shape = _collider.shape as RectangleShape2D
+	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance
+	_collider.shape = _shape
 	_set_crouch(false)
 
 
