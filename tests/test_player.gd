@@ -114,7 +114,8 @@ func test_hud_hides_debug_readouts() -> void:
 	hud._process(0.0)
 	check(label.text.contains("HP") and label.text.contains("AMMO"), "HUD keeps HP and ammo with the gate off")
 	check(not label.text.contains("A/D run"), "HUD hides the controls hint with the gate off")
-	check(not label.text.contains("jump x"), "HUD hides the weight readout with the gate off")
+	check(label.text.contains("WEIGHT"), "HUD keeps the plain WEIGHT readout with the gate off")
+	check(not label.text.contains("jump x") and not label.text.contains("climb x"), "HUD hides the jump/climb multipliers with the gate off")
 	check(not label.text.contains("debug:"), "HUD hides the debug key hint with the gate off")
 	Player.debug_enabled = true
 	hud._process(0.0)
