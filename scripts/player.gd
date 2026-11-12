@@ -364,6 +364,8 @@ func _start_reload() -> void:
 
 func _fire() -> void:
 	ammo -= 1
+	if ammo <= 0:
+		_start_reload() # empty after this shot: reload now, not on the next trigger pull
 	_fire_cd = 1.0 / fire_rate
 	var spread := spread_deg
 	if not is_on_floor() and not on_ladder:

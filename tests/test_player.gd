@@ -19,6 +19,7 @@ func _initialize() -> void:
 	await test_collider_is_per_instance()
 	await test_ladder_grab_needs_headroom()
 	await test_ladder_snap_respects_collision()
+	await test_auto_reload_after_last_round()
 	print("player tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -196,5 +197,21 @@ func test_ladder_snap_respects_collision() -> void:
 	check(p.on_ladder, "player grabbed the ladder")
 	check(p.global_position.x < cx - 0.5, "ladder snap stops at the wall instead of crossing it")
 	check(not p.test_move(p.global_transform, Vector2.ZERO), "ladder snap does not embed the player in the wall")
+	teardown(w)
+	await frames(1)
+
+
+func test_auto_reload_after_last_round() -> void:
+	var w := make_world(6 * T + 8, 66 * T)
+	var p: Player = w.player
+	await frames(2)
+	p.ammo = 1
+	Input.action_press("fire")
+	await frames(1)
+	Input.action_release("fire")
+	check(p.ammo == 0, "last round was fired")
+	check(p.reloading, "magazine starts reloading as soon as it empties, without another trigger pull")
+	await frames(int(p.reload_time * 60.0) + 6)
+	check(not p.reloading and p.ammo == p.magazine_size, "reload completes and refills the magazine")
 	teardown(w)
 	await frames(1)
