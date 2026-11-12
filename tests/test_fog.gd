@@ -4,6 +4,7 @@ extends SceneTree
 ## Exits 1 on any failed check.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const DUMMY_SCENE := preload("res://scenes/dummy.tscn")
 const TILE := 16
 
 var _failures := 0
@@ -19,6 +20,10 @@ func _initialize() -> void:
 	await test_terrain_memory()
 	await test_lit_face_and_visible_area_never_fogged()
 	await test_view_rect_covers_clamped_camera_screen()
+	await test_dummy_hidden_until_in_line_of_sight()
+	await test_projectiles_occluded()
+	await test_entities_not_remembered_and_sparks()
+	await test_no_first_frame_flash_and_disabled_fog()
 	print("fog tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -99,6 +104,28 @@ func step() -> void:
 	await physics_frame
 	await process_frame
 	await physics_frame
+
+
+func spawn_dummy(parent: Node, feet: Vector2) -> Dummy:
+	var d: Dummy = DUMMY_SCENE.instantiate()
+	parent.add_child(d)
+	d.global_position = feet
+	return d
+
+
+func spawn_projectile(parent: Node, at: Vector2) -> Projectile:
+	var b := Projectile.new()
+	b.setup(at, at, Vector2(1, 0), 0.0, [])
+	parent.add_child(b)
+	return b
+
+
+## The newest Fx child of parent (Fx.spark returns nothing).
+func last_fx(parent: Node) -> Fx:
+	for i in range(parent.get_child_count() - 1, -1, -1):
+		if parent.get_child(i) is Fx:
+			return parent.get_child(i)
+	return null
 
 
 func eye_of(player: Player) -> Vector2:
@@ -277,4 +304,124 @@ func test_view_rect_covers_clamped_camera_screen() -> void:
 	check(view.has_point(eye_of(w.player)), "U10: view rect contains the eye")
 	check(fog.is_point_visible(Vector2(600, 1040)), "U10: open-air point at x=600 on the ground storey is visible")
 	check(fog.tile_state(Vector2i(20, 46)) == FogOfWar.LIT, "U10: tile in LOS near the top screen edge is LIT")
+	var d := spawn_dummy(w.root, Vector2(600, 1056))
+	await step()
+	check(d.visible, "U10: open-air dummy at x=600 in LOS is visible")
 	teardown(w)
+
+
+# --- entities (U6, U7, U8, U11) -------------------------------------------------
+
+## U6 (AC1): a real Dummy behind a wall or floor is hidden until it is in line of sight.
+func test_dummy_hidden_until_in_line_of_sight() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var p: Player = w.player
+	var d := spawn_dummy(w.root, feet_on(94, 22))
+	await step()
+	check(not d.visible, "U6: dummy behind the cover block is hidden")
+	p.global_position = feet_on(93, 22)
+	await step()
+	check(d.visible, "U6: dummy is visible once in line of sight")
+	p.global_position = feet_on(80, 22)
+	await step()
+	check(not d.visible, "U6: dummy is hidden again behind the cover block")
+	# Floor B: player on the ground-storey platform at row 53, dummy on floor B above.
+	p.global_position = feet_on(43, 53)
+	d.global_position = feet_on(43, 44)
+	await step()
+	check(w.fog.view_rect().has_point(d.global_position + Vector2(0, -15)), "U6: floor-B dummy is inside the view rect (not hidden by range)")
+	check(not d.visible, "U6: dummy on floor B is hidden from the ground storey")
+	p.global_position = feet_on(37, 44)
+	await step()
+	check(d.visible, "U6: dummy on floor B is visible from the middle storey")
+	p.global_position = feet_on(43, 53)
+	await step()
+	check(not d.visible, "U6: dummy on floor B is hidden again from the ground storey")
+	teardown(w)
+
+
+## U7: projectiles are occluded like enemies.
+func test_projectiles_occluded() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var hidden := spawn_projectile(w.root, Vector2(1512, 330))
+	var shown := spawn_projectile(w.root, Vector2(1340, 300))
+	await step()
+	check(is_instance_valid(hidden) and not hidden.visible, "U7: projectile behind the cover block is hidden")
+	check(is_instance_valid(shown) and shown.visible, "U7: projectile in line of sight is visible")
+	teardown(w)
+
+
+## U8: entities on remembered terrain are hidden; Fx are occluded; a spark on a
+## visible wall face is kept (W3 nudge).
+func test_entities_not_remembered_and_sparks() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var p: Player = w.player
+	p.global_position = feet_on(10, 66)
+	await step()
+	var d := spawn_dummy(w.root, feet_on(76, 22))
+	await step()
+	check(w.fog.tile_state(Vector2i(76, 21)) == FogOfWar.REMEMBERED, "U8: dummy stands on a REMEMBERED tile")
+	check(not d.visible, "U8: dummy on remembered terrain is hidden")
+	p.global_position = feet_on(80, 22)
+	await step()
+	Fx.spark(w.root, Vector2(1440, 330), Vector2(1, 0))
+	var far := last_fx(w.root)
+	check(far != null and not far.visible, "U8: spark on the far (east) face is hidden in the frame it spawns")
+	Fx.spark(w.root, Vector2(1376, 330), Vector2(-1, 0))
+	var near := last_fx(w.root)
+	await step()
+	check(is_instance_valid(far) and not far.visible, "U8: spark on the far (east) face stays hidden")
+	check(is_instance_valid(near) and near.visible, "U8: spark on the lit west face is visible")
+	teardown(w)
+
+
+## U11 (D8): no first-frame flash while an enabled fog is live; no hiding otherwise.
+func test_no_first_frame_flash_and_disabled_fog() -> void:
+	# (a) Spawn from a SceneTree timer callback (outside physics), behind cover.
+	var w := await make_world(feet_on(80, 22))
+	var box := {}
+	var t := create_timer(0.02)
+	t.timeout.connect(func() -> void:
+		box.d = spawn_dummy(w.root, feet_on(94, 22))
+		box.vis = box.d.visible)
+	await t.timeout
+	check(box.has("vis") and box.vis == false, "U11a: dummy spawned from a timer is hidden before any fog pass")
+	await step()
+	check(not box.d.visible, "U11a: and still hidden after a frame")
+	teardown(w)
+	# (b) No FogOfWar in the tree.
+	var bare := await make_level_world()
+	check(not FogOfWar.hiding_active(), "U11b: no live fog means hiding is inactive")
+	var d2 := spawn_dummy(bare.root, feet_on(94, 22))
+	check(d2.visible, "U11b: new dummy is visible without a fog")
+	await step()
+	check(d2.visible, "U11b: and stays visible")
+	teardown(bare)
+	# (c) A disabled fog hides nothing new and reveals what it hid.
+	var w3 := await make_world(feet_on(80, 22))
+	var before := spawn_dummy(w3.root, feet_on(94, 22))
+	await step()
+	check(not before.visible, "U11c: dummy behind cover hidden while enabled")
+	w3.fog.enabled = false
+	await step()
+	check(not FogOfWar.hiding_active(), "U11c: disabled fog does not make hiding active")
+	check(before.visible, "U11c: disabling the fog reveals hidden entities")
+	var b := spawn_projectile(w3.root, Vector2(1512, 330))
+	Fx.spark(w3.root, Vector2(1440, 330), Vector2(1, 0))
+	var sp := last_fx(w3.root)
+	var d3 := spawn_dummy(w3.root, feet_on(95, 22))
+	check(b.visible and sp.visible and d3.visible, "U11c: new projectile, spark and dummy are visible on spawn")
+	await step()
+	check((not is_instance_valid(b) or b.visible) and (not is_instance_valid(sp) or sp.visible) and d3.visible, "U11c: and stay visible")
+	teardown(w3)
+	# (d) A leftover world's deferred teardown does not clear another live fog.
+	var w4 := await make_world(feet_on(80, 22))
+	var w5 := await make_world(feet_on(80, 22))
+	var old_root: Node = w4.root
+	old_root.queue_free()
+	await process_frame
+	await process_frame
+	check(not is_instance_valid(old_root), "U11d: the first world is gone")
+	check(FogOfWar.hiding_active(), "U11d: hiding is still active for the second world's fog")
+	teardown(w5)
+	check(not FogOfWar.hiding_active(), "U11d: hiding is inactive once every fog has left the tree")

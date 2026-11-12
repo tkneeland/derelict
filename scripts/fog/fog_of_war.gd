@@ -1,11 +1,16 @@
 class_name FogOfWar
 extends Node2D
 ## Client-side line-of-sight fog (presentation only; decides no outcome, D6).
+## Entities in group GROUP (Dummy, Projectile, Fx) are shown only when one of
+## their sample points is inside the exact sight polygon (D4); they are not
+## remembered.
 ## Each physics tick: sight polygon from the player's eye (LineOfSight), grown
 ## +12 px into a terrain polygon, then every tile in the view rect is classified
 ## LIT / REMEMBERED / UNSEEN. Remembered terrain is explored memory (D1).
 
 enum { LIT, REMEMBERED, UNSEEN }
+
+const GROUP := "fog_hidden"
 
 const VIEW_GROW := 32.0 # covers shake (<= 4 px) and one frame of camera motion
 const EYE_BOX := 16.0
@@ -20,6 +25,10 @@ const FALLBACK_VIEW := Vector2(640, 360) # no camera (unit tests)
 ## Duration of the last physics-tick compute, in microseconds.
 var last_tick_usec := 0
 
+## Every FogOfWar currently in a tree. A list, not a flag, so the deferred
+## teardown of another world cannot switch hiding off (cycle 3 W1).
+static var _live: Array[FogOfWar] = []
+
 var _level: Level
 var _player: Player
 var _camera: Camera2D
@@ -30,6 +39,7 @@ var _view := Rect2()
 var _lit := PackedByteArray() # W*H, 1 = lit this tick
 var _seen := PackedByteArray() # W*H, 1 = lit at least once
 var _lit_rect := Rect2i() # cells classified on the last tick (only these can be lit)
+var _revealed := false # disabled fog has already shown every hidden entity
 
 
 func _init() -> void:
@@ -52,6 +62,31 @@ func setup(level: Level, player: Player, camera: Camera2D) -> void:
 	_poly = PackedVector2Array()
 	_terrain = PackedVector2Array()
 	_lit_rect = Rect2i()
+
+
+func _enter_tree() -> void:
+	_live.append(self)
+
+
+func _exit_tree() -> void:
+	_live.erase(self)
+
+
+## True while any live FogOfWar is enabled.
+static func hiding_active() -> bool:
+	for f in _live:
+		if f.enabled:
+			return true
+	return false
+
+
+## Called by fog-occluded entities before or on entering the tree. Hides the node
+## until the next fog pass, but only while an enabled fog is live (D8), so a
+## node spawned outside physics never flashes for a frame.
+static func register(node: CanvasItem) -> void:
+	node.add_to_group(GROUP)
+	if hiding_active():
+		node.visible = false
 
 
 # --- test / query API ---------------------------------------------------------
@@ -86,6 +121,30 @@ func _physics_process(_delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_compute()
 	last_tick_usec = Time.get_ticks_usec() - t0
+
+
+## Entity pass after every node's physics and process, so nodes spawned this
+## frame are classified before it renders.
+func _process(_delta: float) -> void:
+	if not enabled:
+		if not _revealed:
+			for n in get_tree().get_nodes_in_group(GROUP):
+				(n as CanvasItem).visible = true
+			_revealed = true
+		return
+	_revealed = false
+	for n in get_tree().get_nodes_in_group(GROUP):
+		(n as CanvasItem).visible = _entity_visible(n)
+	queue_redraw()
+
+
+func _entity_visible(n: Node) -> bool:
+	if n.has_method("fog_sample_points"):
+		for p: Vector2 in n.call("fog_sample_points"):
+			if is_point_visible(p):
+				return true
+		return false
+	return is_point_visible((n as Node2D).global_position)
 
 
 func _compute() -> void:

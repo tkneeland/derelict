@@ -18,6 +18,15 @@ var _dead := false
 
 func _ready() -> void:
 	hp = max_hp
+	FogOfWar.register(self)
+
+
+## Fog sample points (D4): feet, centre, head, and left/right edges at mid-height,
+## each inset 1 px inside the 12x30 collision box.
+func fog_sample_points() -> PackedVector2Array:
+	var p := global_position
+	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -15), p + Vector2(0, -29),
+		p + Vector2(-5, -15), p + Vector2(5, -15)])
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
