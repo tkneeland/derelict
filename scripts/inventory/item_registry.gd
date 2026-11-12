@@ -1,0 +1,29 @@
+class_name ItemRegistry
+extends RefCounted
+## Sample item definitions for the prototype. Look up by id: ItemRegistry.get_def(&"rifle").
+
+static var _defs: Dictionary = {}
+
+
+static func get_def(id: StringName) -> ItemDef:
+	_ensure()
+	return _defs.get(id)
+
+
+static func all() -> Array:
+	_ensure()
+	return _defs.values()
+
+
+static func _ensure() -> void:
+	if not _defs.is_empty():
+		return
+	for d in [
+		ItemDef.make(&"ammo", "5.56 Ammo", Vector2i(1, 1), 0.3, 60),
+		ItemDef.make(&"medkit", "Medkit", Vector2i(1, 1), 0.5, 1),
+		ItemDef.make(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 1),
+		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1),
+		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1),
+		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1),
+	]:
+		_defs[d.id] = d
