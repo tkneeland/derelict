@@ -25,6 +25,7 @@ func _initialize() -> void:
 	await test_entities_not_remembered_and_sparks()
 	await test_no_first_frame_flash_and_disabled_fog()
 	await test_moving_camera_never_exposes_unfogged_terrain()
+	await test_fog_fades_monotonically_to_target()
 	print("fog tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -434,69 +435,177 @@ func test_no_first_frame_flash_and_disabled_fog() -> void:
 	check(not FogOfWar.hiding_active(), "U11d: hiding is inactive once every fog has left the tree")
 
 
-# --- drawing (U12) ---------------------------------------------------------------
+# --- drawing (U12, U13) ------------------------------------------------------------
 
-## Runs after the fog's and the camera's _process (both lower priority), so it
-## sees the classification and camera exactly as the frame's _draw and render do.
+## Spec values (#19): fog alpha per state, and fade times at 60 physics ticks/s.
+const ALPHA_REMEMBERED := 0.55
+const REVEAL_STEP := 1.0 / 6.0 # 0.1 s from opaque to clear
+const REFOG_STEP := 1.0 / 18.0 # 0.3 s from clear to opaque
+const LATE_TICKS := 19 # 0.3 s + one frame
+const EPS := 1.5 / 255.0 # 8-bit alpha quantization
+
+
+## Records one cell's drawn alpha and state after every fog physics tick.
+class AlphaTrace extends Node:
+	var fog: FogOfWar
+	var cell: Vector2i
+	var alpha := PackedFloat32Array()
+	var state := PackedInt32Array()
+
+	func _init() -> void:
+		process_physics_priority = 200
+
+	func _physics_process(_delta: float) -> void:
+		alpha.append(fog.drawn_alpha(cell))
+		state.append(fog.tile_state(cell))
+
+
+## Traces cell for n ticks after moving the player to feet; returns the trace.
+func trace_after_move(w: Dictionary, cell: Vector2i, feet: Vector2, n: int) -> AlphaTrace:
+	var tr := AlphaTrace.new()
+	tr.fog = w.fog
+	tr.cell = cell
+	w.root.add_child(tr)
+	w.player.global_position = feet
+	for i in n:
+		await physics_frame
+	await physics_frame
+	w.root.remove_child(tr)
+	tr.queue_free()
+	return tr
+
+
+## Checks one fade leg: monotonic from `from` to `to`, at most `step` per tick,
+## first tick moved exactly one step, and settled within max_ticks.
+func check_fade(tr: AlphaTrace, from: float, to: float, step: float, max_ticks: int, label: String) -> void:
+	var a := tr.alpha
+	var prev := from
+	var monotonic := true
+	var max_jump := 0.0
+	var settled_at := -1
+	for i in a.size():
+		var d := a[i] - prev
+		max_jump = maxf(max_jump, absf(d))
+		if (to > from and d < -EPS) or (to < from and d > EPS):
+			monotonic = false
+		if settled_at < 0 and absf(a[i] - to) <= EPS:
+			settled_at = i
+		prev = a[i]
+	var first_expected := move_toward(from, to, step)
+	check(a.size() > 0 and absf(a[0] - first_expected) <= EPS, "U13 %s: first tick moves one step %.3f -> %.3f (got %.3f)" % [label, from, first_expected, a[0] if a.size() > 0 else -1.0])
+	check(monotonic, "U13 %s: drawn alpha moves monotonically toward %.2f" % [label, to])
+	check(max_jump <= step + EPS, "U13 %s: no jump larger than one tick's step %.3f (max %.3f)" % [label, step, max_jump])
+	check(settled_at >= 0 and settled_at < max_ticks, "U13 %s: reaches %.2f within %d ticks (tick %d)" % [label, to, max_ticks, settled_at])
+	check(absf(a[a.size() - 1] - to) <= EPS, "U13 %s: and stays at %.2f (last %.3f)" % [label, to, a[a.size() - 1]])
+
+
+## U13 (#19): a tile's drawn fog fades to its target instead of popping:
+## reveal ~0.1 s, re-fog ~0.3 s, monotonic, never more than one tick's step.
+func test_fog_fades_monotonically_to_target() -> void:
+	var w := await make_world(feet_on(10, 66))
+	var fog: FogOfWar = w.fog
+	var cell := Vector2i(78, 20)
+	for i in 30:
+		await physics_frame
+	check(fog.tile_state(cell) == FogOfWar.UNSEEN and absf(fog.drawn_alpha(cell) - 1.0) <= EPS, "U13: tile never seen is drawn opaque (%.3f)" % fog.drawn_alpha(cell))
+	var tr := await trace_after_move(w, cell, feet_on(80, 22), 25)
+	check(tr.state[0] == FogOfWar.LIT, "U13 reveal: tile is LIT from the first tick")
+	check_fade(tr, 1.0, 0.0, REVEAL_STEP, 7, "reveal unseen")
+	tr = await trace_after_move(w, cell, feet_on(10, 66), 40)
+	check(tr.state[0] == FogOfWar.REMEMBERED, "U13 re-fog: tile is REMEMBERED from the first tick")
+	check_fade(tr, 0.0, ALPHA_REMEMBERED, REFOG_STEP, LATE_TICKS, "re-fog remembered")
+	tr = await trace_after_move(w, cell, feet_on(80, 22), 25)
+	check_fade(tr, ALPHA_REMEMBERED, 0.0, REVEAL_STEP, 7, "reveal remembered")
+	teardown(w)
+
+
+## Checks the fade invariant over the whole level after every fog physics tick.
+class FadeProbe extends Node:
+	var fog: FogOfWar
+	var prev := PackedFloat32Array()
+	var prev_target := PackedFloat32Array()
+	var since := PackedInt32Array() # ticks since the cell's target last changed
+	var ticks := 0
+	var below := 0 # non-LIT cell drawn below min(target, previous alpha)
+	var jumps := 0 # moved more than one tick's step
+	var away := 0 # moved away from its target
+	var late := 0 # off target longer than the fade time + one frame
+	var settled := {} # settled alpha values seen (0, 0.55, 1)
+
+	func _init() -> void:
+		process_physics_priority = 200
+
+	func _physics_process(_delta: float) -> void:
+		var n := Level.W * Level.H
+		var first := prev.is_empty()
+		if first:
+			prev.resize(n)
+			prev_target.resize(n)
+			since.resize(n)
+		for y in Level.H:
+			for x in Level.W:
+				var i := y * Level.W + x
+				var c := Vector2i(x, y)
+				var s := fog.tile_state(c)
+				var a := fog.drawn_alpha(c)
+				var t := 0.0 if s == FogOfWar.LIT else (ALPHA_REMEMBERED if s == FogOfWar.REMEMBERED else 1.0)
+				if not first:
+					var p := prev[i]
+					if s != FogOfWar.LIT and a < minf(t, p) - EPS:
+						below += 1
+					if absf(a - p) > REVEAL_STEP + EPS:
+						jumps += 1
+					if absf(a - t) > absf(p - t) + EPS:
+						away += 1
+					since[i] = 0 if absf(t - prev_target[i]) > 0.001 else since[i] + 1
+					if absf(a - t) > EPS and since[i] > LATE_TICKS:
+						late += 1
+				if absf(a - t) <= EPS:
+					settled[s] = true
+				prev[i] = a
+				prev_target[i] = t
+		ticks += 1
+
+
+## Snapshots the classified view rect in the frame's _process (after the fog).
 class FrameProbe extends Node:
 	var fog: FogOfWar
-	var state := PackedByteArray() # tile_state per cell this frame
 	var view := Rect2()
-	var frames := 0
 
 	func _init() -> void:
 		process_priority = 200
 
 	func _process(_delta: float) -> void:
-		state.resize(Level.W * Level.H)
-		for y in Level.H:
-			for x in Level.W:
-				state[y * Level.W + x] = fog.tile_state(Vector2i(x, y))
 		view = fog.view_rect()
-		frames += 1
 
 
-## U12: real frames with a moving GameCamera (falls, 200 px look-ahead jumps, a
-## teleport) never show terrain that is neither LIT by the last classification
-## nor covered by a drawn REMEMBERED/UNSEEN run.
+## U12 (#19 fade invariant): over real frames with a moving GameCamera (falls,
+## 200 px look-ahead jumps, a teleport), no tile that is not LIT is ever drawn
+## with less fog than min(its target, its previous alpha): fog only thins while
+## revealing a LIT tile. Every tile moves toward its target by at most one
+## tick's step and reaches it within the fade time plus one frame.
 func test_moving_camera_never_exposes_unfogged_terrain() -> void:
 	var w := await make_world(feet_on(30, 22) + Vector2(0, -160), true)
 	var fog: FogOfWar = w.fog
 	var cam: GameCamera = w.camera
 	var p: Player = w.player
-	var probe := FrameProbe.new()
+	var fp := FrameProbe.new()
+	fp.fog = fog
+	w.root.add_child(fp)
+	var probe := FadeProbe.new()
 	probe.fog = fog
 	w.root.add_child(probe)
 	await physics_frame
 	await process_frame
 	var vp := root.get_visible_rect().size
 	var frames := 0
-	var exposed := 0 # canvas tiles shown unfogged that were not LIT
-	var mismatched := 0 # drawn state differs from the classification it was drawn from
 	var beyond := 0 # frames whose canvas rect left the classified view rect
-	var seen_states := {}
 	for f in 120:
 		await physics_frame
 		await process_frame
-		# The previous frame has rendered: its canvas rect, its _draw and the
-		# probe's snapshot all describe that same frame.
 		var canvas: Rect2 = root.get_canvas_transform().affine_inverse() * Rect2(Vector2.ZERO, vp)
-		if not probe.view.encloses(canvas):
+		if not fp.view.encloses(canvas):
 			beyond += 1
-		var x0 := maxi(int(floor(canvas.position.x / TILE)), 0)
-		var x1 := mini(int(floor(canvas.end.x / TILE)), Level.W - 1)
-		var y0 := maxi(int(floor(canvas.position.y / TILE)), 0)
-		var y1 := mini(int(floor(canvas.end.y / TILE)), Level.H - 1)
-		for y in range(y0, y1 + 1):
-			for x in range(x0, x1 + 1):
-				if fog.drawn_tile_state(Vector2i(x, y)) == FogOfWar.LIT and probe.state[y * Level.W + x] != FogOfWar.LIT:
-					exposed += 1
-		for y in Level.H:
-			for x in Level.W:
-				var s := fog.drawn_tile_state(Vector2i(x, y))
-				seen_states[s] = true
-				if s != probe.state[y * Level.W + x]:
-					mismatched += 1
 		frames += 1
 		# Scripted motion for this frame, applied after its physics tick.
 		if f % 10 == 5:
@@ -505,10 +614,12 @@ func test_moving_camera_never_exposes_unfogged_terrain() -> void:
 			p.global_position = feet_on(140, 66) # teleport to the ground storey
 		if f == 70:
 			p.global_position = feet_on(60, 44) + Vector2(0, -150) # fall in the middle storey
-	print("U12: frames=%d beyond_view=%d exposed=%d mismatched=%d" % [frames, beyond, exposed, mismatched])
-	check(frames == 120, "U12: 120 real frames checked")
+	print("U12: frames=%d ticks=%d beyond_view=%d below=%d jumps=%d away=%d late=%d" % [frames, probe.ticks, beyond, probe.below, probe.jumps, probe.away, probe.late])
+	check(frames == 120 and probe.ticks >= 120, "U12: 120 real frames and %d fog ticks checked" % probe.ticks)
 	check(beyond > 0, "U12: the camera left the classified view rect on some frames (%d)" % beyond)
-	check(seen_states.has(FogOfWar.LIT) and seen_states.has(FogOfWar.REMEMBERED) and seen_states.has(FogOfWar.UNSEEN), "U12: lit, remembered and unseen tiles were all drawn")
-	check(exposed == 0, "U12: no canvas tile is shown unfogged unless LIT (got %d)" % exposed)
-	check(mismatched == 0, "U12: drawn runs match the classification across the whole level (got %d)" % mismatched)
+	check(probe.settled.has(FogOfWar.LIT) and probe.settled.has(FogOfWar.REMEMBERED) and probe.settled.has(FogOfWar.UNSEEN), "U12: clear, remembered and opaque fog were all drawn")
+	check(probe.below == 0, "U12: no non-LIT tile is drawn below min(target, previous alpha) (got %d)" % probe.below)
+	check(probe.jumps == 0, "U12: no tile's alpha jumps more than one tick's step (got %d)" % probe.jumps)
+	check(probe.away == 0, "U12: no tile's alpha moves away from its target (got %d)" % probe.away)
+	check(probe.late == 0, "U12: every tile reaches its target within the fade time + one frame (got %d)" % probe.late)
 	teardown(w)
