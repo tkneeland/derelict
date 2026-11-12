@@ -1,0 +1,120 @@
+extends SceneTree
+## Headless Player tests against a real Level. Run: godot --headless --path . -s tests/test_player.gd
+## Players run under the real physics loop (await physics_frame); inputs go through the Input singleton.
+
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+const T := Level.TILE
+const LADDER_COL := 96 # ground-storey ladder, rows 44..65; floor top at row 66
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	await process_frame
+	await test_debug_weight_keys_gated()
+	await test_debug_raid_keys_gated()
+	await test_hud_hides_debug_readouts()
+	print("player tests: %d checks, %d failed" % [_checks, _failures])
+	Input.flush_buffered_events()
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func action_event(action: String) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	return e
+
+
+## Real Level + one Player standing at (x, feet y). Returns {root, level, player}.
+func make_world(x: float, y: float) -> Dictionary:
+	var root_node := Node2D.new()
+	var level := Level.new()
+	level.name = "Level"
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.level_path = NodePath("../Level")
+	root_node.add_child(level)
+	root_node.add_child(player)
+	root.add_child(root_node)
+	player.global_position = Vector2(x, y)
+	return {"root": root_node, "level": level, "player": player}
+
+
+func teardown(w: Dictionary) -> void:
+	Input.action_release("move_up")
+	Input.action_release("move_down")
+	Input.action_release("fire")
+	Player.debug_enabled = OS.is_debug_build()
+	w.root.queue_free()
+
+
+func test_debug_weight_keys_gated() -> void:
+	var w := make_world(6 * T + 8, 66 * T)
+	var p: Player = w.player
+	Player.debug_enabled = false
+	p._unhandled_input(action_event("weight_up"))
+	check(p.weight == 0.0, "weight_up is inert when the debug gate is off")
+	Player.debug_enabled = true
+	p._unhandled_input(action_event("weight_up"))
+	check(p.weight > 0.0, "weight_up works when the debug gate is on")
+	Player.debug_enabled = false
+	var before := p.weight
+	p._unhandled_input(action_event("weight_down"))
+	check(p.weight == before, "weight_down is inert when the debug gate is off")
+	teardown(w)
+	await frames(1)
+
+
+func test_debug_raid_keys_gated() -> void:
+	var w := make_world(6 * T + 8, 66 * T)
+	var raid := Raid.new()
+	raid.level_path = NodePath("../Level")
+	raid.player_path = NodePath("../Player")
+	w.root.add_child(raid)
+	var p: Player = w.player
+	Player.debug_enabled = false
+	raid._unhandled_input(action_event("debug_damage"))
+	raid._unhandled_input(action_event("debug_short_timer"))
+	check(p.hp == p.max_hp, "debug hurt key is inert when the gate is off")
+	check(raid.time_left > raid.debug_short_time, "debug short-timer key is inert when the gate is off")
+	Player.debug_enabled = true
+	raid._unhandled_input(action_event("debug_damage"))
+	check(p.hp < p.max_hp, "debug hurt key works when the gate is on")
+	teardown(w)
+	await frames(1)
+
+
+func test_hud_hides_debug_readouts() -> void:
+	var main: Node = MAIN_SCENE.instantiate()
+	root.add_child(main)
+	await frames(2)
+	var hud: CanvasLayer = main.get_node("HUD")
+	var label: Label = main.get_node("HUD/Label")
+	Player.debug_enabled = false
+	hud._process(0.0)
+	check(label.text.contains("HP") and label.text.contains("AMMO"), "HUD keeps HP and ammo with the gate off")
+	check(not label.text.contains("A/D run"), "HUD hides the controls hint with the gate off")
+	check(not label.text.contains("jump x"), "HUD hides the weight readout with the gate off")
+	check(not label.text.contains("debug:"), "HUD hides the debug key hint with the gate off")
+	Player.debug_enabled = true
+	hud._process(0.0)
+	check(label.text.contains("A/D run") and label.text.contains("jump x"), "HUD shows hints and weight readout with the gate on")
+	Player.debug_enabled = OS.is_debug_build()
+	main.queue_free()
+	await frames(1)

@@ -12,6 +12,9 @@ const CROUCH_SIZE := Vector2(10, 14)
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
 
+## Gate for debug-only inputs and HUD hints. Static so tests can flip it; defaults to the build flavour.
+static var debug_enabled := OS.is_debug_build()
+
 @export var level_path: NodePath
 
 @export_group("Run")
@@ -151,6 +154,8 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 # --- loop -----------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not debug_enabled:
+		return
 	if event.is_action_pressed("weight_up"):
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
 	elif event.is_action_pressed("weight_down"):

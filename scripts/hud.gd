@@ -30,12 +30,13 @@ func _process(_delta: float) -> void:
 		return
 	var p := _player
 	var ammo_text := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, p.magazine_size]
-	_label.text = "HP %d/%d   AMMO %s   WEIGHT %.2f  (jump x%.2f, climb x%.2f)\n%s" % [
-		p.hp, p.max_hp, ammo_text, p.weight,
-		lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-		"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use"
-			+ ("\ndebug: K hurt 10  T timer->30s" if OS.is_debug_build() else ""),
-	]
+	var text := "HP %d/%d   AMMO %s" % [p.hp, p.max_hp, ammo_text]
+	if Player.debug_enabled:
+		text += "   WEIGHT %.2f  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
+			p.weight, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
+			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use",
+		]
+	_label.text = text
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
 
