@@ -23,6 +23,10 @@ const TERRAIN_GROW := 12.0 # > half a tile diagonal: a partly seen tile is lit
 const FALLBACK_VIEW := Vector2(640, 360) # no camera (unit tests)
 const REVEAL_TIME := 0.1 # seconds for fog to clear fully (alpha going down)
 const REFOG_TIME := 0.3 # seconds for fog to close fully (alpha going up)
+## A tile leaving LIT may skip its fade only this far outside the camera's
+## screen: covers camera motion before render (look-ahead <= 80 px, scripted
+## 200 px flicks in U12) plus the one-tile linear-filter bleed.
+const SNAP_GROW := 256.0
 
 @export var enabled := true
 ## Fog colour; must stay clearly darker than the clear colour (open air).
@@ -68,7 +72,10 @@ func _init() -> void:
 	z_index = 100 # above tiles, entities and Fx (z 10); below CanvasLayers
 	process_physics_priority = 100 # after the player and projectiles move
 	process_priority = 100
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # soft fog edges
+	# Deliberate exception to the project's nearest filtering: the fog texture
+	# has one pixel per tile, and linear filtering is what blends its edges
+	# softly across a tile (#19). Sprites and tiles stay nearest.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 ## camera may be null: the view rect then falls back to 640x360 around the eye.
@@ -87,6 +94,7 @@ func setup(level: Level, player: Player, camera: Camera2D) -> void:
 	_lit_rect = Rect2i()
 	_lit_cells = PackedInt32Array()
 	_anim = PackedInt32Array()
+	_snapped = false
 	_in_anim = PackedByteArray()
 	_in_anim.resize(Level.W * Level.H)
 	_rem_byte = roundi(remembered_alpha * 255.0)
@@ -219,16 +227,25 @@ func _compute() -> void:
 	var was_lit := _lit_cells
 	_classify() # queues newly lit tiles that are not yet clear
 	# Only tiles lit last tick or this tick can have changed target. A tile that
-	# left LIT outside the classified view rect (off screen) snaps to its target:
-	# nobody sees that fade, and it only adds fog (every LIT tile is in the rect).
-	var r := _lit_rect
+	# left LIT more than SNAP_GROW outside the camera's current screen snaps to
+	# its target: nobody sees that fade, and it only adds fog.
+	var scr := _view
+	if _camera != null:
+		scr = LineOfSight.screen_rect(_camera, get_viewport().get_visible_rect().size)
+	scr = scr.grow(SNAP_GROW)
+	var o := _level.global_position
+	var t := float(Level.TILE)
+	var sx0 := int(floor((scr.position.x - o.x) / t))
+	var sx1 := int(floor((scr.end.x - o.x) / t))
+	var sy0 := int(floor((scr.position.y - o.y) / t))
+	var sy1 := int(floor((scr.end.y - o.y) / t))
 	var rem := _rem_byte
 	for i: int in was_lit:
 		if _lit[i] or _in_anim[i]:
 			continue
 		var x := i % Level.W
 		var y := i / Level.W
-		if x < r.position.x or x >= r.end.x or y < r.position.y or y >= r.end.y:
+		if x < sx0 or x > sx1 or y < sy0 or y > sy1:
 			_bytes[i * 2 + 1] = rem if _seen[i] else 255
 			_snapped = true
 		else:

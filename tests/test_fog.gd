@@ -443,6 +443,7 @@ const REVEAL_STEP := 1.0 / 6.0 # 0.1 s from opaque to clear
 const REFOG_STEP := 1.0 / 18.0 # 0.3 s from clear to opaque
 const LATE_TICKS := 19 # 0.3 s + one frame
 const EPS := 1.5 / 255.0 # 8-bit alpha quantization
+const BYTE := 1.0 / 255.0 # one byte of rounding
 
 
 ## Records one cell's drawn alpha and state after every fog physics tick.
@@ -530,7 +531,7 @@ class FadeProbe extends Node:
 	var since := PackedInt32Array() # ticks since the cell's target last changed
 	var ticks := 0
 	var below := 0 # non-LIT cell drawn below min(target, previous alpha)
-	var jumps := 0 # on screen (in the view rect), moved more than one tick's step
+	var pending := PackedInt32Array() # cells that moved more than one tick's step this frame
 	var away := 0 # moved away from its target
 	var late := 0 # off target longer than the fade time + one frame
 	var settled := {} # settled alpha values seen (0, 0.55, 1)
@@ -541,11 +542,6 @@ class FadeProbe extends Node:
 	func _physics_process(_delta: float) -> void:
 		var n := Level.W * Level.H
 		var first := prev.is_empty()
-		var v := fog.view_rect()
-		var vx0 := int(floor(v.position.x / Level.TILE))
-		var vx1 := int(floor(v.end.x / Level.TILE))
-		var vy0 := int(floor(v.position.y / Level.TILE))
-		var vy1 := int(floor(v.end.y / Level.TILE))
 		if first:
 			prev.resize(n)
 			prev_target.resize(n)
@@ -561,8 +557,8 @@ class FadeProbe extends Node:
 					var p := prev[i]
 					if s != FogOfWar.LIT and a < minf(t, p) - EPS:
 						below += 1
-					if absf(a - p) > REVEAL_STEP + EPS and x >= vx0 and x <= vx1 and y >= vy0 and y <= vy1:
-						jumps += 1
+					if a - p > REFOG_STEP + BYTE or p - a > REVEAL_STEP + BYTE:
+						pending.append(i)
 					if absf(a - t) > absf(p - t) + EPS:
 						away += 1
 					since[i] = 0 if absf(t - prev_target[i]) > 0.001 else since[i] + 1
@@ -573,6 +569,34 @@ class FadeProbe extends Node:
 				prev[i] = a
 				prev_target[i] = t
 		ticks += 1
+
+
+## Runs last in each frame's _process, after the camera has moved, so the canvas
+## transform is the one this frame renders with. Counts the over-step cells of
+## this frame's fog ticks that are on that canvas, grown by one tile for the
+## linear-filter bleed.
+class CanvasProbe extends Node:
+	var fade: FadeProbe
+	var level: Level
+	var jumps := 0
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		var vp := get_viewport().get_visible_rect().size
+		var canvas: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * Rect2(Vector2.ZERO, vp)
+		var o := level.global_position
+		var x0 := int(floor((canvas.position.x - o.x) / Level.TILE)) - 1
+		var x1 := int(floor((canvas.end.x - o.x) / Level.TILE)) + 1
+		var y0 := int(floor((canvas.position.y - o.y) / Level.TILE)) - 1
+		var y1 := int(floor((canvas.end.y - o.y) / Level.TILE)) + 1
+		for i in fade.pending:
+			var x := i % Level.W
+			var y := i / Level.W
+			if x >= x0 and x <= x1 and y >= y0 and y <= y1:
+				jumps += 1
+		fade.pending.clear()
 
 
 ## Snapshots the classified view rect in the frame's _process (after the fog).
@@ -588,11 +612,12 @@ class FrameProbe extends Node:
 
 
 ## U12 (#19 fade invariant): over real frames with a moving GameCamera (falls,
-## 200 px look-ahead jumps, a teleport), no tile that is not LIT is ever drawn
+## 200 px look-ahead jumps, flicks there and back, a teleport), no tile that is not LIT is ever drawn
 ## with less fog than min(its target, its previous alpha): fog only thins while
 ## revealing a LIT tile. Every tile moves toward its target, by at most one
-## tick's step while on screen (off-screen tiles may snap to it), and reaches it
-## within the fade time plus one frame.
+## tick's step (re-fog or reveal, + 1 byte) while on the rendered canvas
+## (off-screen tiles may snap to it), and reaches it within the fade time plus
+## one frame.
 func test_moving_camera_never_exposes_unfogged_terrain() -> void:
 	var w := await make_world(feet_on(30, 22) + Vector2(0, -160), true)
 	var fog: FogOfWar = w.fog
@@ -604,6 +629,10 @@ func test_moving_camera_never_exposes_unfogged_terrain() -> void:
 	var probe := FadeProbe.new()
 	probe.fog = fog
 	w.root.add_child(probe)
+	var cp := CanvasProbe.new()
+	cp.fade = probe
+	cp.level = w.level
+	w.root.add_child(cp)
 	await physics_frame
 	await process_frame
 	var vp := root.get_visible_rect().size
@@ -623,12 +652,18 @@ func test_moving_camera_never_exposes_unfogged_terrain() -> void:
 			p.global_position = feet_on(140, 66) # teleport to the ground storey
 		if f == 70:
 			p.global_position = feet_on(60, 44) + Vector2(0, -150) # fall in the middle storey
-	print("U12: frames=%d ticks=%d beyond_view=%d below=%d jumps=%d away=%d late=%d" % [frames, probe.ticks, beyond, probe.below, probe.jumps, probe.away, probe.late])
+		# Look-ahead flicks there and back: the canvas returns over tiles the
+		# shifted view had just dropped out of LIT.
+		if f == 100 or f == 110:
+			cam.global_position += Vector2(200, 0) if f == 100 else Vector2(0, 120)
+		if f == 101 or f == 111:
+			cam.global_position -= Vector2(200, 0) if f == 101 else Vector2(0, 120)
+	print("U12: frames=%d ticks=%d beyond_view=%d below=%d jumps=%d away=%d late=%d" % [frames, probe.ticks, beyond, probe.below, cp.jumps, probe.away, probe.late])
 	check(frames == 120 and probe.ticks >= 120, "U12: 120 real frames and %d fog ticks checked" % probe.ticks)
 	check(beyond > 0, "U12: the camera left the classified view rect on some frames (%d)" % beyond)
 	check(probe.settled.has(FogOfWar.LIT) and probe.settled.has(FogOfWar.REMEMBERED) and probe.settled.has(FogOfWar.UNSEEN), "U12: clear, remembered and opaque fog were all drawn")
 	check(probe.below == 0, "U12: no non-LIT tile is drawn below min(target, previous alpha) (got %d)" % probe.below)
-	check(probe.jumps == 0, "U12: no tile's alpha jumps more than one tick's step (got %d)" % probe.jumps)
+	check(cp.jumps == 0, "U12: no tile's alpha jumps more than one tick's step (got %d)" % cp.jumps)
 	check(probe.away == 0, "U12: no tile's alpha moves away from its target (got %d)" % probe.away)
 	check(probe.late == 0, "U12: every tile reaches its target within the fade time + one frame (got %d)" % probe.late)
 	teardown(w)

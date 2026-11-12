@@ -92,7 +92,8 @@ func _initialize() -> void:
 		faded_max = maxi(faded_max, v)
 	print("P1 fog tick: eyes=%d ticks=%d avg_usec=%.0f p99_usec=%d max_usec=%d" % [eyes.size(), n, avg, p99, mx])
 	print("P1 tiles faded per tick: avg=%.1f max=%d (of %d)" % [float(faded_total) / probe.faded.size(), faded_max, Level.W * Level.H])
-	var fades := Array(probe.fade_usec)
+	var fades: Array[int] = []
+	fades.assign(Array(probe.fade_usec))
 	fades.sort()
 	var fade_total := 0
 	for v in fades:

@@ -30,10 +30,10 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
     are clear, terrain you have seen stays dimly visible under 0.55 fog (explored memory), and never-seen terrain is
     near-black fog. Fog fades instead of popping: a tile clears in about 0.1 s and fogs over in about 0.3 s. Open
     air (the clear colour, 0.13/0.13/0.18) is kept clearly lighter than fog (0.02/0.02/0.035) so fog reads as fog.
-    The fade is cosmetic only: enemies are still shown and hidden instantly by exact line of sight. Enemies, bullets and hit effects are
-    shown only while one of their sample points is exactly in sight, and are never remembered; a wall spark is judged
-    3 px in front of the wall. Extract zones, their labels and the power switch are world features: they are dimmed
-    and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
+    The fade is cosmetic only: enemies are still shown and hidden instantly by exact line of sight. Enemies, bullets and
+    hit effects are shown only while one of their sample points is exactly in sight, and are never remembered; a wall
+    spark is judged 3 px in front of the wall. Extract zones, their labels and the power switch are world features: they
+    are dimmed and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
