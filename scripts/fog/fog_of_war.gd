@@ -124,6 +124,17 @@ static func hiding_active() -> bool:
 	return false
 
 
+## True when no enabled fog is live, or p is in sight of an enabled live fog.
+## Sound uses it to muffle out-of-sight sources (#20).
+static func point_in_sight(p: Vector2) -> bool:
+	if not hiding_active():
+		return true
+	for f in _live:
+		if f.enabled and f.is_point_visible(p):
+			return true
+	return false
+
+
 ## Called by fog-occluded entities before or on entering the tree. Hides the node
 ## until the next fog pass, but only while an enabled fog is live (D8), so a
 ## node spawned outside physics never flashes for a frame.
