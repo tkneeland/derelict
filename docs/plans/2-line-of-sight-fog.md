@@ -247,8 +247,15 @@ so no stale fog instance survives into the next test. U9 uses a seeded
   `RandomNumberGenerator` (seed 2) for reproducibility.
 
 Named level fixtures:
-- **Cover block**: tiles x 86–89, rows 16–21, on the top-storey floor (row 22). Player at tile
-  x≈80, dummy at x≈94: hidden. Player at x≈93: visible.
+- **Cover block**: tiles x 86–89, rows 16–21, on the top-storey floor (row 22). Since #15
+  (`origin/main` @ 8c79fa5) it is stair-fronted on both sides: 82–83 rows 20–21 and 84–85 rows
+  18–21 to the west, 90–91 rows 20–21 and 92–93 rows 18–21 to the east. Player at tile x≈80,
+  dummy at x≈94: hidden. Player at x≈96 (x 93 is now inside the east stair): visible.
+  - The **lit west face** the eye at x≈80 looks at is the west face of the first stair
+    (x = 1312 px, tiles (82, 20) and (82, 21)). The cover block's own west face is mostly behind
+    the stairs.
+  - The **far (east) face** is the cover block's exposed east face above the east stair
+    (x = 1440 px, rows 16–19; the spark fixture uses y = 280).
 - **Floor B**: rows 44–45 at tile x ≈ 20, away from the shaft (tiles 118–123) and the ladder hole
   (x 96). Player on the ground storey under a dummy on the middle storey: hidden.
 - **One-way platform**: `_platform(50,16,11)`. An eye below it sees a point above it.
@@ -268,14 +275,14 @@ Unit checks (`godot --headless --path . -s tests/test_fog.gd`; evidence in
 | U1 | AC1 walls (geometry) | Polygon from an eye west of the cover block excludes the dummy centre east of it. It includes an open-air point on the same storey. | PASS | step 1 | `line_of_sight.gd`, level solids, physics mask |
 | U2 | AC1 floors | A ground-storey eye does not see a point above floor B. | PASS | step 1 | same |
 | U3 | D2 | An eye below the one-way platform sees above it. A ladder column does not occlude. | PASS | step 1 | same, tileset collision layers |
-| U9 | AC1 both directions (oracle) | the 73 eyes left from rows 20/42/64 every 6 tiles **after excluding eyes inside a `T_SOLID` cell** (§9 accepted risk), × 60 random open-air points per eye from `RandomNumberGenerator` seed 2, inside each camera-derived view rect. Compare `is_point_visible` (exact polygon) with a direct `intersect_ray` from the eye. | false-shown = **0**; false-hidden ≤ 0.2% of truly visible (red-team cycle 4, same spec, seeds 2–8: 0 false-shown; false-hidden 1/2,429 for seed 2 and 0 for seeds 3–8) | step 1 | `line_of_sight.gd`, ray targets/epsilon, view rect |
+| U9 | AC1 both directions (oracle) | the 69 eyes left from rows 20/42/64 every 6 tiles **after excluding eyes inside a `T_SOLID` cell** (§9 accepted risk), × 60 random open-air points per eye from `RandomNumberGenerator` seed 2, inside each camera-derived view rect. Compare `is_point_visible` (exact polygon) with a direct `intersect_ray` from the eye. | false-shown = **0**; false-hidden ≤ 0.2% of truly visible (red-team cycle 4 on the pre-#15 level, 73 eyes, seeds 2–8: 0 false-shown; false-hidden 1/2,429 for seed 2 and 0 for seeds 3–8. On 8c79fa5 the #15 stairs put 4 more sampled eyes inside `T_SOLID`, leaving 69: seed 2 gives 0 false-shown, 1/2,782 false-hidden) | step 1 | `line_of_sight.gd`, ray targets/epsilon, view rect |
 | U10 | View rect covers the screen | Real `GameCamera` at the spawn edge: `view_rect()` contains the camera screen rect (x 0..640) and the eye. A dummy in open air at x ≈ 600 on the ground storey, in LOS, is visible. A tile in LOS near the top screen edge is LIT. | PASS | step 2 | `screen_rect`, `main.gd`, camera limits |
 | U12 | Moving camera never exposes unfogged terrain (cycle 2 W2, cycle 3 B1) | Real frames: `main.tscn`-like world with `GameCamera` and fog, 120 frames of scripted falls, 200 px look-ahead jumps and one teleport. At each next `process_frame`, read the end-of-frame canvas rect; every tile intersecting it is either LIT by the last classification or inside a drawn REMEMBERED/UNSEEN run. | 0 violations | step 4 | `_draw` runs, classification, camera script |
 | U4 | Remembered terrain (D1) | A tile in view is LIT. After moving away it is REMEMBERED. A far tile never in view is UNSEEN. With `start_explored = true`, no tile is UNSEEN. | PASS | step 2 | memory code |
-| U5 | Lit face and visible area never fogged (W2) | The cover block's west-face tile and the floor tile under the player are LIT. Every tile with any corner inside the exact polygon is LIT. | PASS | step 2 | terrain grow, classification |
+| U5 | Lit face and visible area never fogged (W2) | The west-face tiles of the stair in front of the cover block, (82, 20) and (82, 21), and the floor tile under the player are LIT. Every tile with any corner inside the exact polygon is LIT. | PASS | step 2 | terrain grow, classification |
 | U6 | **AC1** | Real `FogOfWar`, `Player` and `Dummy`. Player west of the cover block: after 1 physics and 1 process frame, `dummy.visible == false`. Move to clear LOS: `true`. Move back: `false`. Same for floor B. | PASS | step 3 | `fog_of_war.gd`, `dummy.gd` sample points |
 | U7 | Projectiles occluded | A `Projectile` behind cover is hidden; one in LOS is visible. | PASS | step 3 | `projectile.gd`, entity pass |
-| U8 | Entities not remembered; Fx occluded; wall sparks kept (W3) | A dummy on a REMEMBERED tile is hidden. An `Fx.spark` on the far (east) face of the cover block is hidden in the same frame. A spark on the lit west face (normal pointing west) is visible. | PASS | step 3 | fog, `fx.gd` spark nudge |
+| U8 | Entities not remembered; Fx occluded; wall sparks kept (W3) | A dummy on a REMEMBERED tile is hidden. An `Fx.spark` on the exposed far (east) face of the cover block (1440, 280) is hidden in the same frame. A spark on the lit west face of the front stair (1312, 336), normal pointing west, is visible. | PASS | step 3 | fog, `fx.gd` spark nudge |
 | U11 | No first-frame flash; disabled fog hides nothing (D8, cycle 2 W1, cycle 3 W1/W2) | Own world. (a) With an enabled fog live, spawn a Dummy behind the cover block from a `SceneTree` timer callback: `dummy.visible == false` before any further fog `_process`, and still false after one frame. (b) With no FogOfWar in the tree, a new Dummy is visible. (c) With `enabled = false`, a new Projectile, spark and Dummy are visible. (d) Leftover world: queue-free world 1 with a fog, build world 2 with a fog, wait 2 frames: `hiding_active()` is still true. | PASS | step 3 | `register`, `_live`, `hiding_active` |
 
 Other checks:

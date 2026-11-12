@@ -142,7 +142,8 @@ func sees(los: LineOfSight, eye: Vector2, view: Rect2, p: Vector2) -> bool:
 
 # --- LineOfSight (U1-U3, U9) -------------------------------------------------
 
-## U1: the cover block (tiles 86-89, rows 16-21) hides what is behind it.
+## U1: the cover block (tiles 86-89, rows 16-21, with 2-wide stairs either side)
+## hides what is behind it.
 func test_wall_blocks_sight() -> void:
 	var w := await make_level_world()
 	var los := LineOfSight.new(w.level)
@@ -188,7 +189,7 @@ func test_platforms_and_ladders_do_not_block_sight() -> void:
 
 
 ## U9: the exact sight polygon agrees with a direct raycast from the eye, in both
-## directions, for 73 eyes x 60 random open-air points inside camera-derived view rects.
+## directions, for 69 eyes x 60 random open-air points inside camera-derived view rects.
 func test_sight_matches_direct_raycast_oracle() -> void:
 	var w := await make_level_world()
 	var level: Level = w.level
@@ -235,7 +236,7 @@ func test_sight_matches_direct_raycast_oracle() -> void:
 				elif shown:
 					false_shown += 1
 	print("U9 oracle: eyes=%d truly_visible=%d false_shown=%d false_hidden=%d" % [eyes, truly_visible, false_shown, false_hidden])
-	check(eyes == 73, "U9: 73 open-air eyes (got %d)" % eyes)
+	check(eyes == 69, "U9: 69 open-air eyes (got %d)" % eyes)
 	check(false_shown == 0, "U9: no point outside line of sight is shown (got %d)" % false_shown)
 	check(false_hidden <= truly_visible * 0.002, "U9: false-hidden <= 0.2%% of truly visible (%d / %d)" % [false_hidden, truly_visible])
 	teardown(w)
@@ -270,7 +271,10 @@ func test_terrain_memory() -> void:
 func test_lit_face_and_visible_area_never_fogged() -> void:
 	var w := await make_world(feet_on(80, 22))
 	var fog: FogOfWar = w.fog
-	check(fog.tile_state(Vector2i(86, 20)) == FogOfWar.LIT, "U5: cover block west-face tile is LIT")
+	# The cover block (86-89) is stair-fronted: the face the eye looks at is the
+	# west face of the first stair (82-83, rows 20-21).
+	check(fog.tile_state(Vector2i(82, 20)) == FogOfWar.LIT, "U5: west-face tile of the stair in front of the cover block is LIT")
+	check(fog.tile_state(Vector2i(82, 21)) == FogOfWar.LIT, "U5: lower west-face tile of the stair in front of the cover block is LIT")
 	check(fog.tile_state(Vector2i(80, 22)) == FogOfWar.LIT, "U5: floor tile under the player is LIT")
 	var poly := fog.sight_polygon()
 	check(Geometry2D.offset_polygon(poly, 12.0).size() == 1, "U5: +12 px grow of the sight polygon is a single polygon")
@@ -319,7 +323,7 @@ func test_dummy_hidden_until_in_line_of_sight() -> void:
 	var d := spawn_dummy(w.root, feet_on(94, 22))
 	await step()
 	check(not d.visible, "U6: dummy behind the cover block is hidden")
-	p.global_position = feet_on(93, 22)
+	p.global_position = feet_on(96, 22)
 	await step()
 	check(d.visible, "U6: dummy is visible once in line of sight")
 	p.global_position = feet_on(80, 22)
@@ -364,14 +368,16 @@ func test_entities_not_remembered_and_sparks() -> void:
 	check(not d.visible, "U8: dummy on remembered terrain is hidden")
 	p.global_position = feet_on(80, 22)
 	await step()
-	Fx.spark(w.root, Vector2(1440, 330), Vector2(1, 0))
+	# Exposed east face of the cover block (x 1440, rows 16-19, above the east stair).
+	Fx.spark(w.root, Vector2(1440, 280), Vector2(1, 0))
 	var far := last_fx(w.root)
 	check(far != null and not far.visible, "U8: spark on the far (east) face is hidden in the frame it spawns")
-	Fx.spark(w.root, Vector2(1376, 330), Vector2(-1, 0))
+	# Exposed west face of the stair in front of the cover block (x 1312, rows 20-21).
+	Fx.spark(w.root, Vector2(1312, 336), Vector2(-1, 0))
 	var near := last_fx(w.root)
 	await step()
 	check(is_instance_valid(far) and not far.visible, "U8: spark on the far (east) face stays hidden")
-	check(is_instance_valid(near) and near.visible, "U8: spark on the lit west face is visible")
+	check(is_instance_valid(near) and near.visible, "U8: spark on the lit west face of the stair is visible")
 	teardown(w)
 
 
@@ -407,7 +413,7 @@ func test_no_first_frame_flash_and_disabled_fog() -> void:
 	check(not FogOfWar.hiding_active(), "U11c: disabled fog does not make hiding active")
 	check(before.visible, "U11c: disabling the fog reveals hidden entities")
 	var b := spawn_projectile(w3.root, Vector2(1512, 330))
-	Fx.spark(w3.root, Vector2(1440, 330), Vector2(1, 0))
+	Fx.spark(w3.root, Vector2(1440, 280), Vector2(1, 0))
 	var sp := last_fx(w3.root)
 	var d3 := spawn_dummy(w3.root, feet_on(95, 22))
 	check(b.visible and sp.visible and d3.visible, "U11c: new projectile, spark and dummy are visible on spawn")
