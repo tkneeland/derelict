@@ -1,0 +1,175 @@
+class_name Raid
+extends Node
+## Raid rules for one run: countdown timer, extract zones, the power switch
+## that opens the conditional extract, and the end-of-raid result screen.
+## All outcome decisions live here so this can move to the server later.
+
+signal ended(outcome: Outcome)
+
+enum Outcome { NONE, EXTRACTED, MIA, KIA }
+
+## Raid length in seconds (default 25 min).
+@export var raid_duration := 25.0 * 60.0
+## Seconds standing in an open zone to extract.
+@export var extract_time := 8.0
+## Remaining time after pressing the debug short-timer key (T).
+@export var debug_short_time := 30.0
+## Damage dealt by the debug hurt key (K).
+@export var debug_damage := 10.0
+@export var level_path: NodePath
+@export var player_path: NodePath
+
+var time_left := 0.0
+var extract_progress := 0.0 # seconds stood in the current zone
+var current_zone: ExtractZone
+var outcome := Outcome.NONE
+var extracted_at := ""
+var zones: Array[ExtractZone] = []
+var power_switch: PowerSwitch
+
+var _level: Level
+var _player: Player
+var _result_layer: CanvasLayer
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # keeps R-to-restart alive while paused
+	time_left = raid_duration
+	_level = get_node(level_path) as Level
+	_player = get_node(player_path) as Player
+	_player.damaged.connect(_on_player_damaged)
+	# Level builds its map in its own _ready, which runs before ours (it is an earlier sibling).
+	for e in _level.extracts:
+		var z := ExtractZone.new()
+		z.setup(e.name, e.rect, e.conditional)
+		_level.add_child(z)
+		zones.append(z)
+	power_switch = PowerSwitch.new()
+	power_switch.position = _level.power_switch_pos
+	_level.add_child(power_switch)
+	power_switch.flipped.connect(_on_power_flipped)
+
+
+func extract_fraction() -> float:
+	return clampf(extract_progress / extract_time, 0.0, 1.0)
+
+
+func is_over() -> bool:
+	return outcome != Outcome.NONE
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_over():
+		if event.is_action_pressed("restart"):
+			get_viewport().set_input_as_handled()
+			restart()
+		return
+	if event.is_action_pressed("interact"):
+		power_switch.try_flip()
+	elif event.is_action_pressed("debug_damage"):
+		_player.take_damage(debug_damage)
+	elif event.is_action_pressed("debug_short_timer"):
+		time_left = minf(time_left, debug_short_time)
+
+
+func _physics_process(delta: float) -> void:
+	if is_over():
+		return
+	time_left = maxf(time_left - delta, 0.0)
+	if time_left <= 0.0:
+		_end(Outcome.MIA)
+		return
+	if _player.hp <= 0.0:
+		_end(Outcome.KIA)
+		return
+
+	var zone := _zone_with_player()
+	if zone != current_zone:
+		_reset_progress()
+		current_zone = zone
+	if current_zone != null:
+		extract_progress += delta
+		current_zone.progress = extract_fraction()
+		if extract_progress >= extract_time:
+			extracted_at = current_zone.zone_name
+			_end(Outcome.EXTRACTED)
+
+
+func restart() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _zone_with_player() -> ExtractZone:
+	for z in zones:
+		if z.is_open and z.has_player():
+			return z
+	return null
+
+
+func _reset_progress() -> void:
+	extract_progress = 0.0
+	if current_zone != null:
+		current_zone.progress = 0.0
+
+
+func _on_player_damaged(_amount: float) -> void:
+	if current_zone != null and extract_progress > 0.0:
+		_reset_progress()
+
+
+func _on_power_flipped() -> void:
+	for z in zones:
+		if z.conditional:
+			z.open()
+
+
+func _end(o: Outcome) -> void:
+	outcome = o
+	get_tree().paused = true
+	_show_result()
+	ended.emit(o)
+
+
+func _show_result() -> void:
+	_result_layer = CanvasLayer.new()
+	_result_layer.layer = 10
+	add_child(_result_layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.75)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_result_layer.add_child(bg)
+
+	var title: String
+	var detail: String
+	var col: Color
+	match outcome:
+		Outcome.EXTRACTED:
+			title = "EXTRACTED"
+			detail = "Exited via %s with %s left. You keep everything." % [extracted_at, format_time(time_left)]
+			col = Color(0.3, 1.0, 0.5)
+		Outcome.MIA:
+			title = "MISSING IN ACTION"
+			detail = "The raid timer ran out. Everything is lost."
+			col = Color(1.0, 0.7, 0.25)
+		_:
+			title = "KILLED IN ACTION"
+			detail = "You died. Everything is lost."
+			col = Color(1.0, 0.3, 0.25)
+
+	var label := Label.new()
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", col)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 3)
+	label.text = "%s\n\n%s\n\nR to restart raid" % [title, detail]
+	_result_layer.add_child(label)
+
+
+static func format_time(seconds: float) -> String:
+	var s := int(ceilf(seconds))
+	return "%02d:%02d" % [s / 60, s % 60]

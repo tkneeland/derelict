@@ -4,6 +4,7 @@ extends CharacterBody2D
 ## Origin is at the feet. Collision: layer 3 (player), mask world + platforms.
 
 signal shot_fired(direction: Vector2)
+signal damaged(amount: float)
 
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
@@ -119,6 +120,7 @@ func muzzle_global() -> Vector2:
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
 	hp = maxf(hp - amount, 0.0)
+	damaged.emit(amount)
 
 
 # --- loop -----------------------------------------------------------------
