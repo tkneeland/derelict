@@ -15,3 +15,4 @@ override.cfg
 !test-results/
 !test-results/**
 # atlas-v3:gitignore:end
+.claude/settings.local.json

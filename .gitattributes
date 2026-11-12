@@ -1,0 +1,2 @@
+tools/agents/** text eol=lf
+hive.conf text eol=lf
