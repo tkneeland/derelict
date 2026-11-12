@@ -1,0 +1,34 @@
+extends Node2D
+## Test level wiring: places player + dummy at the level's spawns, sets camera
+## limits, hooks shot shake, and respawns the dummy after it dies.
+
+const DUMMY_SCENE := preload("res://scenes/dummy.tscn")
+const DUMMY_RESPAWN_DELAY := 2.5
+
+@onready var level: Level = $Level
+@onready var player: Player = $Player
+@onready var camera: GameCamera = $GameCamera
+
+
+func _ready() -> void:
+	player.global_position = level.player_spawn
+	var r := level.world_rect()
+	camera.limit_left = int(r.position.x)
+	camera.limit_top = int(r.position.y)
+	camera.limit_right = int(r.end.x)
+	camera.limit_bottom = int(r.end.y)
+	camera.global_position = player.global_position
+	player.shot_fired.connect(func(_dir: Vector2) -> void: camera.add_shake(1.2))
+	_spawn_dummy()
+
+
+func _spawn_dummy() -> void:
+	var d: Dummy = DUMMY_SCENE.instantiate()
+	add_child(d)
+	d.global_position = level.enemy_spawn
+	d.died.connect(_on_dummy_died)
+
+
+func _on_dummy_died(_d: Dummy) -> void:
+	await get_tree().create_timer(DUMMY_RESPAWN_DELAY).timeout
+	_spawn_dummy()

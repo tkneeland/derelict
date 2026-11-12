@@ -1,0 +1,39 @@
+class_name GameCamera
+extends Camera2D
+## Follows the target with smoothing and looks ahead toward the cursor.
+## Look-ahead uses the cursor's screen offset (not world position) so the
+## camera does not chase its own movement.
+
+@export var target_path: NodePath
+@export var vertical_offset := -24.0
+## Fraction of the cursor's offset from screen centre to lead by.
+@export var look_ahead := 0.22
+@export var max_look_ahead := 80.0
+@export var follow_speed := 9.0
+@export var max_shake := 4.0
+@export var shake_decay := 30.0
+
+var _target: Node2D
+var _shake := 0.0
+
+
+func _ready() -> void:
+	_target = get_node_or_null(target_path) as Node2D
+	if _target:
+		global_position = _target.global_position + Vector2(0, vertical_offset)
+
+
+func add_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, max_shake)
+
+
+func _process(delta: float) -> void:
+	if _target == null:
+		return
+	var vp := get_viewport()
+	var half := vp.get_visible_rect().size / 2.0
+	var lead := ((vp.get_mouse_position() - half) * look_ahead).limit_length(max_look_ahead)
+	var goal := _target.global_position + Vector2(0, vertical_offset) + lead
+	global_position = global_position.lerp(goal, 1.0 - exp(-follow_speed * delta))
+	_shake = move_toward(_shake, 0.0, shake_decay * delta)
+	offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake)).round()
