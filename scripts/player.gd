@@ -212,12 +212,12 @@ func _normal_physics(delta: float) -> void:
 
 	# Ladder grab: W while overlapping a ladder, or S while standing on a ladder top.
 	if _level != null:
-		if Input.is_action_pressed("move_up") and _ladder_here():
+		if Input.is_action_pressed("move_up") and _ladder_here() and _can_grab_ladder():
 			_grab_ladder()
 			return
 		if Input.is_action_pressed("move_down") and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
-				and not Input.is_action_pressed("jump"):
+				and not Input.is_action_pressed("jump") and _can_grab_ladder():
 			_grab_ladder()
 			return
 
@@ -270,6 +270,11 @@ func _normal_physics(delta: float) -> void:
 	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
 	move_and_slide()
+
+
+## Grabbing stands the player up, so a crouched player needs headroom to do it.
+func _can_grab_ladder() -> bool:
+	return not crouching or _can_stand()
 
 
 func _grab_ladder() -> void:

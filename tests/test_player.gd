@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await test_debug_raid_keys_gated()
 	await test_hud_hides_debug_readouts()
 	await test_collider_is_per_instance()
+	await test_ladder_grab_needs_headroom()
 	print("player tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -139,5 +140,36 @@ func test_collider_is_per_instance() -> void:
 	check(a.crouching, "grounded player crouches")
 	check(not b.crouching, "airborne player does not crouch")
 	check(shape_a.size == Player.CROUCH_SIZE and shape_b.size == Player.STAND_SIZE, "crouching one player does not shrink another's collider")
+	teardown(w)
+	await frames(1)
+
+
+## Crouches on the foot of the ground-storey ladder, then holds W. Returns the player (world in meta "w").
+func crouch_then_climb(ceiling: bool) -> Dictionary:
+	var w := make_world(LADDER_COL * T + 8, 66 * T)
+	var p: Player = w.player
+	if ceiling:
+		# Replace the ladder cell two rows up with solid: a crouched player fits under it, a standing one does not.
+		w.level.set_cell(Vector2i(LADDER_COL, 64), 0, Level.T_SOLID)
+	await frames(3)
+	Input.action_press("move_down")
+	await frames(3)
+	Input.action_release("move_down")
+	Input.action_press("move_up")
+	await frames(3)
+	return w
+
+
+func test_ladder_grab_needs_headroom() -> void:
+	var w := await crouch_then_climb(false)
+	check(w.player.on_ladder, "control: crouched player with headroom grabs the ladder")
+	teardown(w)
+	await frames(1)
+	w = await crouch_then_climb(true)
+	var p: Player = w.player
+	check(p.crouching, "crouched player under a ceiling stays crouched")
+	check(not p.on_ladder, "no ladder grab into a ceiling")
+	var embedded := p.test_move(p.global_transform, Vector2.ZERO)
+	check(not embedded, "player is not embedded in the ceiling")
 	teardown(w)
 	await frames(1)
