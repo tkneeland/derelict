@@ -34,8 +34,10 @@ func _initialize() -> void:
 	check(reach.has(spawn), "spawn cell is a standing cell")
 	for e in _level.extracts:
 		check(_rect_reached(reach, e.rect), "extract '%s' reachable at max weight" % e.name)
-	var sw := Rect2(_level.power_switch_pos - Vector2(0, 1), Vector2(1, 1))
-	check(_rect_reached(reach, sw), "power switch reachable at max weight")
+	var sw := Vector2i(
+		int(floor(_level.power_switch_pos.x / Level.TILE)),
+		int(floor((_level.power_switch_pos.y - 1) / Level.TILE)))
+	check(reach.has(sw), "power switch reachable at max weight")
 	print("level tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 

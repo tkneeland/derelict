@@ -92,7 +92,10 @@ func _build_map() -> void:
 	_platform(24, 13, 7)
 	_platform(50, 16, 11)
 	_platform(70, 12, 7)
+	_solid(82, 20, 2, 2) # stair up to the cover block
+	_solid(84, 18, 2, 4) # stair up to the cover block
 	_solid(86, 16, 4, 6) # cover block
+	_solid(98, 20, 2, 2) # stair up to the low step
 	_solid(100, 19, 4, 3) # low step
 	_platform(130, 17, 11)
 	_platform(145, 12, 6)
@@ -111,8 +114,10 @@ func _build_map() -> void:
 	_platform(12, 61, 9)
 	_platform(26, 57, 9)
 	_platform(40, 53, 7)
+	_solid(54, 64, 2, 2) # stair up to the step
 	_solid(56, 63, 4, 3) # step
-	_solid(66, 60, 3, 6) # taller step
+	_solid(64, 64, 2, 2) # stair up to the tall step
+	_solid(66, 62, 3, 4) # tall step (rises <= 2 tiles each)
 	_platform(130, 60, 9)
 	_platform(142, 56, 9)
 	_solid(150, 62, 8, 4)
