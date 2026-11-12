@@ -16,6 +16,9 @@ func _initialize() -> void:
 	await test_floor_blocks_sight()
 	await test_platforms_and_ladders_do_not_block_sight()
 	await test_sight_matches_direct_raycast_oracle()
+	await test_terrain_memory()
+	await test_lit_face_and_visible_area_never_fogged()
+	await test_view_rect_covers_clamped_camera_screen()
 	print("fog tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -58,6 +61,48 @@ func teardown(w: Dictionary) -> void:
 	if r.get_parent() != null:
 		r.get_parent().remove_child(r)
 	r.free()
+
+
+## Level + real Player (+ optional real GameCamera) + FogOfWar under a fresh root.
+func make_world(player_at: Vector2, with_camera := false, start_explored := false) -> Dictionary:
+	var root_node := Node2D.new()
+	var level := Level.new()
+	level.name = "Level"
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	player.level_path = NodePath("../Level")
+	root_node.add_child(level)
+	root_node.add_child(player)
+	root.add_child(root_node)
+	player.global_position = player_at
+	var cam: GameCamera = null
+	if with_camera:
+		cam = GameCamera.new()
+		var r := level.world_rect()
+		cam.limit_left = int(r.position.x)
+		cam.limit_top = int(r.position.y)
+		cam.limit_right = int(r.end.x)
+		cam.limit_bottom = int(r.end.y)
+		cam.target_path = NodePath("../Player")
+		root_node.add_child(cam)
+	var fog := FogOfWar.new()
+	fog.start_explored = start_explored
+	fog.setup(level, player, cam)
+	root_node.add_child(fog)
+	await step()
+	return {"root": root_node, "level": level, "player": player, "camera": cam, "fog": fog}
+
+
+## Guarantees at least one full physics tick and one full process frame have
+## run since the call (changes made before it are seen by both).
+func step() -> void:
+	await physics_frame
+	await process_frame
+	await physics_frame
+
+
+func eye_of(player: Player) -> Vector2:
+	return player.global_position + player.shoulder_local()
 
 
 func space() -> PhysicsDirectSpaceState2D:
@@ -166,4 +211,70 @@ func test_sight_matches_direct_raycast_oracle() -> void:
 	check(eyes == 73, "U9: 73 open-air eyes (got %d)" % eyes)
 	check(false_shown == 0, "U9: no point outside line of sight is shown (got %d)" % false_shown)
 	check(false_hidden <= truly_visible * 0.002, "U9: false-hidden <= 0.2%% of truly visible (%d / %d)" % [false_hidden, truly_visible])
+	teardown(w)
+
+
+# --- FogOfWar compute (U4, U5, U10) -------------------------------------------
+
+## U4 (D1): lit tiles stay remembered after you leave; never-lit tiles are unseen.
+func test_terrain_memory() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var fog: FogOfWar = w.fog
+	var near := Vector2i(78, 20)
+	var far := Vector2i(150, 30)
+	check(fog.tile_state(near) == FogOfWar.LIT, "U4: tile in view is LIT")
+	check(fog.tile_state(far) == FogOfWar.UNSEEN, "U4: far tile never in view is UNSEEN")
+	w.player.global_position = feet_on(10, 66)
+	await step()
+	check(fog.tile_state(near) == FogOfWar.REMEMBERED, "U4: tile is REMEMBERED after moving away")
+	check(fog.tile_state(far) == FogOfWar.UNSEEN, "U4: far tile is still UNSEEN")
+	teardown(w)
+	var w2 := await make_world(feet_on(80, 22), false, true)
+	var unseen := 0
+	for y in Level.H:
+		for x in Level.W:
+			if w2.fog.tile_state(Vector2i(x, y)) == FogOfWar.UNSEEN:
+				unseen += 1
+	check(unseen == 0, "U4: with start_explored no tile is UNSEEN (got %d)" % unseen)
+	teardown(w2)
+
+
+## U5 (W2): the wall face you look at and every tile you can see into is LIT.
+func test_lit_face_and_visible_area_never_fogged() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var fog: FogOfWar = w.fog
+	check(fog.tile_state(Vector2i(86, 20)) == FogOfWar.LIT, "U5: cover block west-face tile is LIT")
+	check(fog.tile_state(Vector2i(80, 22)) == FogOfWar.LIT, "U5: floor tile under the player is LIT")
+	var poly := fog.sight_polygon()
+	check(Geometry2D.offset_polygon(poly, 12.0).size() == 1, "U5: +12 px grow of the sight polygon is a single polygon")
+	var view := fog.view_rect()
+	var violations := 0
+	var tested := 0
+	for y in range(int(view.position.y) / TILE, int(view.end.y) / TILE + 1):
+		for x in range(int(view.position.x) / TILE, int(view.end.x) / TILE + 1):
+			var cell := Vector2i(x, y)
+			var o := Vector2(x * TILE, y * TILE)
+			for c in [o, o + Vector2(TILE, 0), o + Vector2(0, TILE), o + Vector2(TILE, TILE)]:
+				if Geometry2D.is_point_in_polygon(c, poly):
+					tested += 1
+					if fog.tile_state(cell) != FogOfWar.LIT:
+						violations += 1
+					break
+	check(tested > 100 and violations == 0, "U5: every tile with a corner in sight is LIT (%d tiles, %d violations)" % [tested, violations])
+	teardown(w)
+
+
+## U10: at the clamped spawn edge the view rect covers the real camera screen
+## (x 0..640, y 728..1088), not just an eye-centred rect.
+func test_view_rect_covers_clamped_camera_screen() -> void:
+	var probe := await make_level_world()
+	var spawn: Vector2 = probe.level.player_spawn
+	teardown(probe)
+	var w := await make_world(spawn, true)
+	var fog: FogOfWar = w.fog
+	var view := fog.view_rect()
+	check(view.encloses(Rect2(0, 728, 640, 360)), "U10: view rect %s contains the clamped screen rect (0,728)-(640,1088)" % view)
+	check(view.has_point(eye_of(w.player)), "U10: view rect contains the eye")
+	check(fog.is_point_visible(Vector2(600, 1040)), "U10: open-air point at x=600 on the ground storey is visible")
+	check(fog.tile_state(Vector2i(20, 46)) == FogOfWar.LIT, "U10: tile in LOS near the top screen edge is LIT")
 	teardown(w)
