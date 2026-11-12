@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_timer_zero_is_mia()
 	test_died_signal_is_kia()
 	test_same_frame_death_and_timeout_is_kia()
+	test_lethal_hit_after_raid_tick_in_expiry_frame_is_kia()
 	test_conditional_extract_locked_until_switch()
 	test_raid_before_level_still_builds_zones()
 	print("raid tests: %d checks, %d failed" % [_checks, _failures])
@@ -146,6 +147,16 @@ func test_same_frame_death_and_timeout_is_kia() -> void:
 	w.player.take_damage(w.player.max_hp)
 	tick(w.raid, 1.0)
 	check(w.raid.outcome == Raid.Outcome.KIA, "death in the frame the timer expires is KIA")
+	teardown(w)
+
+
+func test_lethal_hit_after_raid_tick_in_expiry_frame_is_kia() -> void:
+	var w := make_world()
+	w.raid.time_left = 0.2
+	w.raid._physics_process(0.5) # raid ticks first and the timer hits 0
+	w.player.take_damage(w.player.max_hp) # lethal hit later in the same physics frame
+	tick(w.raid, 1.0)
+	check(w.raid.outcome == Raid.Outcome.KIA, "lethal hit after the raid's expiry tick is still KIA")
 	teardown(w)
 
 

@@ -85,9 +85,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if is_over():
 		return
+	if time_left <= 0.0:
+		# Timed out last tick and nothing killed the player since: MIA. Resolving one tick
+		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
+		_end(Outcome.MIA)
+		return
 	time_left = maxf(time_left - delta, 0.0)
 	if time_left <= 0.0:
-		_end(Outcome.MIA)
 		return
 
 	var zone := _zone_with_player()
