@@ -31,5 +31,5 @@ func _spawn_dummy() -> void:
 
 
 func _on_dummy_died(_d: Dummy) -> void:
-	await get_tree().create_timer(DUMMY_RESPAWN_DELAY).timeout
+	await get_tree().create_timer(DUMMY_RESPAWN_DELAY, false).timeout
 	_spawn_dummy()

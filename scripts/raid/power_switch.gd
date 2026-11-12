@@ -1,0 +1,57 @@
+class_name PowerSwitch
+extends Area2D
+## Wall lever. Press interact (E) while standing next to it to flip it once.
+
+signal flipped
+
+const SIZE := Vector2(24, 32)
+
+var is_on := false
+var _player_near := false
+
+
+func _ready() -> void:
+	collision_layer = 0
+	collision_mask = Layers.PLAYER
+	monitorable = false
+	var shape := RectangleShape2D.new()
+	shape.size = SIZE
+	var cs := CollisionShape2D.new()
+	cs.shape = shape
+	cs.position = Vector2(0, -SIZE.y / 2.0)
+	add_child(cs)
+	body_entered.connect(_on_body.bind(true))
+	body_exited.connect(_on_body.bind(false))
+
+
+func _on_body(body: Node2D, entered: bool) -> void:
+	if body is Player and _player_near != entered:
+		_player_near = entered
+		queue_redraw()
+
+
+func player_near() -> bool:
+	return _player_near
+
+
+## Returns true if this call flipped the switch.
+func try_flip() -> bool:
+	if is_on or not _player_near:
+		return false
+	is_on = true
+	flipped.emit()
+	queue_redraw()
+	return true
+
+
+func _draw() -> void:
+	# housing
+	draw_rect(Rect2(-6, -24, 12, 16), Color(0.3, 0.3, 0.34))
+	draw_rect(Rect2(-6, -24, 12, 16), Color(0.55, 0.55, 0.6), false, 1.0)
+	var lamp := Color(0.3, 1.0, 0.5) if is_on else Color(1.0, 0.3, 0.25)
+	draw_rect(Rect2(-2, -22, 4, 2), lamp)
+	# lever: up = on
+	var tip := Vector2(3, -21) if is_on else Vector2(3, -11)
+	draw_line(Vector2(0, -16), tip, Color(0.85, 0.75, 0.3), 2.0)
+	if _player_near and not is_on:
+		draw_string(ThemeDB.fallback_font, Vector2(-26, -30), "[E] POWER", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))

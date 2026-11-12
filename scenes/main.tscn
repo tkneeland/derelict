@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/level.gd" id="2_level"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/game_camera.gd" id="4_camera"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/raid/raid.gd" id="6_raid"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -22,6 +23,7 @@ target_path = NodePath("../Player")
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("5_hud")
 player_path = NodePath("../Player")
+raid_path = NodePath("../Raid")
 
 [node name="Label" type="Label" parent="HUD"]
 offset_left = 6.0
@@ -42,3 +44,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="Raid" type="Node" parent="."]
+script = ExtResource("6_raid")
+level_path = NodePath("../Level")
+player_path = NodePath("../Player")

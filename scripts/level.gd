@@ -17,14 +17,23 @@ const T_LADDER_TOP := Vector2i(3, 0) # one-way platform that is also a ladder
 const LAYER_WORLD := 1 # collision layer value for solid tiles
 const LAYER_PLATFORM := 2 # collision layer value for one-way platforms
 
+signal map_built
+
+var is_built := false
 var player_spawn := Vector2.ZERO
 var enemy_spawn := Vector2.ZERO
+## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
+## closed until the power switch is flipped.
+var extracts: Array[Dictionary] = []
+var power_switch_pos := Vector2.ZERO
 
 
 func _ready() -> void:
 	tile_set = _build_tileset()
 	_build_map()
 	update_internals()
+	is_built = true
+	map_built.emit()
 
 
 ## Size of the playable area in pixels.
@@ -110,6 +119,20 @@ func _build_map() -> void:
 
 	player_spawn = Vector2(6 * TILE + 8, 66 * TILE)
 	enemy_spawn = Vector2(32 * TILE + 8, 66 * TILE)
+
+	# Extracts: 3 fixed exits (one per storey) + 1 conditional lift.
+	extracts = [
+		{"name": "GROUND EAST", "rect": _zone(76, 66, 8), "conditional": false},
+		{"name": "MID WEST", "rect": _zone(3, 44, 4), "conditional": false},
+		{"name": "ROOF EAST", "rect": _zone(150, 22, 8), "conditional": false},
+		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true},
+	]
+	power_switch_pos = Vector2(64 * TILE + 8, 22 * TILE) # top storey, powers the lift
+
+
+## Zone rect standing on the floor whose top row is floor_row: w tiles wide, 3 tall.
+func _zone(x: int, floor_row: int, w: int) -> Rect2:
+	return Rect2(x * TILE, (floor_row - 3) * TILE, w * TILE, 3 * TILE)
 
 
 func _solid(x: int, y: int, w: int, h: int) -> void:
