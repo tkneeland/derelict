@@ -21,6 +21,8 @@ func _initialize() -> void:
 	await test_jump_and_land_scaled_by_fall_speed()
 	await test_footsteps_quieter_when_crouched()
 	await test_ladder_climb()
+	await test_bullet_impacts_follow_the_fog_rule()
+	await test_dummy_hit_and_death()
 	print("sfx tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -263,4 +265,63 @@ func test_ladder_climb() -> void:
 	check(p.on_ladder, "ladder fixture is climbing")
 	check(only(sink, &"ladder").size() >= 2, "climbing plays ladder sounds (got %d)" % only(sink, &"ladder").size())
 	check(only(sink, &"step").is_empty() and only(sink, &"jump").is_empty(), "climbing plays no steps or jumps")
+	teardown(w)
+
+
+# --- world: projectiles and dummies (fog rule applies) ----------------------------
+
+func shoot(parent: Node, from: Vector2, dir: Vector2, dmg := 0.0) -> Projectile:
+	var b := Projectile.new()
+	b.setup(from, from, dir * 950.0, dmg, [])
+	parent.add_child(b)
+	return b
+
+
+func spawn_dummy(parent: Node, feet: Vector2) -> Dummy:
+	var d: Dummy = DUMMY_SCENE.instantiate()
+	parent.add_child(d)
+	d.global_position = feet
+	return d
+
+
+## Player at (80, 22): the west face of the stair at x 1312 is in sight; the east
+## face of the cover block at x 1440 is not (same fixtures as test_fog U8).
+func test_bullet_impacts_follow_the_fog_rule() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var sink := record()
+	shoot(w.root, Vector2(1290, 336), Vector2.RIGHT)
+	await frames(6)
+	var seen := only(sink, &"impact_wall")
+	check(seen.size() == 1, "a bullet hitting a wall plays one impact (got %d)" % seen.size())
+	if seen.size() == 1:
+		check(seen[0].positional and not seen[0].muffled, "impact on a wall face in sight is clear")
+	sink.clear()
+	shoot(w.root, Vector2(1470, 280), Vector2.LEFT)
+	await frames(6)
+	var hidden := only(sink, &"impact_wall")
+	check(hidden.size() == 1 and hidden[0].muffled and hidden[0].bus == Sfx.MUFFLED_BUS, "impact on a wall face out of sight is muffled")
+	teardown(w)
+
+
+func test_dummy_hit_and_death() -> void:
+	var w := await make_world(feet_on(80, 22))
+	var d := spawn_dummy(w.root, feet_on(74, 22))
+	await frames(3)
+	var sink := record()
+	shoot(w.root, Vector2(1150, 337), Vector2.RIGHT, 10.0)
+	await frames(6)
+	check(d.hp < d.max_hp, "fixture: the bullet hit the dummy")
+	check(names(sink) == [&"hit_dummy"], "a bullet hitting the dummy plays the hit, not a wall impact (got %s)" % [names(sink)])
+	check(not sink.is_empty() and sink[0].positional and not sink[0].muffled, "hit on a dummy in sight is clear")
+	sink.clear()
+	d.take_damage(1000.0)
+	check(names(sink) == [&"dummy_death"], "a lethal hit plays the dummy death only (got %s)" % [names(sink)])
+	var hidden := spawn_dummy(w.root, feet_on(94, 22)) # behind the cover block
+	await frames(3)
+	sink.clear()
+	hidden.take_damage(5.0)
+	check(sink.size() == 1 and sink[0].name == &"hit_dummy" and sink[0].muffled, "hit on a dummy out of sight is muffled")
+	sink.clear()
+	hidden.take_damage(1000.0)
+	check(sink.size() == 1 and sink[0].name == &"dummy_death" and sink[0].muffled, "death of a dummy out of sight is muffled")
 	teardown(w)

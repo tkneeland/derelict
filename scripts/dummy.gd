@@ -39,10 +39,13 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	Fx.number(get_parent(), (at if at != Vector2.ZERO else global_position) + Vector2(0, -8), amount)
 	if hp <= 0.0:
 		_die()
+	else:
+		Sfx.play_at(&"hit_dummy", global_position + Vector2(0, -15))
 
 
 func _die() -> void:
 	_dead = true
+	Sfx.play_at(&"dummy_death", global_position + Vector2(0, -15))
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(self)
 	queue_free()
