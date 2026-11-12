@@ -1,2 +1,7 @@
 tools/agents/** text eol=lf
 hive.conf text eol=lf
+
+# atlas-v3:gitattributes:start
+.githooks/** text eol=lf
+.claude/hooks/** text eol=lf
+# atlas-v3:gitattributes:end

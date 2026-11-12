@@ -1,0 +1,57 @@
+{
+  "atlas_version": "0.1.0",
+  "cloud_tools": [],
+  "customized_files": {},
+  "guardrails_mode": "off",
+  "guardrails_off_authorization": null,
+  "hook_activation": {
+    "decision": "standard",
+    "hook_managers": [],
+    "preexisting_hooks_path": ""
+  },
+  "human_only_state_ids": [],
+  "human_only_states": [
+    "ready-for-human",
+    "closed"
+  ],
+  "managed_files": {},
+  "managed_sections": {
+    ".gitattributes": "gitattributes",
+    ".gitignore": "gitignore",
+    "CLAUDE.md": "guidance",
+    "README.md": "readme",
+    "docs/agents/issue-tracker.md": "tracker",
+    "docs/agents/planning.md": "planning",
+    "docs/agents/testing.md": "testing",
+    "docs/agents/tooling.md": "tooling",
+    "docs/atlas-operators-guide.md": "operators-guide"
+  },
+  "mattpocock_skills_marketplace": "claude-plugins-official",
+  "mattpocock_skills_tested": "1.2.0",
+  "repositories": [
+    {
+      "id": "derelict",
+      "path": ".",
+      "protected_branches": [
+        "main"
+      ]
+    }
+  ],
+  "section_provenance": {
+    ".gitattributes": "ee2483103e4535a08218c30d2d183f93e748055fe4e49383b9b1696c0ab92c41",
+    "CLAUDE.md": "cab2f5d00dd708f653daa1e3ea9d767d540ea62df6fe65231cec64128d5d4d63",
+    "README.md": "825f176fb86a5ec73077dbedfffa8a91cd728dc7cdf3f7d7c51055e981da0f48",
+    "docs/agents/issue-tracker.md": "5678064bb6bfadcce1a54afbea84cb954d62c5b846fa6a149036bbc56f85f300",
+    "docs/agents/planning.md": "6569d08c7e383544b83eb02f3e61ccb7b992f8c11a562391b8c3e13b7ad81f29",
+    "docs/agents/testing.md": "440ec486c28ee68e80360f04638a9caf8cddfdfc8e2bb27aa137da84e6e812c5",
+    "docs/agents/tooling.md": "0c265c80f86364debc639dab9a1727c17a63d5feb504eaf7e99eee35b13cf1a3",
+    "docs/atlas-operators-guide.md": "3990dee909da279132a5f6abba1deb0a04e9372b24449e7a2821aa2a02fcfebd"
+  },
+  "settings_provenance": {
+    "hooks": {},
+    "permissions": {
+      "ask": [],
+      "deny": []
+    }
+  }
+}
