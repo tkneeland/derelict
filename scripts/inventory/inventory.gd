@@ -1,0 +1,133 @@
+class_name Inventory
+extends RefCounted
+## Light-Tetris grid inventory (docs/design.md). Pure data, no UI.
+## Each cell holds the ItemStack covering it, or null. Positions are top-left cells.
+## A secure pouch is just a small Inventory with `secure = true` (kept on death).
+
+## Emitted after any successful place, remove or stack merge.
+signal changed
+
+var width: int
+var height: int
+var secure := false
+
+var _cells: Array[ItemStack] = []
+var _items: Array[ItemStack] = []
+
+
+func _init(p_width := 10, p_height := 6, p_secure := false) -> void:
+	width = p_width
+	height = p_height
+	secure = p_secure
+	_cells.resize(width * height)
+
+
+static func secure_pouch(p_width := 2, p_height := 2) -> Inventory:
+	return Inventory.new(p_width, p_height, true)
+
+
+func items() -> Array[ItemStack]:
+	return _items.duplicate()
+
+
+func item_at(cell: Vector2i) -> ItemStack:
+	if not _in_bounds(cell):
+		return null
+	return _cells[cell.y * width + cell.x]
+
+
+func total_weight() -> float:
+	var w := 0.0
+	for s in _items:
+		w += s.total_weight()
+	return w
+
+
+## True if `stack` fits with its top-left at `pos`. Cells the stack itself already covers count as free,
+## so this also answers "can I move/rotate it there".
+func can_place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
+	var fp := stack.footprint(rotated)
+	if pos.x < 0 or pos.y < 0 or pos.x + fp.x > width or pos.y + fp.y > height:
+		return false
+	for y in range(pos.y, pos.y + fp.y):
+		for x in range(pos.x, pos.x + fp.x):
+			var occ := _cells[y * width + x]
+			if occ != null and occ != stack:
+				return false
+	return true
+
+
+## Places (or moves) `stack` at `pos`. Returns false and changes nothing if it does not fit.
+func place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
+	if not can_place(stack, pos, rotated):
+		return false
+	if _items.has(stack):
+		_fill(stack, null)
+	else:
+		_items.append(stack)
+	stack.pos = pos
+	stack.rotated = rotated
+	_fill(stack, stack)
+	changed.emit()
+	return true
+
+
+## Removes `stack` from the grid. Returns false if it was not in this inventory.
+func remove(stack: ItemStack) -> bool:
+	if not _items.has(stack):
+		return false
+	_fill(stack, null)
+	_items.erase(stack)
+	stack.pos = Vector2i(-1, -1)
+	stack.rotated = false
+	changed.emit()
+	return true
+
+
+## First free spot scanning rows top-to-bottom, left-to-right, unrotated first and then rotated.
+## Returns {pos, rotated} or an empty Dictionary when there is no room.
+func find_fit(stack: ItemStack) -> Dictionary:
+	for rot in [false, true]:
+		if rot and stack.def.size.x == stack.def.size.y:
+			break # square: rotation changes nothing
+		for y in height:
+			for x in width:
+				if can_place(stack, Vector2i(x, y), rot):
+					return {"pos": Vector2i(x, y), "rotated": rot}
+	return {}
+
+
+## Quick-move: tops up existing stacks of the same item first, then places the remainder in the first fit.
+## Returns true when all of `stack` ended up in this inventory. On false, `stack.count` is what is left over
+## (some units may have been merged).
+func auto_place(stack: ItemStack) -> bool:
+	if stack.def.stackable:
+		var merged := false
+		for s in _items:
+			if s == stack or s.def != stack.def or s.space_left() <= 0:
+				continue
+			var n := mini(s.space_left(), stack.count)
+			s.count += n
+			stack.count -= n
+			merged = true
+			if stack.count == 0:
+				break
+		if merged:
+			changed.emit()
+		if stack.count == 0:
+			return true
+	var fit := find_fit(stack)
+	if fit.is_empty():
+		return false
+	return place(stack, fit.pos, fit.rotated)
+
+
+func _fill(stack: ItemStack, value: ItemStack) -> void:
+	var fp := stack.footprint()
+	for y in range(stack.pos.y, stack.pos.y + fp.y):
+		for x in range(stack.pos.x, stack.pos.x + fp.x):
+			_cells[y * width + x] = value
+
+
+func _in_bounds(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height

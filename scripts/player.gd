@@ -46,6 +46,18 @@ const MASK_PLATFORMS := 2
 ## Run speed multiplier at weight 1.
 @export var heavy_run_factor := 0.85
 @export var weight_step := 0.1
+## Carried kg that maps to weight 1 when an inventory is attached.
+@export var max_carry_kg := 40.0
+
+## Carried inventory; when set, weight follows its total kg (the [ ] debug keys still override until the next change).
+var inventory: Inventory:
+	set(value):
+		if inventory != null and inventory.changed.is_connected(_sync_weight):
+			inventory.changed.disconnect(_sync_weight)
+		inventory = value
+		if inventory != null:
+			inventory.changed.connect(_sync_weight)
+			_sync_weight()
 
 @export_group("Gun")
 @export var fire_rate := 10.0 # shots per second, hold to auto-fire
@@ -115,6 +127,10 @@ func shoulder_local() -> Vector2:
 
 func muzzle_global() -> Vector2:
 	return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * muzzle_distance
+
+
+func _sync_weight() -> void:
+	weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0) if max_carry_kg > 0.0 else 0.0
 
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
