@@ -1,0 +1,245 @@
+class_name Level
+extends TileMapLayer
+## Test level: ~4x3 screens built from code so it needs no external assets.
+## The TileSet and its textures are generated at runtime. Swap for a hand-made
+## TileSet + painted cells once real art and room chunks exist.
+
+const TILE := 16
+const W := 160 # 4 screens of 40 tiles
+const H := 68 # 3 screens of 22.5 tiles, rounded up
+
+# Atlas coords in the generated texture.
+const T_SOLID := Vector2i(0, 0)
+const T_PLATFORM := Vector2i(1, 0)
+const T_LADDER := Vector2i(2, 0)
+const T_LADDER_TOP := Vector2i(3, 0) # one-way platform that is also a ladder
+
+const LAYER_WORLD := 1 # collision layer value for solid tiles
+const LAYER_PLATFORM := 2 # collision layer value for one-way platforms
+
+var player_spawn := Vector2.ZERO
+var enemy_spawn := Vector2.ZERO
+
+
+func _ready() -> void:
+	tile_set = _build_tileset()
+	_build_map()
+	update_internals()
+
+
+## Size of the playable area in pixels.
+func world_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(W * TILE, H * TILE))
+
+
+func is_ladder_at(global_pos: Vector2) -> bool:
+	var data := get_cell_tile_data(local_to_map(to_local(global_pos)))
+	return data != null and data.get_custom_data("ladder")
+
+
+func is_platform_at(global_pos: Vector2) -> bool:
+	var coords := get_cell_atlas_coords(local_to_map(to_local(global_pos)))
+	return coords == T_PLATFORM or coords == T_LADDER_TOP
+
+
+## X centre of the tile column containing global_pos.
+func column_center_x(global_pos: Vector2) -> float:
+	var cell := local_to_map(to_local(global_pos))
+	return to_global(map_to_local(cell)).x
+
+
+# --- map --------------------------------------------------------------------
+
+func _build_map() -> void:
+	clear()
+	# Shell
+	_solid(0, 0, W, 2)
+	_solid(0, H - 2, W, 2)
+	_solid(0, 0, 2, H)
+	_solid(W - 2, 0, 2, H)
+
+	# Storey floors: A (top storey floor) rows 22-23, B (middle) rows 44-45, ground row 66.
+	_solid(2, 22, W - 4, 2)
+	_solid(2, 44, W - 4, 2)
+
+	# Vertical shaft x 118..123, walls at 116-117 and 124-125 below floor A,
+	# with doorways into the middle and ground storeys.
+	for x in [116, 117, 124, 125]:
+		_vline_solid(x, 24, 36)
+		_vline_solid(x, 46, 58)
+	_clear(118, 22, 6, 2)
+	_clear(118, 44, 6, 2)
+	_platform(118, 22, 6)
+	_platform(118, 44, 6)
+	_shaft_steps(66, 44)
+	_shaft_steps(44, 22)
+
+	# Ladders through the floors.
+	_ladder(40, 22, 43)
+	_ladder(96, 44, 65)
+
+	# Top storey (rows 2-21)
+	_platform(10, 17, 9)
+	_platform(24, 13, 7)
+	_platform(50, 16, 11)
+	_platform(70, 12, 7)
+	_solid(86, 16, 4, 6) # cover block
+	_solid(100, 19, 4, 3) # low step
+	_platform(130, 17, 11)
+	_platform(145, 12, 6)
+
+	# Middle storey (rows 24-43)
+	_platform(8, 39, 9)
+	_platform(20, 35, 9)
+	_solid(70, 24, 2, 14) # hanging wall, walk under it
+	_platform(55, 38, 11)
+	_platform(76, 34, 8)
+	_solid(104, 24, 7, 19) # crouch tunnel: only row 43 is open
+	_platform(134, 39, 8)
+	_platform(146, 34, 8)
+
+	# Ground storey (rows 46-65)
+	_platform(12, 61, 9)
+	_platform(26, 57, 9)
+	_platform(40, 53, 7)
+	_solid(56, 63, 4, 3) # step
+	_solid(66, 60, 3, 6) # taller step
+	_platform(130, 60, 9)
+	_platform(142, 56, 9)
+	_solid(150, 62, 8, 4)
+
+	player_spawn = Vector2(6 * TILE + 8, 66 * TILE)
+	enemy_spawn = Vector2(32 * TILE + 8, 66 * TILE)
+
+
+func _solid(x: int, y: int, w: int, h: int) -> void:
+	for cx in range(x, x + w):
+		for cy in range(y, y + h):
+			set_cell(Vector2i(cx, cy), 0, T_SOLID)
+
+
+func _clear(x: int, y: int, w: int, h: int) -> void:
+	for cx in range(x, x + w):
+		for cy in range(y, y + h):
+			erase_cell(Vector2i(cx, cy))
+
+
+func _vline_solid(x: int, y0: int, y1: int) -> void:
+	_solid(x, y0, 1, y1 - y0 + 1)
+
+
+func _platform(x: int, y: int, w: int) -> void:
+	for cx in range(x, x + w):
+		set_cell(Vector2i(cx, y), 0, T_PLATFORM)
+
+
+## Ladder in column x: a one-way ladder-top at y_top, rungs down to y_bottom.
+func _ladder(x: int, y_top: int, y_bottom: int) -> void:
+	set_cell(Vector2i(x, y_top), 0, T_LADDER_TOP)
+	for cy in range(y_top + 1, y_bottom + 1):
+		set_cell(Vector2i(x, cy), 0, T_LADDER)
+
+
+## Staggered one-way steps inside the shaft from floor_row up to top_row.
+## 3-tile spacing: reachable when light, not when heavily loaded.
+func _shaft_steps(floor_row: int, top_row: int) -> void:
+	var left := true
+	var r := floor_row - 3
+	while r > top_row + 1:
+		_platform(118 if left else 121, r, 3)
+		left = not left
+		r -= 3
+
+
+# --- tileset ----------------------------------------------------------------
+
+func _build_tileset() -> TileSet:
+	var ts := TileSet.new()
+	ts.tile_size = Vector2i(TILE, TILE)
+	ts.add_physics_layer()
+	ts.set_physics_layer_collision_layer(0, LAYER_WORLD)
+	ts.set_physics_layer_collision_mask(0, 0)
+	ts.add_physics_layer()
+	ts.set_physics_layer_collision_layer(1, LAYER_PLATFORM)
+	ts.set_physics_layer_collision_mask(1, 0)
+	ts.add_custom_data_layer()
+	ts.set_custom_data_layer_name(0, "ladder")
+	ts.set_custom_data_layer_type(0, TYPE_BOOL)
+
+	var src := TileSetAtlasSource.new()
+	src.texture = ImageTexture.create_from_image(_build_atlas_image())
+	src.texture_region_size = Vector2i(TILE, TILE)
+	ts.add_source(src, 0)
+	for c in [T_SOLID, T_PLATFORM, T_LADDER, T_LADDER_TOP]:
+		src.create_tile(c)
+
+	var h := TILE / 2.0
+	var full := PackedVector2Array([Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)])
+	var top := PackedVector2Array([Vector2(-h, -h), Vector2(h, -h), Vector2(h, -h + 4), Vector2(-h, -h + 4)])
+
+	var solid := src.get_tile_data(T_SOLID, 0)
+	solid.add_collision_polygon(0)
+	solid.set_collision_polygon_points(0, 0, full)
+
+	for c in [T_PLATFORM, T_LADDER_TOP]:
+		var d := src.get_tile_data(c, 0)
+		d.add_collision_polygon(1)
+		d.set_collision_polygon_points(1, 0, top)
+		d.set_collision_polygon_one_way(1, 0, true)
+
+	src.get_tile_data(T_LADDER, 0).set_custom_data("ladder", true)
+	src.get_tile_data(T_LADDER_TOP, 0).set_custom_data("ladder", true)
+	return ts
+
+
+func _build_atlas_image() -> Image:
+	var img := Image.create_empty(TILE * 4, TILE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+
+	# Solid: dark alien metal with bevel and rivets.
+	var base := Color(0.22, 0.24, 0.30)
+	for x in TILE:
+		for y in TILE:
+			var c := base.darkened(rng.randf() * 0.08)
+			if y == 0 or x == 0:
+				c = base.lightened(0.25)
+			elif y == TILE - 1 or x == TILE - 1:
+				c = base.darkened(0.35)
+			img.set_pixel(x, y, c)
+	for p in [Vector2i(3, 3), Vector2i(12, 3), Vector2i(3, 12), Vector2i(12, 12)]:
+		img.set_pixelv(p, base.lightened(0.4))
+
+	# Platform: grated walkway with struts.
+	var plat := Color(0.55, 0.50, 0.38)
+	_platform_pixels(img, TILE, plat)
+
+	# Ladder rails and rungs.
+	_ladder_pixels(img, TILE * 2)
+
+	# Ladder top: ladder + walkway.
+	_ladder_pixels(img, TILE * 3)
+	_platform_pixels(img, TILE * 3, plat)
+	return img
+
+
+func _platform_pixels(img: Image, ox: int, c: Color) -> void:
+	for x in TILE:
+		img.set_pixel(ox + x, 0, c.lightened(0.3))
+		img.set_pixel(ox + x, 1, c if x % 3 != 0 else c.darkened(0.4))
+		img.set_pixel(ox + x, 2, c if x % 3 != 0 else c.darkened(0.4))
+		img.set_pixel(ox + x, 3, c.darkened(0.3))
+	for y in range(4, 8):
+		img.set_pixel(ox + 2, y, c.darkened(0.45))
+		img.set_pixel(ox + 13, y, c.darkened(0.45))
+
+
+func _ladder_pixels(img: Image, ox: int) -> void:
+	var rail := Color(0.75, 0.62, 0.25)
+	for y in TILE:
+		img.set_pixel(ox + 3, y, rail)
+		img.set_pixel(ox + 12, y, rail.darkened(0.3))
+		if y % 4 == 2:
+			for x in range(4, 12):
+				img.set_pixel(ox + x, y, rail.darkened(0.15))

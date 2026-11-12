@@ -1,0 +1,377 @@
+class_name Player
+extends CharacterBody2D
+## Side-view platformer controller + mouse-aimed gun.
+## Origin is at the feet. Collision: layer 3 (player), mask world + platforms.
+
+signal shot_fired(direction: Vector2)
+
+const STAND_SIZE := Vector2(10, 28)
+const CROUCH_SIZE := Vector2(10, 14)
+const MASK_WORLD := 1
+const MASK_PLATFORMS := 2
+
+@export var level_path: NodePath
+
+@export_group("Run")
+@export var run_speed := 130.0
+@export var crouch_speed_mult := 0.45
+@export var ground_accel := 1400.0
+@export var ground_decel := 1800.0
+@export var air_accel := 900.0
+@export var air_decel := 450.0
+
+@export_group("Jump")
+## Apex height in pixels at weight 0 (5 tiles).
+@export var jump_height := 80.0
+@export var gravity := 950.0
+@export var fall_gravity_mult := 1.6
+@export var max_fall_speed := 540.0
+## Upward velocity is multiplied by this when jump is released early.
+@export var jump_cut_mult := 0.45
+@export var coyote_time := 0.1
+@export var jump_buffer_time := 0.12
+@export var drop_through_time := 0.25
+
+@export_group("Ladder")
+@export var climb_speed := 80.0
+@export var ladder_snap_speed := 240.0
+
+@export_group("Weight")
+## 0 = empty-handed, 1 = maximum haul. Adjust live with [ and ].
+@export_range(0.0, 1.0, 0.05) var weight := 0.0
+## Jump velocity multiplier at weight 1 (apex height scales with its square).
+@export var heavy_jump_factor := 0.7
+## Climb speed multiplier at weight 1.
+@export var heavy_climb_factor := 0.45
+## Run speed multiplier at weight 1.
+@export var heavy_run_factor := 0.85
+@export var weight_step := 0.1
+
+@export_group("Gun")
+@export var fire_rate := 10.0 # shots per second, hold to auto-fire
+@export var magazine_size := 30
+@export var reload_time := 1.2
+@export var bullet_speed := 950.0
+@export var bullet_damage := 12.0
+@export var spread_deg := 1.5
+@export var air_spread_deg := 4.0
+@export var crouch_spread_mult := 0.5
+@export var recoil_kick := 3.0
+@export var muzzle_distance := 15.0
+
+@export_group("Health")
+@export var max_hp := 100.0
+
+var hp := 100.0
+var ammo := 30
+var reloading := false
+var reload_progress := 0.0 # 0..1 while reloading
+var crouching := false
+var on_ladder := false
+var aim_angle := 0.0
+var facing := 1.0
+
+var _level: Level
+var _coyote := 0.0
+var _jump_buffer := 0.0
+var _jumping := false # rising from a jump, eligible for jump cut
+var _drop_timer := 0.0
+var _fire_cd := 0.0
+var _reload_timer := 0.0
+var _recoil := 0.0
+var _flash := 0.0
+var _ladder_x := 0.0
+var _shape: RectangleShape2D
+var _collider: CollisionShape2D
+
+
+func _ready() -> void:
+	_level = get_node_or_null(level_path) as Level
+	hp = max_hp
+	ammo = magazine_size
+	_collider = $CollisionShape2D
+	_shape = _collider.shape as RectangleShape2D
+	_set_crouch(false)
+
+
+# --- derived tunables -----------------------------------------------------
+
+func jump_velocity() -> float:
+	return sqrt(2.0 * gravity * jump_height) * lerpf(1.0, heavy_jump_factor, weight)
+
+
+func climb_velocity() -> float:
+	return climb_speed * lerpf(1.0, heavy_climb_factor, weight)
+
+
+func max_run_speed() -> float:
+	var s := run_speed * lerpf(1.0, heavy_run_factor, weight)
+	return s * crouch_speed_mult if crouching else s
+
+
+func shoulder_local() -> Vector2:
+	return Vector2(0, -9) if crouching else Vector2(0, -20)
+
+
+func muzzle_global() -> Vector2:
+	return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * muzzle_distance
+
+
+func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
+	hp = maxf(hp - amount, 0.0)
+
+
+# --- loop -----------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("weight_up"):
+		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
+	elif event.is_action_pressed("weight_down"):
+		weight = clampf(snappedf(weight - weight_step, 0.05), 0.0, 1.0)
+
+
+func _physics_process(delta: float) -> void:
+	_tick_timers(delta)
+	_update_aim()
+	if on_ladder:
+		_ladder_physics(delta)
+	else:
+		_normal_physics(delta)
+	_update_gun(delta)
+	queue_redraw()
+
+
+func _tick_timers(delta: float) -> void:
+	_coyote = maxf(_coyote - delta, 0.0)
+	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
+	_flash = maxf(_flash - delta, 0.0)
+	if _drop_timer > 0.0:
+		_drop_timer -= delta
+		if _drop_timer <= 0.0 and not on_ladder:
+			set_collision_mask_value(2, true)
+
+
+func _update_aim() -> void:
+	var to_mouse := get_global_mouse_position() - (global_position + shoulder_local())
+	if to_mouse.length_squared() > 1.0:
+		aim_angle = to_mouse.angle()
+	if absf(to_mouse.x) > 1.0:
+		facing = signf(to_mouse.x)
+
+
+func _jump_held() -> bool:
+	return Input.is_action_pressed("jump") or Input.is_action_pressed("move_up")
+
+
+func _ladder_here() -> bool:
+	return _level != null and (_level.is_ladder_at(global_position + Vector2(0, -14)) \
+		or _level.is_ladder_at(global_position + Vector2(0, -2)))
+
+
+func _normal_physics(delta: float) -> void:
+	var dir := Input.get_axis("move_left", "move_right")
+	var grounded := is_on_floor()
+	if grounded:
+		_coyote = coyote_time
+		_jumping = false
+
+	# Ladder grab: W while overlapping a ladder, or S while standing on a ladder top.
+	if _level != null:
+		if Input.is_action_pressed("move_up") and _ladder_here():
+			_grab_ladder()
+			return
+		if Input.is_action_pressed("move_down") and grounded \
+				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
+				and not Input.is_action_pressed("jump"):
+			_grab_ladder()
+			return
+
+	# Jump input: Space always, W when no ladder is in reach.
+	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+		_jump_buffer = jump_buffer_time
+
+	# Drop through one-way platforms: S + jump.
+	if _jump_buffer > 0.0 and grounded and Input.is_action_pressed("move_down") \
+			and _level != null and _level.is_platform_at(global_position + Vector2(0, 4)):
+		_jump_buffer = 0.0
+		_coyote = 0.0
+		_drop_timer = drop_through_time
+		set_collision_mask_value(2, false)
+		position.y += 1.0
+
+	# Crouch (grounded only); stay crouched if there is no headroom.
+	var want_crouch := grounded and Input.is_action_pressed("move_down")
+	if want_crouch != crouching:
+		if want_crouch or _can_stand():
+			_set_crouch(want_crouch)
+
+	# Horizontal
+	var target := dir * max_run_speed()
+	var accel: float
+	if grounded:
+		accel = ground_accel if dir != 0.0 else ground_decel
+	else:
+		accel = air_accel if dir != 0.0 else air_decel
+	velocity.x = move_toward(velocity.x, target, accel * delta)
+
+	# Jump (buffered + coyote)
+	if _jump_buffer > 0.0 and _coyote > 0.0:
+		if crouching and _can_stand():
+			_set_crouch(false)
+		if not crouching:
+			velocity.y = -jump_velocity()
+			_jump_buffer = 0.0
+			_coyote = 0.0
+			_jumping = true
+
+	# Variable jump height: cut upward speed once when the key is released.
+	if _jumping:
+		if velocity.y >= 0.0:
+			_jumping = false
+		elif not _jump_held():
+			velocity.y *= jump_cut_mult
+			_jumping = false
+
+	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
+	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+	move_and_slide()
+
+
+func _grab_ladder() -> void:
+	if crouching:
+		_set_crouch(false)
+	on_ladder = true
+	_jumping = false
+	_ladder_x = _level.column_center_x(global_position + Vector2(0, -2) if _ladder_here() else global_position + Vector2(0, 4))
+	velocity = Vector2.ZERO
+	set_collision_mask_value(2, false) # climb through ladder tops
+
+
+func _release_ladder() -> void:
+	on_ladder = false
+	if _drop_timer <= 0.0:
+		set_collision_mask_value(2, true)
+
+
+func _ladder_physics(delta: float) -> void:
+	var v := Input.get_axis("move_up", "move_down")
+	var dir := Input.get_axis("move_left", "move_right")
+	velocity = Vector2(0.0, v * climb_velocity())
+	global_position.x = move_toward(global_position.x, _ladder_x, ladder_snap_speed * delta)
+
+	if Input.is_action_just_pressed("jump"):
+		_release_ladder()
+		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
+		_jumping = true
+		move_and_slide()
+		return
+
+	move_and_slide()
+
+	var still_on := _ladder_here() or _level.is_ladder_at(global_position + Vector2(0, 4))
+	if not still_on:
+		_release_ladder() # climbed off the top or slid off the bottom
+	elif is_on_floor() and (v > 0.0 or (dir != 0.0 and v == 0.0)):
+		_release_ladder() # reached the bottom, or walked off
+
+
+func _can_stand() -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = STAND_SIZE - Vector2(2, 2)
+	q.shape = rect
+	q.transform = Transform2D(0.0, global_position + Vector2(0, -STAND_SIZE.y / 2.0 - 1.0))
+	q.collision_mask = MASK_WORLD
+	q.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func _set_crouch(on: bool) -> void:
+	crouching = on
+	var size := CROUCH_SIZE if on else STAND_SIZE
+	_shape.size = size
+	_collider.position = Vector2(0, -size.y / 2.0)
+
+
+# --- gun ------------------------------------------------------------------
+
+func _update_gun(delta: float) -> void:
+	if reloading:
+		_reload_timer -= delta
+		reload_progress = 1.0 - _reload_timer / reload_time
+		if _reload_timer <= 0.0:
+			reloading = false
+			reload_progress = 0.0
+			ammo = magazine_size
+		return
+	if Input.is_action_just_pressed("reload") and ammo < magazine_size:
+		_start_reload()
+		return
+	if Input.is_action_pressed("fire") and _fire_cd <= 0.0:
+		if ammo > 0:
+			_fire()
+		else:
+			_start_reload()
+
+
+func _start_reload() -> void:
+	reloading = true
+	_reload_timer = reload_time
+	reload_progress = 0.0
+
+
+func _fire() -> void:
+	ammo -= 1
+	_fire_cd = 1.0 / fire_rate
+	var spread := spread_deg
+	if not is_on_floor() and not on_ladder:
+		spread = air_spread_deg
+	elif crouching:
+		spread *= crouch_spread_mult
+	var ang := aim_angle + deg_to_rad(randf_range(-spread, spread))
+	var dir := Vector2.from_angle(ang)
+	var b := Projectile.new()
+	b.setup(global_position + shoulder_local(), muzzle_global(), dir * bullet_speed, bullet_damage, [get_rid()])
+	get_parent().add_child(b)
+	_recoil = recoil_kick
+	_flash = 0.04
+	shot_fired.emit(dir)
+
+
+# --- placeholder art ------------------------------------------------------
+
+func _draw() -> void:
+	var body := Color(0.35, 0.72, 0.85)
+	var dark := body.darkened(0.45)
+	var h := CROUCH_SIZE.y if crouching else STAND_SIZE.y
+	# legs
+	if crouching:
+		draw_rect(Rect2(-5, -5, 10, 5), dark)
+	elif on_ladder:
+		var step := 2.0 if int(global_position.y / 6.0) % 2 == 0 else -2.0
+		draw_rect(Rect2(-4, -8 + step, 3, 8 - step), dark)
+		draw_rect(Rect2(1, -8 - step, 3, 8 + step), dark)
+	else:
+		var stride := sin(global_position.x * 0.25) * 2.0 if absf(velocity.x) > 10.0 and is_on_floor() else 0.0
+		draw_rect(Rect2(-4 + stride, -9, 3, 9), dark)
+		draw_rect(Rect2(1 - stride, -9, 3, 9), dark)
+	# torso + head
+	var torso_top := -h + 7.0
+	draw_rect(Rect2(-5, torso_top, 10, h - 7.0 - (5.0 if crouching else 9.0)), body)
+	draw_rect(Rect2(-4, -h, 8, 7), Color(0.85, 0.78, 0.65))
+	# visor faces the aim direction
+	draw_rect(Rect2(0 if facing > 0 else -4, -h + 2, 4, 2), Color(0.1, 0.9, 1.0))
+
+	# arm + gun, rotated toward the cursor; flipped so it is never upside down
+	var flip := -1.0 if absf(aim_angle) > PI / 2.0 else 1.0
+	draw_set_transform(shoulder_local(), aim_angle, Vector2(1, flip))
+	var k := -_recoil
+	draw_line(Vector2.ZERO, Vector2(6 + k, 0), dark, 2.0)
+	draw_rect(Rect2(3 + k, -2, 11, 3), Color(0.25, 0.25, 0.28)) # body
+	draw_rect(Rect2(6 + k, 1, 2, 3), Color(0.2, 0.2, 0.22)) # grip
+	draw_rect(Rect2(14 + k, -1, 2, 1), Color(0.4, 0.4, 0.45)) # barrel
+	if _flash > 0.0:
+		draw_circle(Vector2(muzzle_distance + 2, -0.5), 3.0, Color(1, 0.9, 0.5))
+	draw_set_transform(Vector2.ZERO)

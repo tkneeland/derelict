@@ -1,0 +1,62 @@
+class_name Projectile
+extends Node2D
+## Visible, fast bullet. Ray-steps each physics frame so it never tunnels.
+## Passes through one-way platforms (mask: world + enemies only).
+
+const HIT_MASK := 1 | 8 # world, enemies
+
+var velocity := Vector2.ZERO
+var damage := 10.0
+var max_life := 1.0
+var tracer_length := 22.0
+var color := Color(1.0, 0.92, 0.55)
+
+var _life := 0.0
+var _last := Vector2.ZERO # where the previous ray step ended
+var _travelled := 0.0
+var _exclude: Array[RID] = []
+
+
+## origin: where the shot leaves the body (shoulder); muzzle: where it appears.
+## The first ray step covers origin -> muzzle so you cannot shoot through a wall
+## you are pressed against.
+func setup(origin: Vector2, muzzle: Vector2, vel: Vector2, dmg: float, exclude: Array[RID]) -> void:
+	_last = origin
+	position = muzzle
+	velocity = vel
+	damage = dmg
+	_exclude = exclude
+
+
+func _physics_process(delta: float) -> void:
+	_life += delta
+	if _life > max_life:
+		queue_free()
+		return
+	var to := global_position + velocity * delta
+	var q := PhysicsRayQueryParameters2D.create(_last, to, HIT_MASK, _exclude)
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		var at: Vector2 = hit.position
+		var normal: Vector2 = hit.normal
+		var collider: Object = hit.collider
+		if collider != null and collider.has_method("take_damage"):
+			collider.call("take_damage", damage, velocity.normalized(), at)
+			Fx.spark(get_parent(), at, normal, Color(1, 0.4, 0.3))
+		else:
+			Fx.spark(get_parent(), at, normal)
+		queue_free()
+		return
+	_travelled += global_position.distance_to(to)
+	global_position = to
+	_last = to
+	queue_redraw()
+
+
+func _draw() -> void:
+	var dir := velocity.normalized()
+	var tl := minf(tracer_length, _travelled + 4.0)
+	var tail := color
+	tail.a = 0.0
+	draw_polyline_colors(PackedVector2Array([-dir * tl, Vector2.ZERO]), PackedColorArray([tail, color]), 1.0)
+	draw_rect(Rect2(Vector2(-1, -1), Vector2(2, 2)), Color.WHITE)
