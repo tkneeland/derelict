@@ -40,6 +40,14 @@ var _lit := PackedByteArray() # W*H, 1 = lit this tick
 var _seen := PackedByteArray() # W*H, 1 = lit at least once
 var _lit_rect := Rect2i() # cells classified on the last tick (only these can be lit)
 var _revealed := false # disabled fog has already shown every hidden entity
+## Whole-level fog runs, one PackedInt32Array per row: [x0, x1 (exclusive), state, ...]
+## for REMEMBERED / UNSEEN tiles only (lit tiles get nothing). Rebuilt
+## incrementally, only over the previous and current classified rects.
+var _runs: Array[PackedInt32Array] = []
+var _drawn: Array[PackedInt32Array] = [] # the runs the last _draw painted
+var _dirty := true # runs changed since the last _draw
+## Rows whose runs were rebuilt on the last tick (P1 reporting).
+var last_rows_rebuilt := 0
 
 
 func _init() -> void:
@@ -62,6 +70,14 @@ func setup(level: Level, player: Player, camera: Camera2D) -> void:
 	_poly = PackedVector2Array()
 	_terrain = PackedVector2Array()
 	_lit_rect = Rect2i()
+	# Opaque (or dim) whole level before the first physics tick: a frame drawn
+	# before any classification never shows unfogged terrain (cycle 4 M1).
+	_runs.resize(Level.H)
+	var first := PackedInt32Array([0, Level.W, REMEMBERED if start_explored else UNSEEN])
+	for r in Level.H:
+		_runs[r] = first.duplicate()
+	_dirty = true
+	queue_redraw()
 
 
 func _enter_tree() -> void:
@@ -113,6 +129,18 @@ func view_rect() -> Rect2:
 	return _view
 
 
+## What the last _draw painted on cell: REMEMBERED (dim), UNSEEN (opaque) or
+## LIT (nothing drawn).
+func drawn_tile_state(cell: Vector2i) -> int:
+	if cell.y < 0 or cell.y >= _drawn.size():
+		return LIT
+	var row := _drawn[cell.y]
+	for j in range(0, row.size(), 3):
+		if cell.x >= row[j] and cell.x < row[j + 1]:
+			return row[j + 2]
+	return LIT
+
+
 # --- compute -------------------------------------------------------------------
 
 func _physics_process(_delta: float) -> void:
@@ -131,11 +159,33 @@ func _process(_delta: float) -> void:
 			for n in get_tree().get_nodes_in_group(GROUP):
 				(n as CanvasItem).visible = true
 			_revealed = true
+			queue_redraw() # clears the fog
 		return
-	_revealed = false
+	if _revealed:
+		_revealed = false
+		_dirty = true
 	for n in get_tree().get_nodes_in_group(GROUP):
 		(n as CanvasItem).visible = _entity_visible(n)
-	queue_redraw()
+	if _dirty:
+		_dirty = false
+		queue_redraw()
+
+
+## Draws the cached whole-level runs. Reads no camera state: in Godot 4.6 _draw
+## would see the previous frame's camera (cycle 3 B1).
+func _draw() -> void:
+	if not enabled or _level == null:
+		_drawn = []
+		return
+	_drawn = _runs.duplicate()
+	var unseen := Color(fog_color, 1.0)
+	var o := to_local(_level.global_position)
+	var t := float(Level.TILE)
+	for r in _runs.size():
+		var row := _runs[r]
+		for j in range(0, row.size(), 3):
+			draw_rect(Rect2(o.x + row[j] * t, o.y + r * t, (row[j + 1] - row[j]) * t, t),
+				fog_color if row[j + 2] == REMEMBERED else unseen)
 
 
 func _entity_visible(n: Node) -> bool:
@@ -157,7 +207,9 @@ func _compute() -> void:
 	_view = view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
 	_poly = _los.polygon(get_world_2d().direct_space_state, eye, _view)
 	_terrain = _grow(_poly)
+	var prev := _lit_rect
 	_classify()
+	_rebuild_runs(prev, _lit_rect)
 
 
 ## +TERRAIN_GROW px offset. More than one result has not been observed for
@@ -239,3 +291,74 @@ func _classify() -> void:
 				_lit[base + c] = 1
 				_seen[base + c] = 1
 			k += 2
+
+
+## Rebuilds the runs of every row touched by the previous or current classified
+## rect, re-scanning only those rects' columns. Outside them no tile can be lit
+## and no tile became seen, so the cached runs there are clipped and spliced back.
+func _rebuild_runs(a: Rect2i, b: Rect2i) -> void:
+	last_rows_rebuilt = 0
+	var has_a := a.has_area()
+	var has_b := b.has_area()
+	if not has_a and not has_b:
+		return
+	var y0 := mini(a.position.y if has_a else Level.H, b.position.y if has_b else Level.H)
+	var y1 := maxi(a.end.y if has_a else 0, b.end.y if has_b else 0)
+	for r in range(y0, y1):
+		var in_a := has_a and r >= a.position.y and r < a.end.y
+		var in_b := has_b and r >= b.position.y and r < b.end.y
+		var c0 := Level.W
+		var c1 := 0
+		if in_a:
+			c0 = a.position.x
+			c1 = a.end.x
+		if in_b:
+			c0 = mini(c0, b.position.x)
+			c1 = maxi(c1, b.end.x)
+		if c0 >= c1:
+			continue
+		last_rows_rebuilt += 1
+		var old := _runs[r]
+		var out := PackedInt32Array()
+		var n := old.size()
+		# Cached runs left of the re-scanned span.
+		var j := 0
+		while j < n and old[j] < c0:
+			_push_run(out, old[j], mini(old[j + 1], c0), old[j + 2])
+			j += 3
+		# Re-scan [c0, c1).
+		var base := r * Level.W
+		var cur := LIT
+		var start := c0
+		for x in range(c0, c1):
+			var k := base + x
+			var s := LIT if _lit[k] else (REMEMBERED if _seen[k] else UNSEEN)
+			if s != cur:
+				if cur != LIT:
+					_push_run(out, start, x, cur)
+				cur = s
+				start = x
+		if cur != LIT:
+			_push_run(out, start, c1, cur)
+		# Cached runs right of the span (a run straddling it is clipped).
+		j = maxi(j - 3, 0)
+		while j < n:
+			if old[j + 1] > c1:
+				_push_run(out, maxi(old[j], c1), old[j + 1], old[j + 2])
+			j += 3
+		if out != old:
+			_runs[r] = out
+			_dirty = true
+
+
+## Appends run [x0, x1) of state s, merging with a touching run of the same state.
+static func _push_run(out: PackedInt32Array, x0: int, x1: int, s: int) -> void:
+	if x1 <= x0:
+		return
+	var m := out.size()
+	if m >= 3 and out[m - 2] == x0 and out[m - 1] == s:
+		out[m - 2] = x1
+		return
+	out.append(x0)
+	out.append(x1)
+	out.append(s)

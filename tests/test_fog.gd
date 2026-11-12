@@ -24,6 +24,7 @@ func _initialize() -> void:
 	await test_projectiles_occluded()
 	await test_entities_not_remembered_and_sparks()
 	await test_no_first_frame_flash_and_disabled_fog()
+	await test_moving_camera_never_exposes_unfogged_terrain()
 	print("fog tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -431,3 +432,83 @@ func test_no_first_frame_flash_and_disabled_fog() -> void:
 	check(FogOfWar.hiding_active(), "U11d: hiding is still active for the second world's fog")
 	teardown(w5)
 	check(not FogOfWar.hiding_active(), "U11d: hiding is inactive once every fog has left the tree")
+
+
+# --- drawing (U12) ---------------------------------------------------------------
+
+## Runs after the fog's and the camera's _process (both lower priority), so it
+## sees the classification and camera exactly as the frame's _draw and render do.
+class FrameProbe extends Node:
+	var fog: FogOfWar
+	var state := PackedByteArray() # tile_state per cell this frame
+	var view := Rect2()
+	var frames := 0
+
+	func _init() -> void:
+		process_priority = 200
+
+	func _process(_delta: float) -> void:
+		state.resize(Level.W * Level.H)
+		for y in Level.H:
+			for x in Level.W:
+				state[y * Level.W + x] = fog.tile_state(Vector2i(x, y))
+		view = fog.view_rect()
+		frames += 1
+
+
+## U12: real frames with a moving GameCamera (falls, 200 px look-ahead jumps, a
+## teleport) never show terrain that is neither LIT by the last classification
+## nor covered by a drawn REMEMBERED/UNSEEN run.
+func test_moving_camera_never_exposes_unfogged_terrain() -> void:
+	var w := await make_world(feet_on(30, 22) + Vector2(0, -160), true)
+	var fog: FogOfWar = w.fog
+	var cam: GameCamera = w.camera
+	var p: Player = w.player
+	var probe := FrameProbe.new()
+	probe.fog = fog
+	w.root.add_child(probe)
+	await physics_frame
+	await process_frame
+	var vp := root.get_visible_rect().size
+	var frames := 0
+	var exposed := 0 # canvas tiles shown unfogged that were not LIT
+	var mismatched := 0 # drawn state differs from the classification it was drawn from
+	var beyond := 0 # frames whose canvas rect left the classified view rect
+	var seen_states := {}
+	for f in 120:
+		await physics_frame
+		await process_frame
+		# The previous frame has rendered: its canvas rect, its _draw and the
+		# probe's snapshot all describe that same frame.
+		var canvas: Rect2 = root.get_canvas_transform().affine_inverse() * Rect2(Vector2.ZERO, vp)
+		if not probe.view.encloses(canvas):
+			beyond += 1
+		var x0 := maxi(int(floor(canvas.position.x / TILE)), 0)
+		var x1 := mini(int(floor(canvas.end.x / TILE)), Level.W - 1)
+		var y0 := maxi(int(floor(canvas.position.y / TILE)), 0)
+		var y1 := mini(int(floor(canvas.end.y / TILE)), Level.H - 1)
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				if fog.drawn_tile_state(Vector2i(x, y)) == FogOfWar.LIT and probe.state[y * Level.W + x] != FogOfWar.LIT:
+					exposed += 1
+		for y in Level.H:
+			for x in Level.W:
+				var s := fog.drawn_tile_state(Vector2i(x, y))
+				seen_states[s] = true
+				if s != probe.state[y * Level.W + x]:
+					mismatched += 1
+		frames += 1
+		# Scripted motion for this frame, applied after its physics tick.
+		if f % 10 == 5:
+			cam.global_position += Vector2(200, 0) if (f / 10) % 2 == 0 else Vector2(-200, 120)
+		if f == 40:
+			p.global_position = feet_on(140, 66) # teleport to the ground storey
+		if f == 70:
+			p.global_position = feet_on(60, 44) + Vector2(0, -150) # fall in the middle storey
+	print("U12: frames=%d beyond_view=%d exposed=%d mismatched=%d" % [frames, beyond, exposed, mismatched])
+	check(frames == 120, "U12: 120 real frames checked")
+	check(beyond > 0, "U12: the camera left the classified view rect on some frames (%d)" % beyond)
+	check(seen_states.has(FogOfWar.LIT) and seen_states.has(FogOfWar.REMEMBERED) and seen_states.has(FogOfWar.UNSEEN), "U12: lit, remembered and unseen tiles were all drawn")
+	check(exposed == 0, "U12: no canvas tile is shown unfogged unless LIT (got %d)" % exposed)
+	check(mismatched == 0, "U12: drawn runs match the classification across the whole level (got %d)" % mismatched)
+	teardown(w)
