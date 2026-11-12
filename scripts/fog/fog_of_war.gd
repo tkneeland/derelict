@@ -57,8 +57,11 @@ var _tex: ImageTexture
 var _anim := PackedInt32Array() # tiles whose alpha may differ from their target
 var _in_anim := PackedByteArray() # W*H, 1 while the tile is in _anim
 var _rem_byte := 140 # remembered_alpha as a byte, set by setup()
-## Tiles whose alpha moved on the last tick (P1 reporting).
+var _snapped := false # an off-screen tile was written outside _fade this tick
+## Tiles whose alpha moved on the last tick, and the fade + upload share of
+## last_tick_usec (P1 reporting).
 var last_tiles_faded := 0
+var last_fade_usec := 0
 
 
 func _init() -> void:
@@ -162,7 +165,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_compute()
+	var t1 := Time.get_ticks_usec()
 	_fade(delta)
+	last_fade_usec = Time.get_ticks_usec() - t1
 	last_tick_usec = Time.get_ticks_usec() - t0
 
 
@@ -212,15 +217,21 @@ func _compute() -> void:
 	_poly = _los.polygon(get_world_2d().direct_space_state, eye, _view)
 	_terrain = _grow(_poly)
 	var was_lit := _lit_cells
-	_classify()
-	# Only tiles lit last tick or this tick can have changed target.
-	# Their target cannot be reached already unless it is unchanged.
-	for i in was_lit:
-		if not _lit[i] and not _in_anim[i]:
-			_in_anim[i] = 1
-			_anim.append(i)
-	for i in _lit_cells:
-		if _bytes[i * 2 + 1] != 0 and not _in_anim[i]:
+	_classify() # queues newly lit tiles that are not yet clear
+	# Only tiles lit last tick or this tick can have changed target. A tile that
+	# left LIT outside the classified view rect (off screen) snaps to its target:
+	# nobody sees that fade, and it only adds fog (every LIT tile is in the rect).
+	var r := _lit_rect
+	var rem := _rem_byte
+	for i: int in was_lit:
+		if _lit[i] or _in_anim[i]:
+			continue
+		var x := i % Level.W
+		var y := i / Level.W
+		if x < r.position.x or x >= r.end.x or y < r.position.y or y >= r.end.y:
+			_bytes[i * 2 + 1] = rem if _seen[i] else 255
+			_snapped = true
+		else:
 			_in_anim[i] = 1
 			_anim.append(i)
 
@@ -257,10 +268,8 @@ func _area(p: PackedVector2Array) -> float:
 ## Clears last tick's lit cells, then lights every cell in the view rect whose
 ## centre is inside the terrain polygon (scanline per row) and marks it seen.
 func _classify() -> void:
-	for y in range(_lit_rect.position.y, _lit_rect.end.y):
-		var base := y * Level.W
-		for x in range(_lit_rect.position.x, _lit_rect.end.x):
-			_lit[base + x] = 0
+	for i in _lit_cells: # every cell lit last tick is listed (same as clearing its rect)
+		_lit[i] = 0
 	var origin := _level.global_position
 	var t := float(Level.TILE)
 	var c0 := clampi(int(floor((_view.position.x - origin.x) / t)), 0, Level.W - 1)
@@ -301,10 +310,13 @@ func _classify() -> void:
 			# columns whose centre lies in [row[k], row[k+1]]
 			var ca := maxi(int(ceil((row[k] - t / 2.0) / t)), c0)
 			var cb := mini(int(floor((row[k + 1] - t / 2.0) / t)), c1)
-			for c in range(ca, cb + 1):
-				_lit[base + c] = 1
-				_seen[base + c] = 1
-				_lit_cells.append(base + c)
+			for i in range(base + ca, base + cb + 1):
+				_lit[i] = 1
+				_seen[i] = 1
+				_lit_cells.append(i)
+				if _bytes[i * 2 + 1] != 0 and not _in_anim[i]:
+					_in_anim[i] = 1
+					_anim.append(i)
 			k += 2
 
 
@@ -314,12 +326,17 @@ func _classify() -> void:
 func _fade(delta: float) -> void:
 	last_tiles_faded = _anim.size()
 	if _anim.is_empty():
+		if _snapped:
+			_snapped = false
+			_img.set_data(Level.W, Level.H, false, Image.FORMAT_LA8, _bytes)
+			_tex.update(_img)
 		return
+	_snapped = false
 	var down := delta / REVEAL_TIME * 255.0
 	var up := delta / REFOG_TIME * 255.0
 	var rem := _rem_byte
 	var keep := PackedInt32Array()
-	for i in _anim:
+	for i: int in _anim:
 		var t := 0 if _lit[i] else (rem if _seen[i] else 255)
 		var k := i * 2 + 1
 		var a := _bytes[k]

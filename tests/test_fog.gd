@@ -501,20 +501,23 @@ func check_fade(tr: AlphaTrace, from: float, to: float, step: float, max_ticks: 
 
 ## U13 (#19): a tile's drawn fog fades to its target instead of popping:
 ## reveal ~0.1 s, re-fog ~0.3 s, monotonic, never more than one tick's step.
+## The tile is the floor-level air just past the cover block, which stays on
+## screen while the player steps behind the block (off-screen tiles may snap).
 func test_fog_fades_monotonically_to_target() -> void:
 	var w := await make_world(feet_on(10, 66))
 	var fog: FogOfWar = w.fog
-	var cell := Vector2i(78, 20)
+	var cell := Vector2i(95, 21)
 	for i in 30:
 		await physics_frame
 	check(fog.tile_state(cell) == FogOfWar.UNSEEN and absf(fog.drawn_alpha(cell) - 1.0) <= EPS, "U13: tile never seen is drawn opaque (%.3f)" % fog.drawn_alpha(cell))
-	var tr := await trace_after_move(w, cell, feet_on(80, 22), 25)
+	var tr := await trace_after_move(w, cell, feet_on(96, 22), 25)
 	check(tr.state[0] == FogOfWar.LIT, "U13 reveal: tile is LIT from the first tick")
 	check_fade(tr, 1.0, 0.0, REVEAL_STEP, 7, "reveal unseen")
-	tr = await trace_after_move(w, cell, feet_on(10, 66), 40)
-	check(tr.state[0] == FogOfWar.REMEMBERED, "U13 re-fog: tile is REMEMBERED from the first tick")
+	tr = await trace_after_move(w, cell, feet_on(80, 22), 40)
+	check(tr.state[0] == FogOfWar.REMEMBERED, "U13 re-fog: tile behind the cover block is REMEMBERED from the first tick")
+	check(fog.view_rect().has_point(cell_centre(cell)), "U13 re-fog: the tile stays inside the view rect (on screen)")
 	check_fade(tr, 0.0, ALPHA_REMEMBERED, REFOG_STEP, LATE_TICKS, "re-fog remembered")
-	tr = await trace_after_move(w, cell, feet_on(80, 22), 25)
+	tr = await trace_after_move(w, cell, feet_on(96, 22), 25)
 	check_fade(tr, ALPHA_REMEMBERED, 0.0, REVEAL_STEP, 7, "reveal remembered")
 	teardown(w)
 
@@ -527,7 +530,7 @@ class FadeProbe extends Node:
 	var since := PackedInt32Array() # ticks since the cell's target last changed
 	var ticks := 0
 	var below := 0 # non-LIT cell drawn below min(target, previous alpha)
-	var jumps := 0 # moved more than one tick's step
+	var jumps := 0 # on screen (in the view rect), moved more than one tick's step
 	var away := 0 # moved away from its target
 	var late := 0 # off target longer than the fade time + one frame
 	var settled := {} # settled alpha values seen (0, 0.55, 1)
@@ -538,6 +541,11 @@ class FadeProbe extends Node:
 	func _physics_process(_delta: float) -> void:
 		var n := Level.W * Level.H
 		var first := prev.is_empty()
+		var v := fog.view_rect()
+		var vx0 := int(floor(v.position.x / Level.TILE))
+		var vx1 := int(floor(v.end.x / Level.TILE))
+		var vy0 := int(floor(v.position.y / Level.TILE))
+		var vy1 := int(floor(v.end.y / Level.TILE))
 		if first:
 			prev.resize(n)
 			prev_target.resize(n)
@@ -553,7 +561,7 @@ class FadeProbe extends Node:
 					var p := prev[i]
 					if s != FogOfWar.LIT and a < minf(t, p) - EPS:
 						below += 1
-					if absf(a - p) > REVEAL_STEP + EPS:
+					if absf(a - p) > REVEAL_STEP + EPS and x >= vx0 and x <= vx1 and y >= vy0 and y <= vy1:
 						jumps += 1
 					if absf(a - t) > absf(p - t) + EPS:
 						away += 1
@@ -582,8 +590,9 @@ class FrameProbe extends Node:
 ## U12 (#19 fade invariant): over real frames with a moving GameCamera (falls,
 ## 200 px look-ahead jumps, a teleport), no tile that is not LIT is ever drawn
 ## with less fog than min(its target, its previous alpha): fog only thins while
-## revealing a LIT tile. Every tile moves toward its target by at most one
-## tick's step and reaches it within the fade time plus one frame.
+## revealing a LIT tile. Every tile moves toward its target, by at most one
+## tick's step while on screen (off-screen tiles may snap to it), and reaches it
+## within the fade time plus one frame.
 func test_moving_camera_never_exposes_unfogged_terrain() -> void:
 	var w := await make_world(feet_on(30, 22) + Vector2(0, -160), true)
 	var fog: FogOfWar = w.fog

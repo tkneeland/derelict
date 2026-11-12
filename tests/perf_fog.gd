@@ -19,6 +19,7 @@ class TickProbe extends Node:
 	var recording := false
 	var usec := PackedInt32Array()
 	var faded := PackedInt32Array()
+	var fade_usec := PackedInt32Array()
 
 	func _init() -> void:
 		process_physics_priority = 200
@@ -27,6 +28,7 @@ class TickProbe extends Node:
 		if recording:
 			usec.append(fog.last_tick_usec)
 			faded.append(fog.last_tiles_faded)
+			fade_usec.append(fog.last_fade_usec)
 
 
 func _initialize() -> void:
@@ -90,6 +92,12 @@ func _initialize() -> void:
 		faded_max = maxi(faded_max, v)
 	print("P1 fog tick: eyes=%d ticks=%d avg_usec=%.0f p99_usec=%d max_usec=%d" % [eyes.size(), n, avg, p99, mx])
 	print("P1 tiles faded per tick: avg=%.1f max=%d (of %d)" % [float(faded_total) / probe.faded.size(), faded_max, Level.W * Level.H])
+	var fades := Array(probe.fade_usec)
+	fades.sort()
+	var fade_total := 0
+	for v in fades:
+		fade_total += v
+	print("P1 fade + upload share: avg_usec=%.0f p99_usec=%d max_usec=%d" % [float(fade_total) / fades.size(), fades[mini(int(ceil(fades.size() * 0.99)) - 1, fades.size() - 1)], fades[fades.size() - 1]])
 	var failed := 0
 	if avg <= AVG_BUDGET_USEC:
 		print("PASS: P1 avg %.0f us <= %d us" % [avg, AVG_BUDGET_USEC])
