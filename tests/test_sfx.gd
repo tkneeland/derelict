@@ -16,6 +16,11 @@ func _initialize() -> void:
 	test_every_sound_has_a_stream()
 	await test_out_of_sight_positional_sound_is_muffled()
 	await test_no_fog_means_no_muffling()
+	await test_gun_sounds()
+	await test_player_hurt_and_death()
+	await test_jump_and_land_scaled_by_fall_speed()
+	await test_footsteps_quieter_when_crouched()
+	await test_ladder_climb()
 	print("sfx tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -80,7 +85,30 @@ func make_world(player_at: Vector2, with_fog := true) -> Dictionary:
 	return {"root": root_node, "level": level, "player": player, "fog": fog}
 
 
+## n physics ticks, then a process frame.
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+	await process_frame
+
+
+## Presses an action inside a physics tick so is_action_just_pressed sees it.
+func press(action: StringName) -> void:
+	await physics_frame
+	Input.action_press(action)
+
+
+func release_all() -> void:
+	for a in [&"fire", &"reload", &"jump", &"move_left", &"move_right", &"move_up", &"move_down"]:
+		Input.action_release(a)
+
+
+func only(sink: Array, sound: StringName) -> Array:
+	return sink.filter(func(c: Dictionary) -> bool: return c.name == sound)
+
+
 func teardown(w: Dictionary) -> void:
+	release_all()
 	var r: Node = w.root
 	if r.get_parent() != null:
 		r.get_parent().remove_child(r)
@@ -127,4 +155,112 @@ func test_no_fog_means_no_muffling() -> void:
 	Sfx.set_volume_db(-6.0)
 	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(Sfx.BUS)), -6.0), "SFX bus volume setting applies")
 	Sfx.set_volume_db(0.0)
+	teardown(w)
+
+
+# --- player -------------------------------------------------------------------
+
+func test_gun_sounds() -> void:
+	var w := await make_world(feet_on(20, 66), false)
+	var p: Player = w.player
+	var sink := record()
+	await press(&"fire")
+	await frames(3)
+	Input.action_release(&"fire")
+	check(names(sink).has(&"shot"), "firing plays the gunshot")
+	await frames(10) # let the fire cooldown expire
+	sink.clear()
+	p.ammo = 0
+	p.reload_time = 0.1
+	await press(&"fire")
+	await frames(1)
+	Input.action_release(&"fire")
+	check(names(sink).has(&"empty_click"), "firing an empty gun plays the empty click")
+	check(names(sink).has(&"reload_start"), "the empty gun starts reloading with the reload-start sound")
+	check(not names(sink).has(&"reload_finish"), "reload finish waits for the reload")
+	await frames(15)
+	check(names(sink).has(&"reload_finish"), "reload finish plays when the magazine is full")
+	sink.clear()
+	p.ammo = 5
+	await press(&"reload")
+	await frames(1)
+	Input.action_release(&"reload")
+	check(names(sink) == [&"reload_start"], "pressing reload plays reload start (got %s)" % [names(sink)])
+	teardown(w)
+
+
+func test_player_hurt_and_death() -> void:
+	var w := await make_world(feet_on(20, 66), false)
+	var p: Player = w.player
+	var sink := record()
+	p.take_damage(10.0)
+	check(names(sink) == [&"player_hurt"], "a non-lethal hit plays player hurt")
+	sink.clear()
+	p.take_damage(1000.0)
+	check(names(sink) == [&"player_death"], "a lethal hit plays player death only (got %s)" % [names(sink)])
+	teardown(w)
+
+
+func test_jump_and_land_scaled_by_fall_speed() -> void:
+	var w := await make_world(feet_on(50, 66), false)
+	var p: Player = w.player
+	var sink := record()
+	await press(&"jump")
+	await frames(2)
+	check(names(sink).has(&"jump"), "jumping plays the jump sound")
+	await frames(40)
+	Input.action_release(&"jump")
+	await frames(40)
+	check(names(sink).has(&"land"), "landing after a jump plays the land sound")
+	sink.clear()
+	p.velocity = Vector2.ZERO
+	p.global_position = feet_on(50, 66) + Vector2(0, -40)
+	await frames(40)
+	var small := only(sink, &"land")
+	sink.clear()
+	p.velocity = Vector2.ZERO
+	p.global_position = feet_on(50, 66) + Vector2(0, -300)
+	await frames(60)
+	var big := only(sink, &"land")
+	check(small.size() == 1 and big.size() == 1, "each drop lands once (%d, %d)" % [small.size(), big.size()])
+	if small.size() == 1 and big.size() == 1:
+		check(big[0].volume_db > small[0].volume_db, "a long fall lands louder (%.1f > %.1f dB)" % [big[0].volume_db, small[0].volume_db])
+	teardown(w)
+
+
+func test_footsteps_quieter_when_crouched() -> void:
+	var w := await make_world(feet_on(20, 66), false)
+	var p: Player = w.player
+	var sink := record()
+	await press(&"move_right")
+	await frames(60)
+	release_all()
+	var walk := only(sink, &"step")
+	check(walk.size() >= 3, "running for 1 s plays footsteps on a cadence (got %d)" % walk.size())
+	await frames(20)
+	sink.clear()
+	p.global_position = feet_on(20, 66)
+	Input.action_press(&"move_down")
+	await frames(3)
+	Input.action_press(&"move_right")
+	await frames(90)
+	release_all()
+	var sneak := only(sink, &"step")
+	check(p.crouching or sneak.size() > 0, "crouch-walk fixture crouched")
+	check(sneak.size() >= 1 and sneak.size() < walk.size() * 1.5, "crouch-walking plays fewer footsteps per second (got %d in 1.5 s)" % sneak.size())
+	if walk.size() > 0 and sneak.size() > 0:
+		check(sneak[0].volume_db < walk[0].volume_db, "crouched footsteps are quieter (%.1f < %.1f dB)" % [sneak[0].volume_db, walk[0].volume_db])
+	teardown(w)
+
+
+func test_ladder_climb() -> void:
+	var w := await make_world(feet_on(96, 66), false)
+	var p: Player = w.player
+	var sink := record()
+	await press(&"move_up")
+	await frames(40)
+	release_all()
+	check(p.on_ladder, "ladder fixture is climbing")
+	check(only(sink, &"ladder").size() >= 2, "climbing plays ladder sounds (got %d)" % only(sink, &"ladder").size())
+	check(only(sink, &"step").is_empty() and only(sink, &"jump").is_empty(), "climbing plays no steps or jumps")
 	teardown(w)
