@@ -38,7 +38,15 @@ func _ready() -> void:
 	_level = get_node(level_path) as Level
 	_player = get_node(player_path) as Player
 	_player.damaged.connect(_on_player_damaged)
-	# Level builds its map in its own _ready, which runs before ours (it is an earlier sibling).
+	_player.died.connect(_on_player_died)
+	# Don't rely on sibling _ready order: build once the level says its map exists.
+	if _level.is_built:
+		_build_extracts()
+	else:
+		_level.map_built.connect(_build_extracts, CONNECT_ONE_SHOT)
+
+
+func _build_extracts() -> void:
 	for e in _level.extracts:
 		var z := ExtractZone.new()
 		z.setup(e.name, e.rect, e.conditional)
@@ -66,6 +74,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact"):
 		power_switch.try_flip()
+	elif not OS.is_debug_build():
+		return
 	elif event.is_action_pressed("debug_damage"):
 		_player.take_damage(debug_damage)
 	elif event.is_action_pressed("debug_short_timer"):
@@ -78,9 +88,6 @@ func _physics_process(delta: float) -> void:
 	time_left = maxf(time_left - delta, 0.0)
 	if time_left <= 0.0:
 		_end(Outcome.MIA)
-		return
-	if _player.hp <= 0.0:
-		_end(Outcome.KIA)
 		return
 
 	var zone := _zone_with_player()
@@ -118,6 +125,11 @@ func _on_player_damaged(_amount: float) -> void:
 		_reset_progress()
 
 
+## Death wins over a same-frame timer expiry; _end resolves the outcome once.
+func _on_player_died() -> void:
+	_end(Outcome.KIA)
+
+
 func _on_power_flipped() -> void:
 	for z in zones:
 		if z.conditional:
@@ -125,6 +137,8 @@ func _on_power_flipped() -> void:
 
 
 func _end(o: Outcome) -> void:
+	if is_over():
+		return
 	outcome = o
 	get_tree().paused = true
 	_show_result()

@@ -17,6 +17,9 @@ const T_LADDER_TOP := Vector2i(3, 0) # one-way platform that is also a ladder
 const LAYER_WORLD := 1 # collision layer value for solid tiles
 const LAYER_PLATFORM := 2 # collision layer value for one-way platforms
 
+signal map_built
+
+var is_built := false
 var player_spawn := Vector2.ZERO
 var enemy_spawn := Vector2.ZERO
 ## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
@@ -29,6 +32,8 @@ func _ready() -> void:
 	tile_set = _build_tileset()
 	_build_map()
 	update_internals()
+	is_built = true
+	map_built.emit()
 
 
 ## Size of the playable area in pixels.

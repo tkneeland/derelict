@@ -4,8 +4,6 @@ extends Area2D
 ## countdown. Conditional zones start closed until something opens them.
 ## Detects the player layer only.
 
-const MASK_PLAYER := 4
-
 var zone_name := ""
 var size := Vector2.ZERO
 var conditional := false
@@ -13,6 +11,7 @@ var is_open := true
 var progress := 0.0 # 0..1, set by the Raid for drawing
 
 var _player_inside := false
+var _drawn_progress := 0.0
 
 
 func setup(p_name: String, rect: Rect2, p_conditional: bool) -> void:
@@ -22,7 +21,7 @@ func setup(p_name: String, rect: Rect2, p_conditional: bool) -> void:
 	conditional = p_conditional
 	is_open = not p_conditional
 	collision_layer = 0
-	collision_mask = MASK_PLAYER
+	collision_mask = Layers.PLAYER
 	monitorable = false
 	var shape := RectangleShape2D.new()
 	shape.size = size
@@ -49,7 +48,10 @@ func has_player() -> bool:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	# Open zones pulse; closed zones only redraw when their progress bar changes.
+	if is_open or progress != _drawn_progress:
+		_drawn_progress = progress
+		queue_redraw()
 
 
 func _draw() -> void:

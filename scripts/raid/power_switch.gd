@@ -4,7 +4,6 @@ extends Area2D
 
 signal flipped
 
-const MASK_PLAYER := 4
 const SIZE := Vector2(24, 32)
 
 var is_on := false
@@ -13,7 +12,7 @@ var _player_near := false
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = MASK_PLAYER
+	collision_mask = Layers.PLAYER
 	monitorable = false
 	var shape := RectangleShape2D.new()
 	shape.size = SIZE
@@ -26,7 +25,7 @@ func _ready() -> void:
 
 
 func _on_body(body: Node2D, entered: bool) -> void:
-	if body is Player:
+	if body is Player and _player_near != entered:
 		_player_near = entered
 		queue_redraw()
 

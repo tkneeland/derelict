@@ -34,7 +34,7 @@ func _process(_delta: float) -> void:
 		p.hp, p.max_hp, ammo_text, p.weight,
 		lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
 		"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use"
-			+ "\ndebug: K hurt 10  T timer->30s",
+			+ ("\ndebug: K hurt 10  T timer->30s" if OS.is_debug_build() else ""),
 	]
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
