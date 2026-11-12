@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Deterministic retro SFX generator for Derelict (#20).
+
+sfxr-style synthesis using only the standard library: a tone (square / saw /
+sine / noise) with an exponential frequency slide, optional vibrato and
+arpeggio steps, a punchy attack/sustain/decay envelope and a one-pole low-pass.
+Each sound mixes one or more such voices at time offsets. Every voice has a
+fixed noise seed, so running this twice writes byte-identical files.
+
+Writes 16-bit mono 44.1 kHz WAVs to assets/sfx/ (relative to the repo root).
+Run: python3 tools/sfx/gen_sfx.py
+"""
+
+import math
+import os
+import random
+import struct
+import wave
+
+RATE = 44100
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sfx")
+
+
+def voice(wave_type, f0, f1=None, attack=0.0, sustain=0.05, decay=0.1, punch=0.0, duty=0.5,
+          vib_depth=0.0, vib_freq=0.0, arp=None, lpf=1.0, vol=1.0, seed=1):
+    """One sfxr-style voice. f1 is the end frequency (exponential slide).
+    arp: list of (time_s, freq_multiplier) steps applied on top of the slide.
+    lpf: one-pole low-pass coefficient in (0, 1]; 1 = off."""
+    if f1 is None:
+        f1 = f0
+    n = int((attack + sustain + decay) * RATE)
+    rng = random.Random(seed)
+    out = [0.0] * n
+    phase = 0.0
+    noise_val = rng.uniform(-1.0, 1.0)
+    lp = 0.0
+    arp = sorted(arp or [])
+    for i in range(n):
+        t = i / RATE
+        frac = i / max(n - 1, 1)
+        f = f0 * (f1 / f0) ** frac
+        mult = 1.0
+        for at, m in arp:
+            if t >= at:
+                mult = m
+        f *= mult
+        if vib_depth > 0.0:
+            f *= 1.0 + vib_depth * math.sin(2.0 * math.pi * vib_freq * t)
+        prev = phase
+        phase = (phase + f / RATE) % 1.0
+        if wave_type == "square":
+            s = 1.0 if phase < duty else -1.0
+        elif wave_type == "saw":
+            s = 2.0 * phase - 1.0
+        elif wave_type == "sine":
+            s = math.sin(2.0 * math.pi * phase)
+        else:  # noise: sample-and-hold, a new value every half period
+            if (phase < prev) or (prev < 0.5 <= phase):
+                noise_val = rng.uniform(-1.0, 1.0)
+            s = noise_val
+        # envelope
+        if t < attack:
+            env = t / attack
+        elif t < attack + sustain:
+            env = 1.0 + punch * (1.0 - (t - attack) / sustain)
+        else:
+            env = 1.0 - (t - attack - sustain) / decay
+        lp += lpf * (s - lp)
+        out[i] = lp * max(env, 0.0) * vol
+    return out
+
+
+def mix(parts, peak=0.8):
+    """parts: list of (offset_s, samples). Normalises to `peak` and fades the last 3 ms."""
+    length = max(int(off * RATE) + len(s) for off, s in parts)
+    buf = [0.0] * length
+    for off, s in parts:
+        o = int(off * RATE)
+        for i, v in enumerate(s):
+            buf[o + i] += v
+    m = max(abs(v) for v in buf) or 1.0
+    g = peak / m
+    fade = min(int(0.003 * RATE), length)
+    for i in range(length):
+        buf[i] *= g
+        k = length - 1 - i
+        if k < fade:
+            buf[i] *= k / fade
+    return buf
+
+
+def write(name, samples):
+    path = os.path.join(OUT_DIR, name + ".wav")
+    frames = b"".join(struct.pack("<h", int(round(max(-1.0, min(1.0, v)) * 32767))) for v in samples)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(frames)
+
+
+def notes(freqs, step, wave_type="square", decay=0.06, vol=1.0, duty=0.5, seed=1):
+    return [(i * step, voice(wave_type, f, sustain=step * 0.7, decay=decay, duty=duty, vol=vol, seed=seed + i))
+            for i, f in enumerate(freqs)]
+
+
+SOUNDS = {
+    # --- player gun ---
+    "shot": lambda: mix([
+        (0.0, voice("noise", 1800, 300, sustain=0.02, decay=0.13, punch=0.6, vol=1.0, seed=11)),
+        (0.0, voice("square", 520, 110, sustain=0.01, decay=0.09, punch=0.5, duty=0.3, vol=0.5, seed=12)),
+    ], 0.85),
+    "empty_click": lambda: mix([
+        (0.0, voice("square", 2200, 1800, sustain=0.004, decay=0.02, duty=0.2, seed=21)),
+        (0.0, voice("noise", 6000, 4000, sustain=0.002, decay=0.015, vol=0.5, seed=22)),
+    ], 0.6),
+    "reload_start": lambda: mix([
+        (0.0, voice("noise", 3000, 1500, sustain=0.005, decay=0.03, seed=31)),
+        (0.07, voice("square", 420, 300, sustain=0.01, decay=0.05, duty=0.25, vol=0.7, seed=32)),
+    ], 0.6),
+    "reload_finish": lambda: mix([
+        (0.0, voice("square", 380, 520, sustain=0.01, decay=0.04, duty=0.25, vol=0.7, seed=41)),
+        (0.08, voice("noise", 4200, 2500, sustain=0.006, decay=0.035, seed=42)),
+        (0.08, voice("square", 900, 700, sustain=0.005, decay=0.03, duty=0.2, vol=0.5, seed=43)),
+    ], 0.65),
+    # --- world impacts ---
+    "impact_wall": lambda: mix([
+        (0.0, voice("noise", 4500, 1200, sustain=0.006, decay=0.07, punch=0.4, seed=51)),
+    ], 0.5),
+    "hit_dummy": lambda: mix([
+        (0.0, voice("square", 420, 140, sustain=0.01, decay=0.08, punch=0.5, duty=0.4, seed=61)),
+        (0.0, voice("noise", 1200, 500, sustain=0.005, decay=0.05, vol=0.5, seed=62)),
+    ], 0.7),
+    "dummy_death": lambda: mix([
+        (0.0, voice("noise", 900, 70, sustain=0.05, decay=0.42, punch=0.8, seed=71)),
+        (0.0, voice("square", 260, 45, sustain=0.03, decay=0.35, duty=0.5, vol=0.5, seed=72)),
+    ], 0.85),
+    # --- player body ---
+    "player_hurt": lambda: mix([
+        (0.0, voice("saw", 520, 210, sustain=0.03, decay=0.14, punch=0.4, vib_depth=0.08, vib_freq=40, seed=81)),
+        (0.0, voice("noise", 1500, 600, sustain=0.01, decay=0.05, vol=0.4, seed=82)),
+    ], 0.75),
+    "player_death": lambda: mix([
+        (0.0, voice("saw", 440, 40, sustain=0.15, decay=0.75, punch=0.3, vib_depth=0.1, vib_freq=12, lpf=0.5, seed=91)),
+        (0.0, voice("noise", 600, 60, sustain=0.05, decay=0.5, vol=0.4, seed=92)),
+    ], 0.85),
+    "jump": lambda: mix([
+        (0.0, voice("square", 240, 620, sustain=0.03, decay=0.1, duty=0.25, seed=101)),
+    ], 0.45),
+    "land": lambda: mix([
+        (0.0, voice("noise", 500, 90, sustain=0.01, decay=0.08, punch=0.5, seed=111)),
+        (0.0, voice("square", 130, 60, sustain=0.005, decay=0.05, duty=0.5, vol=0.5, seed=112)),
+    ], 0.6),
+    "step": lambda: mix([
+        (0.0, voice("noise", 800, 300, sustain=0.004, decay=0.03, lpf=0.6, seed=121)),
+    ], 0.35),
+    "ladder": lambda: mix([
+        (0.0, voice("square", 1150, 950, sustain=0.004, decay=0.03, duty=0.15, vol=0.6, seed=131)),
+        (0.0, voice("noise", 2500, 1800, sustain=0.003, decay=0.02, vol=0.5, seed=132)),
+    ], 0.35),
+    # --- inventory ---
+    "inv_pickup": lambda: mix([
+        (0.0, voice("square", 480, 920, sustain=0.015, decay=0.045, duty=0.3, seed=141)),
+    ], 0.4),
+    "inv_place": lambda: mix([
+        (0.0, voice("square", 760, 360, sustain=0.012, decay=0.05, duty=0.3, seed=151)),
+        (0.02, voice("noise", 900, 400, sustain=0.004, decay=0.03, vol=0.6, seed=152)),
+    ], 0.45),
+    # --- raid ---
+    "timer_warning": lambda: mix(notes([880, 660, 880, 660], 0.12, duty=0.5, seed=161), 0.55),
+    "timer_tick": lambda: mix([
+        (0.0, voice("square", 1320, sustain=0.03, decay=0.03, duty=0.5, seed=171)),
+    ], 0.45),
+    "extract_tick": lambda: mix([
+        (0.0, voice("sine", 660, 700, sustain=0.03, decay=0.06, seed=181)),
+        (0.0, voice("square", 1320, sustain=0.01, decay=0.03, duty=0.25, vol=0.2, seed=182)),
+    ], 0.45),
+    "extract_success": lambda: mix(notes([523.25, 659.25, 783.99, 1046.5], 0.09, duty=0.5, decay=0.08, seed=191)
+                                    + [(0.36, voice("square", 1046.5, sustain=0.12, decay=0.3, duty=0.5,
+                                                    vib_depth=0.01, vib_freq=6, seed=195))], 0.7),
+    "sting": lambda: mix(notes([392.0, 311.13, 261.63], 0.16, wave_type="saw", decay=0.1, seed=201)
+                         + [(0.48, voice("saw", 261.63, 130.81, sustain=0.2, decay=0.45, lpf=0.4,
+                                          vib_depth=0.02, vib_freq=5, seed=204)),
+                            (0.48, voice("square", 130.81, 65.41, sustain=0.2, decay=0.45, duty=0.5,
+                                          vol=0.6, seed=205))], 0.8),
+    "power_switch": lambda: mix([
+        (0.0, voice("noise", 3500, 1200, sustain=0.006, decay=0.04, punch=0.5, seed=211)),
+        (0.0, voice("square", 300, 180, sustain=0.01, decay=0.04, duty=0.3, vol=0.6, seed=212)),
+        (0.06, voice("saw", 55, 110, attack=0.05, sustain=0.15, decay=0.2, lpf=0.3, vol=0.8, seed=213)),
+    ], 0.7),
+}
+
+
+def main():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for name in sorted(SOUNDS):
+        write(name, SOUNDS[name]())
+        print("wrote assets/sfx/%s.wav" % name)
+
+
+if __name__ == "__main__":
+    main()
