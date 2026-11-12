@@ -32,6 +32,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - WASD to move, mouse to aim and shoot.
 - Grounded by default (jump, crouch, ladders, ropes). Grapple, jetpack and dash come from **gear you can lose**.
 - **Weight** lowers jump height, climb speed and how well mobility gear works. Heavy hauls take the long way out.
+- Every extract must be reachable, and every area escapable, at max carry weight: no mandatory rise taller than the max-weight jump (about 2 tiles).
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
 
 ## Social
