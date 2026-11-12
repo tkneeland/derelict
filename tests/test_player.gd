@@ -18,6 +18,7 @@ func _initialize() -> void:
 	await test_hud_hides_debug_readouts()
 	await test_collider_is_per_instance()
 	await test_ladder_grab_needs_headroom()
+	await test_ladder_snap_respects_collision()
 	print("player tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -171,5 +172,29 @@ func test_ladder_grab_needs_headroom() -> void:
 	check(not p.on_ladder, "no ladder grab into a ceiling")
 	var embedded := p.test_move(p.global_transform, Vector2.ZERO)
 	check(not embedded, "player is not embedded in the ceiling")
+	teardown(w)
+	await frames(1)
+
+
+func test_ladder_snap_respects_collision() -> void:
+	var cx := LADDER_COL * T + 8.0
+	var w := make_world(cx - 6.0, 66 * T) # inside the ladder column, off its centre line
+	# A thin wall just right of the player (1px gap) that the snap to the ladder centre would cross.
+	var wall := StaticBody2D.new()
+	wall.collision_layer = Player.MASK_WORLD
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(4, 300)
+	shape.shape = rect
+	wall.add_child(shape)
+	w.root.add_child(wall)
+	wall.global_position = Vector2(cx + 3.0, 66 * T - 100.0)
+	var p: Player = w.player
+	await frames(3)
+	Input.action_press("move_up")
+	await frames(8)
+	check(p.on_ladder, "player grabbed the ladder")
+	check(p.global_position.x < cx - 0.5, "ladder snap stops at the wall instead of crossing it")
+	check(not p.test_move(p.global_transform, Vector2.ZERO), "ladder snap does not embed the player in the wall")
 	teardown(w)
 	await frames(1)

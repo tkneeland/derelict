@@ -297,7 +297,9 @@ func _ladder_physics(delta: float) -> void:
 	var v := Input.get_axis("move_up", "move_down")
 	var dir := Input.get_axis("move_left", "move_right")
 	velocity = Vector2(0.0, v * climb_velocity())
-	global_position.x = move_toward(global_position.x, _ladder_x, ladder_snap_speed * delta)
+	var snap_dx := move_toward(global_position.x, _ladder_x, ladder_snap_speed * delta) - global_position.x
+	if snap_dx != 0.0:
+		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
 	if Input.is_action_just_pressed("jump"):
 		_release_ladder()
