@@ -1,0 +1,108 @@
+extends SceneTree
+## Headless fog compute budget (P1, AC2). Run: godot --headless --path . -s tests/perf_fog.gd
+## Times the full FogOfWar physics tick (sight polygon, +12 px grow, tile
+## classification and the incremental run rebuild) with the real GameCamera
+## following, at 234 eyes: every 2 tiles across all three storeys.
+## Timing is machine-dependent, so this is not part of TEST_CMD. Exits 1 over budget.
+
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const TILE := 16
+const AVG_BUDGET_USEC := 2500
+const P99_BUDGET_USEC := 4000
+const TICKS_PER_EYE := 3
+const WARMUP_EYES := 20
+
+
+## Records the fog's tick cost after it runs (higher physics priority).
+class TickProbe extends Node:
+	var fog: FogOfWar
+	var recording := false
+	var usec := PackedInt32Array()
+	var rows := PackedInt32Array()
+
+	func _init() -> void:
+		process_physics_priority = 200
+
+	func _physics_process(_delta: float) -> void:
+		if recording:
+			usec.append(fog.last_tick_usec)
+			rows.append(fog.last_rows_rebuilt)
+
+
+func _initialize() -> void:
+	await process_frame
+	var root_node := Node2D.new()
+	var level := Level.new()
+	level.name = "Level"
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	player.level_path = NodePath("../Level")
+	root_node.add_child(level)
+	root_node.add_child(player)
+	root.add_child(root_node)
+	player.set_physics_process(false) # teleported eye positions hold still
+	var cam := GameCamera.new()
+	var r := level.world_rect()
+	cam.limit_left = int(r.position.x)
+	cam.limit_top = int(r.position.y)
+	cam.limit_right = int(r.end.x)
+	cam.limit_bottom = int(r.end.y)
+	cam.target_path = NodePath("../Player")
+	root_node.add_child(cam)
+	var fog := FogOfWar.new()
+	fog.setup(level, player, cam)
+	root_node.add_child(fog)
+	var probe := TickProbe.new()
+	probe.fog = fog
+	root_node.add_child(probe)
+
+	var eyes: Array[Vector2] = []
+	for floor_row in [22, 44, 66]:
+		for x in range(2, Level.W - 2, 2):
+			eyes.append(Vector2(x * TILE + 8, floor_row * TILE))
+
+	for i in WARMUP_EYES:
+		player.global_position = eyes[i]
+		for t in TICKS_PER_EYE:
+			await physics_frame
+	await physics_frame
+	probe.recording = true
+	for e in eyes:
+		player.global_position = e
+		for t in TICKS_PER_EYE:
+			await physics_frame
+	await physics_frame
+	probe.recording = false
+
+	var samples := Array(probe.usec)
+	samples.sort()
+	var n := samples.size()
+	var total := 0
+	for s in samples:
+		total += s
+	var avg := float(total) / n
+	var p99: int = samples[mini(int(ceil(n * 0.99)) - 1, n - 1)]
+	var mx: int = samples[n - 1]
+	var rows_total := 0
+	var rows_max := 0
+	for v in probe.rows:
+		rows_total += v
+		rows_max = maxi(rows_max, v)
+	print("P1 fog tick: eyes=%d ticks=%d avg_usec=%.0f p99_usec=%d max_usec=%d" % [eyes.size(), n, avg, p99, mx])
+	print("P1 rows rebuilt per tick: avg=%.1f max=%d (of %d)" % [float(rows_total) / probe.rows.size(), rows_max, Level.H])
+	var failed := 0
+	if avg <= AVG_BUDGET_USEC:
+		print("PASS: P1 avg %.0f us <= %d us" % [avg, AVG_BUDGET_USEC])
+	else:
+		failed += 1
+		printerr("FAIL: P1 avg %.0f us > %d us" % [avg, AVG_BUDGET_USEC])
+	if p99 <= P99_BUDGET_USEC:
+		print("PASS: P1 p99 %d us <= %d us" % [p99, P99_BUDGET_USEC])
+	else:
+		failed += 1
+		printerr("FAIL: P1 p99 %d us > %d us" % [p99, P99_BUDGET_USEC])
+	if eyes.size() != 234:
+		failed += 1
+		printerr("FAIL: P1 expected 234 eyes, got %d" % eyes.size())
+	root_node.free()
+	quit(1 if failed > 0 else 0)
