@@ -46,6 +46,8 @@ func total_weight() -> float:
 ## True if `stack` fits with its top-left at `pos`. Cells the stack itself already covers count as free,
 ## so this also answers "can I move/rotate it there".
 func can_place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
+	if stack == null or not stack.is_valid():
+		return false
 	var fp := stack.footprint(rotated)
 	if pos.x < 0 or pos.y < 0 or pos.x + fp.x > width or pos.y + fp.y > height:
 		return false
@@ -64,7 +66,11 @@ func place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
 	if _items.has(stack):
 		_fill(stack, null)
 	else:
+		var prev := stack.owner_inventory
+		if prev != null:
+			prev.remove(stack)
 		_items.append(stack)
+		stack.owner_inventory = self
 	stack.pos = pos
 	stack.rotated = rotated
 	_fill(stack, stack)
@@ -78,6 +84,7 @@ func remove(stack: ItemStack) -> bool:
 		return false
 	_fill(stack, null)
 	_items.erase(stack)
+	stack.owner_inventory = null
 	stack.pos = Vector2i(-1, -1)
 	stack.rotated = false
 	changed.emit()
@@ -101,6 +108,9 @@ func find_fit(stack: ItemStack) -> Dictionary:
 ## Returns true when all of `stack` ended up in this inventory. On false, `stack.count` is what is left over
 ## (some units may have been merged).
 func auto_place(stack: ItemStack) -> bool:
+	if stack == null or not stack.is_valid():
+		return false
+	var source := stack.owner_inventory
 	if stack.def.stackable:
 		var merged := false
 		for s in _items:
@@ -112,6 +122,10 @@ func auto_place(stack: ItemStack) -> bool:
 			merged = true
 			if stack.count == 0:
 				break
+		if stack.count == 0 and source != null:
+			source.remove(stack) # fully merged away: no ghost entry; emits source.changed
+		elif merged and source != null and source != self:
+			source.changed.emit() # partial merge changed the source's weight
 		if merged:
 			changed.emit()
 		if stack.count == 0:

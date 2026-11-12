@@ -8,6 +8,13 @@ var count := 1
 var pos := Vector2i(-1, -1)
 ## Rotated 90 degrees: the footprint's width and height are swapped.
 var rotated := false
+## Inventory currently holding this stack (null when loose). Held weakly to avoid a reference cycle.
+var owner_inventory: Inventory:
+	get:
+		return _owner_ref.get_ref() if _owner_ref != null else null
+	set(value):
+		_owner_ref = weakref(value) if value != null else null
+var _owner_ref: WeakRef
 
 
 func _init(p_def: ItemDef = null, p_count := 1) -> void:
@@ -22,6 +29,11 @@ func footprint(p_rotated: bool = rotated) -> Vector2i:
 
 func total_weight() -> float:
 	return def.weight * count
+
+
+## False for a null def or a count outside 1..max_stack.
+func is_valid() -> bool:
+	return def != null and count >= 1 and count <= def.stack_limit()
 
 
 func space_left() -> int:

@@ -47,7 +47,11 @@ const MASK_PLATFORMS := 2
 @export var heavy_run_factor := 0.85
 @export var weight_step := 0.1
 ## Carried kg that maps to weight 1 when an inventory is attached.
-@export var max_carry_kg := 40.0
+@export var max_carry_kg := 40.0:
+	set(value):
+		max_carry_kg = value
+		if inventory != null:
+			_sync_weight()
 
 ## Carried inventory; when set, weight follows its total kg (the [ ] debug keys still override until the next change).
 var inventory: Inventory:

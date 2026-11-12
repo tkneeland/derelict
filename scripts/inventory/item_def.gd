@@ -8,9 +8,12 @@ extends Resource
 @export var size := Vector2i.ONE
 ## Weight in kg of a single unit.
 @export var weight := 0.0
-@export var stackable := false
-## Units per stack when stackable (ignored otherwise).
+## Units per stack. Stackable means max_stack > 1.
 @export var max_stack := 1
+## Derived from max_stack; not stored.
+var stackable: bool:
+	get:
+		return max_stack > 1
 
 
 static func make(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_max_stack := 1) -> ItemDef:
@@ -19,10 +22,9 @@ static func make(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: f
 	d.name = p_name
 	d.size = p_size
 	d.weight = p_weight
-	d.stackable = p_max_stack > 1
 	d.max_stack = maxi(p_max_stack, 1)
 	return d
 
 
 func stack_limit() -> int:
-	return max_stack if stackable else 1
+	return maxi(max_stack, 1)

@@ -18,6 +18,13 @@ func _initialize() -> void:
 	test_total_weight_and_signal()
 	test_secure_pouch()
 	test_player_weight()
+	test_f1_single_owner()
+	test_f2_partial_merge_signals_source()
+	test_f3_self_merge_to_zero_removes()
+	test_f4_validation()
+	test_f5_max_carry_resync()
+	test_f6_stackable_derived()
+	await test_ac4_main_scene_player_inventory()
 	print("inventory tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -175,3 +182,96 @@ func test_player_weight() -> void:
 	inv.auto_place(item(&"ammo"))
 	check(is_equal_approx(p.weight, 1.0), "detached inventory no longer drives weight")
 	p.free()
+
+
+func test_f1_single_owner() -> void:
+	var a := Inventory.new(4, 4)
+	var b := Inventory.new(4, 4)
+	var alloy := item(&"alien_alloy")
+	a.place(alloy, Vector2i(0, 0))
+	check(b.place(alloy, Vector2i(1, 1)), "stack moves to second inventory")
+	check(not a.items().has(alloy) and b.items().has(alloy), "stack lives in exactly one inventory")
+	check(a.item_at(Vector2i(0, 0)) == null, "old inventory cells cleared")
+	check(is_equal_approx(a.total_weight(), 0.0) and is_equal_approx(b.total_weight(), 8.0), "weights follow the move")
+	check(alloy.owner_inventory == b, "owner is the new inventory")
+	var c := Inventory.new(4, 4)
+	check(c.auto_place(alloy) and not b.items().has(alloy), "auto_place also detaches from previous owner")
+	c.remove(alloy)
+	check(alloy.owner_inventory == null, "remove clears owner")
+	var d := Inventory.new(1, 1)
+	var other := Inventory.new(4, 4)
+	other.place(alloy, Vector2i(0, 0))
+	check(not d.place(alloy, Vector2i(0, 0)) and other.items().has(alloy), "failed place leaves old owner intact")
+
+
+func test_f2_partial_merge_signals_source() -> void:
+	var src := Inventory.new(3, 1)
+	var dst := Inventory.new(1, 1)
+	var hits := [0]
+	var moving := item(&"ammo", 30)
+	dst.place(item(&"ammo", 50), Vector2i(0, 0))
+	src.place(moving, Vector2i(0, 0))
+	src.changed.connect(func() -> void: hits[0] += 1)
+	check(not dst.auto_place(moving), "no room for remainder")
+	check(moving.count == 20, "partial merge leaves 20")
+	check(hits[0] == 1, "source emitted changed on partial merge (got %d)" % hits[0])
+	check(is_equal_approx(src.total_weight(), 20 * 0.3), "source weight updated")
+
+
+func test_f3_self_merge_to_zero_removes() -> void:
+	var inv := Inventory.new(3, 1)
+	var a := item(&"ammo", 50)
+	var b := item(&"ammo", 5)
+	inv.place(a, Vector2i(0, 0))
+	inv.place(b, Vector2i(1, 0))
+	check(inv.auto_place(b), "self-merge succeeds")
+	check(a.count == 55, "units merged into other stack")
+	check(not inv.items().has(b) and inv.item_at(Vector2i(1, 0)) == null, "emptied stack removed, no ghost cells")
+	check(is_equal_approx(inv.total_weight(), 55 * 0.3), "weight not double counted")
+
+
+func test_f4_validation() -> void:
+	var inv := Inventory.new(4, 4)
+	var null_def := ItemStack.new(null)
+	check(not inv.can_place(null_def, Vector2i(0, 0)) and not inv.place(null_def, Vector2i(0, 0)), "null def rejected")
+	check(not inv.auto_place(null_def), "null def rejected by auto_place")
+	check(not inv.place(item(&"ammo", 0), Vector2i(0, 0)), "count 0 rejected")
+	check(not inv.place(item(&"ammo", -3), Vector2i(0, 0)), "negative count rejected")
+	check(not inv.place(item(&"ammo", 61), Vector2i(0, 0)), "count over max_stack rejected")
+	check(not inv.auto_place(item(&"medkit", 2)), "count 2 of non-stackable rejected")
+	check(inv.place(item(&"ammo", 60), Vector2i(0, 0)), "count == max_stack accepted")
+	check(inv.items().size() == 1, "rejects changed nothing")
+
+
+func test_f5_max_carry_resync() -> void:
+	var p: Player = load("res://scripts/player.gd").new()
+	var inv := Inventory.new(6, 4)
+	p.max_carry_kg = 20.0
+	p.inventory = inv
+	inv.auto_place(item(&"alien_alloy")) # 8 kg
+	check(is_equal_approx(p.weight, 0.4), "8/20 -> 0.4")
+	p.max_carry_kg = 40.0
+	check(is_equal_approx(p.weight, 0.2), "changing max_carry_kg re-syncs weight (got %s)" % p.weight)
+	p.free()
+
+
+func test_f6_stackable_derived() -> void:
+	check(ItemRegistry.get_def(&"ammo").stackable, "ammo (max_stack 60) stackable")
+	check(not ItemRegistry.get_def(&"rifle").stackable, "rifle not stackable")
+	var d := ItemDef.new()
+	check(not d.stackable, "default def not stackable")
+	d.max_stack = 5
+	check(d.stackable and d.stack_limit() == 5, "setting max_stack makes it stackable")
+
+
+func test_ac4_main_scene_player_inventory() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	var p: Player = main.get_node("Player")
+	check(p.inventory != null, "main-scene Player has an inventory")
+	if p.inventory != null:
+		var before := p.weight
+		p.inventory.auto_place(item(&"alien_alloy"))
+		check(p.weight > before, "adding carried kg raises player weight (%s -> %s)" % [before, p.weight])
+	main.free()
