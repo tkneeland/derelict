@@ -1,6 +1,7 @@
 extends SceneTree
 ## Windowed fog capture (V5 screenshots, V6 frame times). Needs a display:
 ##   godot --path . -s tests/capture_fog.gd
+## Screenshots only (skip V6): godot --path . -s tests/capture_fog.gd -- --v5-only
 ## Instantiates main.tscn. Camera look-ahead is set to 0 in every phase so the
 ## real cursor position cannot skew screenshots or the frame-time runs.
 ## V5: saves test-results/fog-{behind-cover,in-los,memory,spawn-edge}/screenshot.png.
@@ -41,7 +42,8 @@ func _initialize() -> void:
 	_camera.look_ahead = 0.0
 	print("window size=%s viewport=%s" % [DisplayServer.window_get_size(), root.get_visible_rect().size])
 	await capture_screens()
-	await frame_time_runs()
+	if not OS.get_cmdline_user_args().has("--v5-only"):
+		await frame_time_runs()
 	print("capture_fog: %d failed" % _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -92,7 +94,8 @@ func screenshot(dir_name: String) -> Image:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var path := dir + "/screenshot.png"
 	var err := img.save_png(path)
-	check(err == OK, "V5: saved %s (%dx%d)" % [path, img.get_width(), img.get_height()])
+	# Project-relative in the output: committed evidence must not carry long absolute paths.
+	check(err == OK, "V5: saved test-results/%s/screenshot.png (%dx%d)" % [dir_name, img.get_width(), img.get_height()])
 	return img
 
 
@@ -111,6 +114,28 @@ func solid_tile_on_screen(state: int) -> Vector2i:
 			var c := Vector2i(x, y)
 			if _level.get_cell_atlas_coords(c) == Level.T_SOLID and _fog.tile_state(c) == state:
 				return c
+	return Vector2i(-1, -1)
+
+
+## First empty (no tile) cell on screen in the given state whose 3x3
+## neighbourhood is also empty and in that state, at least 4 tiles from the
+## player and below the HUD text, or (-1, -1). Its centre pixel shows the
+## state's fog with nothing drawn over it.
+func open_air_on_screen(state: int) -> Vector2i:
+	var canvas: Rect2 = root.get_canvas_transform().affine_inverse() * root.get_visible_rect()
+	var pc := _level.local_to_map(_player.global_position)
+	for y in range(int(canvas.position.y) / TILE + 4, int(canvas.end.y) / TILE - 1):
+		for x in range(int(canvas.position.x) / TILE + 2, int(canvas.end.x) / TILE - 1):
+			if absi(x - pc.x) < 4 and absi(y - pc.y) < 4:
+				continue
+			var ok := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var c := Vector2i(x + dx, y + dy)
+					if _level.get_cell_source_id(c) != -1 or _fog.tile_state(c) != state:
+						ok = false
+			if ok:
+				return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
 
@@ -143,14 +168,23 @@ func capture_screens() -> void:
 	var img := await screenshot("fog-memory")
 	var rem := solid_tile_on_screen(FogOfWar.REMEMBERED)
 	var uns := solid_tile_on_screen(FogOfWar.UNSEEN)
-	check(rem.x >= 0 and uns.x >= 0, "V5 memory: remembered %s and unseen %s solid tiles on screen" % [rem, uns])
-	if rem.x >= 0 and uns.x >= 0:
+	var lit := solid_tile_on_screen(FogOfWar.LIT)
+	var air := open_air_on_screen(FogOfWar.LIT)
+	check(rem.x >= 0 and uns.x >= 0 and lit.x >= 0 and air.x >= 0, "V5 memory: remembered %s, unseen %s, lit %s solid tiles and lit open air %s on screen" % [rem, uns, lit, air])
+	if rem.x >= 0 and uns.x >= 0 and lit.x >= 0 and air.x >= 0:
 		var cr := tile_pixel(img, rem)
 		var cu := tile_pixel(img, uns)
+		var cl := tile_pixel(img, lit)
+		var ca := tile_pixel(img, air)
 		var fogc := Color(_fog.fog_color, 1.0)
-		print("V5 memory pixels: remembered=%s unseen=%s fog=%s" % [cr, cu, fogc])
+		var clear: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
+		print("V5 memory pixels: lit_air=%s lit_solid=%s remembered=%s unseen=%s fog=%s clear=%s" % [ca, cl, cr, cu, fogc, clear])
+		print("V5 memory luminance: lit_air=%.3f lit_solid=%.3f remembered=%.3f unseen=%.3f" % [ca.get_luminance(), cl.get_luminance(), cr.get_luminance(), cu.get_luminance()])
 		check(absf(cu.r - fogc.r) < 0.02 and absf(cu.g - fogc.g) < 0.02 and absf(cu.b - fogc.b) < 0.02, "V5 memory: unseen tile is opaque fog")
+		check(absf(ca.r - clear.r) < 0.02 and absf(ca.g - clear.g) < 0.02 and absf(ca.b - clear.b) < 0.02, "V5 memory: lit open air is the clear colour (no fog over it)")
+		check(ca.get_luminance() > cu.get_luminance() + 0.06, "V5 memory: unseen fog is visibly darker than lit open air")
 		check(cr.get_luminance() > cu.get_luminance() + 0.01, "V5 memory: remembered tile is dimly visible")
+		check(cr.get_luminance() < cl.get_luminance() - 0.05, "V5 memory: remembered tile is visibly dimmer than a lit one")
 
 	# spawn-edge: clamped camera at the level's left edge, open-air dummy at x = 600.
 	reset_memory()
