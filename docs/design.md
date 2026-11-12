@@ -1,0 +1,60 @@
+# Derelict: design
+
+A 2D side-view platforming extraction shooter set in vertical alien ruins. Settled in the grilling session on
+2026-11-12. Changing a decision here is a design change: update this doc in the same PR.
+
+## Core loop
+
+Gear up in the hub town → drop into a raid → loot, fight, ally up → **extract** (reach an exit point before the timer
+ends and keep everything) or **die** (lose everything except the secure pouch) → upgrade in town → repeat.
+
+## Structure
+
+- Persistent hub town plus raid instances. Raids run on **dedicated headless Godot servers** (server-authoritative; a
+  player host could cheat loot).
+- Solo or duo queue. Bigger groups form in-raid through alliances. Larger pre-made parties: open question.
+- Business model: buy-to-play with cosmetic-only purchases. Nothing that gives an in-raid edge.
+- Engine: Godot 4.6, GL Compatibility renderer.
+
+## World
+
+- Side view, pixel art: 16px tiles, 640×360 base resolution, integer scaling.
+- **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
+  where they are.
+- Maps are built from hand-made **room chunks** arranged into a fixed layout.
+- Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
+- Final target: ~20×10 screens, 20–30 players, ~35 min raids. First playable: ~10×6 screens, 6–10 players.
+- Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
+  for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
+
+## Movement and combat
+
+- WASD to move, mouse to aim and shoot.
+- Grounded by default (jump, crouch, ladders, ropes). Grapple, jetpack and dash come from **gear you can lose**.
+- **Weight** lowers jump height, climb speed and how well mobility gear works. Heavy hauls take the long way out.
+- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
+
+## Social
+
+- In-raid alliance: offer and accept → friendly fire off, shared vision through fog, shared pings.
+- Betrayal is allowed but telegraphed: leaving starts a visible ~5s breaking timer before friendly fire returns.
+- AI mobs patrol everywhere. Bosses sit in fixed lairs; their fights are **loud** and audible across the map, which
+  pulls in third parties.
+
+## Risk and progression
+
+- Death drops everything as a lootable body, except a small **secure pouch**.
+- **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
+  cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
+- **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+- Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
+  1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
+- Bulky **materials** are only usable at **hub benches** (gunsmith, armory, workshop; benches upgrade too). Gear has
+  upgrade levels +1 to +5 and mod slots (scope, mag, barrel). Upgraded gear is lost on death like anything else.
+- **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.
+- NPC traders only. Player trading waits for a deliberate design (duping, real-money trading).
+
+## Prototype milestone
+
+One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end to end. Placeholder or asset-pack art until the
+loop is fun. Movement and shooting feel come first.

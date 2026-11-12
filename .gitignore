@@ -1,0 +1,17 @@
+# Godot 4
+.godot/
+.import/
+export.cfg
+export_presets.cfg
+build/
+.mono/
+data_*/
+override.cfg
+.DS_Store
+
+# atlas-v3:gitignore:start
+.claude/worktrees/
+.claude/atlas-state/
+!test-results/
+!test-results/**
+# atlas-v3:gitignore:end
