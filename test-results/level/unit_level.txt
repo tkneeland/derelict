@@ -1,0 +1,13 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+max-weight jump height 39.2px -> rise limit 2 tiles
+reachable cells: 538
+PASS: spawn cell is a standing cell
+PASS: extract 'GROUND EAST' reachable at max weight
+PASS: extract 'MID WEST' reachable at max weight
+PASS: extract 'ROOF EAST' reachable at max weight
+PASS: extract 'SERVICE LIFT' reachable at max weight
+PASS: power switch reachable at max weight
+PASS: an extract is reachable from every reachable cell
+PASS: spawn is reachable from every ground-storey cell west of the shaft
+level tests: 8 checks, 0 failed
