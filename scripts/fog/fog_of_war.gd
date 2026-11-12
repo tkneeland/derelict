@@ -18,7 +18,7 @@ const TERRAIN_GROW := 12.0 # > half a tile diagonal: a partly seen tile is lit
 const FALLBACK_VIEW := Vector2(640, 360) # no camera (unit tests)
 
 @export var enabled := true
-@export var fog_color := Color(0.05, 0.05, 0.08, 0.72)
+@export var fog_color := Color(0.05, 0.05, 0.08, 0.55)
 ## Every tile starts remembered instead of unseen. Read by setup().
 @export var start_explored := false
 
@@ -144,7 +144,7 @@ func drawn_tile_state(cell: Vector2i) -> int:
 # --- compute -------------------------------------------------------------------
 
 func _physics_process(_delta: float) -> void:
-	if not enabled or _level == null or _player == null:
+	if not enabled or _level == null or not is_instance_valid(_player):
 		return
 	var t0 := Time.get_ticks_usec()
 	_compute()

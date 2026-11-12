@@ -1,0 +1,31 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+OpenGL API 4.1 ATI-7.0.24 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon Pro 5300M OpenGL Engine
+
+PASS: V5: main.tscn has a FogOfWar
+window size=(1280, 720) viewport=(640.0, 360.0)
+PASS: V5 behind-cover: dummy hidden
+PASS: V5 behind-cover: front stair west face LIT
+PASS: V5 behind-cover: floor past the block not LIT
+PASS: V5: saved fog-behind-cover/screenshot.png (640x360)
+PASS: V5 in-los: dummy drawn
+PASS: V5: saved fog-in-los/screenshot.png (640x360)
+PASS: V5: saved fog-memory/screenshot.png (640x360)
+PASS: V5 memory: remembered (21, 45) and unseen (43, 45) solid tiles on screen
+V5 memory pixels: remembered=(0.1176, 0.1255, 0.1647, 1.0) unseen=(0.0471, 0.0471, 0.0784, 1.0) fog=(0.05, 0.05, 0.08, 1.0)
+PASS: V5 memory: unseen tile is opaque fog
+PASS: V5 memory: remembered tile is dimly visible
+PASS: V5 spawn-edge: open-air dummy at x=600 drawn
+PASS: V5 spawn-edge: view rect covers the clamped screen
+PASS: V5: saved fog-spawn-edge/screenshot.png (640x360)
+V6 path: 34 points, teleport every 0.25 s, 30 s per run, fire held
+V6 warm-up (discarded): fog frames=3600 hitches=0 mean_ms=8.333
+V6 run 1 baseline: frames=3601 hitches=0 mean_ms=8.333
+V6 run 2 fog: frames=3600 hitches=0 mean_ms=8.334
+V6 run 3 baseline: frames=3601 hitches=0 mean_ms=8.333
+V6 run 4 fog: frames=3601 hitches=0 mean_ms=8.333
+V6 run 5 baseline: frames=3601 hitches=0 mean_ms=8.333
+V6 run 6 fog: frames=3601 hitches=0 mean_ms=8.333
+V6 totals: baseline hitches=0 fog hitches=0; median mean_ms baseline=8.333 fog=8.333
+PASS: V6: fog hitches 0 <= baseline hitches 0
+PASS: V6: fog median-run mean 8.333 ms <= baseline 8.333 ms + 1.0 ms
+capture_fog: 0 failed

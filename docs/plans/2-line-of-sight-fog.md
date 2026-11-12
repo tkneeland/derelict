@@ -1,6 +1,6 @@
 # Technical plan: #2 Line-of-sight fog of war
 
-Status: DRAFT rev 5, awaiting human approval.
+Status: APPROVED rev 5 (red-team cycle 4 PASS; owner delegated approval 2026-11-12). Fixtures re-placed for the #15 stairs during implementation.
 
 - Red-team cycle 4 on rev 4: **PASS**.
 - Its non-blocking findings are applied in rev 5; §12 maps them. Rev 5 edits were not re-reviewed.
@@ -84,7 +84,7 @@ Drawing is **camera-independent**. In Godot 4.6, `_draw` sees the previous frame
 - Tiles outside the last classified rect are never LIT, so they always draw from memory as
   REMEMBERED or UNSEEN. No camera motion, flick or teleport can expose unfogged terrain.
 - Lit tiles get nothing.
-- Remembered tiles get a dim overlay (`fog_color`, alpha ~0.72).
+- Remembered tiles get a dim overlay (`fog_color`, alpha 0.55; tuned from 0.72 at review because remembered terrain read too dark).
 - Unseen tiles get an opaque overlay.
 - All three are drawn as horizontal row runs.
 - The terrain fog is therefore 16 px-blocky, which matches "occlude tiles" and the 16 px grid.
@@ -159,7 +159,7 @@ New `scripts/fog/` module:
   - `setup(level: Level, player: Player, camera: Camera2D)`. With `camera == null` (unit tests),
     the view rect falls back to a 640x360 rect centred on the eye.
   - `@export var enabled := true`.
-  - `@export var fog_color := Color(0.05, 0.05, 0.08, 0.72)`; unseen tiles use the same colour
+  - `@export var fog_color := Color(0.05, 0.05, 0.08, 0.55)`; unseen tiles use the same colour
     at alpha 1.
   - `@export var start_explored := false`.
   - `_physics_process`, with `process_physics_priority = 100` so it runs after the player and
