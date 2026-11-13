@@ -208,6 +208,18 @@ SOUNDS = {
         (0.05, voice("noise", 1800, 600, sustain=0.008, decay=0.05, punch=0.3, seed=222)),
         (0.05, voice("square", 140, 90, sustain=0.01, decay=0.06, duty=0.5, vol=0.7, seed=223)),
     ], 0.55),
+    # --- crawler (#43) ---
+    # Skitter: a dry clatter of tiny chitin taps, played every 0.25 s while it moves.
+    "crawler_skitter": lambda: mix([
+        (0.0, voice("noise", 5200, 3800, sustain=0.003, decay=0.018, vol=0.7, seed=231)),
+        (0.03, voice("noise", 4600, 3200, sustain=0.003, decay=0.018, vol=0.6, seed=232)),
+        (0.055, voice("square", 1900, 1500, sustain=0.002, decay=0.015, duty=0.15, vol=0.4, seed=233)),
+    ], 0.35),
+    # Screech: a rising, warbling shriek when it notices you.
+    "crawler_screech": lambda: mix([
+        (0.0, voice("saw", 700, 1900, attack=0.02, sustain=0.12, decay=0.16, vib_depth=0.12, vib_freq=34, lpf=0.7, seed=241)),
+        (0.0, voice("noise", 3000, 5000, attack=0.02, sustain=0.08, decay=0.12, vol=0.35, seed=242)),
+    ], 0.7),
 }
 
 

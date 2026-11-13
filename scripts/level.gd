@@ -24,6 +24,8 @@ var player_spawn := Vector2.ZERO
 var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
 ## Mob spawns (#6): feet positions on storey floors, two per storey.
 var mob_spawns: Array[Vector2] = []
+## Crawler spawns (#43): feet positions on the middle and ground storey floors.
+var crawler_spawns: Array[Vector2] = []
 ## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
@@ -142,6 +144,12 @@ func _build_map() -> void:
 		Vector2(140 * TILE + 8, 44 * TILE), # middle storey, east of the crouch tunnel
 		Vector2(90 * TILE + 8, 66 * TILE), # ground storey, east of the tall step
 		Vector2(140 * TILE + 8, 66 * TILE), # ground storey, east of the shaft
+	]
+
+	crawler_spawns = [
+		Vector2(48 * TILE + 8, 44 * TILE), # middle storey, between the west platforms and the hanging wall
+		Vector2(128 * TILE + 8, 44 * TILE), # middle storey, east of the shaft
+		Vector2(100 * TILE + 8, 66 * TILE), # ground storey, between the ladder and the shaft
 	]
 
 	# Extracts: 3 fixed exits (one per storey) + 1 conditional lift.

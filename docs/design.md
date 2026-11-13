@@ -99,6 +99,16 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   there is none), then fight again. 60 HP; at 0 they emit `died(at)` and the body stays down as a marker (for looting,
   #5); bullets pass through it. All tunables are exports. The test level spawns 6 mobs, two per storey, and none
   respawn; the old target dummy is kept only for tests and the fog captures.
+- **Crawler** (#43, `scripts/mob/crawler.gd`, `class_name Crawler extends Mob`): a fast melee mob. It reuses the
+  gunner's patrol, notice and death from `Mob` and overrides the fight. 30 HP, patrols at 1.6x the gunner's speed
+  (56 px/s), a 16x14 body (a 16x8 sickly green shell on legs) that fits 1-tile gaps like a crouched player. It notices
+  you by the same sight ray (eye 8 px up, 220 px) after a 0.2 s reaction, and screeches (`crawler_screech`). In FIGHT it
+  rushes along its floor at 110 px/s, hops up steps of at most 1 tile and drops down ledges of at most 1 tile (on
+  patrol it turns at every ledge, as the gunner does). Within 20 px it lunges: a short forward hop that deals 15 damage
+  once, on overlap with the player, then a 0.8 s cooldown. It never retreats. While it moves it skitters
+  (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
+  drops creature loot, never a gun. The test level spawns 3 crawlers (`Level.crawler_spawns`), two on the middle
+  storey and one on the ground storey.
 
 ## Audio
 
@@ -112,7 +122,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - **SFX volume** is a real player setting, not debug: `-` and `=` step the `SFX` bus in 3 dB steps from 0 dB down to
   -30 dB, then mute. The HUD shows it briefly (e.g. `SFX -6 dB`, about 1.5 s). It is saved in `user://settings.cfg`
   (`[audio] sfx_volume_db`) and loaded at start.
-- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots) are 2D-positional. Player, UI and raid sounds are not.
+- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots, crawler skitter and screech) are 2D-positional. Player, UI and raid sounds are not.
 - **Fog rule**: a world sound from outside the player's line of sight still plays, because sound is information in an
   extraction shooter, but it is 9 dB quieter and low-passed (the `SFX Muffled` bus). A wall impact is judged where its
   spark is, 3 px in front of the wall; a dummy or mob is judged at its centre, a mob gunshot at its muzzle.
@@ -120,7 +130,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
   pick-up and place, loot container open and close (one lid sound, played lower for closing), raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
-  ticks (each second in the zone), extract success, MIA/KIA sting, power switch.
+  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech.
 - The gun auto-reloads on its last round: the reload-start sound plays once per reload, and every trigger pull at 0
   ammo plays the empty click.
 - Inventory pick-up and place hook the inventory's `placed` / `removed` signals (a merge-only quick-move counts as a
@@ -155,7 +165,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   stacks, medkits, bandages, scrap, alien alloy and occasionally a pistol, SMG or rifle. Every container's RNG is seeded from the
   level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
   level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
-  rifle 15) plus 15-45 ammo, rolled at death. A **dead player** leaves a body in the level holding the raid inventory
+  rifle 15) plus 15-45 ammo, rolled at death. A **dead crawler** is a creature body: 1-2 rolls of scrap (70) or alien
+  alloy (30), never a gun (`LootTable.CRAWLER`, seed index 200 + its spawn index). A **dead player** leaves a body in the level holding the raid inventory
   (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
   the simulation (`Looting`), never by the UI.
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours

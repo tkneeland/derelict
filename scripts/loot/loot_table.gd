@@ -27,6 +27,14 @@ const MOB_GUN := [
 const MOB_AMMO_MIN := 15
 const MOB_AMMO_MAX := 45
 
+## A crawler's body (#43): creature loot, never a gun. 1-2 rolls.
+const CRAWLER := [
+	{"id": &"scrap", "weight": 70, "min": 1, "max": 1},
+	{"id": &"alien_alloy", "weight": 30, "min": 1, "max": 1},
+]
+const CRAWLER_ROLLS_MIN := 1
+const CRAWLER_ROLLS_MAX := 2
+
 
 ## Seed for the container at `index` in a level whose loot seed is `level_seed`.
 static func seed_for(level_seed: int, index: int) -> int:
@@ -45,6 +53,13 @@ static func fill_mob(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	inv.auto_place(_stack(rng, _pick(rng, MOB_GUN)))
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
+
+
+## Fills `inv` with 1-2 rolls from CRAWLER (scrap or alien alloy).
+static func fill_crawler(inv: Inventory, seed: int) -> void:
+	var rng := _rng(seed)
+	for i in rng.randi_range(CRAWLER_ROLLS_MIN, CRAWLER_ROLLS_MAX):
+		inv.auto_place(_stack(rng, _pick(rng, CRAWLER)))
 
 
 static func _rng(seed: int) -> RandomNumberGenerator:

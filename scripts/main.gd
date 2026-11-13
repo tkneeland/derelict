@@ -4,6 +4,7 @@ extends Node2D
 ## sets camera limits and hooks shot shake. Dead mobs stay down as bodies.
 
 const MOB_SCENE := preload("res://scenes/mob.tscn")
+const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 
 @onready var level: Level = $Level
 @onready var player: Player = $Player
@@ -80,6 +81,12 @@ func _spawn_mobs() -> void:
 		add_child(m)
 		m.global_position = at
 		m.target = player
+	for i in level.crawler_spawns.size():
+		var c: Crawler = CRAWLER_SCENE.instantiate()
+		c.loot_seed = LootTable.seed_for(level.loot_seed, 200 + i) # crawler bodies use indices after the gunners'
+		add_child(c)
+		c.global_position = level.crawler_spawns[i]
+		c.target = player
 
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).

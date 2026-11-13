@@ -253,7 +253,7 @@ func test_main_spawns_mobs_across_the_storeys() -> void:
 	await frames(30)
 	var mobs: Array[Mob] = []
 	for c in main.get_children():
-		if c is Mob:
+		if c is Mob and not c is Crawler: # crawlers (#43) have their own spawn test
 			mobs.append(c)
 	check(mobs.size() >= 4 and mobs.size() <= 6, "main spawns 4 to 6 mobs (got %d)" % mobs.size())
 	var storeys := {}

@@ -3,7 +3,7 @@ extends Node2D
 ## Something lootable (#5): a crate on the floor, or a body. Origin is at the floor (feet).
 ## Holds its own Inventory grid; contents are rolled in the simulation (LootTable), never by the UI.
 
-enum Kind { CRATE, MOB_BODY, PLAYER_BODY }
+enum Kind { CRATE, MOB_BODY, PLAYER_BODY, CREATURE_BODY }
 
 const GROUP := "loot_containers"
 const CRATE_GRID := Vector2i(4, 3)
@@ -29,6 +29,14 @@ static func mob_body(seed: int) -> LootContainer:
 	var c := LootContainer.new()
 	c.kind = Kind.MOB_BODY
 	LootTable.fill_mob(c.inventory, seed)
+	return c
+
+
+## A dead crawler's body (#43): creature loot from LootTable.CRAWLER, no gun. The crawler draws the body.
+static func crawler_body(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.CREATURE_BODY
+	LootTable.fill_crawler(c.inventory, seed)
 	return c
 
 
