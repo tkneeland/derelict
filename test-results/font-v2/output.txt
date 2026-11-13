@@ -9,11 +9,160 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (3 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (2 steps)[39m[0m
 [   0% ] [90m[1mupdate_scripts_classes[22m | StashScreen[39m[0m
-[  25% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (46 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | ambient_drone.wav[39m[0m
+[   2% ] [90m[1m_update_scan_actions[22m | boss_charge.wav[39m[0m
+[   4% ] [90m[1m_update_scan_actions[22m | boss_growl.wav[39m[0m
+[   6% ] [90m[1m_update_scan_actions[22m | boss_roar.wav[39m[0m
+[   8% ] [90m[1m_update_scan_actions[22m | boss_spit.wav[39m[0m
+[  10% ] [90m[1m_update_scan_actions[22m | boss_step.wav[39m[0m
+[  12% ] [90m[1m_update_scan_actions[22m | boss_swipe.wav[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | crawler_screech.wav[39m[0m
+[  17% ] [90m[1m_update_scan_actions[22m | crawler_skitter.wav[39m[0m
+[  19% ] [90m[1m_update_scan_actions[22m | door_close.wav[39m[0m
+[  21% ] [90m[1m_update_scan_actions[22m | door_open.wav[39m[0m
+[  23% ] [90m[1m_update_scan_actions[22m | dummy_death.wav[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | eerie_clank.wav[39m[0m
+[  27% ] [90m[1m_update_scan_actions[22m | eerie_creak.wav[39m[0m
+[  29% ] [90m[1m_update_scan_actions[22m | eerie_groan.wav[39m[0m
+[  31% ] [90m[1m_update_scan_actions[22m | eerie_hiss.wav[39m[0m
+[  34% ] [90m[1m_update_scan_actions[22m | eerie_thud.wav[39m[0m
+[  36% ] [90m[1m_update_scan_actions[22m | empty_click.wav[39m[0m
+[  38% ] [90m[1m_update_scan_actions[22m | explosion.wav[39m[0m
+[  40% ] [90m[1m_update_scan_actions[22m | extract_success.wav[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | extract_tick.wav[39m[0m
+[  44% ] [90m[1m_update_scan_actions[22m | flashlight_click.wav[39m[0m
+[  46% ] [90m[1m_update_scan_actions[22m | hit_dummy.wav[39m[0m
+[  48% ] [90m[1m_update_scan_actions[22m | impact_wall.wav[39m[0m
+[  51% ] [90m[1m_update_scan_actions[22m | inv_pickup.wav[39m[0m
+[  53% ] [90m[1m_update_scan_actions[22m | inv_place.wav[39m[0m
+[  55% ] [90m[1m_update_scan_actions[22m | jump.wav[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | ladder.wav[39m[0m
+[  59% ] [90m[1m_update_scan_actions[22m | land.wav[39m[0m
+[  61% ] [90m[1m_update_scan_actions[22m | loot_open.wav[39m[0m
+[  63% ] [90m[1m_update_scan_actions[22m | med_cancel.wav[39m[0m
+[  65% ] [90m[1m_update_scan_actions[22m | med_done.wav[39m[0m
+[  68% ] [90m[1m_update_scan_actions[22m | med_start.wav[39m[0m
+[  70% ] [90m[1m_update_scan_actions[22m | melee_slash.wav[39m[0m
+[  72% ] [90m[1m_update_scan_actions[22m | player_death.wav[39m[0m
+[  74% ] [90m[1m_update_scan_actions[22m | player_hurt.wav[39m[0m
+[  76% ] [90m[1m_update_scan_actions[22m | power_switch.wav[39m[0m
+[  78% ] [90m[1m_update_scan_actions[22m | reload_finish.wav[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | reload_start.wav[39m[0m
+[  82% ] [90m[1m_update_scan_actions[22m | shot.wav[39m[0m
+[  85% ] [90m[1m_update_scan_actions[22m | spark_crackle.wav[39m[0m
+[  87% ] [90m[1m_update_scan_actions[22m | step.wav[39m[0m
+[  89% ] [90m[1m_update_scan_actions[22m | sting.wav[39m[0m
+[  91% ] [90m[1m_update_scan_actions[22m | timer_tick.wav[39m[0m
+[  93% ] [90m[1m_update_scan_actions[22m | timer_warning.wav[39m[0m
+[  95% ] [90m[1m_update_scan_actions[22m | icon.svg[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (46 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   2% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   4% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   6% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   8% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  10% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  12% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  14% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  17% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  19% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  21% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  23% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  25% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  27% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  29% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  31% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  34% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  36% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  38% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  40% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  42% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  44% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  46% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  48% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  51% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  53% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  55% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  57% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  59% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  61% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  63% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  65% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  68% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  70% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  72% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  74% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  76% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  78% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  80% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  82% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  85% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  87% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  89% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  91% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  93% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  95% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mreimport[22m | icon.svg[39m[0m
+[   2% ] [90m[1mreimport[22m | icon.svg[39m[0m
+[   4% ] [90m[1mreimport[22m | impact_wall.wav[39m[0m
+[   6% ] [90m[1mreimport[22m | inv_pickup.wav[39m[0m
+[   8% ] [90m[1mreimport[22m | inv_place.wav[39m[0m
+[  10% ] [90m[1mreimport[22m | jump.wav[39m[0m
+[  12% ] [90m[1mreimport[22m | ladder.wav[39m[0m
+[  14% ] [90m[1mreimport[22m | land.wav[39m[0m
+[  17% ] [90m[1mreimport[22m | loot_open.wav[39m[0m
+[  19% ] [90m[1mreimport[22m | med_cancel.wav[39m[0m
+[  21% ] [90m[1mreimport[22m | med_done.wav[39m[0m
+[  23% ] [90m[1mreimport[22m | med_start.wav[39m[0m
+[  25% ] [90m[1mreimport[22m | melee_slash.wav[39m[0m
+[  27% ] [90m[1mreimport[22m | player_death.wav[39m[0m
+[  29% ] [90m[1mreimport[22m | player_hurt.wav[39m[0m
+[  31% ] [90m[1mreimport[22m | power_switch.wav[39m[0m
+[  34% ] [90m[1mreimport[22m | reload_finish.wav[39m[0m
+[  36% ] [90m[1mreimport[22m | reload_start.wav[39m[0m
+[  38% ] [90m[1mreimport[22m | shot.wav[39m[0m
+[  40% ] [90m[1mreimport[22m | spark_crackle.wav[39m[0m
+[  42% ] [90m[1mreimport[22m | step.wav[39m[0m
+[  44% ] [90m[1mreimport[22m | sting.wav[39m[0m
+[  46% ] [90m[1mreimport[22m | timer_tick.wav[39m[0m
+[  48% ] [90m[1mreimport[22m | timer_warning.wav[39m[0m
+[  51% ] [90m[1mreimport[22m | ambient_drone.wav[39m[0m
+[  53% ] [90m[1mreimport[22m | boss_charge.wav[39m[0m
+[  55% ] [90m[1mreimport[22m | boss_growl.wav[39m[0m
+[  57% ] [90m[1mreimport[22m | boss_roar.wav[39m[0m
+[  59% ] [90m[1mreimport[22m | boss_spit.wav[39m[0m
+[  61% ] [90m[1mreimport[22m | boss_step.wav[39m[0m
+[  63% ] [90m[1mreimport[22m | boss_swipe.wav[39m[0m
+[  65% ] [90m[1mreimport[22m | crawler_screech.wav[39m[0m
+[  68% ] [90m[1mreimport[22m | crawler_skitter.wav[39m[0m
+[  70% ] [90m[1mreimport[22m | door_close.wav[39m[0m
+[  72% ] [90m[1mreimport[22m | door_open.wav[39m[0m
+[  74% ] [90m[1mreimport[22m | dummy_death.wav[39m[0m
+[  76% ] [90m[1mreimport[22m | eerie_clank.wav[39m[0m
+[  78% ] [90m[1mreimport[22m | eerie_creak.wav[39m[0m
+[  80% ] [90m[1mreimport[22m | eerie_groan.wav[39m[0m
+[  82% ] [90m[1mreimport[22m | eerie_hiss.wav[39m[0m
+[  85% ] [90m[1mreimport[22m | eerie_thud.wav[39m[0m
+[  87% ] [90m[1mreimport[22m | empty_click.wav[39m[0m
+[  89% ] [90m[1mreimport[22m | explosion.wav[39m[0m
+[  91% ] [90m[1mreimport[22m | extract_success.wav[39m[0m
+[  93% ] [90m[1mreimport[22m | extract_tick.wav[39m[0m
+[  95% ] [90m[1mreimport[22m | flashlight_click.wav[39m[0m
+[  97% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (46 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
@@ -78,7 +227,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 696.0001), S: (704.0, 423.9999)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 696.0), S: (704.0, 424.0)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -110,8 +259,8 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 960 fog ticks checked
+U12: frames=120 ticks=941 beyond_view=37 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 941 fog ticks checked
 PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
@@ -413,7 +562,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (113)
+PASS: voices were really started on the audio driver (112)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -549,7 +698,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1185.642, 328.034))
+PASS: it stays in world space over the target ((1183.574, 327.896))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -779,7 +928,8 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 10)
+PASS: main places 8 crates plus the vault's 2-3 (got 11)
+PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -794,7 +944,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 61 checks, 0 failed
+loot tests: 62 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -870,14 +1020,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1508.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1508.0, 271.9253) is below the top floor
+PASS: crawler at (1124.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1124.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1916.857, 415.924) stands on a walkable floor
-PASS: crawler at (1916.857, 415.924) is below the top floor
+PASS: crawler at (1860.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1860.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1620.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1620.0, 559.9252) is below the top floor
+PASS: crawler at (324.0005, 559.9252) stands on a walkable floor
+PASS: crawler at (324.0005, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1859,9 +2009,9 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (47)
+PASS: lights elsewhere on the map are untouched (48)
 PASS: there is a light away from the captain to move next to it
-PASS: a light near the enraged captain fades (0.41 of 1.00)
+PASS: a light near the enraged captain fades (0.40 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
 boss tests: 133 checks, 0 failed
@@ -1937,7 +2087,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.674107)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.088201)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2117,9 +2267,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (1513.501, 127.9253) stands on a floor
+PASS: scavenger at (1623.168, 239.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (807.1662, 559.9252) stands on a floor
+PASS: scavenger at (1849.501, 127.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2468,11 +2618,11 @@ PASS: trader tab 'SMG  450  Lvl 2' ends at x 550 (box x 620, bottom 111), inside
 PASS: trader tab 'Pistol  200' ends at x 527 (box x 620, bottom 91), inside 640x360
 PASS: trader tab 'Repair: nothing worn' ends at x 579 (box x 579, bottom 227), inside 640x360
 PASS: trader tab 'Click item: sell (60%) / Click below: buy' ends at x 579 (box x 579, bottom 69), inside 640x360
-PASS: trader tab 'Trader' ends at x 504 (box x 546, bottom 51), inside 640x360
+PASS: trader tab 'Trader' ends at x 504 (box x 530, bottom 41), inside 640x360
 PASS: trader tab 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
-PASS: trader tab 'Replay tutorial' ends at x 97 (box x 186, bottom 325), inside 640x360
+PASS: trader tab 'Replay tutorial' ends at x 97 (box x 116, bottom 315), inside 640x360
 PASS: trader tab 'Guns in your loadout are the guns you raid with.' ends at x 528 (box x 528, bottom 337), inside 640x360
-PASS: trader tab 'Start Raid' ends at x 69 (box x 130, bottom 349), inside 640x360
+PASS: trader tab 'Start Raid' ends at x 69 (box x 116, bottom 344), inside 640x360
 PASS: trader tab 'Free kit issued' ends at x 325 (box x 325, bottom 261), inside 640x360
 PASS: trader tab 'Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid' ends at x 424 (box x 424, bottom 19), inside 640x360
 PASS: trader tab 'ARMOR (lost on death)' ends at x 130 (box x 130, bottom 227), inside 640x360
@@ -2494,6 +2644,56 @@ PASS: trader row 'Medkit  150  Lvl 3' keeps its 150x16 row (is 150x19)
 PASS: trader row 'Medkit  150  Lvl 3' text ends at x 96, left of its icon at x 134
 PASS: trader row 'Frag Grenade  80  Lvl 2' keeps its 150x16 row (is 150x19)
 PASS: trader row 'Frag Grenade  80  Lvl 2' text ends at x 127, left of its icon at x 134
+PASS: trader false: the stash screen has 3 visible buttons
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: the stash screen has 10 visible buttons
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: the pause menu main page panel [P: (276.5, 128.5), S: (87.0, 103.0)] is inside 640x360
 PASS: pause menu main 'Quit to desktop' ends at x 355 (box x 363, bottom 231), inside 640x360
 PASS: pause menu main 'Controls' ends at x 323 (box x 363, bottom 208), inside 640x360
@@ -2560,4 +2760,4 @@ PASS: tutorial prompt 'crate' is 191 px wide (with outline), inside 640
 PASS: tutorial prompt 'enemy' is 211 px wide (with outline), inside 640
 PASS: tutorial prompt 'low_hp' is 124 px wide (with outline), inside 640
 PASS: tutorial prompt 'extract' is 150 px wide (with outline), inside 640
-font tests: 145 checks, 0 failed
+font tests: 195 checks, 0 failed

@@ -47,9 +47,9 @@ func _ready() -> void:
 	btn.text = "Start Raid"
 	btn.add_theme_font_size_override("font_size", 8)
 	btn.position = Vector2(16, 320)
-	btn.size = Vector2(100, 24)
 	btn.pressed.connect(start_raid)
 	add_child(btn)
+	btn.size = Vector2(100, 24) # after add_child: the minimum size reflects the 8 px override, not the 16 px default
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
@@ -57,10 +57,10 @@ func _ready() -> void:
 	replay.text = "Replay tutorial"
 	replay.add_theme_font_size_override("font_size", 8)
 	replay.position = Vector2(16, 296)
-	replay.size = Vector2(100, 18)
 	replay.focus_mode = Control.FOCUS_NONE # matches the other stash buttons (#100)
 	replay.pressed.connect(replay_tutorial)
 	add_child(replay)
+	replay.size = Vector2(100, 18)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -68,10 +68,10 @@ func _ready() -> void:
 	tab.toggle_mode = true
 	tab.add_theme_font_size_override("font_size", 8)
 	tab.position = Vector2(470, 22)
-	tab.size = Vector2(60, 16)
 	tab.toggled.connect(set_trader_open)
 	tab.focus_mode = Control.FOCUS_NONE
 	add_child(tab)
+	tab.size = Vector2(60, 16)
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()

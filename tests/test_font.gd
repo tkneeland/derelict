@@ -25,6 +25,7 @@ func _initialize() -> void:
 	test_the_font_needs_no_import_step()
 	test_stack_counts_fit_inside_the_item_rect()
 	await test_trader_tab_text_fits_the_viewport()
+	await test_stash_screen_buttons_do_not_overlap()
 	await test_pause_menu_pages_fit_the_viewport()
 	test_tutorial_prompts_fit_the_viewport()
 	print("font tests: %d checks, %d failed" % [_checks, _failures])
@@ -285,6 +286,36 @@ func test_trader_tab_text_fits_the_viewport() -> void:
 				var left: float = c.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
 				var end: float = left + _text_width(c.text, 8)
 				check(end <= c.get_child(0).position.x, "trader row '%s' text ends at x %d, left of its icon at x %d" % [c.text, end, c.get_child(0).position.x])
+	screen.free()
+	Profile.current = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
+
+
+## No two visible stash-screen buttons may intersect, with the trader tab closed and open (the Replay tutorial and
+## Start Raid boxes once overlapped by 5 px because their size was set before the 8 px font override applied).
+func test_stash_screen_buttons_do_not_overlap() -> void:
+	Profile.save_path = "user://test_font_tmp.json"
+	Profile.current = Profile.new()
+	var screen: Control = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	for trader_open in [false, true]:
+		screen.set_trader_open(trader_open)
+		await process_frame
+		await process_frame
+		var rects: Array = []
+		var stack: Array[Node] = [screen]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if n is Button and n.is_visible_in_tree():
+				rects.append([n.text, n.get_global_rect()])
+		check(rects.size() >= 3, "trader %s: the stash screen has %d visible buttons" % [trader_open, rects.size()])
+		for i in rects.size():
+			for j in range(i + 1, rects.size()):
+				check(not (rects[i][1] as Rect2).intersects(rects[j][1]),
+						"trader %s: '%s' %s and '%s' %s do not intersect" % [trader_open, rects[i][0], rects[i][1], rects[j][0], rects[j][1]])
 	screen.free()
 	Profile.current = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
