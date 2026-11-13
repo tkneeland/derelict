@@ -67,6 +67,17 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   infinite reserve. With no loadout a player carries the SMG only; debug builds start with all three. The HUD reads
   `PISTOL 12/12  [ammo 60]`.
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
+- **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
+  RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way
+  platforms (same gravity and one-way rules as the player). They notice the player by line of sight from the eye
+  (22 px up) with the fog's rule (only solid tiles block), within 220 px, after a 0.4 s reaction delay (ALERT); being
+  hit makes them fight at once and turn toward the shot. In FIGHT they stop and fire visible bullets in bursts of 3
+  (±4° spread, 8 damage each, 1.2 s between bursts) out to 300 px, and give up after 4 s without sight. Their bullets
+  hit world + player only, so they pass through other mobs (no mob friendly fire). Below 30% HP (once) they retreat
+  for 3 s away from the player to the nearest spot on their floor where solid tiles block sight (or just away when
+  there is none), then fight again. 60 HP; at 0 they emit `died(at)` and the body stays down as a marker (for looting,
+  #5); bullets pass through it. All tunables are exports. The test level spawns 6 mobs, two per storey, and none
+  respawn; the old target dummy is kept only for tests and the fog captures.
 
 ## Audio
 
@@ -80,10 +91,10 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - **SFX volume** is a real player setting, not debug: `-` and `=` step the `SFX` bus in 3 dB steps from 0 dB down to
   -30 dB, then mute. The HUD shows it briefly (e.g. `SFX -6 dB`, about 1.5 s). It is saved in `user://settings.cfg`
   (`[audio] sfx_volume_db`) and loaded at start.
-- World sounds (bullet impacts on walls, dummy hits and deaths) are 2D-positional. Player, UI and raid sounds are not.
+- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots) are 2D-positional. Player, UI and raid sounds are not.
 - **Fog rule**: a world sound from outside the player's line of sight still plays, because sound is information in an
   extraction shooter, but it is 9 dB quieter and low-passed (the `SFX Muffled` bus). A wall impact is judged where its
-  spark is, 3 px in front of the wall; a dummy is judged at its centre.
+  spark is, 3 px in front of the wall; a dummy or mob is judged at its centre, a mob gunshot at its muzzle.
 - Prototype sound list: gunshot, empty click, reload start and finish, wall impact, dummy hit, dummy death, player
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
@@ -101,7 +112,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 
 - In-raid alliance: offer and accept → friendly fire off, shared vision through fog, shared pings.
 - Betrayal is allowed but telegraphed: leaving starts a visible ~5s breaking timer before friendly fire returns.
-- AI mobs patrol everywhere. Bosses sit in fixed lairs; their fights are **loud** and audible across the map, which
+- AI mobs patrol everywhere (prototype rules under Movement and combat). Bosses sit in fixed lairs; their fights are **loud** and audible across the map, which
   pulls in third parties.
 
 ## Risk and progression

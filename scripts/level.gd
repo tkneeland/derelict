@@ -21,7 +21,9 @@ signal map_built
 
 var is_built := false
 var player_spawn := Vector2.ZERO
-var enemy_spawn := Vector2.ZERO
+var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
+## Mob spawns (#6): feet positions on storey floors, two per storey.
+var mob_spawns: Array[Vector2] = []
 ## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
@@ -129,6 +131,14 @@ func _build_map() -> void:
 
 	player_spawn = Vector2(6 * TILE + 8, 66 * TILE)
 	enemy_spawn = Vector2(32 * TILE + 8, 66 * TILE)
+	mob_spawns = [
+		Vector2(60 * TILE + 8, 22 * TILE), # top storey, by the power switch
+		Vector2(132 * TILE + 8, 22 * TILE), # top storey, east of the shaft
+		Vector2(30 * TILE + 8, 44 * TILE), # middle storey, west
+		Vector2(140 * TILE + 8, 44 * TILE), # middle storey, east of the crouch tunnel
+		Vector2(90 * TILE + 8, 66 * TILE), # ground storey, east of the tall step
+		Vector2(140 * TILE + 8, 66 * TILE), # ground storey, east of the shaft
+	]
 
 	# Extracts: 3 fixed exits (one per storey) + 1 conditional lift.
 	extracts = [
