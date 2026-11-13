@@ -97,9 +97,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=948 beyond_view=35 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 948 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (35)
+U12: frames=120 ticks=955 beyond_view=36 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 955 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (36)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -397,7 +397,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:39)
+       [0] load_profile (res://scripts/meta/profile.gd:41)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -533,10 +533,10 @@ meds tests: 38 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crate has a 4x3 grid
-PASS: a crate is filled at creation (["ammo x46 @ (0, 0)"])
+PASS: a crate is filled at creation (["ammo x28 @ (0, 0)", "scrap x1 @ (1, 0)"])
 PASS: the same seed gives the same contents
 PASS: other container indices give other contents
-PASS: crates only hold ammo, medkits, scrap, alien alloy and guns
+PASS: crates only hold ammo, medkits, bandages, scrap, alien alloy and guns
 PASS: E does nothing with the only container 30 px away
 PASS: E opens the nearest container within 24 px
 PASS: only the nearest one opens
@@ -591,6 +591,44 @@ PASS: crates are spread over all three storeys
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
 loot tests: 58 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: picking up a pistol adds it ahead of the smg (slot order)
+PASS: pistol, smg, rifle order after a third pickup
+PASS: the smg keeps its 7 rounds
+PASS: the new pistol starts with a full magazine
+PASS: the rifle stays selected after a pistol is picked up
+PASS: dropping the gun in hand switches to slot 0
+PASS: the other guns remain
+PASS: picking up another gun does not cancel the reload
+PASS: losing the gun in hand cancels the reload
+PASS: no guns carried: gun is null
+PASS: the HUD reads NO GUN
+PASS: a gun picked up while unarmed is equipped with a full mag
+PASS: release build, empty bag: no guns
+PASS: debug build, empty bag: all three guns
+PASS: debug build with a rifle in the bag: just the rifle
+equip tests: 15 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: saved profile boots to the stash screen
+PASS: first launch goes straight into a raid
+PASS: headless runs use their own profile, never the player's
+PASS: windowed runs keep the normal profile path
+PASS: new profile has no raid in progress
+PASS: raid in progress is saved
+PASS: a v1 file without the flag loads as false
+PASS: an in-progress raid is resolved on the next launch
+PASS: abandoned raid loses the loadout
+PASS: abandoned raid keeps the pouch
+PASS: abandoned raid keeps the stash
+PASS: resolution was saved and cleared the flag
+PASS: a second boot resolves nothing
+PASS: extract clears the flag in the same save
+PASS: extract still banks the loot
+PASS: death clears the flag and the loadout in one save
+PASS: no raid in progress leaves the loadout alone
+flow tests: 17 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crawler is a Mob (it shares the gunner's state machine)
