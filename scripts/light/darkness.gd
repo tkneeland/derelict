@@ -3,10 +3,11 @@ class_name Darkness
 ## emergency lights. The HUD lives on a CanvasLayer, so the tint never touches it. The fog of war stays the
 ## authority on what is visible; light only changes what you can make out.
 
-const TINT := Color(0.12, 0.12, 0.16)
-const EMERGENCY_COLOR := Color(1.0, 0.18, 0.12)
-const EMERGENCY_ENERGY := 0.7
-const EMERGENCY_RADIUS := 56
+## Values live in LightTuning (#117); these names stay for existing callers.
+const TINT := LightTuning.AMBIENT
+const EMERGENCY_COLOR := LightTuning.EMERGENCY_COLOR
+const EMERGENCY_ENERGY := LightTuning.EMERGENCY_ENERGY
+const EMERGENCY_RADIUS := LightTuning.EMERGENCY_RADIUS
 ## Group of the world-space CanvasLayer that Fx.number draws into, outside the tint (#100).
 const TOP_GROUP := &"dark_fx_layer"
 

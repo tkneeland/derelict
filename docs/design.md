@@ -43,7 +43,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   blinking dot. Extracts and the power switch get markers once one of their tiles is seen; an extract glows only while
   open. Enemies are never shown. With no fog (or fog disabled) the whole level is shown. M hides or shows it.
 - **Dark raids and the flashlight** (#61): raids should feel like dread. A level with `Level.dark` (on for the
-  derelict) gets a `CanvasModulate` tint of about `Color(0.12, 0.12, 0.16)` over the world canvas (`Darkness`,
+  derelict) gets a `CanvasModulate` tint of `Color(0.22, 0.22, 0.27)` (#117; #61 shipped 0.12/0.12/0.16) over the world canvas (`Darkness`,
   `scripts/light/darkness.gd`); the HUD is on a CanvasLayer and stays unaffected. The fog of war is still the
   authority on what is visible; light only changes what you can make out. The player carries a `Flashlight`
   (`scripts/light/flashlight.gd`): a PointLight2D with a cone texture generated in code, shining from the shoulder
@@ -61,6 +61,22 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   shadow filter stays at the default `SHADOW_FILTER_NONE`, the cheapest on the Compatibility renderer. Emergency
   lights are placed in open air (a test checks no light starts in or on a solid tile), because a light inside an
   occluder goes dark. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades and a battery are a later ticket.
+- **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
+  full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
+  landed on terrain. Fix: **inset occluders on open faces.** Each solid cell gets one of 15 alternative tiles of
+  `T_SOLID` (`Level._light_faces`, bits N/E/S/W for the sides that face a non-solid cell; off the map counts as
+  solid) whose occluder is pulled in by `LightTuning.FACE_DEPTH` (6 px) on those sides only. Light lands on the first
+  6 px of every wall and floor face and stops past it; sides touching another solid tile stay flush, so a wall of
+  tiles has no gap to leak through, and a one-tile wall keeps a 4 px occluder. Collision is the full tile as before,
+  and alternative 0 (anything placed without the pass) keeps the full occluder. Rejected: shrinking every occluder
+  (gaps between neighbouring tiles leak light through walls); one-way `cull_mode` on the tile polygon (tried: each
+  tile's back edges shadow the next tile along a floor, so only the cells nearest a light lit up); a separate
+  terrain light mask or an unshadowed fill light (terrain behind a wall would light up, so walls stop reading as
+  walls); rim lighting (a shader, more cost on the Compatibility renderer for the same look). The ambient is raised
+  to 0.22/0.22/0.27 so terrain silhouettes always read faintly. **Every lighting number lives in
+  `scripts/light/light_tuning.gd` (`LightTuning`)** with comments; Darkness, Flashlight, Headlamp and Level read it.
+  Captures: `godot --path . -s tests/capture_lighting.gd` writes `test-results/lighting-before/` and
+  `test-results/lighting-after/`.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
   -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
@@ -317,7 +333,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **Perks**: at most one per piece, rolled when the loot is generated, from the same seeded RNG
   (`ArmorSet.roll_perk`: 50% none, else uniform from the slot's list), and stored on the `ItemStack` (`perk`). Only
   perks with a real hook can roll:
-  - Head, `headlamp`: a second soft light (`Headlamp`, a 64 px radial PointLight2D, energy 0.45) around the player
+  - Head, `headlamp`: a second soft light (`Headlamp`, a 112 px radial PointLight2D, energy 0.65, so about 5-6
+    tiles read; #117 raised it from 64 px / 0.45) around the player
     in a dark level, next to the flashlight. Presentation only; mobs' notice rule is unchanged.
   - Head, `ears`: positional world sounds are heard 1.5x as far (`Sfx.audible_range`, 900 â†’ 1350 px; Main sets it
     per raid from `Player.audible_range`).
