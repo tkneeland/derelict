@@ -15,6 +15,10 @@ extends Resource
 @export var use_time := 0.0
 ## Trader value in credits for one unit (> 0 for every item).
 @export var value := 0
+## Shared label for any text that remains next to an icon (HUD weapon bar, armor slots): 3 letters, e.g. "PST". Set in ItemRegistry.META (#115).
+@export var short := ""
+## One-line description shown in the hover tooltip (#115).
+@export_multiline var description := ""
 ## Derived from max_stack; not stored.
 var stackable: bool:
 	get:
