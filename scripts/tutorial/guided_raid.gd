@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Seed and rooms of the guided map: start top middle in the airlock, the power switch beside it, ladders down to the
 ## bottom floor's two extracts (SHUTTLE DOCK open, CARGO HATCH powered).
-const SEED := 10
+const SEED := 11
 const CELLS := Vector2i(3, 2)
 const ROOMS: Array[String] = ["cargo_airlock", "medbay_generator", "bridge_shuttle", "cargo_hatch", "medbay_lab", "cargo_stacks"]
 const MOBS := 2

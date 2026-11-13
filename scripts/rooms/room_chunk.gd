@@ -10,6 +10,10 @@ extends RefCounted
 ## Sockets: row 0 and row 8 are the ceiling and floor, columns 0 and 15 the walls, all solid in the file. A left/right
 ## socket is rows 5-7 of a wall (carved when used); a top/bottom socket is a ladder in column 7, so columns 7-8 stay
 ## free of solid tiles in rows 1-7 (either mirroring keeps the shaft on 7-8).
+## Big rooms (#118): a `size: 2x1` header (cells across x down, each 1-3) makes a room span several 16x9 cells, so it is
+## size.x * 16 wide and size.y * 9 tall. Its outer ring is solid and its inside is open across the inner cell lines. The
+## socket rules hold per covered cell: rows 5-7 of each cell row on both walls, and columns 7-8 of each cell column free
+## of solid tiles from the ceiling to the floor (a ladder from above runs down the whole room).
 
 const W := 16
 const H := 9
@@ -32,6 +36,8 @@ var tags := PackedStringArray()
 var theme := ""
 var rows := PackedStringArray()
 var is_mirrored := false
+## Size in grid cells (#118); 1x1 unless the file has a `size:` header.
+var size := Vector2i.ONE
 
 
 static func parse(text: String) -> RoomChunk:
@@ -51,9 +57,31 @@ static func parse(text: String) -> RoomChunk:
 			"name": r.name = value
 			"theme": r.theme = value
 			"tags": r.tags = value.split(" ", false)
+			"size": r.size = parse_size(value)
 	if r.name.is_empty():
 		r.name = r.id.to_upper().replace("_", " ")
 	return r
+
+
+## "2x1" -> Vector2i(2, 1); (0, 0) when malformed (reported by errors()).
+static func parse_size(value: String) -> Vector2i:
+	var parts := value.to_lower().split("x")
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return Vector2i.ZERO
+	return Vector2i(parts[0].to_int(), parts[1].to_int())
+
+
+## Width and height in tiles.
+func width() -> int:
+	return size.x * W
+
+
+func height() -> int:
+	return size.y * H
+
+
+func is_big() -> bool:
+	return size != Vector2i.ONE
 
 
 func has_tag(tag: String) -> bool:
@@ -85,6 +113,7 @@ func mirrored() -> RoomChunk:
 	m.tags = tags
 	m.theme = theme
 	m.is_mirrored = not is_mirrored
+	m.size = size
 	for row in rows:
 		var flipped := ""
 		for i in range(row.length() - 1, -1, -1):
@@ -105,37 +134,49 @@ func errors() -> PackedStringArray:
 	for t in tags:
 		if not TAGS.has(t):
 			out.append("unknown tag '%s'" % t)
-	if rows.size() != H:
-		out.append("%d rows, want %d" % [rows.size(), H])
+	if size.x < 1 or size.y < 1 or size.x > 3 or size.y > 3:
+		out.append("size %s must be 1-3 cells each way" % [size])
 		return out
-	for y in H:
-		if rows[y].length() != W:
-			out.append("row %d is %d wide, want %d" % [y, rows[y].length(), W])
+	if is_big() and tags != PackedStringArray(["normal"]):
+		out.append("a big room may only be tagged normal")
+	var rw := width()
+	var rh := height()
+	var floor_row := rh - 1
+	if rows.size() != rh:
+		out.append("%d rows, want %d" % [rows.size(), rh])
+		return out
+	for y in rh:
+		if rows[y].length() != rw:
+			out.append("row %d is %d wide, want %d" % [y, rows[y].length(), rw])
 			return out
-		for x in W:
+		for x in rw:
 			if not (TILES + MARKERS).contains(rows[y][x]):
 				out.append("unknown char '%s' at %d,%d" % [rows[y][x], x, y])
-	for x in W:
-		if at(x, 0) != "#" or at(x, FLOOR_ROW) != "#":
+	for x in rw:
+		if at(x, 0) != "#" or at(x, floor_row) != "#":
 			out.append("ceiling and floor must be solid (column %d)" % x)
 			break
-	for y in H:
-		if at(0, y) != "#" or at(W - 1, y) != "#":
+	for y in rh:
+		if at(0, y) != "#" or at(rw - 1, y) != "#":
 			out.append("side walls must be solid (row %d)" % y)
 			break
-	for y in DOOR_ROWS:
-		if at(1, y) == "#" or at(W - 2, y) == "#":
-			out.append("door approach blocked at row %d (columns 1 and 14 must be open)" % y)
-	for x in SHAFT_COLS:
-		for y in range(1, FLOOR_ROW):
-			if at(x, y) == "#":
-				out.append("solid tile in the ladder shaft at %d,%d" % [x, y])
-			elif MARKERS.contains(at(x, y)) and not "Ll".contains(at(x, y)):
-				out.append("marker '%s' in the ladder shaft at %d,%d" % [at(x, y), x, y])
-		if at(x, FLOOR_ROW - 1) == "-":
-			out.append("platform on the standing row of the ladder shaft at %d" % x)
-	for y in H:
-		for x in W:
+	for cy in size.y:
+		for dy in DOOR_ROWS:
+			var y := cy * H + dy
+			if at(1, y) == "#" or at(rw - 2, y) == "#":
+				out.append("door approach blocked at row %d (columns 1 and %d must be open)" % [y, rw - 2])
+	for cx in size.x:
+		for sx in SHAFT_COLS:
+			var x := cx * W + sx
+			for y in range(1, floor_row):
+				if at(x, y) == "#":
+					out.append("solid tile in the ladder shaft at %d,%d" % [x, y])
+				elif MARKERS.contains(at(x, y)) and not "Ll".contains(at(x, y)):
+					out.append("marker '%s' in the ladder shaft at %d,%d" % [at(x, y), x, y])
+			if at(x, floor_row - 1) == "-":
+				out.append("platform on the standing row of the ladder shaft at %d" % x)
+	for y in rh:
+		for x in rw:
 			var ch := at(x, y)
 			if STANDING_MARKERS.contains(ch) and not "#-".contains(at(x, y + 1)):
 				out.append("marker '%s' at %d,%d has no floor under it" % [ch, x, y])

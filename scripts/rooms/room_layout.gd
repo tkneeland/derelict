@@ -6,6 +6,11 @@ extends RefCounted
 ## can be), one set piece, and the rest normal rooms. Each cell
 ## picks a room tagged for its role, preferring rooms not seen last raid (`avoid`, a soft avoid) and not yet used on
 ## this map, and is mirrored at random. Level paints the tiles and converts the marker tiles to pixels.
+## Big rooms and irregular maps (#118): on a full-size grid a few cells are left empty (solid hull, never cutting the map
+## in two) and 2-4 multi-cell rooms (RoomChunk.size) are placed on free cells first; the rest are 1x1 rooms. The graph
+## joins rooms, not cells: an edge is still one cell edge (a doorway or a ladder) between two different rooms, and the
+## cells inside a big room are one open space. The special roles (start, extracts, power, lair, vault, set piece) go to
+## 1x1 cells; big rooms play the normal role.
 
 const DEFAULT_CELLS := Vector2i(8, 4)
 ## Extracts sit at least this many rooms (over open sockets) from the start when the map allows it.
@@ -24,17 +29,33 @@ const VAULT_ROOMS := 3
 const DOOR_CHANCE := 0.35
 ## Chance of the 50% variant markers (`?` crate, `l` light).
 const MAYBE_CHANCE := 0.5
+## Big rooms and empty cells (#118) only on grids at least this many cells, so small test grids keep every role.
+const IRREGULAR_MIN_CELLS := 24
+## Empty (solid hull) cells per map, on the grid's border above the bottom floor.
+const EMPTY_MIN := 1
+const EMPTY_MAX := 4
+## Big rooms per map, and the most cells they may cover together.
+const BIG_MIN := 2
+const BIG_MAX := 4
+const BIG_MAX_CELLS := 10
+## Bottom-floor cells kept for 1x1 rooms (the lair wants the bottom floor).
+const BOTTOM_FREE := 4
 
 var cells := DEFAULT_CELLS
 var w := 0
 var h := 0
 ## Tile chars, row-major: `#`, `-`, `H` or `.`.
 var tiles := PackedByteArray()
-## Cell -> placed RoomChunk (already mirrored when is_mirrored).
+## Cell -> placed RoomChunk (already mirrored when is_mirrored). Every cell a big room covers maps to the same room;
+## empty cells have no entry.
 var rooms := {}
-## Cell -> role: "start", "extract", "power", "boss", "vault", "set_piece" or "normal".
+## Covered cell -> its room's origin (top-left) cell; a 1x1 room's cell is its own origin.
+var origins := {}
+## Empty cells (#118): solid hull, no room.
+var empty := {}
+## Cell -> role: "start", "extract", "power", "boss", "vault", "set_piece" or "normal" (every covered cell).
 var roles := {}
-## Open connections, each [a, b] with b right of or below a.
+## Open connections, each [a, b] with b right of or below a: one cell edge between two different rooms.
 var edges: Array = []
 var start := Vector2i(-1, -1)
 var extract_cells: Array[Vector2i] = []
@@ -69,6 +90,8 @@ var _rng := RandomNumberGenerator.new()
 ## False skips the paid smuggler extract (#98); the guided first raid (#103) has none.
 var _want_smuggler := true
 var _open := {}
+## Room id -> times used on this map (the pick prefers unused rooms).
+var _uses := {}
 
 
 static func assemble(seed: int, pool: Array[RoomChunk], grid := DEFAULT_CELLS,
@@ -79,6 +102,8 @@ static func assemble(seed: int, pool: Array[RoomChunk], grid := DEFAULT_CELLS,
 	l.w = grid.x * RoomChunk.W
 	l.h = grid.y * RoomChunk.H
 	l._rng.seed = seed
+	l._pick_empty()
+	l._place_big(pool, avoid)
 	l._build_graph()
 	l._assign_roles()
 	l._pick_rooms(pool, avoid)
@@ -110,13 +135,63 @@ func signature() -> String:
 	var placed := []
 	for cy in cells.y:
 		for cx in cells.x:
-			var r: RoomChunk = rooms[Vector2i(cx, cy)]
-			placed.append("%s%s" % [r.id, "~" if r.is_mirrored else ""])
+			var c := Vector2i(cx, cy)
+			if not rooms.has(c):
+				placed.append("_")
+				continue
+			var r: RoomChunk = rooms[c]
+			placed.append("%s%s@%s" % [r.id, "~" if r.is_mirrored else "", origins[c]])
 	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
 	return _open.has(_key(a, b))
+
+
+## The origin (top-left) cell of the room covering c; c itself for a 1x1 room or an empty cell.
+func origin_of(c: Vector2i) -> Vector2i:
+	return origins.get(c, c)
+
+
+## True when a and b are covered by the same room.
+func same_room(a: Vector2i, b: Vector2i) -> bool:
+	return origins.has(a) and origins.has(b) and origins[a] == origins[b]
+
+
+## The room covering tile t (null in an empty cell) and t in that room's own coordinates.
+func room_at_tile(t: Vector2i) -> RoomChunk:
+	return rooms.get(Vector2i(t.x / RoomChunk.W, t.y / RoomChunk.H))
+
+
+func local_of_tile(t: Vector2i) -> Vector2i:
+	var o := origin_of(Vector2i(t.x / RoomChunk.W, t.y / RoomChunk.H))
+	return t - Vector2i(o.x * RoomChunk.W, o.y * RoomChunk.H)
+
+
+## Tile rect of the room covering cell c.
+func room_rect(c: Vector2i) -> Rect2i:
+	var o := origin_of(c)
+	var sz: Vector2i = rooms[c].size if rooms.has(c) else Vector2i.ONE
+	return Rect2i(o.x * RoomChunk.W, o.y * RoomChunk.H, sz.x * RoomChunk.W, sz.y * RoomChunk.H)
+
+
+## The placed rooms by origin cell, row-major.
+func room_origins() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for c in _all_cells():
+		if origins.get(c, c) == c:
+			out.append(c)
+	return out
+
+
+## Cell count per room shape on this map, e.g. {"1x1": 20, "2x1": 2}: counts rooms, not cells.
+func shape_counts() -> Dictionary:
+	var out := {}
+	for o in room_origins():
+		var sz: Vector2i = rooms[o].size
+		var k := "%dx%d" % [sz.x, sz.y]
+		out[k] = out.get(k, 0) + 1
+	return out
 
 
 # --- graph --------------------------------------------------------------------
@@ -139,51 +214,82 @@ func _in_grid(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < cells.x and c.y < cells.y
 
 
+## Grid neighbours of c that are not empty hull.
 func _neighbours(c: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		if _in_grid(c + d):
+		if _in_grid(c + d) and not empty.has(c + d):
 			out.append(c + d)
 	return out
 
 
-## Random depth-first spanning tree, then a few loops.
+## Cells covered by the room whose origin is o.
+func _room_cells(o: Vector2i) -> Array[Vector2i]:
+	var sz: Vector2i = rooms[o].size if rooms.has(o) else Vector2i.ONE
+	var out: Array[Vector2i] = []
+	for dy in sz.y:
+		for dx in sz.x:
+			out.append(o + Vector2i(dx, dy))
+	return out
+
+
+## Cell edges [mine, theirs] from the room at origin o to other rooms.
+func _links(o: Vector2i) -> Array:
+	var out: Array = []
+	for c in _room_cells(o):
+		for n in _neighbours(c):
+			if origin_of(n) != o:
+				out.append([c, n])
+	return out
+
+
+## Random depth-first spanning tree over the rooms (a cell edge per step), then a few loops.
 func _build_graph() -> void:
-	var first := Vector2i(_rng.randi_range(0, cells.x - 1), _rng.randi_range(0, cells.y - 1))
+	for c in _all_cells():
+		if not origins.has(c):
+			origins[c] = c
+	var nodes := room_origins()
+	var first: Vector2i = nodes[_rng.randi_range(0, nodes.size() - 1)]
 	var seen := {first: true}
 	var stack: Array[Vector2i] = [first]
 	while not stack.is_empty():
-		var c: Vector2i = stack[-1]
-		var fresh := _neighbours(c).filter(func(n: Vector2i) -> bool: return not seen.has(n))
+		var o: Vector2i = stack[-1]
+		var fresh := _links(o).filter(func(e: Array) -> bool: return not seen.has(origin_of(e[1])))
 		if fresh.is_empty():
 			stack.pop_back()
 			continue
-		var n: Vector2i = fresh[_rng.randi_range(0, fresh.size() - 1)]
-		_add_edge(c, n)
+		var e: Array = fresh[_rng.randi_range(0, fresh.size() - 1)]
+		_add_edge(e[0], e[1])
+		var n := origin_of(e[1])
 		seen[n] = true
 		stack.append(n)
 	var spare: Array = []
-	for cy in cells.y:
-		for cx in cells.x:
-			var c := Vector2i(cx, cy)
-			for n in [c + Vector2i.RIGHT, c + Vector2i.DOWN]:
-				if _in_grid(n) and not is_open(c, n):
-					spare.append([c, n])
+	for c in _all_cells():
+		for n in [c + Vector2i.RIGHT, c + Vector2i.DOWN]:
+			if _in_grid(n) and not empty.has(n) and not same_room(c, n) and not is_open(c, n):
+				spare.append([c, n])
 	_shuffle(spare)
 	var loops := mini(_rng.randi_range(2, 5), spare.size())
 	for i in loops:
 		_add_edge(spare[i][0], spare[i][1])
 
 
+## Rooms (over open sockets) from the room covering `from`, for every covered cell; a big room's cells share a distance.
 func _distances(from: Vector2i) -> Dictionary:
-	var dist := {from: 0}
-	var queue: Array[Vector2i] = [from]
+	var start_o := origin_of(from)
+	var by_room := {start_o: 0}
+	var queue: Array[Vector2i] = [start_o]
 	while not queue.is_empty():
-		var c: Vector2i = queue.pop_front()
-		for n in _neighbours(c):
-			if is_open(c, n) and not dist.has(n):
-				dist[n] = dist[c] + 1
+		var o: Vector2i = queue.pop_front()
+		for e in _links(o):
+			var n := origin_of(e[1])
+			if is_open(e[0], e[1]) and not by_room.has(n):
+				by_room[n] = by_room[o] + 1
 				queue.append(n)
+	var dist := {}
+	for c in _all_cells():
+		if by_room.has(origin_of(c)):
+			dist[c] = by_room[origin_of(c)]
 	return dist
 
 
@@ -214,17 +320,22 @@ func _assign_extract_kinds() -> void:
 
 # --- roles --------------------------------------------------------------------
 
+## Covered (non-empty) cells, row-major.
 func _all_cells() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for cy in cells.y:
 		for cx in cells.x:
-			out.append(Vector2i(cx, cy))
+			if not empty.has(Vector2i(cx, cy)):
+				out.append(Vector2i(cx, cy))
 	return out
 
 
 func _assign_roles() -> void:
 	var all := _all_cells()
-	start = all[_rng.randi_range(0, all.size() - 1)]
+	for c in rooms: # big rooms are placed already and play the normal role
+		roles[c] = "normal"
+	var free_cells := all.filter(func(c: Vector2i) -> bool: return not roles.has(c))
+	start = free_cells[_rng.randi_range(0, free_cells.size() - 1)]
 	roles[start] = "start"
 	var from_start := _distances(start)
 	var far_from: Array[Dictionary] = [from_start]
@@ -313,15 +424,112 @@ func _pick_far(far_from: Array[Dictionary], min_start: int) -> Vector2i:
 	return scored[_rng.randi_range(0, mini(3, scored.size()) - 1)][1]
 
 
+# --- shape: empty cells and big rooms (#118) -------------------------------------------
+
+func _irregular() -> bool:
+	return cells.x * cells.y >= IRREGULAR_MIN_CELLS
+
+
+## EMPTY_MIN..EMPTY_MAX cells on the grid's border above the bottom floor become solid hull, each only if the rest
+## stays one connected piece.
+func _pick_empty() -> void:
+	if not _irregular():
+		return
+	var want := _rng.randi_range(EMPTY_MIN, EMPTY_MAX)
+	var options: Array = []
+	for c in _all_cells():
+		if c.y < cells.y - 1 and (c.y == 0 or c.x == 0 or c.x == cells.x - 1):
+			options.append(c)
+	_shuffle(options)
+	for c: Vector2i in options:
+		if empty.size() >= want:
+			break
+		empty[c] = true
+		if not _cells_connected():
+			empty.erase(c)
+
+
+## True when every covered cell is reachable from the first over grid neighbours.
+func _cells_connected() -> bool:
+	var all := _all_cells()
+	if all.is_empty():
+		return false
+	var seen := {all[0]: true}
+	var queue: Array[Vector2i] = [all[0]]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		for n in _neighbours(c):
+			if not seen.has(n):
+				seen[n] = true
+				queue.append(n)
+	return seen.size() == all.size()
+
+
+## BIG_MIN..BIG_MAX big rooms on free cells, before any 1x1 room: each pick prefers rooms not used on this map and not
+## seen last raid (the same soft avoid as 1x1 rooms), takes a random spot it fits, and is mirrored at random. Together
+## they cover at most BIG_MAX_CELLS cells and leave BOTTOM_FREE bottom-floor cells for 1x1 rooms.
+func _place_big(pool: Array[RoomChunk], avoid: PackedStringArray) -> void:
+	if not _irregular():
+		return
+	var bigs := pool.filter(func(r: RoomChunk) -> bool: return r.is_big() and r.has_tag("normal"))
+	var want := _rng.randi_range(BIG_MIN, BIG_MAX)
+	var covered := 0
+	for i in want:
+		var scored: Array = []
+		for r: RoomChunk in bigs:
+			scored.append([_uses.get(r.id, 0) * 2 + (1 if avoid.has(r.id) else 0), _rng.randi(), r])
+		scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+		for e in scored:
+			var r: RoomChunk = e[2]
+			if covered + r.size.x * r.size.y > BIG_MAX_CELLS:
+				continue
+			var spots := _spots_for(r.size)
+			if spots.is_empty():
+				continue
+			var o: Vector2i = spots[_rng.randi_range(0, spots.size() - 1)]
+			var placed := r.mirrored() if _rng.randf() < 0.5 else r
+			for dy in r.size.y:
+				for dx in r.size.x:
+					rooms[o + Vector2i(dx, dy)] = placed
+					origins[o + Vector2i(dx, dy)] = o
+			_uses[r.id] = _uses.get(r.id, 0) + 1
+			covered += r.size.x * r.size.y
+			break
+
+
+## Origins where a room of size sz fits on covered cells no room holds yet, keeping BOTTOM_FREE bottom-floor cells.
+func _spots_for(sz: Vector2i) -> Array[Vector2i]:
+	var bottom_free := 0
+	for x in cells.x:
+		var c := Vector2i(x, cells.y - 1)
+		if not empty.has(c) and not rooms.has(c):
+			bottom_free += 1
+	var out: Array[Vector2i] = []
+	for o in _all_cells():
+		var fits := true
+		for dy in sz.y:
+			for dx in sz.x:
+				var c := o + Vector2i(dx, dy)
+				fits = fits and _in_grid(c) and not empty.has(c) and not rooms.has(c)
+		if fits and o.y + sz.y == cells.y and bottom_free - sz.x < BOTTOM_FREE:
+			fits = false
+		if fits:
+			out.append(o)
+	return out
+
+
 # --- rooms ----------------------------------------------------------------------
 
 func _pick_rooms(pool: Array[RoomChunk], avoid: PackedStringArray) -> void:
-	var uses := {}
+	var uses := _uses
+	var small := pool.filter(func(r: RoomChunk) -> bool: return not r.is_big())
 	for c in _all_cells():
+		if rooms.has(c):
+			continue
 		var role: String = roles[c]
-		var options := pool.filter(func(r: RoomChunk) -> bool: return r.has_tag(role))
+		var options := small.filter(func(r: RoomChunk) -> bool: return r.has_tag(role))
 		if options.is_empty():
-			options = pool.filter(func(r: RoomChunk) -> bool: return r.has_tag("normal"))
+			options = small.filter(func(r: RoomChunk) -> bool: return r.has_tag("normal"))
 		var near := {}
 		for n in [c + Vector2i.LEFT, c + Vector2i.UP]:
 			if rooms.has(n):
@@ -349,13 +557,13 @@ func _put(x: int, y: int, ch: String) -> void:
 func _paint() -> void:
 	tiles.resize(w * h)
 	tiles.fill("#".unicode_at(0))
-	for c in _all_cells():
+	for c in room_origins():
 		var r: RoomChunk = rooms[c]
 		var role: String = roles[c]
 		var o := Vector2i(c.x * RoomChunk.W, c.y * RoomChunk.H)
 		var xs: Array[Vector2i] = []
-		for y in RoomChunk.H:
-			for x in RoomChunk.W:
+		for y in r.height():
+			for x in r.width():
 				var ch := r.at(x, y)
 				var t := o + Vector2i(x, y)
 				if RoomChunk.TILES.contains(ch):
@@ -424,6 +632,7 @@ func _paint() -> void:
 
 
 ## Opens the used sockets: a 3-tile doorway (some with a door) between side neighbours, a ladder between stacked ones.
+## An edge is a cell edge, so a big room's sockets line up with its neighbours' cell by cell.
 func _carve() -> void:
 	for e in edges:
 		var a: Vector2i = e[0]
@@ -438,7 +647,8 @@ func _carve() -> void:
 		else:
 			var x := a.x * RoomChunk.W + RoomChunk.SHAFT_COL
 			_put(x, a.y * RoomChunk.H + RoomChunk.FLOOR_ROW, "-") # ladder top in the upper room's floor
-			for y in range(b.y * RoomChunk.H, b.y * RoomChunk.H + RoomChunk.FLOOR_ROW):
+			# Down to the lower room's floor: a tall room (#118) gets the ladder through its whole height.
+			for y in range(b.y * RoomChunk.H, room_rect(b).end.y - 1):
 				if tile(x, y) != "-":
 					_put(x, y, "H")
 

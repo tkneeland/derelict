@@ -31,6 +31,11 @@ func _initialize() -> void:
 	test_last_raid_rooms_are_remembered_without_a_profile()
 	test_last_raid_rooms_are_remembered_in_the_profile()
 	await test_main_avoids_last_raids_rooms_and_remembers_this_raids()
+	test_the_pool_has_at_least_8_big_rooms_2_per_shape()
+	test_big_rooms_appear_across_seeds()
+	test_big_rooms_do_not_overlap_and_sockets_align()
+	test_empty_cells_are_solid_hull_on_the_border()
+	await test_main_handles_empty_cells()
 	print("chunk tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -51,20 +56,24 @@ func test_every_room_file_parses_with_aligned_sockets() -> void:
 	check(not rooms.is_empty(), "room files load from %s" % RoomLibrary.DIR)
 	var ids := {}
 	for r in rooms:
-		check(r.rows.size() == 9 and Array(r.rows).all(func(s: String) -> bool: return s.length() == 16),
-			"room '%s' is 16x9 tiles" % r.id)
+		var rw := r.size.x * 16
+		check(r.rows.size() == r.size.y * 9 and Array(r.rows).all(func(s: String) -> bool: return s.length() == rw),
+			"room '%s' is %dx%d tiles (%dx%d cells)" % [r.id, rw, r.size.y * 9, r.size.x, r.size.y])
 		var errs := r.errors()
 		for e in errs:
 			printerr("  %s: %s" % [r.id, e])
 		check(errs.is_empty(), "room '%s' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers" % r.id)
 		# Sockets line up: the left and right walls are solid at the door rows (carved when open), and the
 		# tiles just inside are open, so a door at row 5-7 always leads somewhere.
-		var sockets_ok := true
-		for y in [5, 6, 7]:
-			sockets_ok = sockets_ok and r.rows[y][0] == "#" and r.rows[y][15] == "#"
-			sockets_ok = sockets_ok and r.rows[y][1] != "#" and r.rows[y][14] != "#"
-		for y in range(1, 8):
-			sockets_ok = sockets_ok and r.rows[y][7] != "#" and r.rows[y][8] != "#"
+		var sockets_ok := errs.is_empty()
+		if sockets_ok:
+			for cy in r.size.y:
+				for y in [cy * 9 + 5, cy * 9 + 6, cy * 9 + 7]:
+					sockets_ok = sockets_ok and r.rows[y][0] == "#" and r.rows[y][rw - 1] == "#"
+					sockets_ok = sockets_ok and r.rows[y][1] != "#" and r.rows[y][rw - 2] != "#"
+			for cx in r.size.x:
+				for y in range(1, r.size.y * 9 - 1):
+					sockets_ok = sockets_ok and r.rows[y][cx * 16 + 7] != "#" and r.rows[y][cx * 16 + 8] != "#"
 		check(sockets_ok, "room '%s' keeps its side sockets and ladder shaft clear" % r.id)
 		check(not ids.has(r.id), "room id '%s' is unique" % r.id)
 		ids[r.id] = true
@@ -91,8 +100,8 @@ func test_the_pool_has_at_least_16_rooms_and_every_role() -> void:
 func test_no_room_has_a_one_tile_floor_notch() -> void:
 	for room in RoomLibrary.load_dir(RoomLibrary.DIR):
 		var notches: Array[Vector2i] = []
-		for y in range(1, RoomChunk.H - 1):
-			for x in range(1, RoomChunk.W - 1):
+		for y in range(1, room.height() - 1):
+			for x in range(1, room.width() - 1):
 				if room.at(x, y) == "#" or room.at(x, y) == "-":
 					continue
 				if room.at(x - 1, y) == "#" and room.at(x + 1, y) == "#" and room.at(x, y + 1) == "#":
@@ -178,10 +187,18 @@ func _room_distances(l: RoomLayout, from: Vector2i) -> Dictionary:
 	for e in l.edges:
 		adj.get_or_add(e[0], []).append(e[1])
 		adj.get_or_add(e[1], []).append(e[0])
+	# Inside a big room (#118) every cell is one open space: distance 0 between its cells.
+	var members := {}
+	for c in l.origins:
+		members.get_or_add(l.origins[c], []).append(c)
 	var dist := {from: 0}
 	var queue: Array[Vector2i] = [from]
 	while not queue.is_empty():
 		var c: Vector2i = queue.pop_front()
+		for n in members.get(l.origins.get(c, c), []):
+			if not dist.has(n):
+				dist[n] = dist[c]
+				queue.push_front(n)
 		for n in adj.get(c, []):
 			if not dist.has(n):
 				dist[n] = dist[c] + 1
@@ -189,16 +206,28 @@ func _room_distances(l: RoomLayout, from: Vector2i) -> Dictionary:
 	return dist
 
 
+func _room_count(l: RoomLayout) -> int:
+	var origins := {}
+	for c in l.rooms:
+		origins[l.origins[c]] = true
+	return origins.size()
+
+
+func _covered(l: RoomLayout) -> int:
+	return l.cells.x * l.cells.y - l.empty.size()
+
+
 func test_every_room_is_connected() -> void:
 	var ok := true
 	var loops_ok := true
 	for seed in SEEDS:
 		var l := _assemble(seed)
-		var n := l.cells.x * l.cells.y
-		ok = ok and _room_distances(l, Vector2i.ZERO).size() == n and l.rooms.size() == n
-		var loops := l.edges.size() - (n - 1)
+		var n := _covered(l)
+		var any: Vector2i = l.rooms.keys()[0]
+		ok = ok and _room_distances(l, any).size() == n and l.rooms.size() == n
+		var loops := l.edges.size() - (_room_count(l) - 1)
 		loops_ok = loops_ok and loops >= 2 and loops <= 6
-	check(ok, "for %d seeds every room cell is filled and reachable over open sockets" % SEEDS)
+	check(ok, "for %d seeds every non-empty cell is filled and reachable over open sockets" % SEEDS)
 	check(loops_ok, "each map is a spanning tree plus 2-6 loops")
 
 
@@ -212,12 +241,12 @@ func test_sockets_are_open_on_used_edges_and_sealed_elsewhere() -> void:
 	for cy in l.cells.y:
 		for cx in l.cells.x:
 			var a := Vector2i(cx, cy)
-			if cx + 1 < l.cells.x:
+			if cx + 1 < l.cells.x and not l.same_room(a, a + Vector2i.RIGHT):
 				var is_open: bool = open.has([a, a + Vector2i.RIGHT])
 				for y in [5, 6, 7]:
 					for x in [cx * 16 + 15, cx * 16 + 16]:
 						ok = ok and ((l.tile(x, cy * 9 + y) != "#") == is_open)
-			if cy + 1 < l.cells.y:
+			if cy + 1 < l.cells.y and not l.same_room(a, a + Vector2i.DOWN):
 				var is_open: bool = open.has([a, a + Vector2i.DOWN])
 				var x := cx * 16 + 7
 				ok = ok and ((l.tile(x, cy * 9 + 8) == "-") == is_open) # ladder top in the upper floor
@@ -265,12 +294,13 @@ func test_rooms_are_mirrored_per_placement() -> void:
 			flipped += 1
 	check(flipped > 0 and flipped < l.rooms.size(), "some rooms are placed mirrored, some not (%d of %d)" % [flipped, l.rooms.size()])
 	var ok := true
-	for c in l.rooms:
+	for c in l.room_origins():
 		var r: RoomChunk = l.rooms[c]
-		for y in 9:
-			for x in 16:
+		for y in r.height():
+			for x in r.width():
 				var ch := r.at(x, y)
-				if "#-".contains(ch) and l.tile(c.x * 16 + x, c.y * 9 + y) != ch and not (y == 0 or y == 8 or x == 0 or x == 15 or x == 7):
+				if "#-".contains(ch) and l.tile(c.x * 16 + x, c.y * 9 + y) != ch \
+						and not (y == 0 or y == r.height() - 1 or x == 0 or x == r.width() - 1 or x % 16 == 7):
 					ok = false
 	check(ok, "each room's terrain is painted in its placed orientation")
 
@@ -285,9 +315,9 @@ func test_last_raid_rooms_are_avoided() -> void:
 		var id: String = b.rooms[c].id
 		if not last.has(id):
 			continue
-		# A repeat is allowed only when every room for that role was seen last raid or is already used this raid.
+		# A repeat is allowed only when every room of that shape for that role was seen last raid or is already used.
 		for r in RoomLibrary.all():
-			if r.has_tag(b.roles[c]) and not last.has(r.id) and not b.room_ids().has(r.id):
+			if r.size == b.rooms[c].size and r.has_tag(b.roles[c]) and not last.has(r.id) and not b.room_ids().has(r.id):
 				ok = false
 	check(ok, "a raid avoids the rooms seen last raid while unseen rooms for the role remain (last %s, now %s)" % [last, b.room_ids()])
 	var overlap := 0
@@ -302,8 +332,8 @@ func test_avoid_falls_back_when_the_pool_is_too_small() -> void:
 	for r in RoomLibrary.all():
 		every.append(r.id)
 	var l := _assemble(5, every)
-	check(l.rooms.size() == 32 and l.extracts.size() >= 2 and l.start != Vector2i(-1, -1),
-		"with every room avoided the map still fills all 32 cells with every role")
+	check(l.rooms.size() == _covered(l) and l.extracts.size() >= 2 and l.start != Vector2i(-1, -1),
+		"with every room avoided the map still fills all %d non-empty cells with every role" % _covered(l))
 
 
 # --- Level ----------------------------------------------------------------------
@@ -382,8 +412,9 @@ func test_reachability_on_assembled_maps() -> void:
 		var reach := model.flood(spawn)
 		var missing := model.unreachable_surfaces(reach)
 		for run in Reach.runs(missing):
+			var at_room: RoomChunk = lv.room_layout.room_at_tile(Vector2i(run.x, run.y))
 			printerr("seed %d unreachable surface (empty bag): row %d, x %d..%d (room %s)" \
-				% [1000 + seed, run.y, run.x, run.z, lv.room_layout.rooms[Vector2i(run.x / 16, run.y / 9)].id])
+				% [1000 + seed, run.y, run.x, run.z, at_room.id if at_room else "-"])
 		check(missing.is_empty(), "seed %d: every surface is reachable with an empty bag" % (1000 + seed))
 		model.use_profile(full, true)
 		reach = model.flood(spawn)
@@ -459,6 +490,176 @@ func test_main_avoids_last_raids_rooms_and_remembers_this_raids() -> void:
 	check(not lv.room_ids.is_empty() and RoomHistory.last() == lv.room_ids, "main remembers this raid's rooms for the next one")
 	var plan := RoomLayout.assemble(lv.layout_seed, RoomLibrary.all(), RoomLayout.DEFAULT_CELLS, lv.avoid_rooms)
 	check(plan.signature() == lv.room_layout.signature(), "the raid map is the one its seed and avoid list give (a server can rebuild it)")
+	main.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_HISTORY))
+
+
+# --- big rooms and irregular maps (#118) ------------------------------------------
+
+func _shape(sz: Vector2i) -> String:
+	return "%dx%d" % [sz.x, sz.y]
+
+
+func test_the_pool_has_at_least_8_big_rooms_2_per_shape() -> void:
+	var by_shape := {}
+	for r in RoomLibrary.load_dir(RoomLibrary.DIR):
+		if r.is_big():
+			by_shape.get_or_add(_shape(r.size), []).append(r.id)
+	var n := 0
+	for k in by_shape:
+		n += by_shape[k].size()
+	print("big rooms in the pool: %s" % [by_shape])
+	check(n >= 8, "the pool has at least 8 big rooms (got %d)" % n)
+	for k in ["2x1", "1x2", "2x2"]:
+		check(by_shape.get(k, []).size() >= 2, "the pool has at least 2 %s rooms (%s)" % [k, by_shape.get(k, [])])
+
+
+func test_big_rooms_appear_across_seeds() -> void:
+	var seeds_with_big := 0
+	var placed := {} # shape -> rooms placed over all seeds
+	var ids := {}
+	for seed in SEEDS:
+		var l := _assemble(1000 + seed)
+		var counts := l.shape_counts()
+		var big := 0
+		for k in counts:
+			placed[k] = placed.get(k, 0) + counts[k]
+			if k != "1x1":
+				big += counts[k]
+		if big > 0:
+			seeds_with_big += 1
+		for o in l.room_origins():
+			if l.rooms[o].is_big():
+				ids[l.rooms[o].id] = true
+	print("room shapes placed over seeds 1000-%d: %s; distinct big rooms used: %d %s" % [999 + SEEDS, placed, ids.size(), ids.keys()])
+	check(seeds_with_big == SEEDS, "every one of %d seeds places at least one big room (%d did)" % [SEEDS, seeds_with_big])
+	for k in ["2x1", "1x2", "2x2"]:
+		check(placed.get(k, 0) > 0, "%s rooms appear across the seeds (%d placed)" % [k, placed.get(k, 0)])
+	check(ids.size() >= 6, "at least 6 different big rooms show up over %d seeds (got %d)" % [SEEDS, ids.size()])
+
+
+## Every cell is empty or covered by exactly one room, rooms do not overlap, each placed room is painted where its
+## origin says, every edge joins two different rooms across their outer walls, and a big room's inner cell lines stay
+## open (no carved wall between its own cells).
+func test_big_rooms_do_not_overlap_and_sockets_align() -> void:
+	var ok_cover := true
+	var ok_paint := true
+	var ok_edges := true
+	var ok_inner := true
+	for seed in SEEDS:
+		var l := _assemble(1000 + seed)
+		var owner := {}
+		for o in l.room_origins():
+			var r: RoomChunk = l.rooms[o]
+			for dy in r.size.y:
+				for dx in r.size.x:
+					var c := o + Vector2i(dx, dy)
+					ok_cover = ok_cover and l.cells.x > c.x and l.cells.y > c.y and not owner.has(c) and not l.empty.has(c)
+					ok_cover = ok_cover and l.rooms.get(c) == r and l.origins.get(c) == o
+					owner[c] = o
+			for y in r.height():
+				for x in r.width():
+					var ch := r.at(x, y)
+					var inner := x > 0 and y > 0 and x < r.width() - 1 and y < r.height() - 1
+					if inner and x % 16 != 7 and "#-".contains(ch):
+						ok_paint = ok_paint and l.tile(o.x * 16 + x, o.y * 9 + y) == ch
+			# Inner cell lines of a big room are open: the room's own rows/columns there are not a wall.
+			for cx in range(1, r.size.x):
+				var col := o.x * 16 + cx * 16
+				ok_inner = ok_inner and range(1, r.height() - 1).any(func(y: int) -> bool: return l.tile(col, o.y * 9 + y) != "#")
+			for cy in range(1, r.size.y):
+				var row := o.y * 9 + cy * 9
+				ok_inner = ok_inner and range(1, r.width() - 1).any(func(x: int) -> bool: return l.tile(o.x * 16 + x, row) != "#")
+		ok_cover = ok_cover and owner.size() + l.empty.size() == l.cells.x * l.cells.y
+		for e in l.edges:
+			var a: Vector2i = e[0]
+			var b: Vector2i = e[1]
+			ok_edges = ok_edges and not l.same_room(a, b) and not l.empty.has(a) and not l.empty.has(b)
+			ok_edges = ok_edges and (b - a == Vector2i.RIGHT or b - a == Vector2i.DOWN)
+			if b - a == Vector2i.RIGHT:
+				# The doorway is on a's room's right wall and b's room's left wall, at a's cell rows 5-7.
+				ok_edges = ok_edges and l.room_rect(a).end.x == b.x * 16 and l.room_rect(b).position.x == b.x * 16
+				for y in [5, 6, 7]:
+					ok_edges = ok_edges and l.tile(b.x * 16 - 1, a.y * 9 + y) == "." and l.tile(b.x * 16, a.y * 9 + y) == "."
+			else:
+				# The ladder runs from a's room's floor down b's whole room in a's cell column.
+				var x := a.x * 16 + 7
+				ok_edges = ok_edges and l.room_rect(a).end.y == b.y * 9 and l.tile(x, b.y * 9 - 1) == "-"
+				for y in range(b.y * 9, l.room_rect(b).end.y - 1):
+					ok_edges = ok_edges and "H-".contains(l.tile(x, y))
+	check(ok_cover, "for %d seeds every cell is empty or in exactly one room, and no two rooms overlap" % SEEDS)
+	check(ok_paint, "every room, big or small, is painted at its origin in its placed orientation")
+	check(ok_edges, "every open socket joins two different rooms on their outer walls: doorways at rows 5-7 of the cell, ladders down the whole lower room")
+	check(ok_inner, "a big room's inner cell lines are open interior, not walls")
+
+
+func test_empty_cells_are_solid_hull_on_the_border() -> void:
+	var with_empty := 0
+	var total := 0
+	var ok_solid := true
+	var ok_where := true
+	var silhouettes := {}
+	for seed in SEEDS:
+		var l := _assemble(1000 + seed)
+		total += l.empty.size()
+		if not l.empty.is_empty():
+			with_empty += 1
+		var key := []
+		for c: Vector2i in l.empty:
+			key.append(c)
+			ok_where = ok_where and c.y < l.cells.y - 1 and (c.y == 0 or c.x == 0 or c.x == l.cells.x - 1)
+			for y in 9:
+				for x in 16:
+					ok_solid = ok_solid and l.tile(c.x * 16 + x, c.y * 9 + y) == "#"
+		key.sort()
+		silhouettes[str(key)] = true
+	print("empty cells over %d seeds: %d (%d seeds have some), %d distinct silhouettes" % [SEEDS, total, with_empty, silhouettes.size()])
+	check(with_empty >= SEEDS / 2, "at least half the seeds have empty hull cells (%d of %d)" % [with_empty, SEEDS])
+	check(silhouettes.size() >= 10, "the map silhouette varies over the seeds (%d distinct)" % silhouettes.size())
+	check(ok_solid, "an empty cell is solid hull, every tile")
+	check(ok_where, "empty cells sit on the grid's border above the bottom floor")
+	var small := _assemble(3, PackedStringArray(), Vector2i(4, 2))
+	check(small.empty.is_empty() and small.shape_counts().keys() == ["1x1"], "a small grid keeps every cell and only 1x1 rooms")
+
+
+## The raid copes with empty hull cells: the camera still spans the whole grid, the fog never reveals the inside of an
+## empty cell, the minimap does not draw it, and the darkness tint covers the level.
+func test_main_handles_empty_cells() -> void:
+	_use_temp_history()
+	Profile.current = null
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 5:
+		await physics_frame
+	var lv: Level = main.get_node("Level")
+	var cam: Camera2D = main.get_node("GameCamera")
+	var fog: FogOfWar = null
+	var mm: Minimap = null
+	var tint := false
+	var stack: Array[Node] = [main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is FogOfWar:
+			fog = n
+		elif n is Minimap:
+			mm = n
+		elif n is CanvasModulate:
+			tint = true
+		stack.append_array(n.get_children())
+	var empties: Array = lv.room_layout.empty.keys()
+	check(not empties.is_empty(), "the raid map has empty hull cells (%s)" % [empties])
+	var r := lv.world_rect()
+	check(r.size == Vector2(lv.room_layout.w, lv.room_layout.h) * Level.TILE and cam.limit_left == int(r.position.x) and cam.limit_right == int(r.end.x) and cam.limit_bottom >= int(r.end.y), # top/bottom are padded past the map since #116
+		"the camera limits span the whole grid, empty cells included")
+	check(fog != null and mm != null and tint, "the raid has its fog, minimap and darkness tint")
+	if fog != null and mm != null:
+		var hidden := true
+		var seen := fog.seen_memory()
+		for c: Vector2i in empties:
+			var mid := Vector2i(c.x * 16 + 8, c.y * 9 + 4)
+			hidden = hidden and seen[mid.y * Level.W + mid.x] == 0 and mm.pixel(mid).a == 0.0
+		check(hidden, "the inside of an empty cell is never seen by the fog nor drawn on the minimap")
 	main.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_HISTORY))

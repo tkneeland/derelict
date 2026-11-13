@@ -128,12 +128,29 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
 - **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
   layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
-  being recycled: the pool grows towards 60+ rooms; the pool ships 49 (47 rooms for the normal, start, extract, power and set-piece roles, 26 of them added in #101, plus the captain's lair, #34, and the vault, #93).
+  being recycled: the pool grows towards 60+ rooms; the pool ships 57 (47 rooms for the normal, start, extract, power and set-piece roles, 26 of them added in #101, plus the captain's lair, #34, the vault, #93, and 8 big rooms, #118).
   - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
     with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `vault`, `normal`), a `theme` (`quarters`, `engine`,
     `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
-  - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
-    spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
+  - **Big rooms** (#118): a room file may declare `size: 2x1` (cells across x down, 1-3 each way); it is then
+    `16*x` by `9*y` tiles and covers that many grid cells, e.g. a 32x9 cargo hold, a 16x18 engine shaft, a 32x18 hangar.
+    Its outer ring is solid; the inner cell lines are open interior. The socket rules hold per covered cell: door
+    sockets at rows 5-7 of every cell row on both side walls (so they line up with 1x1 neighbours), and columns 7-8 of
+    every cell column free of solid tiles from ceiling to floor, with no platform on the standing row above the floor.
+    A ladder from the room above runs down the whole tall room. Big rooms are tagged `normal` only (the special roles
+    stay in 1x1 rooms). Tall rooms carry their own ladders (`H`) from the floor to a mid-level landing under the upper
+    door sockets, so a full bag can always climb out. The pool has 8: `cargo_hold`, `quarters_mess_hall`,
+    `engine_turbine_hall` (2x1), `bridge_command_spine` (3x1), `engine_shaft`, `medbay_atrium` (1x2), `cargo_hangar`,
+    `engine_reactor_core` (2x2).
+  - **Layout** (`RoomLayout`): a grid of 8×4 room cells (4 floors, 128×36 tiles). **Shape first** (#118, grids of 24+
+    cells): 1-4 cells on the grid's border above the bottom floor are left **empty** (solid hull), each only if the
+    rest stays connected, so the silhouette differs per raid; then 2-4 big rooms (at most 10 cells together, keeping 4
+    bottom-floor cells for 1x1 rooms) are placed on free cells, preferring rooms unused on this map and not seen last
+    raid, mirrored at random; every other cell gets a 1x1 room. A seeded depth-first spanning tree connects every
+    room (a big room is one node; each connection is one cell edge between two different rooms), plus 2–5 extra
+    connections as loops. Room distances (extracts far from the start, the vault, the power switch) count rooms, so
+    crossing a big room is one step. The world, camera limits, fog, minimap and darkness still span the whole grid;
+    an empty cell is just solid tiles, never seen by the fog and so never drawn on the minimap. A used side socket is a 3-tile doorway
     (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
     solid wall. One start room anywhere; 2–3 extracts plus a paid smuggler extract (#98), all at least 4 rooms (over open sockets) from the start and far
     from each other; the last of the 2–3 placed is the conditional one, opened by the power switch, which sits at
@@ -161,7 +178,10 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   solid tile and no marker except lights in rows 1–7 (ladder shaft), and no platform on row 7 there; markers that
   stand need a floor under them. Keep it fun and reachable (#58): at most 3 tiles up and 3 across between surfaces,
   floor obstacles at most 2 tall so a full bag gets through, and no ledge in the top two rows (no headroom). Then run
-  `tests/test_chunks.gd`: it validates every file and runs the reachability check on 20 seeds.
+  `tests/test_chunks.gd`: it validates every file and runs the reachability check on 20 seeds. A big room adds a
+  `size:` line and draws `9*y` rows of `16*x` characters; tall rooms need a landing at the door rows of each cell
+  row and a way up (ladders) for a full bag. `tests/capture_bigrooms.gd` draws map overviews to
+  `test-results/bigrooms-*/`.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
@@ -684,8 +704,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - The first 10 minutes: a guided first raid, then the game opens up.
 - **Guided first raid (#103, first slice of #84):** a new profile (no save yet) has `Profile.tutorial_done` false, so
   its first raid is the guided one; saves from before #103 load as done, so existing players never get it. The map
-  is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 10 and six hand-picked rooms (airlock start top middle,
-  the generator beside it, ladders down to the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
+  is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 11 (10 until #118 changed the room picks) and six hand-picked rooms
+  (airlock start, the generator, the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
   (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, no boss and no vault.
   `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
   ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
