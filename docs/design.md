@@ -144,6 +144,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
   (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued.
+- **Game flow (#40)**: the project main scene is `scenes/boot.tscn` (`Boot`). It loads the profile; a raid still marked
+  `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
+  was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
+  profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen is ignored. There is
+  no quit-save; the flag is the whole mechanism, and the profile stays at `version: 1` (missing flag = false).
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at fixed spots across the three storeys
   (`Level.crate_spawns`). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo

@@ -13,6 +13,8 @@ const MOB_SCENE := preload("res://scenes/mob.tscn")
 func _ready() -> void:
 	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
 	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
+	if Profile.current != null:
+		Profile.current.mark_raid_started() # quitting from here counts as a death (resolved by Boot)
 	Sfx.watch_inventory(player.inventory)
 	var carried := raid_guns(player.inventory)
 	if not carried.is_empty():
