@@ -268,7 +268,7 @@ func test_level_places_4_doors_in_wall_gaps_and_main_spawns_them() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await frames(10)
-	var doors := get_nodes_in_group(Door.GROUP)
+	var doors := get_nodes_in_group(Door.GROUP).filter(func(n: Node) -> bool: return not n is VaultDoor) # the vault door (#93) is its own
 	var main_level: Level = main.get_node("Level")
 	# Main builds the assembled map (#35): its door count depends on the seed; main spawns one door per spot.
 	check(not doors.is_empty() and doors.size() == main_level.door_spawns.size(),

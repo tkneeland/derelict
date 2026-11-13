@@ -363,7 +363,7 @@ func test_main_places_eight_crates_across_the_storeys() -> void:
 	check(level.crate_spawns.size() == 8, "the level has 8 crate spots (got %d)" % level.crate_spawns.size())
 	var crates := get_nodes_in_group(LootContainer.GROUP).filter(
 		func(n: Node) -> bool: return (n as LootContainer).kind == LootContainer.Kind.CRATE)
-	check(crates.size() == 8, "main places 8 crates (got %d)" % crates.size())
+	check(crates.size() == 8 + level.vault_crate_spawns.size(), "main places 8 crates plus the vault's 2-3 (got %d)" % crates.size())
 	var storeys := {}
 	var on_floor := true
 	var filled := true

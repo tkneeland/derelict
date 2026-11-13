@@ -15,6 +15,8 @@ const GUNNERS := 6
 const CRAWLERS := 3
 ## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
 const CRATES := 8
+## The vault sits at least this many rooms from the start.
+const VAULT_ROOMS := 3
 ## Chance an open side socket gets a door.
 const DOOR_CHANCE := 0.35
 ## Chance of the 50% variant markers (`?` crate, `l` light).
@@ -27,7 +29,7 @@ var h := 0
 var tiles := PackedByteArray()
 ## Cell -> placed RoomChunk (already mirrored when is_mirrored).
 var rooms := {}
-## Cell -> role: "start", "extract", "power", "boss", "set_piece" or "normal".
+## Cell -> role: "start", "extract", "power", "boss", "vault", "set_piece" or "normal".
 var roles := {}
 ## Open connections, each [a, b] with b right of or below a.
 var edges: Array = []
@@ -37,6 +39,10 @@ var power_cell := Vector2i(-1, -1)
 var set_piece_cell := Vector2i(-1, -1)
 ## The boss lair's cell (#34), or (-1, -1) when the map has none.
 var lair_cell := Vector2i(-1, -1)
+## The vault's cell (#93, at least VAULT_ROOMS rooms from the start), its locked door (`K`) and its 2-3 crate spots (`T`).
+var vault_cell := Vector2i(-1, -1)
+var vault_door := Vector2i(-1, -1)
+var vault_crates: Array[Vector2i] = []
 # Markers in tile coords (the standing cell, or the light's cell).
 var spawn := Vector2i.ZERO
 var switch := Vector2i.ZERO
@@ -95,7 +101,7 @@ func signature() -> String:
 		for cx in cells.x:
 			var r: RoomChunk = rooms[Vector2i(cx, cy)]
 			placed.append("%s%s" % [r.id, "~" if r.is_mirrored else ""])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts, boss, vents]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -205,6 +211,7 @@ func _assign_roles() -> void:
 	power_cell = _pick_far(far_from, 3)
 	roles[power_cell] = "power"
 	_pick_lair(from_start)
+	_pick_vault(from_start)
 	var mid := all.filter(func(c: Vector2i) -> bool: return not roles.has(c) and from_start[c] >= 2)
 	if mid.is_empty():
 		mid = all.filter(func(c: Vector2i) -> bool: return not roles.has(c))
@@ -230,6 +237,21 @@ func _pick_lair(from_start: Dictionary) -> void:
 		return
 	lair_cell = options[_rng.randi_range(0, options.size() - 1)]
 	roles[lair_cell] = "boss"
+
+
+## The vault (#93): a free cell at least VAULT_ROOMS rooms from the start, else the farthest free cell.
+func _pick_vault(from_start: Dictionary) -> void:
+	var free := _all_cells().filter(func(c: Vector2i) -> bool: return not roles.has(c))
+	if free.is_empty():
+		return
+	var far := free.filter(func(c: Vector2i) -> bool: return from_start[c] >= VAULT_ROOMS)
+	if far.is_empty():
+		var best := 0
+		for c in free:
+			best = maxi(best, from_start[c])
+		far = free.filter(func(c: Vector2i) -> bool: return from_start[c] == best)
+	vault_cell = far[_rng.randi_range(0, far.size() - 1)]
+	roles[vault_cell] = "vault"
 
 
 ## A free cell far from everything in far_from (scores by the nearest), at least min_start rooms from the start
@@ -338,6 +360,12 @@ func _paint() -> void:
 					"V":
 						if role == "boss":
 							vents.append(t)
+					"K":
+						if role == "vault":
+							vault_door = t
+					"T":
+						if role == "vault":
+							vault_crates.append(t)
 		if not xs.is_empty():
 			var zone := Rect2i(xs[0].x, xs[0].y - 2, xs.size(), 3)
 			extracts.append({"name": r.name, "tiles": zone, "conditional": false})
@@ -383,6 +411,8 @@ func _pick_mobs() -> void:
 	crates = _spread(crates, CRATES, 0)
 	mobs = _spread(mobs, GUNNERS, 0)
 	crawlers = _spread(crawlers, CRAWLERS, 1)
+	_shuffle(vault_crates)
+	vault_crates.resize(mini(vault_crates.size(), _rng.randi_range(2, 3)))
 
 
 func _spread(spots: Array[Vector2i], budget: int, top_floor: int) -> Array[Vector2i]:

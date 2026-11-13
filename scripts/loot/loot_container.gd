@@ -25,6 +25,13 @@ static func crate(seed: int) -> LootContainer:
 	return c
 
 
+## A vault crate (#93): filled from LootTable.VAULT.
+static func vault_crate(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	LootTable.fill_vault(c.inventory, seed)
+	return c
+
+
 ## A small pile of dropped items (#57), empty: Looting fills it.
 static func pile() -> LootContainer:
 	var c := LootContainer.new()
