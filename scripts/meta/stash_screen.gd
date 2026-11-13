@@ -62,6 +62,14 @@ func _ready() -> void:
 	replay.pressed.connect(replay_tutorial)
 	add_child(replay)
 	replay.size = Vector2(100, 18)
+	var undock := Button.new() # #157: back out to the space map
+	undock.text = "Undock"
+	undock.add_theme_font_size_override("font_size", 8)
+	undock.position = Vector2(124, 296)
+	undock.size = Vector2(60, 18)
+	undock.focus_mode = Control.FOCUS_NONE
+	undock.pressed.connect(undock_to_space)
+	add_child(undock)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -106,7 +114,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		start_raid()
 
 
+func undock_to_space() -> void:
+	ShipState.raid_from_space = false
+	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
+
+
 func start_raid() -> void:
+	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)

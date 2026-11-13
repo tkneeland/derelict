@@ -780,3 +780,14 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - **Atomic:** the fit check runs after the inputs are taken out, so freed cells count. If the output still doesn't fit, nothing
   is consumed and the button is disabled. A successful craft saves the profile.
 - Not in slice 1: crafting in a raid, ship modules, crafting timers.
+## Overworld slice 1 (#157)
+
+- One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
+  E docks within 48 px. A crossing takes about 30 s at top speed.
+- Hub dock: refuels for free and opens the stash screen (Undock button returns to space). Derelict dock: starts a raid;
+  its result screen (extract or death) returns you to space beside that derelict, fuel kept.
+- Fuel: 100 units, 1.5/s while thrusting, turning and coasting are free. Empty means no thrust; drifting, the distress
+  beacon and tows come later.
+- Boot goes into space for a saved profile whose guided first raid (#103) is done.
+- Server-authoritative in shape: ship state (fuel, position, heading, velocity, flight sim) is a node, `ShipState`, with
+  no input or drawing; `SpaceMap` only feeds it input. Ship state is not yet saved in the profile.
