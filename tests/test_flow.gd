@@ -51,6 +51,8 @@ func count_id(inv: Inventory, id: StringName) -> int:
 func test_boot_routing() -> void:
 	check(Boot.route(true) == "res://scenes/stash_screen.tscn", "saved profile boots to the stash screen")
 	check(Boot.route(false) == "res://scenes/main.tscn", "first launch goes straight into a raid")
+	check(Boot.profile_path_for("headless") == "user://profile_headless.json", "headless runs use their own profile, never the player's")
+	check(Boot.profile_path_for("macOS") == Profile.save_path, "windowed runs keep the normal profile path")
 
 
 func test_flag_round_trips_and_defaults_false() -> void:
