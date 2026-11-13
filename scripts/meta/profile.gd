@@ -20,6 +20,8 @@ var loadout := Inventory.new(LOADOUT_SIZE.x, LOADOUT_SIZE.y)
 var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
 ## True when the last begin_raid() issued the free kit.
 var free_kit_issued := false
+## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
+var raid_in_progress := false
 
 
 static func get_current() -> Profile:
@@ -44,6 +46,7 @@ static func load_profile() -> Profile:
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return p
+	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	return loaded
 
 
@@ -53,6 +56,7 @@ func save() -> bool:
 		"stash": _write_grid(stash),
 		"loadout": _write_grid(loadout),
 		"pouch": _write_grid(pouch),
+		"raid_in_progress": raid_in_progress,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -65,6 +69,7 @@ func save() -> bool:
 ## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put.
 func apply_extract(raid_inventory: Inventory = null) -> void:
 	_adopt(raid_inventory)
+	raid_in_progress = false
 	_move_all(loadout, stash)
 	_move_all(pouch, stash)
 	save()
@@ -73,9 +78,25 @@ func apply_extract(raid_inventory: Inventory = null) -> void:
 ## Death or MIA: the loadout is lost, the pouch is kept.
 func apply_death(raid_inventory: Inventory = null) -> void:
 	_adopt(raid_inventory)
+	raid_in_progress = false
 	for s in loadout.items():
 		loadout.remove(s)
 	save()
+
+
+## Marks a raid as started and saves, so quitting mid-raid can be resolved as a death on the next launch.
+func mark_raid_started() -> void:
+	raid_in_progress = true
+	save()
+
+
+## Next-launch check: a raid still marked in progress was quit, so it counts as a death (loadout lost,
+## pouch kept). Returns true if one was resolved.
+func resolve_abandoned_raid() -> bool:
+	if not raid_in_progress:
+		return false
+	apply_death()
+	return true
 
 
 ## Called when a raid starts: issues the free kit if the loadout holds no gun. Returns true if issued.

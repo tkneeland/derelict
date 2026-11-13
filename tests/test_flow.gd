@@ -1,0 +1,111 @@
+extends SceneTree
+## Headless game-flow tests (#40). Run: godot --headless --path . -s tests/test_flow.gd
+## Saves to a temp path, never the real user://profile.json. Exits 1 on any failed check.
+
+const TMP := "user://test_flow_tmp.json"
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	Profile.save_path = TMP
+	_cleanup()
+	test_boot_routing()
+	test_flag_round_trips_and_defaults_false()
+	test_abandoned_raid_is_a_death()
+	test_flag_cleared_on_extract()
+	test_flag_cleared_on_death()
+	test_normal_boot_changes_nothing()
+	_cleanup()
+	print("flow tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func _cleanup() -> void:
+	if FileAccess.file_exists(TMP):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+
+
+func stack(id: StringName, n := 1) -> ItemStack:
+	return ItemStack.new(ItemRegistry.get_def(id), n)
+
+
+func count_id(inv: Inventory, id: StringName) -> int:
+	var n := 0
+	for s in inv.items():
+		if s.def.id == id:
+			n += s.count
+	return n
+
+
+func test_boot_routing() -> void:
+	check(Boot.route(true) == "res://scenes/stash_screen.tscn", "saved profile boots to the stash screen")
+	check(Boot.route(false) == "res://scenes/main.tscn", "first launch goes straight into a raid")
+
+
+func test_flag_round_trips_and_defaults_false() -> void:
+	_cleanup()
+	var p := Profile.new()
+	check(not p.raid_in_progress, "new profile has no raid in progress")
+	p.mark_raid_started()
+	check(Profile.load_profile().raid_in_progress, "raid in progress is saved")
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string('{"version":1,"stash":[],"loadout":[],"pouch":[]}')
+	f.close()
+	check(not Profile.load_profile().raid_in_progress, "a v1 file without the flag loads as false")
+
+
+func test_abandoned_raid_is_a_death() -> void:
+	_cleanup()
+	var p := Profile.new()
+	p.stash.place(stack(&"scrap"), Vector2i(0, 0))
+	p.loadout.place(stack(&"rifle"), Vector2i(0, 0))
+	p.pouch.place(stack(&"medkit"), Vector2i(0, 0))
+	p.mark_raid_started() # ...then the window is closed
+	var next := Profile.load_profile() # next launch
+	check(next.resolve_abandoned_raid(), "an in-progress raid is resolved on the next launch")
+	check(next.loadout.items().is_empty(), "abandoned raid loses the loadout")
+	check(count_id(next.pouch, &"medkit") == 1, "abandoned raid keeps the pouch")
+	check(count_id(next.stash, &"scrap") == 1, "abandoned raid keeps the stash")
+	var again := Profile.load_profile()
+	check(not again.raid_in_progress and again.loadout.items().is_empty(), "resolution was saved and cleared the flag")
+	check(not again.resolve_abandoned_raid(), "a second boot resolves nothing")
+
+
+func test_flag_cleared_on_extract() -> void:
+	_cleanup()
+	var p := Profile.new()
+	p.loadout.place(stack(&"rifle"), Vector2i(0, 0))
+	p.mark_raid_started()
+	p.apply_extract()
+	check(not Profile.load_profile().raid_in_progress, "extract clears the flag in the same save")
+	check(count_id(Profile.load_profile().stash, &"rifle") == 1, "extract still banks the loot")
+
+
+func test_flag_cleared_on_death() -> void:
+	_cleanup()
+	var p := Profile.new()
+	p.loadout.place(stack(&"rifle"), Vector2i(0, 0))
+	p.mark_raid_started()
+	p.apply_death()
+	var q := Profile.load_profile()
+	check(not q.raid_in_progress and q.loadout.items().is_empty(), "death clears the flag and the loadout in one save")
+
+
+func test_normal_boot_changes_nothing() -> void:
+	_cleanup()
+	var p := Profile.new()
+	p.loadout.place(stack(&"rifle"), Vector2i(0, 0))
+	p.save()
+	var q := Profile.load_profile()
+	check(not q.resolve_abandoned_raid() and count_id(q.loadout, &"rifle") == 1, "no raid in progress leaves the loadout alone")
