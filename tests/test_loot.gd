@@ -60,7 +60,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 ## Real Level + Player + Looting (+ a HUD layer with a LootPanel, after the player like main.tscn's HUD).
 func make_world(player_at: Vector2) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = PLAYER_SCENE.instantiate()
@@ -373,11 +373,11 @@ func test_main_places_eight_crates_across_the_storeys() -> void:
 		var cell := level.local_to_map(level.to_local(below))
 		on_floor = on_floor and level.get_cell_source_id(cell) != -1 \
 			and level.get_cell_source_id(level.local_to_map(level.to_local(c.global_position + Vector2(0, -8)))) == -1
-		storeys[int(c.global_position.y - 1) / (22 * TILE)] = true
+		storeys[int(c.global_position.y - 1) / (RoomChunk.H * TILE)] = true # main builds the assembled map (#35)
 		filled = filled and not c.inventory.items().is_empty()
 		check(not c.is_in_group(FogOfWar.GROUP), "a crate is a world feature, not a fog-hidden entity")
 	check(on_floor, "every crate stands on a floor tile in open air")
-	check(storeys.size() == 3, "crates are spread over all three storeys")
+	check(storeys.size() == Level.H / RoomChunk.H, "crates are spread over all %d floors (got %d)" % [Level.H / RoomChunk.H, storeys.size()])
 	check(filled, "every crate is filled at raid start")
 	var hud: Node = main.get_node("HUD")
 	check(hud.get_children().any(func(n: Node) -> bool: return n is LootPanel), "the HUD has a loot panel")

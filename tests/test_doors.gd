@@ -58,7 +58,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 ## Real Level + Player + Looting + FogOfWar (no camera) under a fresh root.
 func make_world(player_at: Vector2) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = PLAYER_SCENE.instantiate()
@@ -269,6 +269,9 @@ func test_level_places_4_doors_in_wall_gaps_and_main_spawns_them() -> void:
 	root.add_child(main)
 	await frames(10)
 	var doors := get_nodes_in_group(Door.GROUP)
-	check(doors.size() == 4, "main spawns the level's 4 doors (got %d)" % doors.size())
+	var main_level: Level = main.get_node("Level")
+	# Main builds the assembled map (#35): its door count depends on the seed; main spawns one door per spot.
+	check(not doors.is_empty() and doors.size() == main_level.door_spawns.size(),
+		"main spawns the level's doors (got %d of %d)" % [doors.size(), main_level.door_spawns.size()])
 	main.queue_free()
 	await frames(2)

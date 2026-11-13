@@ -1,12 +1,17 @@
 class_name Level
 extends TileMapLayer
-## Test level: ~4x3 screens built from code so it needs no external assets.
-## The TileSet and its textures are generated at runtime. Swap for a hand-made
-## TileSet + painted cells once real art and room chunks exist.
+## The raid map, built in code so it needs no external assets; the TileSet and its textures are generated at runtime.
+## By default (#35) it is a derelict assembled from hand-made room chunks (RoomLayout, `data/rooms/`), deterministic
+## from layout_seed; Main rolls the seed and the rooms to avoid before the level is ready. Level.fixed() builds the old
+## hand-placed 160x68 map instead, a debug layout that tests with fixed coordinates use as their fixture.
+
+enum Layout { ASSEMBLED, FIXED }
 
 const TILE := 16
-const W := 160 # 4 screens of 40 tiles
-const H := 68 # 3 screens of 22.5 tiles, rounded up
+## Map size in tiles, set by the last Level built (the fog, minimap and line of sight size their grids from it).
+## The assembled map is 8x4 rooms of 16x9 tiles; the fixed layout is 160x68.
+static var W := RoomLayout.DEFAULT_CELLS.x * RoomChunk.W
+static var H := RoomLayout.DEFAULT_CELLS.y * RoomChunk.H
 
 # Atlas coords in the generated texture.
 const T_SOLID := Vector2i(0, 0)
@@ -16,6 +21,15 @@ const T_LADDER_TOP := Vector2i(3, 0) # one-way platform that is also a ladder
 
 signal map_built
 
+var layout := Layout.ASSEMBLED
+## Seeds the room assembly (layout, rooms, mirroring, variants, doors, mobs). Set before the level enters the tree.
+var layout_seed := 0
+## Room ids to avoid (the last raid's), a soft avoid. Set before the level enters the tree.
+var avoid_rooms := PackedStringArray()
+## Distinct room ids this map uses (empty for the fixed layout).
+var room_ids := PackedStringArray()
+## The assembly behind this map (null for the fixed layout).
+var room_layout: RoomLayout
 var is_built := false
 var player_spawn := Vector2.ZERO
 var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
@@ -38,6 +52,13 @@ var dark := true
 var door_spawns: Array[Vector2] = []
 ## Dim red emergency light positions (#61), marking the exits, the shaft and the power switch.
 var emergency_lights: Array[Vector2] = []
+
+
+## The fixed hand-placed debug layout.
+static func fixed() -> Level:
+	var l := Level.new()
+	l.layout = Layout.FIXED
+	return l
 
 
 func _ready() -> void:
@@ -73,6 +94,60 @@ func column_center_x(global_pos: Vector2) -> float:
 
 func _build_map() -> void:
 	clear()
+	if layout == Layout.FIXED:
+		_build_fixed()
+	else:
+		_build_assembled()
+
+
+func _build_assembled() -> void:
+	var l := RoomLayout.assemble(layout_seed, RoomLibrary.all(), RoomLayout.DEFAULT_CELLS, avoid_rooms)
+	room_layout = l
+	room_ids = l.room_ids()
+	W = l.w
+	H = l.h
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			match l.tile(x, y):
+				"#":
+					set_cell(c, 0, T_SOLID)
+				"-":
+					set_cell(c, 0, T_LADDER_TOP if l.tile(x, y + 1) == "H" else T_PLATFORM)
+				"H":
+					set_cell(c, 0, T_LADDER)
+	player_spawn = _feet(l.spawn)
+	power_switch_pos = _feet(l.switch)
+	mob_spawns = _all_feet(l.mobs)
+	crawler_spawns = _all_feet(l.crawlers)
+	crate_spawns = _all_feet(l.crates)
+	door_spawns = _all_feet(l.doors)
+	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn
+	emergency_lights = []
+	for t in l.lights:
+		emergency_lights.append(Vector2(t) * TILE + Vector2(TILE, TILE) / 2.0)
+	extracts = []
+	for e in l.extracts:
+		var r: Rect2i = e.tiles
+		extracts.append({"name": e.name, "rect": Rect2(Vector2(r.position) * TILE, Vector2(r.size) * TILE),
+			"conditional": e.conditional})
+
+
+## Feet position (bottom centre) of a standing tile.
+func _feet(t: Vector2i) -> Vector2:
+	return Vector2(t.x * TILE + TILE / 2.0, (t.y + 1) * TILE)
+
+
+func _all_feet(tiles: Array[Vector2i]) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for t in tiles:
+		out.append(_feet(t))
+	return out
+
+
+func _build_fixed() -> void:
+	W = 160 # 4 screens of 40 tiles
+	H = 68 # 3 screens of 22.5 tiles, rounded up
 	# Shell
 	_solid(0, 0, W, 2)
 	_solid(0, H - 2, W, 2)

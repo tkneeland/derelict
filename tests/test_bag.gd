@@ -40,7 +40,7 @@ func frames(n: int) -> void:
 
 func make_world(with_pouch := true) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = PLAYER_SCENE.instantiate()

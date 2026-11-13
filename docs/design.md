@@ -51,8 +51,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   your own feet, and a brief muzzle light on each shot. **V** (the `flashlight` action; F is the consumable key)
   toggles it with a `flashlight_click`; it starts on. The light is your vision and also gives you away: a mob's
   notice range (`Mob.notice_range_for`) doubles when your light is on and the mob is within the cone half-angle +
-  10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. 4–6 dim red emergency lights
-  (`Level.emergency_lights`) mark the exits, the shaft and the power switch. Lights cast no shadows; walls still hide
+  10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. Dim red emergency lights
+  (`Level.emergency_lights`) mark every extract and the power switch, plus the rooms' `L` markers and the `l` markers
+  that roll in (half of them), so which lights work differs per raid. The fixed debug layout keeps its 6. Lights cast no shadows; walls still hide
   things through the fog. Flashlight upgrades and a battery are a later ticket.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
@@ -73,11 +74,42 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   door that finishes closing on a body in the doorway slides back open. A patrolling mob blocked by a closed door
   opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back. Gunners don't chase
   (they fight standing), so patrol is their only door path. Opening or closing plays a positional `door_open` /
-  `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. The level places 4 doors
-  (`Level.door_spawns`, spawned by Main) in 3-tile wall gaps at room boundaries: a new wall at column 48 on the ground
-  storey, the shaft's west ground doorway, the hanging wall on the middle storey, and the shaft's east middle
-  doorway. A door's gap tiles are air, so the reachability test treats doors as open.
-- Maps are built from hand-made **room chunks** arranged into a fixed layout.
+  `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. Doors (`Level.door_spawns`, spawned
+  by Main) stand in 3-tile wall gaps: about a third of the used side sockets between rooms (by seed) and every `D`
+  marker in a room. The fixed debug layout keeps its 4. A door's gap tiles are air, so the reachability test treats doors as open.
+- **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
+  layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
+  being recycled: the pool grows towards 60+ rooms; the first pass ships 21.
+  - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
+    with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `normal`), a `theme` (`quarters`, `engine`,
+    `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
+  - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
+    spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
+    (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
+    solid wall. One start room anywhere; 2–3 extracts at least 4 rooms (over open sockets) from the start and far
+    from each other; the last extract placed is the conditional one, opened by the power switch, which sits at
+    least 3 rooms from the start; one set-piece room per map; the rest normal rooms.
+  - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
+    3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
+  - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
+    `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
+    role's pool runs out, seen rooms are used again.
+  - **Determinism:** the whole map (tiles, rooms, mirroring, variants, doors, mob and crate picks) is a pure function
+    of `Level.layout_seed`, the avoid list and the room files (loaded in file-name order), so a server can hand
+    clients the seed and they build the same derelict. Main rolls the seed in `_enter_tree`, before the level is
+    ready. `Level.fixed()` keeps the old hand-placed 160×68 map as a debug layout; tests with fixed coordinates use it.
+  - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
+- **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
+  rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner, `c` crawler, `C` crate, `?`
+  crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
+  exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile).
+  Rules: the outer ring is solid; rows 5–7 next to each side wall stay open (side sockets); columns 7–8 have no
+  solid tile and no marker except lights in rows 1–7 (ladder shaft), and no platform on row 7 there; markers that
+  stand need a floor under them. Keep it fun and reachable (#58): at most 3 tiles up and 3 across between surfaces,
+  floor obstacles at most 2 tall so a full bag gets through, and no ledge in the top two rows (no headroom). Then run
+  `tests/test_chunks.gd`: it validates every file and runs the reachability check on 20 seeds.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
@@ -150,8 +182,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   hit world + player only, so they pass through other mobs (no mob friendly fire). Below 30% HP (once) they retreat
   for 3 s away from the player to the nearest spot on their floor where solid tiles block sight (or just away when
   there is none), then fight again. 60 HP; at 0 they emit `died(at)` and the body stays down as a marker (for looting,
-  #5); bullets pass through it. All tunables are exports. The test level spawns 6 mobs, two per storey, and none
-  respawn; the old target dummy is kept only for tests and the fog captures.
+  #5); bullets pass through it. All tunables are exports. A raid spawns 6 mobs, spread round-robin over every floor of
+  the assembled derelict (#35), and none respawn; the old target dummy is kept only for tests and the fog captures.
 - **Crawler** (#43, `scripts/mob/crawler.gd`, `class_name Crawler extends Mob`): a fast melee mob. It reuses the
   gunner's patrol, notice and death from `Mob` and overrides the fight. 30 HP, patrols at 1.6x the gunner's speed
   (56 px/s), a 16x14 body (a 16x8 sickly green shell on legs) that fits 1-tile gaps like a crouched player. It notices
@@ -160,8 +192,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   patrol it turns at every ledge, as the gunner does). Within 20 px it lunges: a short forward hop that deals 15 damage
   once, on overlap with the player, then a 0.8 s cooldown. It never retreats. While it moves it skitters
   (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
-  drops creature loot, never a gun. The test level spawns 3 crawlers (`Level.crawler_spawns`), two on the middle
-  storey and one on the ground storey.
+  drops creature loot, never a gun. A raid spawns 3 crawlers (`Level.crawler_spawns`), one per floor below the top
+  floor first.
 
 ## Bag (#57)
 
@@ -283,8 +315,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   credits are short or the stash has no room, and the UI toasts why. Values: ammo 2, bandage 40, medkit 150, frag 80,
   pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30.
 - Death drops everything as a lootable body, except a small **secure pouch**.
-- **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at fixed spots across the three storeys
-  (`Level.crate_spawns`). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
+- **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at room crate markers spread over the
+  floors (`Level.crate_spawns`, #35). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
   stacks, medkits, bandages, scrap, alien alloy and occasionally a pistol, SMG or rifle. Every container's RNG is seeded from the
   level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
   level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
