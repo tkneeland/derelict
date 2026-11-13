@@ -5,7 +5,7 @@ extends SceneTree
 ## 640x360 viewport stretch with integer scaling (the default 1280x720 window is an exact 2x). Run:
 ## godot --headless --path . -s tests/test_font.gd. Exits 1 on any failed check.
 
-const FONT_PATH := "res://assets/fonts/silkscreen.ttf"
+const FONT_PATH := "res://assets/fonts/silkscreen.res"
 const SIZES := [8, 16] # every font size the UI uses: 8 (labels, toasts, HUD) and 16 (raid timer, raid result)
 
 var _failures := 0
@@ -22,6 +22,8 @@ func _initialize() -> void:
 	test_the_window_keeps_integer_viewport_scaling_at_2x()
 	await test_text_does_not_run_into_the_minimap_timer_or_credits()
 	test_the_license_is_bundled_next_to_the_font()
+	test_the_font_needs_no_import_step()
+	test_stack_counts_fit_inside_the_item_rect()
 	print("font tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -234,6 +236,35 @@ func test_text_does_not_run_into_the_minimap_timer_or_credits() -> void:
 func test_the_license_is_bundled_next_to_the_font() -> void:
 	var lic := FileAccess.get_file_as_string("res://assets/fonts/silkscreen-OFL.txt")
 	check(lic.contains("SIL Open Font License, Version 1.1"), "the OFL 1.1 license text sits next to the font")
+
+
+## A fresh clone reads gui/theme/custom_font before the importer runs: the font must be a saved resource, not an
+## imported .ttf (which logged "Error loading custom project font" on a fresh clone's first --import).
+func test_the_font_needs_no_import_step() -> void:
+	check(FONT_PATH.ends_with(".res") and FileAccess.file_exists(FONT_PATH), "the font is a saved FontFile resource (%s)" % FONT_PATH)
+	check(not FileAccess.file_exists(FONT_PATH + ".import"), "the font has no .import file (nothing to import first)")
+	check(FileAccess.file_exists("res://assets/fonts/src/.gdignore"), "the TTF source folder is ignored by Godot (never imported)")
+	var f := load(FONT_PATH) as FontFile
+	check(f != null and f.data.size() > 1000, "the font resource embeds the TTF data")
+
+
+## Stack counts print as digits in the bottom-right of the item rect (ItemIcons.draw_stack). Every count up to each
+## item's max stack, plus a 1 px outline each side, fits the smallest item rect: 16 px in the loot panel.
+func test_stack_counts_fit_inside_the_item_rect() -> void:
+	var font := ThemeDB.fallback_font
+	var rect_w := float(LootPanel.CELL - 2)
+	var worst := ""
+	var worst_w := 0.0
+	for d: ItemDef in ItemRegistry.all():
+		for n in range(2, d.max_stack + 1):
+			var t := ItemIcons.cell_count_text(n)
+			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			if w > worst_w:
+				worst_w = w
+				worst = t
+	check(worst != "", "some item stacks (the check is not empty)")
+	check(worst_w + 1.0 <= rect_w, "the widest stack count '%s' (%d px + 1 px outline) fits the %d px item rect" % [worst, worst_w, rect_w])
+	check(ItemIcons.count_text(60) == "x60", "the tooltip still prints x60")
 
 
 func _gd_files(dir: String) -> Array[String]:

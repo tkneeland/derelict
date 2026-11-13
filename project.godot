@@ -170,4 +170,4 @@ HitchWatch="*res://scripts/debug/hitch_logger.gd"
 
 [gui]
 
-theme/custom_font="res://assets/fonts/silkscreen.ttf"
+theme/custom_font="res://assets/fonts/silkscreen.res"
