@@ -38,6 +38,7 @@ func _ready() -> void:
 	# Loot (#5): crates, E to open the nearest container, the loot panel in the HUD.
 	var looting := Looting.new()
 	looting.setup(player)
+	looting.pouch = Profile.current.pouch if Profile.current != null else null # no profile: no pouch section
 	add_child(looting)
 	looting.spawn_crates(level)
 	# Line-of-sight fog, built in code so main.tscn is untouched.
