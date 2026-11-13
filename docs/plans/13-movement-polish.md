@@ -1,6 +1,6 @@
 # Technical plan: #13 Movement/shooting polish from the PR #7 review
 
-Status: DRAFT rev 1, awaiting approval. Red-team: not required (p3; no `project.godot` edit, so not conflict-risk;
+Status: APPROVED rev 1 (by /atlas-implement invocation); implemented. After merging #11, D4 lives in `scripts/dummy.gd` (`Layers.WORLD | Layers.PLATFORM`) since the scene no longer sets masks. Review follow-up: an S grab of a ladder top clears the ladder jump buffer. Red-team: not required (p3; no `project.godot` edit, so not conflict-risk;
 no networking, authority or save-data change).
 
 Work package: `tkneeland/derelict#13` (p3, `ready-for-agent`, five deliverables, so `/atlas-plan` per hive rule 14).
