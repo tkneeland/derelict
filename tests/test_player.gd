@@ -20,6 +20,13 @@ func _initialize() -> void:
 	await test_ladder_grab_needs_headroom()
 	await test_ladder_snap_respects_collision()
 	await test_auto_reload_after_last_round()
+	await test_buffered_jump_is_full_jump()
+	await test_buffered_ladder_jump()
+	await test_stale_ladder_press_ignored()
+	await test_one_press_one_jump()
+	await test_shot_from_inside_hits()
+	await test_dummy_stands_on_platform()
+	await test_camera_follows_on_physics_tick()
 	print("player tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -64,6 +71,7 @@ func teardown(w: Dictionary) -> void:
 	Input.action_release("move_up")
 	Input.action_release("move_down")
 	Input.action_release("fire")
+	Input.action_release("jump")
 	Player.debug_enabled = OS.is_debug_build()
 	w.root.queue_free()
 
@@ -214,5 +222,163 @@ func test_auto_reload_after_last_round() -> void:
 	check(p.reloading, "magazine starts reloading as soon as it empties, without another trigger pull")
 	await frames(int(p.gun.reload_time * 60.0) + 6)
 	check(not p.reloading and p.ammo == p.gun.magazine_size, "reload completes and refills the magazine")
+	teardown(w)
+	await frames(1)
+
+
+# --- #13 movement/shooting polish -------------------------------------------
+
+## Rise (px) of a jump measured over 70 frames. mode "held": jump held from the ground; "cut": released 2 frames
+## after take-off; "buffered": dropped from 3 tiles up, pressed 2 frames before landing and released a frame later.
+func jump_rise(mode: String) -> float:
+	var floor_y := 66.0 * T
+	var w := make_world(6 * T + 8, floor_y - (3.0 * T if mode == "buffered" else 0.0))
+	var p: Player = w.player
+	var top := p.global_position.y
+	if mode == "buffered":
+		while p.global_position.y < floor_y - 12.0:
+			await frames(1)
+		Input.action_press("jump")
+		await frames(1)
+		Input.action_release("jump")
+		top = floor_y - 12.0
+		await frames(1)
+	else:
+		await frames(3)
+		Input.action_press("jump")
+		if mode == "cut":
+			await frames(2)
+			Input.action_release("jump")
+	for i in 70:
+		await frames(1)
+		top = minf(top, p.global_position.y)
+	teardown(w)
+	await frames(1)
+	return floor_y - top
+
+
+func test_buffered_jump_is_full_jump() -> void:
+	var held := await jump_rise("held")
+	var cut := await jump_rise("cut")
+	var buffered := await jump_rise("buffered")
+	check(absf(held - 76.9) < 2.0, "control A: held jump rises ~76.9 px (got %.1f)" % held)
+	check(cut < held - 15.0, "control B: a jump released 2 frames after take-off is cut (%.1f vs %.1f)" % [cut, held])
+	check(absf(buffered - held) < 2.0, "a jump buffered then released before landing is a full jump (%.1f vs %.1f)" % [buffered, held])
+	check(buffered > cut + 15.0, "buffered released jump is clearly above the cut jump (%.1f vs %.1f)" % [buffered, cut])
+
+
+## Falling in the ladder column with no input (row 48), Space pressed, then move_up held `gap` frames later.
+## Returns {w, jumped_frames}: whether a ladder jump (off the ladder, rising) was seen within 3 frames of the grab.
+func ladder_press(gap: int) -> Dictionary:
+	var w := make_world(LADDER_COL * T + 8, 48.0 * T)
+	var p: Player = w.player
+	await frames(8)
+	Input.action_press("jump")
+	await frames(1)
+	Input.action_release("jump")
+	await frames(gap - 1)
+	Input.action_press("move_up")
+	var jumped := false
+	var grabbed := false
+	for i in 3:
+		await frames(1)
+		grabbed = grabbed or p.on_ladder
+		jumped = jumped or (not p.on_ladder and p.velocity.y < 0.0)
+	return {"w": w, "jumped": jumped, "grabbed": grabbed, "on_ladder": p.on_ladder}
+
+
+func test_buffered_ladder_jump() -> void:
+	var r := await ladder_press(2)
+	check(r.jumped, "Space pressed just before grabbing a ladder jumps off it at once")
+	teardown(r.w)
+	await frames(1)
+
+
+func test_stale_ladder_press_ignored() -> void:
+	var r := await ladder_press(10)
+	check(r.grabbed and not r.jumped and r.on_ladder, "a Space press older than the buffer is ignored on the ladder")
+	teardown(r.w)
+	await frames(1)
+
+
+func test_one_press_one_jump() -> void:
+	var w := make_world(LADDER_COL * T + 8, 66.0 * T)
+	var p: Player = w.player
+	await frames(3)
+	Input.action_press("jump")
+	await frames(1)
+	Input.action_release("jump")
+	await frames(1)
+	Input.action_press("move_up")
+	var grabbed_at := -1
+	for i in 6:
+		await frames(1)
+		if p.on_ladder:
+			grabbed_at = i
+			break
+	check(grabbed_at >= 0, "the rising player grabs the ladder after the ground jump")
+	var stayed := true
+	for i in 5:
+		await frames(1)
+		stayed = stayed and p.on_ladder
+	check(stayed, "the press that made the ground jump does not also jump off the ladder")
+	teardown(w)
+	await frames(1)
+
+
+## A Dummy with feet at `feet`; a bullet fired from player's shoulder along +x. Returns the dummy's hp lost.
+func shot_damage(dummy_x: float) -> float:
+	var w := make_world(6 * T + 8, 66.0 * T)
+	var p: Player = w.player
+	var d: Dummy = preload("res://scenes/dummy.tscn").instantiate()
+	w.root.add_child(d)
+	d.global_position = Vector2(dummy_x, 66.0 * T)
+	await frames(2)
+	var b := Projectile.new()
+	var shoulder := p.global_position + p.shoulder_local()
+	b.setup(shoulder, shoulder + Vector2(15, 0), Vector2.RIGHT * 900.0, 10.0, [p.get_rid()])
+	b.shooter = p
+	w.root.add_child(b)
+	await frames(8)
+	var lost := d.max_hp - d.hp
+	teardown(w)
+	await frames(1)
+	return lost
+
+
+func test_shot_from_inside_hits() -> void:
+	check(await shot_damage(6 * T + 8) == 10.0, "a shot fired from inside a dummy hits it")
+	var far := await shot_damage(6 * T + 8 + 64)
+	check(far == 10.0, "control: a dummy in the line of fire is still hit (lost %.1f)" % far)
+
+
+func test_dummy_stands_on_platform() -> void:
+	var w := make_world(30 * T, 66.0 * T)
+	var d: Dummy = preload("res://scenes/dummy.tscn").instantiate()
+	w.root.add_child(d)
+	d.global_position = Vector2(14 * T + 8, 19.0 * T - 2.0)
+	await frames(30)
+	check(d.is_on_floor(), "a dummy on a one-way platform is on the floor")
+	check(absf(d.global_position.y - 19.0 * T) <= 1.0, "dummy feet rest on the platform top (y %.1f)" % d.global_position.y)
+	teardown(w)
+	await frames(1)
+
+
+func test_camera_follows_on_physics_tick() -> void:
+	var w := make_world(6 * T + 8, 66.0 * T)
+	var cam := GameCamera.new()
+	cam.target_path = NodePath("../Player")
+	w.root.add_child(cam)
+	await frames(3)
+	check(cam.process_callback == Camera2D.CAMERA2D_PROCESS_PHYSICS, "camera updates on the physics tick")
+	cam.set_physics_process(false)
+	var before := cam.global_position.x
+	w.player.global_position.x += 100.0
+	for i in 5:
+		await process_frame
+	check(absf(cam.global_position.x - before) < 0.01, "camera does not follow from the idle process callback")
+	cam.set_physics_process(true)
+	await frames(2)
+	check(cam.global_position.x > before + 1.0, "camera follows on physics frames")
 	teardown(w)
 	await frames(1)

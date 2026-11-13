@@ -18,6 +18,7 @@ var _shake := 0.0
 
 
 func _ready() -> void:
+	process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS # follow on the same tick as player and bullets (#13)
 	_target = get_node_or_null(target_path) as Node2D
 	if _target:
 		global_position = _target.global_position + Vector2(0, vertical_offset)
@@ -31,7 +32,7 @@ func current_shake() -> float:
 	return _shake
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _target == null:
 		return
 	var vp := get_viewport()

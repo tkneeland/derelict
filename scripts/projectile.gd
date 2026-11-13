@@ -44,10 +44,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var to := global_position + velocity * delta
 	var q := PhysicsRayQueryParameters2D.create(_last, to, hit_mask, _exclude)
+	q.hit_from_inside = true # a shot fired from inside a body hits it (#13)
 	var hit := get_world_2d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		var at: Vector2 = hit.position
 		var normal: Vector2 = hit.normal
+		if normal == Vector2.ZERO:
+			normal = -velocity.normalized() # inside hits report no normal
 		var collider: Object = hit.collider
 		if collider != null and collider.has_method("take_damage"):
 			collider.call("take_damage", damage, velocity.normalized(), at)

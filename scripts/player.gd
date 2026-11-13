@@ -107,6 +107,7 @@ var facing := 1.0
 var _level: Level
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _ladder_jump_buffer := 0.0 # Space only (W climbs); one press feeds one jump (#13)
 var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
 var _fire_cd := 0.0
@@ -231,6 +232,9 @@ func _physics_process(delta: float) -> void:
 func _tick_timers(delta: float) -> void:
 	_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	_ladder_jump_buffer = maxf(_ladder_jump_buffer - delta, 0.0)
+	if Input.is_action_just_pressed("jump"):
+		_ladder_jump_buffer = jump_buffer_time
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	_switch_timer = maxf(_switch_timer - delta, 0.0)
 	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
@@ -284,6 +288,7 @@ func _normal_physics(delta: float) -> void:
 	if _jump_buffer > 0.0 and grounded and Input.is_action_pressed("move_down") \
 			and _level != null and _level.is_platform_at(global_position + Vector2(0, 4)):
 		_jump_buffer = 0.0
+		_ladder_jump_buffer = 0.0
 		_coyote = 0.0
 		_drop_timer = drop_through_time
 		set_collision_mask_value(2, false)
@@ -311,8 +316,9 @@ func _normal_physics(delta: float) -> void:
 		if not crouching:
 			velocity.y = -jump_velocity()
 			_jump_buffer = 0.0
+			_ladder_jump_buffer = 0.0
 			_coyote = 0.0
-			_jumping = true
+			_jumping = _jump_held() # a key already released at take-off gives the full jump (#13)
 			Sfx.play(&"jump")
 
 	# Variable jump height: cut upward speed once when the key is released.
@@ -359,10 +365,12 @@ func _ladder_physics(delta: float) -> void:
 	if snap_dx != 0.0:
 		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
-	if Input.is_action_just_pressed("jump"):
+	if _ladder_jump_buffer > 0.0:
 		_release_ladder()
+		_jump_buffer = 0.0
+		_ladder_jump_buffer = 0.0
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
-		_jumping = true
+		_jumping = _jump_held()
 		Sfx.play(&"jump")
 		move_and_slide()
 		return
