@@ -22,7 +22,8 @@ func _process(_delta: float) -> void:
 
 
 static func short_name(g: GunDef) -> String:
-	return LootPanel.SHORT.get(g.id, g.name.left(3).to_upper())
+	var d := ItemRegistry.get_def(g.id)
+	return d.short if d != null else "?"
 
 
 static func slot_state(p: Player, i: int) -> int:

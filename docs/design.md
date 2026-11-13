@@ -447,7 +447,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
   the simulation (`Looting`), never by the UI.
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
-  side by side with short item names; a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
+  side by side with item icons (#115); a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
   doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
   closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
   right away (#47): the raid inventory's `changed` re-syncs the gun slots (`Player.sync_guns`), which stay in pistol,
@@ -456,7 +456,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   reload carries on), and with no guns left you are unarmed and the HUD reads `NO GUN`. Debug builds with no gun in the
   bag keep all three guns.
 - **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
-  `1 PST 12/12`; short names match the loot grid: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
+  `1 PST 12/12`; short names are `ItemDef.short`: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
   are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
   two-finger scroll does the same, one step per 250 ms so a flick's momentum does not keep stepping), wrapping, at most one step per 80 ms, with the same rules as keys 1-3 (0.3 s switch,
   no firing meanwhile, cancels a reload); it does nothing with fewer than two guns. The wheel does not switch while the
@@ -651,3 +651,13 @@ One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end t
 loop is fun. Movement and shooting feel come first.
 
 - Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.
+
+## Item icons and tooltips (#115)
+
+Every item is drawn as a code-made pixel icon on a 16x16 grid (`ItemIcons.draw(canvas_item, def, rect)`), scaled into
+its cell; guns turn to lie along a tall footprint. The stash, the bag and loot panel, the armor slots and the trader
+stock rows all use that one helper. A stack count prints in the cell corner as `x60`; durability bars and trader sell
+prices stay on the stash cells. `ItemDef.short` (3 letters) and `ItemDef.description` live in `ItemRegistry.META`, the
+single source for any remaining text (the weapon bar). Hovering a cell shows `ItemTooltip`: full name (with count),
+description, heal or armor facts, value (per unit and total for stacks) and durability for gear.
+`ItemTooltip.tooltip_for(stack)` builds the text, so a pad cursor can reuse it through `StashScreen.show_tip`.

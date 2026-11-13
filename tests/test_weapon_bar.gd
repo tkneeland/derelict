@@ -137,7 +137,7 @@ func test_wheel_follows_switch_rules() -> void:
 func expected_text(p: Player, i: int) -> String:
 	if i < p.guns.size():
 		var g := p.guns[i]
-		return "%d %s %d/%d" % [i + 1, LootPanel.SHORT[g.id], p.mag(i), g.magazine_size]
+		return "%d %s %d/%d" % [i + 1, ItemRegistry.get_def(g.id).short, p.mag(i), g.magazine_size]
 	return "%d -" % (i + 1)
 
 
