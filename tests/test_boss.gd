@@ -59,6 +59,13 @@ func frames(n: int) -> void:
 		await physics_frame
 
 
+## LairLights fades in _process, which is not tied to the physics tick: two physics frames can pass with no process
+## frame at all (#133). Await process frames when a check depends on a _process result.
+func process_frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
 func feet_on(tile_x: int, floor_row: int) -> Vector2:
 	return Vector2(tile_x * TILE + 8, floor_row * TILE)
 
@@ -530,14 +537,16 @@ func test_lair_lights_die_in_phase_3() -> void:
 	check(lair.all(func(l: PointLight2D) -> bool: return l.enabled), "they stay on in phase 2")
 	hurt_to(c, 0.2)
 	await frames(2)
+	await process_frames(2) # the fade runs in _process
 	check(c.phase == 3 and lair.all(func(l: PointLight2D) -> bool: return not l.enabled), "in phase 3 every lair light is off")
 	check(far.all(func(l: PointLight2D) -> bool: return l.enabled and l.color == Darkness.EMERGENCY_COLOR),
 		"lights elsewhere on the map are untouched (%d)" % far.size())
 	# A light near the enraged captain fades: move one next to it.
-	var probe: PointLight2D = far[0] if not far.is_empty() else null
-	if probe != null:
+	check(not far.is_empty(), "there is a light away from the captain to move next to it")
+	if not far.is_empty():
+		var probe: PointLight2D = far[0]
 		probe.global_position = c.global_position + Vector2(LairLights.FADE_RADIUS * 0.25, -60)
-		await frames(2)
+		await process_frames(2)
 		check(probe.color.v < Darkness.EMERGENCY_COLOR.v * 0.5, "a light near the enraged captain fades (%.2f of %.2f)" % [probe.color.v, Darkness.EMERGENCY_COLOR.v])
 	main.queue_free()
 	await frames(2)
