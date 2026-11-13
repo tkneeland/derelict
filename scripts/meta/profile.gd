@@ -11,7 +11,7 @@ const MIGRATION_XP_PERCENT := 10
 ## Percent of an item's value the trader pays when you sell it.
 const SELL_PERCENT := 60
 ## Trader stock, fixed, sold at full value. Ammo comes as one stack of its max_stack (60 rounds); the rest singly.
-const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag"]
+const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag", &"battery"]
 ## XP and levels (#53). Level N needs 100 * N XP to reach level N + 1; the cap is level 10 (XP stops there).
 ## Levels unlock trader stock only, never raw HP or damage (docs/design.md, Risk and progression).
 const XP_PER_LEVEL := 100
@@ -20,7 +20,7 @@ const MAX_LEVEL := 10
 const EXTRACT_XP := 50
 const EXTRACT_LOOT_PERCENT := 10
 ## Level at which each trader item unlocks (missing = level 1).
-const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
+const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"battery": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
 const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
@@ -52,6 +52,9 @@ var last_rooms := PackedStringArray()
 var tutorial_done := true
 ## Tutorial prompt ids already shown (TutorialPrompts); each shows once.
 var tutorial_seen := PackedStringArray()
+## Flashlight battery charge 0..1 (#143), carried between raids (Main reads it at raid start and writes it back at the
+## end, extract or death: the flashlight is not loot). Missing in older files = full.
+var battery_charge := 1.0
 
 
 static func get_current() -> Profile:
@@ -82,6 +85,7 @@ static func load_profile() -> Profile:
 	# v1 files have no credits: migrate with the starting balance. v2 stores them.
 	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
 	loaded.xp = clampi(int(data.get("xp", 0)), 0, xp_for_level(MAX_LEVEL)) # missing in older v2 and v1 files = 0
+	loaded.battery_charge = clampf(float(data.get("battery", 1.0)), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
@@ -114,6 +118,7 @@ func save() -> bool:
 		"last_rooms": Array(last_rooms),
 		"tutorial_done": tutorial_done,
 		"tutorial_seen": Array(tutorial_seen),
+		"battery": battery_charge,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:

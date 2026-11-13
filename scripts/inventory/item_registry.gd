@@ -15,6 +15,7 @@ const META := {
 	&"rifle": ["RFL", "Long-barrelled rifle. Heavy, hits hard at range."],
 	&"alien_alloy": ["ALY", "Strange glowing metal. Heavy, and worth a fortune."],
 	&"scrap": ["SCR", "Twisted machine parts. Sells for a little."],
+	&"battery": ["BAT", "Flashlight battery. About 4 minutes of beam; B swaps it in when the light runs low."],
 	&"captain_id": ["CID", "The captain's ID card. Opens the vault door."],
 	&"cap": ["CAP", "Padded cap. Light head protection."],
 	&"helmet": ["HLM", "Riot helmet. Heavy head protection."],
@@ -50,6 +51,7 @@ static func _ensure() -> void:
 		ItemDef.make_gun(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 700, 800.0),
 		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1, 600),
 		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1, 30),
+		ItemDef.make(&"battery", "Battery", Vector2i(1, 1), 0.2, 4, 50), # flashlight battery (#143)
 		# The infested captain's ID card (#34): a light, rare valuable only the captain drops. A future vault key.
 		ItemDef.make(&"captain_id", "Captain's ID Card", Vector2i(1, 1), 0.05, 1, 400),
 	]:
