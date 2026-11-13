@@ -104,9 +104,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=36 below=0 jumps=0 away=0 late=0
+U12: frames=120 ticks=960 beyond_view=38 below=0 jumps=0 away=0 late=0
 PASS: U12: 120 real frames and 960 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (36)
+PASS: U12: the camera left the classified view rect on some frames (38)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -276,20 +276,36 @@ PASS: ladder snap does not embed the player in the wall
 PASS: last round was fired
 PASS: magazine starts reloading as soon as it empties, without another trigger pull
 PASS: reload completes and refills the magazine
+PASS: control A: held jump rises ~76.9 px, as test_level measures (got 76.9)
+PASS: control B: a jump released 2 frames after take-off is cut (19.8 vs 76.9)
+PASS: a jump buffered then released before landing is a full jump (76.9 vs 76.9)
+PASS: buffered released jump is clearly above the cut jump (76.9 vs 19.8)
+PASS: Space pressed just before grabbing a ladder jumps off it at once
+PASS: a Space press older than the buffer is ignored on the ladder
+PASS: S onto a ladder top grabs it; a Space tapped before landing does not throw you off
+PASS: the rising player grabs the ladder after the ground jump
+PASS: the press that made the ground jump does not also jump off the ladder
+PASS: a shot fired from inside a dummy hits it (lost 10.0)
+PASS: control: a dummy in the line of fire is still hit (lost 10.0)
+PASS: a dummy on a one-way platform is on the floor
+PASS: dummy feet rest on the platform top (y 304.0)
+PASS: camera updates on the physics tick
+PASS: camera does not follow from the idle process callback
+PASS: camera follows on physics frames
 PASS: pistol equipped from the bag
 PASS: a never-fired gun item starts with a full magazine
 PASS: stashed pistol is no longer equipped
 PASS: the gun item remembers its magazine (3)
 PASS: picked-up pistol is equipped again
 PASS: picking the gun back up does not refill the magazine (got 3 of 12)
-player tests: 41 checks, 0 failed
+player tests: 57 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2641)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: all 44 sounds load a stream (missing [])
+PASS: all 45 sounds load a stream (missing [])
 PASS: two positional calls recorded
 PASS: out-of-sight sound is muffled while an enabled fog is live
 PASS: muffled sound goes to the low-pass bus
@@ -307,16 +323,29 @@ PASS: pressing reload plays reload start (got [&"reload_start"])
 PASS: a non-lethal hit plays player hurt
 PASS: a lethal hit plays player death only (got [&"player_death"])
 PASS: jumping plays the jump sound
+PASS: the jump is recorded
+PASS: a jump plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
 PASS: landing after a jump plays the land sound
 PASS: each drop lands once (1, 1)
-PASS: a long fall lands louder (0.0 > -6.5 dB)
+PASS: a long fall lands louder (-12.0 > -18.5 dB)
+PASS: landings keep their fall-speed scale under the movement trim (-18.5..-12.0 dB)
+PASS: even a long fall lands 10+ dB under gunfire (-12.0 dB)
 PASS: running for 1 s plays footsteps on a cadence (got 5)
 PASS: crouch-walk fixture is crouched
 PASS: crouch-walking for the same 1 s plays strictly fewer footsteps (2 < 5)
-PASS: crouched footsteps are quieter (-8.0 < 0.0 dB)
+PASS: crouched footsteps are quieter (-20.0 < -12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a crouched footstep keeps its offset under the movement trim (-20.0 dB)
+PASS: a crouched footstep keeps its offset under the movement trim (-20.0 dB)
 PASS: ladder fixture is climbing
 PASS: climbing plays ladder sounds (got 3)
 PASS: climbing plays no steps or jumps
+PASS: jumping off the ladder plays one jump (got 1)
+PASS: a ladder jump plays at the movement trim (-12.0 dB)
 PASS: fixture: the last round auto-reloads
 PASS: last round plays the shot and one reload start (got [&"reload_start", &"shot"])
 PASS: each trigger pull at 0 ammo clicks (got 2)
@@ -378,8 +407,8 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (111)
-sfx tests: 90 checks, 0 failed
+PASS: voices were really started on the audio driver (113)
+sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: cursor starts captured
@@ -438,7 +467,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:66)
+       [0] load_profile (res://scripts/meta/profile.gd:72)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -514,7 +543,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1183.303, 328.0381))
+PASS: it stays in world space over the target ((1185.782, 327.9161))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -695,7 +724,8 @@ PASS: toggle_minimap does not use Q or F
 PASS: toggle_shake does not use Q or F
 PASS: toggle_ambience does not use Q or F
 PASS: flashlight does not use Q or F
-meds tests: 155 checks, 0 failed
+PASS: melee does not use Q or F
+meds tests: 156 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crate has a 4x3 grid
@@ -744,8 +774,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -760,7 +789,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -836,14 +865,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1364.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1364.0, 271.9253) is below the top floor
+PASS: crawler at (1220.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1220.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (644.0735, 415.924) stands on a walkable floor
-PASS: crawler at (644.0735, 415.924) is below the top floor
+PASS: crawler at (1432.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1432.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (2008.0, 559.9252) stands on a walkable floor
-PASS: crawler at (2008.0, 559.9252) is below the top floor
+PASS: crawler at (380.8456, 559.9252) stands on a walkable floor
+PASS: crawler at (380.8456, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1218,9 +1247,9 @@ PASS: head rolls only its own perks ([&"", &"headlamp", &"ears"])
 PASS: head rolls every perk and sometimes none
 PASS: chest rolls only its own perks ([&"", &"pockets"])
 PASS: chest rolls every perk and sometimes none
-PASS: legs rolls only its own perks ([&"", &"carry"])
+PASS: legs rolls only its own perks ([&"", &"carry", &"quiet"])
 PASS: legs rolls every perk and sometimes none
-PASS: boots rolls only its own perks ([&"", &"spring"])
+PASS: boots rolls only its own perks ([&"", &"spring", &"silent"])
 PASS: boots rolls every perk and sometimes none
 PASS: the implemented perks are in their slot lists
 PASS: cap is a low-weight crate roll (2)
@@ -1234,8 +1263,8 @@ PASS: combat_boots is a low-weight crate roll (1)
 PASS: all 8 armor pieces can come out of a crate (8)
 PASS: armor is under 15% of crate rolls (12 of 130)
 PASS: a mob body sometimes wears armor
-PASS: crates drop armor (278 pieces in 1000 crates)
-PASS: some dropped pieces have a perk, some none (155 of 278)
+PASS: crates drop armor (279 pieces in 1000 crates)
+PASS: some dropped pieces have a perk, some none (153 of 279)
 PASS: every dropped perk is valid for its slot
 PASS: dropped armor is at full durability
 PASS: some mob bodies carry a piece of armor (69 of 400)
@@ -1279,7 +1308,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 8 of 8)
+PASS: main spawns the level's doors (got 10 of 10)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1825,11 +1854,12 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (48)
-PASS: a light near the enraged captain fades (0.40 of 1.00)
+PASS: lights elsewhere on the map are untouched (46)
+PASS: there is a light away from the captain to move next to it
+PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
-boss tests: 132 checks, 0 failed
+boss tests: 133 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the pool has a vault room (got 1)
@@ -1902,7 +1932,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.927766)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.982701)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2082,9 +2112,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (185.5003, 271.9253) stands on a floor
+PASS: scavenger at (1849.501, 559.9252) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (121.5001, 367.9253) stands on a floor
+PASS: scavenger at (681.4993, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2096,6 +2126,235 @@ PASS: left and right limits still match the map
 PASS: shake registers with loosened limits
 PASS: shake offset stays bounded
 camera tests: 6 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ammo has a dedicated icon
+PASS: ammo has a description
+PASS: ammo has a 2-3 letter short label (AMO)
+PASS: short label AMO is unique
+PASS: bandage has a dedicated icon
+PASS: bandage has a description
+PASS: bandage has a 2-3 letter short label (BND)
+PASS: short label BND is unique
+PASS: medkit has a dedicated icon
+PASS: medkit has a description
+PASS: medkit has a 2-3 letter short label (MED)
+PASS: short label MED is unique
+PASS: frag has a dedicated icon
+PASS: frag has a description
+PASS: frag has a 2-3 letter short label (FRG)
+PASS: short label FRG is unique
+PASS: pistol has a dedicated icon
+PASS: pistol has a description
+PASS: pistol has a 2-3 letter short label (PST)
+PASS: short label PST is unique
+PASS: smg has a dedicated icon
+PASS: smg has a description
+PASS: smg has a 2-3 letter short label (SMG)
+PASS: short label SMG is unique
+PASS: rifle has a dedicated icon
+PASS: rifle has a description
+PASS: rifle has a 2-3 letter short label (RFL)
+PASS: short label RFL is unique
+PASS: alien_alloy has a dedicated icon
+PASS: alien_alloy has a description
+PASS: alien_alloy has a 2-3 letter short label (ALY)
+PASS: short label ALY is unique
+PASS: scrap has a dedicated icon
+PASS: scrap has a description
+PASS: scrap has a 2-3 letter short label (SCR)
+PASS: short label SCR is unique
+PASS: captain_id has a dedicated icon
+PASS: captain_id has a description
+PASS: captain_id has a 2-3 letter short label (CID)
+PASS: short label CID is unique
+PASS: cap has a dedicated icon
+PASS: cap has a description
+PASS: cap has a 2-3 letter short label (CAP)
+PASS: short label CAP is unique
+PASS: helmet has a dedicated icon
+PASS: helmet has a description
+PASS: helmet has a 2-3 letter short label (HLM)
+PASS: short label HLM is unique
+PASS: vest has a dedicated icon
+PASS: vest has a description
+PASS: vest has a 2-3 letter short label (VST)
+PASS: short label VST is unique
+PASS: plate has a dedicated icon
+PASS: plate has a description
+PASS: plate has a 2-3 letter short label (PLT)
+PASS: short label PLT is unique
+PASS: pants has a dedicated icon
+PASS: pants has a description
+PASS: pants has a 2-3 letter short label (PNT)
+PASS: short label PNT is unique
+PASS: greaves has a dedicated icon
+PASS: greaves has a description
+PASS: greaves has a 2-3 letter short label (GRV)
+PASS: short label GRV is unique
+PASS: runners has a dedicated icon
+PASS: runners has a description
+PASS: runners has a 2-3 letter short label (RUN)
+PASS: short label RUN is unique
+PASS: combat_boots has a dedicated icon
+PASS: combat_boots has a description
+PASS: combat_boots has a 2-3 letter short label (BOT)
+PASS: short label BOT is unique
+PASS: gun tooltip starts with the full name
+PASS: gun tooltip has the description
+PASS: gun tooltip shows the value
+PASS: gun tooltip shows durability
+PASS: worn gun tooltip shows current/max
+PASS: ammo tooltip shows the full name and x60
+PASS: ammo tooltip shows per-unit and total value
+PASS: ammo tooltip has no durability line
+PASS: stack count text is x60
+PASS: med tooltip starts with the name
+PASS: med tooltip shows the heal
+PASS: med tooltip shows the value
+PASS: med tooltip has no durability line
+PASS: armor tooltip shows armor and durability
+PASS: no stack, no tooltip text
+PASS: a drawing probe exists per item
+PASS: no substr(0, 3) / left(3) naming in scripts ([])
+PASS: loot panel has no SHORT dict
+item tests: 90 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ring buffer keeps the last 8 events
+PASS: oldest events drop first
+PASS: normal frame ignored
+PASS: frame at threshold ignored
+PASS: no log file for normal frames
+PASS: long frame recorded
+PASS: second long frame recorded
+PASS: one line per hitch (appended)
+PASS: line carries frame ms
+PASS: line carries scene and events
+PASS: line carries the newest event
+hitch tests: 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: only 3 lights keep shadows
+PASS: the nearest 3 keep them
+PASS: shadows follow the player
+PASS: freed lights are skipped
+shadow budget tests: 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: the swing starts
+PASS: a hit on a fighting mob deals 35 (hp 25.0)
+PASS: a hit on an alert mob deals 35, no backstab (hp 25.0)
+PASS: fixture: the mob has not noticed the player
+PASS: a backstab on an unaware mob deals 70 (hp 130.0)
+PASS: the strike reports a backstab on that mob
+PASS: the stabbed mob now fights
+PASS: a mob beyond reach (40 px) is missed (hp 60.0)
+PASS: the strike reports a miss
+PASS: a mob behind you is missed (hp 60.0)
+PASS: turning to face it lands the hit (hp 25.0)
+PASS: a solid tile between blocks the strike (hp 60.0)
+PASS: holding C swings once (got 1)
+PASS: mashing for 1 s swings 2-3 times (got 3)
+PASS: swings are at least 0.45 s apart (closest 28 frames)
+PASS: fixture: a reload is under way
+PASS: the swing cancels the reload
+PASS: the cancelled reload took no ammo (mag 0, reserve 60)
+PASS: with an empty magazine the slash still lands (hp 0.0)
+PASS: fixture: no gun in hand
+PASS: the slash lands with no gun (hp 25.0)
+PASS: fixture: the scavenger has not noticed the hidden player
+PASS: fixture: the mob behind the player is on patrol
+PASS: the backstab (70) kills the 60 HP gunner
+PASS: a melee kill does not alert a scavenger 200 px away (state PATROL)
+PASS: a mob within 48 px hears the slash (state ALERT)
+PASS: a gunshot at the same spot alerts it (state ALERT)
+PASS: the swing plays melee_slash once
+PASS: the slash plays at least 10 dB under 0 dB, like movement sounds
+PASS: the melee_slash sound file exists
+PASS: a melee hit shows the hit marker
+PASS: the slash arc is drawn after the strike
+PASS: melee fires no shot and uses no ammo
+PASS: the melee action is bound to C (got [67])
+melee tests: 34 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: running: footstep radius 140.0
+PASS: a gunner on patrol 100 px from a running player alerts
+PASS: crouch-walking: footstep radius 40.0
+PASS: 100 px from a crouch-walking player it does not alert
+PASS: 30 px from a crouch-walking player it alerts
+PASS: 200 px from a running player it is out of earshot
+PASS: a scavenger hears a running player at 100 px (unchanged)
+PASS: a scavenger at 170 px does not
+PASS: a crawler hears a running player at 100 px
+PASS: a crawler does not hear a crouch-walker at 100 px
+PASS: standing still: radius 0
+PASS: a mob next to a player standing still does not alert
+PASS: fixture: grounded and moving, so it makes noise
+PASS: airborne: radius 0
+PASS: quiet legs: crouch radius 20.0
+PASS: with quiet legs the 30 px crouch case no longer alerts
+PASS: with quiet legs a mob at 15 px still hears it
+PASS: quiet legs do not change the running radius
+PASS: silent boots: radius 0
+PASS: with silent boots the 100 px running case no longer alerts
+PASS: fixture: the scavenger has not heard the silent steps
+PASS: a gunshot still alerts it
+PASS: quiet and silent are in the roll lists
+footstep tests: 23 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a new profile (no save yet) has the tutorial to do and no prompts seen
+PASS: a save from before the tutorial loads as done (existing players skip it)
+PASS: a v1 save loads as done too
+PASS: a seen prompt is saved; the tutorial stays pending
+PASS: finishing the tutorial is saved
+PASS: replay sets the tutorial pending again with every prompt unseen
+PASS: a new profile wants the guided raid
+PASS: a finished profile does not
+PASS: no profile (main.tscn launched directly) gets a normal raid
+PASS: the guided map is 3x2 rooms (48x18 tiles)
+PASS: it uses the hand-picked rooms (["bridge_shuttle", "cargo_airlock", "cargo_hatch", "cargo_stacks", "medbay_generator", "medbay_lab"])
+PASS: the guided map is lit
+PASS: it has an open extract and crates
+PASS: the guided map is 3x2 rooms (48x18 tiles)
+PASS: it uses the hand-picked rooms (["bridge_shuttle", "cargo_airlock", "cargo_hatch", "cargo_stacks", "medbay_generator", "medbay_lab"])
+PASS: the guided map is lit
+PASS: it has an open extract and crates
+PASS: the guided map is the same every time
+PASS: a new profile's first raid is on the guided map
+PASS: the guided raid has 2 gunners, no crawlers and no boss (2 mobs)
+PASS: its mobs are weak
+PASS: the guided raid is lit (no darkness tint)
+PASS: the guided raid shows tutorial prompts
+PASS: a finished profile gets a full, dark raid
+PASS: and no tutorial prompts
+PASS: the move and jump prompt shows at the start and is saved as seen
+PASS: a second prompt waits while one shows
+PASS: another prompt's action does not dismiss it
+PASS: one of its actions dismisses it and the next one shows
+PASS: the crate prompt is dismissed with Tab
+PASS: a seen prompt never shows again
+PASS: seen prompts stay seen across sessions
+PASS: an unseen prompt still shows
+PASS: the guided map has a ladder
+PASS: standing by a ladder shows the ladder prompt
+PASS: standing at a crate shows the crate prompt
+PASS: standing in an open extract shows the extract prompt
+PASS: seeing an enemy shows the shoot and reload prompt
+PASS: low HP shows the meds prompt
+PASS: a situation seen before shows nothing the second time
+PASS: each prompt fired once and is saved as seen ({ &"ladder": 1, &"enemy": 1, &"crate": 1, &"extract": 1, &"low_hp": 1 })
+PASS: dying in the guided raid finishes the tutorial
+PASS: and that is saved
+PASS: the next raid is a normal one
+PASS: release builds cannot skip the tutorial
+PASS: debug builds skip it: the tutorial is finished and the raid restarts as a normal one
+PASS: the stash screen has a Replay tutorial button
+PASS: Replay tutorial sets the next raid to the guided one
+PASS: and starts it
+tutorial tests: 49 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: about 40% of raids roll an event (got 0.412)
