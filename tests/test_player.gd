@@ -178,17 +178,15 @@ func test_hud_hides_debug_readouts() -> void:
 	root.add_child(main)
 	await frames(2)
 	var hud: CanvasLayer = main.get_node("HUD")
-	var label: Label = main.get_node("HUD/Label")
+	var dbg: Label = hud._debug_label
 	root.get_node("/root/Debug").enabled = false
 	hud._process(0.0)
-	check(label.text.contains("HP") and label.text.contains("[ammo"), "HUD keeps HP and ammo with the gate off")
-	check(not label.text.contains("A/D run"), "HUD hides the controls hint with the gate off")
-	check(label.text.contains("WEIGHT"), "HUD keeps the plain WEIGHT readout with the gate off")
-	check(not label.text.contains("jump x") and not label.text.contains("climb x"), "HUD hides the jump/climb multipliers with the gate off")
-	check(not label.text.contains("debug:"), "HUD hides the debug key hint with the gate off")
+	check(not dbg.visible and dbg.text == "", "HUD hides every dev readout with the gate off")
 	root.get_node("/root/Debug").enabled = true
 	hud._process(0.0)
-	check(label.text.contains("A/D run") and label.text.contains("jump x"), "HUD shows hints and weight readout with the gate on")
+	check(dbg.visible == OS.is_debug_build(), "HUD dev readout follows the build flavour with the gate on")
+	if OS.is_debug_build():
+		check(dbg.text.contains("A/D run") and dbg.text.contains("jump x") and dbg.text.contains("debug:"), "HUD shows hints and the weight readout with the gate on")
 	root.get_node("/root/Debug").enabled = OS.is_debug_build()
 	main.queue_free()
 	await frames(1)

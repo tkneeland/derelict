@@ -1,0 +1,56 @@
+extends SceneTree
+## Windowed captures of the HUD (#119). Needs a display:
+##   godot --path . -s tests/capture_hud.gd
+## Saves test-results/hud-full/, hud-damaged/ (mid damage flash), hud-heal/ (heal tick) and hud-overloaded/ screenshot.png.
+
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	await process_frame
+	await capture()
+	print("capture_hud: %d failed" % _failures)
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func settle(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func save(dir_name: String) -> void:
+	var dir := ProjectSettings.globalize_path("res://test-results/" + dir_name)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var img := root.get_texture().get_image()
+	check(img.save_png(dir + "/screenshot.png") == OK, "saved test-results/%s/screenshot.png (%dx%d)" % [dir_name, img.get_width(), img.get_height()])
+
+
+func capture() -> void:
+	var main: Node = MAIN_SCENE.instantiate()
+	root.add_child(main)
+	await settle(10)
+	var p: Player = main.get_node("Player")
+	await settle(20)
+	save("hud-full")
+	p.take_damage(35.0)
+	await settle(3)
+	save("hud-damaged")
+	await settle(60)
+	p.hp = minf(p.hp + 20.0, p.max_hp)
+	await settle(3)
+	save("hud-heal")
+	p.weight = 1.0
+	await settle(60)
+	save("hud-overloaded")
+	main.queue_free()
+	await settle(2)
