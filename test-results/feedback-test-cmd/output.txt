@@ -97,8 +97,8 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=949 beyond_view=35 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 949 fog ticks checked
+U12: frames=120 ticks=948 beyond_view=35 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 948 fog ticks checked
 PASS: U12: the camera left the classified view rect on some frames (35)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
@@ -407,6 +407,52 @@ PASS: malformed grid gives a fresh profile
 PASS: carried guns equip in slot order, pistol then rifle (got [&"pistol", &"rifle"])
 PASS: an empty bag carries no guns
 profile tests: 39 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: patrolling mob walks toward the platform's east edge (reached x 968)
+PASS: patrolling mob never steps past the ledge (max x 968)
+PASS: patrolling mob never drops off the platform (max feet y 256.0)
+PASS: patrolling mob turns at the ledge and walks back
+PASS: mob with no one to see keeps patrolling
+PASS: fixture: the player is within notice range
+PASS: mob does not notice the player through a wall (state PATROL)
+PASS: unseen player is not shot
+PASS: mob in the open is alerted but not yet fighting at 0.25 s (state ALERT)
+PASS: mob fights once the reaction delay has passed (state FIGHT)
+PASS: fighting mob faces the player
+PASS: fixture: the mob has not noticed the distant player
+PASS: a hit makes the mob fight at once, with no reaction delay
+PASS: a hit turns the mob toward the shot
+PASS: mob fires one burst of 3 (got 3 shots)
+PASS: mob bullets damage the player
+PASS: each mob bullet deals 8 damage (player lost 24.0)
+PASS: mob gunshot is a positional world sound
+PASS: mob fires a second burst of 3 after the cooldown (got 6 shots)
+PASS: fixture: mob starts in the player's sight
+PASS: mob below 30% HP retreats (state RETREAT)
+PASS: retreating mob moves away from the player
+PASS: retreating mob reaches cover that blocks line of sight (x 1471)
+PASS: mob is still retreating at 2 s
+PASS: retreat ends after 3 s (state FIGHT)
+PASS: mob at 30 HP is alive
+PASS: mob at 0 HP is dead
+PASS: died is emitted once with where the mob fell
+PASS: the death sound plays as a world sound
+PASS: a dead mob does not die again
+PASS: the body remains as a marker
+PASS: shots fired past the bystander reach the player
+PASS: mob bullets pass through another mob without hurting it
+PASS: the shooter is unhurt
+PASS: main spawns 4 to 6 mobs (got 6)
+PASS: spawned mob hunts the player
+PASS: spawned mob hunts the player
+PASS: spawned mob hunts the player
+PASS: spawned mob hunts the player
+PASS: spawned mob hunts the player
+PASS: spawned mob hunts the player
+PASS: every spawned mob stands on a floor
+PASS: mobs are spread over all three storeys
+mob tests: 43 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: fixture: the bullet hit the dummy
