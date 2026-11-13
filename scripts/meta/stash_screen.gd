@@ -57,6 +57,7 @@ func _ready() -> void:
 	replay.add_theme_font_size_override("font_size", 8)
 	replay.position = Vector2(16, 296)
 	replay.size = Vector2(100, 18)
+	replay.focus_mode = Control.FOCUS_NONE # matches the other stash buttons (#100)
 	replay.pressed.connect(replay_tutorial)
 	add_child(replay)
 	_credits_label = _label("", Vector2(470, 8))
