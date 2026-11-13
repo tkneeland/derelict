@@ -102,8 +102,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
     spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
     (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
-    solid wall. One start room anywhere; 2–3 extracts at least 4 rooms (over open sockets) from the start and far
-    from each other; the last extract placed is the conditional one, opened by the power switch, which sits at
+    solid wall. One start room anywhere; 2–3 extracts plus a paid smuggler extract (#98), all at least 4 rooms (over open sockets) from the start and far
+    from each other; the last of the 2–3 placed is the conditional one, opened by the power switch, which sits at
     least 3 rooms from the start; one boss lair per map (#34, the `boss` role: on the bottom floor, at least 2 rooms
     from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
@@ -133,6 +133,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
   for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
+- **Extract kinds** (#98): each extract dict has a `kind` and a `hidden` flag. Assembled maps have 3-4 extracts:
+  - `open`: always open. The first one placed is always visible, so every raid has a known way out; any further
+    open extract is hidden about half the time.
+  - `conditional`: opened by the power switch (as before).
+  - `smuggler`: every map has one, in an extra extract room, always hidden. It stays closed until the player stands in
+    the zone and presses interact (E) with 250 credits: the Raid deducts them from `Profile.get_current()` and saves at
+    once (paid once per raid, charged on payment, not on extract). With too few credits the zone reads
+    "SMUGGLER — 250 cr (you have N)". Decided in the simulation (`Raid.try_interact`).
+  - `oneshot`: sometimes the second extract. It seals for good (`SEALED`) once someone has extracted through it; single
+    player, so it simply works once.
+  - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
+    seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
+  - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
 
 ## Movement and combat
 

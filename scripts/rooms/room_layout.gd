@@ -35,6 +35,10 @@ var roles := {}
 var edges: Array = []
 var start := Vector2i(-1, -1)
 var extract_cells: Array[Vector2i] = []
+## Extract cell -> {kind, hidden} (#98); the conditional and smuggler cells.
+var extract_kinds := {}
+var conditional_cell := Vector2i(-1, -1)
+var smuggler_cell := Vector2i(-1, -1)
 var power_cell := Vector2i(-1, -1)
 var set_piece_cell := Vector2i(-1, -1)
 ## The boss lair's cell (#34), or (-1, -1) when the map has none.
@@ -184,6 +188,23 @@ func _shuffle(a: Array) -> void:
 		a[j] = t
 
 
+## Kinds for the picked extract cells (#98): the first is always a visible open exit, the last (with 2+) is powered, a
+## middle one is a one-shot half the time, else open and hidden a third of the time.
+func _assign_extract_kinds() -> void:
+	var n := extract_cells.size()
+	for i in n:
+		var c := extract_cells[i]
+		if i == 0:
+			extract_kinds[c] = {"kind": "open", "hidden": false}
+		elif i == n - 1:
+			conditional_cell = c
+			extract_kinds[c] = {"kind": "conditional", "hidden": false}
+		elif _rng.randf() < 0.4:
+			extract_kinds[c] = {"kind": "oneshot", "hidden": false}
+		else:
+			extract_kinds[c] = {"kind": "open", "hidden": _rng.randf() < 0.5}
+
+
 # --- roles --------------------------------------------------------------------
 
 func _all_cells() -> Array[Vector2i]:
@@ -208,6 +229,15 @@ func _assign_roles() -> void:
 		extract_cells.append(c)
 		roles[c] = "extract"
 		far_from.append(_distances(c))
+	_assign_extract_kinds()
+	# The paid smuggler (#98): one more extract room, always hidden.
+	var sc := _pick_far(far_from, FAR_ROOMS)
+	if sc.x >= 0:
+		smuggler_cell = sc
+		extract_cells.append(sc)
+		roles[sc] = "extract"
+		extract_kinds[sc] = {"kind": "smuggler", "hidden": true}
+		far_from.append(_distances(sc))
 	power_cell = _pick_far(far_from, 3)
 	roles[power_cell] = "power"
 	_pick_lair(from_start)
@@ -368,7 +398,7 @@ func _paint() -> void:
 							vault_crates.append(t)
 		if not xs.is_empty():
 			var zone := Rect2i(xs[0].x, xs[0].y - 2, xs.size(), 3)
-			extracts.append({"name": r.name, "tiles": zone, "conditional": false})
+			extracts.append({"name": r.name, "tiles": zone, "conditional": false, "kind": "open", "hidden": false})
 			lights.append(Vector2i(zone.position.x + zone.size.x / 2, zone.position.y - 1))
 	# The extract farthest down the pick order is the powered one; names stay unique.
 	var names := {}
@@ -378,11 +408,12 @@ func _paint() -> void:
 			n = "%s %d" % [n, i + 1]
 		names[n] = true
 		extracts[i].name = n
-	if not extracts.is_empty():
-		var last_cell: Vector2i = extract_cells[-1]
-		for e in extracts:
-			var zc: Vector2i = e.tiles.position
-			e.conditional = Vector2i(zc.x / RoomChunk.W, zc.y / RoomChunk.H) == last_cell
+	for e in extracts:
+		var zc: Vector2i = e.tiles.position
+		var k: Dictionary = extract_kinds.get(Vector2i(zc.x / RoomChunk.W, zc.y / RoomChunk.H), {"kind": "open", "hidden": false})
+		e.kind = k.kind
+		e.hidden = k.hidden
+		e.conditional = k.kind == "conditional"
 
 
 ## Opens the used sockets: a 3-tile doorway (some with a door) between side neighbours, a ladder between stacked ones.

@@ -1,12 +1,21 @@
 class_name ExtractZone
 extends Area2D
 ## An exit point. Stand inside it (while open) to extract; the Raid owns the
-## countdown. Conditional zones start closed until something opens them.
-## Detects the player layer only.
+## countdown. Kinds (#98): open (always), conditional (opened by the power switch),
+## smuggler (opened by paying the fee at the zone), oneshot (seals after one extract).
+## A hidden zone is not drawn until the Raid reveals it. Detects the player layer only.
+
+const SMUGGLER_FEE := 250
 
 var zone_name := ""
 var size := Vector2.ZERO
+var kind := "open"
 var conditional := false
+var concealed := false
+var revealed := true
+var sealed := false
+## The player's credits, kept current by the Raid so the smuggler label can show them.
+var credits_have := 0
 var is_open := true
 var progress := 0.0: # 0..1, set by the Raid for drawing
 	set(value):
@@ -18,12 +27,16 @@ var progress := 0.0: # 0..1, set by the Raid for drawing
 var _player_inside := false
 
 
-func setup(p_name: String, rect: Rect2, p_conditional: bool) -> void:
+func setup(p_name: String, rect: Rect2, p_conditional: bool, p_kind := "", p_hidden := false) -> void:
 	zone_name = p_name
 	size = rect.size
 	position = rect.position
-	conditional = p_conditional
-	is_open = not p_conditional
+	kind = p_kind if p_kind != "" else ("conditional" if p_conditional else "open")
+	conditional = kind == "conditional"
+	concealed = p_hidden
+	revealed = not concealed
+	visible = revealed
+	is_open = kind == "open" or kind == "oneshot"
 	collision_layer = 0
 	collision_mask = Layers.PLAYER
 	monitorable = false
@@ -43,12 +56,44 @@ func _on_body(body: Node2D, entered: bool) -> void:
 
 
 func open() -> void:
+	if sealed:
+		return
 	is_open = true
 	queue_redraw()
 
 
+## A one-shot extract closes for good once someone has left through it.
+func seal() -> void:
+	sealed = true
+	is_open = false
+	queue_redraw()
+
+
+func reveal() -> void:
+	revealed = true
+	visible = true
+
+
 func has_player() -> bool:
 	return _player_inside
+
+
+## What the zone says: its kind, the smuggler's price and the player's balance, or SEALED.
+func label() -> String:
+	if sealed:
+		return "SEALED"
+	match kind:
+		"smuggler":
+			if is_open:
+				return "SMUGGLER (PAID): " + zone_name
+			if credits_have >= SMUGGLER_FEE:
+				return "SMUGGLER — [E] pay %d cr" % SMUGGLER_FEE
+			return "SMUGGLER — %d cr (you have %d)" % [SMUGGLER_FEE, credits_have]
+		"oneshot":
+			return "ONE-SHOT: " + zone_name
+		"conditional":
+			return "EXTRACT: " + zone_name if is_open else zone_name + " (NO POWER)"
+	return "EXTRACT: " + zone_name
 
 
 func _process(_delta: float) -> void:
@@ -58,6 +103,8 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var col := Color(0.3, 1.0, 0.5) if is_open else Color(1.0, 0.3, 0.25)
+	if kind == "smuggler" and not is_open:
+		col = Color(1.0, 0.8, 0.25)
 	var pulse := 0.12 + 0.06 * sin(Time.get_ticks_msec() / 250.0) if is_open else 0.08
 	draw_rect(Rect2(Vector2.ZERO, size), Color(col, pulse))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(col, 0.8), false, 1.0)
@@ -66,5 +113,4 @@ func _draw() -> void:
 	if progress > 0.0:
 		draw_rect(Rect2(0, 0, size.x * progress, 2), Color(1, 1, 1, 0.9))
 	var font := ThemeDB.fallback_font
-	var label := "EXTRACT: " + zone_name if is_open else zone_name + " (NO POWER)"
-	draw_string(font, Vector2(0, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))
+	draw_string(font, Vector2(0, -3), label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))

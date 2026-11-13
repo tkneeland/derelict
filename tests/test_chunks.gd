@@ -232,7 +232,7 @@ func test_roles_extracts_far_from_start() -> void:
 			ok_tags = ok_tags and l.rooms[c].has_tag(l.roles[c])
 		var conditional := l.extracts.filter(func(e: Dictionary) -> bool: return e.conditional).size()
 		ok_counts = ok_counts and roles.get("start", 0) == 1 and roles.get("power", 0) == 1 \
-			and roles.get("set_piece", 0) == 1 and l.extracts.size() in [2, 3] and conditional == 1 \
+			and roles.get("set_piece", 0) == 1 and l.extracts.size() in [3, 4] and conditional == 1 \
 			and l.extract_cells.size() == l.extracts.size()
 		for c in l.extract_cells:
 			ok_far = ok_far and dist[c] >= RoomLayout.FAR_ROOMS
@@ -240,7 +240,7 @@ func test_roles_extracts_far_from_start() -> void:
 		ok_markers = ok_markers and _cell_of_tile(l.spawn) == l.start and _cell_of_tile(l.switch) == l.power_cell
 		for m in l.mobs + l.crawlers:
 			ok_markers = ok_markers and _cell_of_tile(m) != l.start
-	check(ok_counts, "every map has 1 start, 2-3 extracts (exactly one powered), 1 power switch room and 1 set piece")
+	check(ok_counts, "every map has 1 start, 3-4 extracts (exactly one powered, one smuggler), 1 power switch room and 1 set piece")
 	check(ok_tags, "every room is tagged for the role it plays")
 	check(ok_far, "extracts are at least %d rooms from the start, the power switch at least 3" % RoomLayout.FAR_ROOMS)
 	check(ok_markers, "the spawn is in the start room, the switch in the power room, and no mob starts in the start room")
@@ -380,7 +380,7 @@ func test_reachability_on_assembled_maps() -> void:
 		check(missing.is_empty(), "seed %d: every surface is reachable with an empty bag" % (1000 + seed))
 		model.use_profile(full, true)
 		reach = model.flood(spawn)
-		var ok := lv.extracts.size() in [2, 3]
+		var ok := lv.extracts.size() in [3, 4]
 		for e in lv.extracts:
 			ok = ok and model.rect_reached(reach, e.rect)
 		var sw := Reach.cell_of(lv.power_switch_pos)

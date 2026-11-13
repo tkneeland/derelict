@@ -37,7 +37,7 @@ var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
 var mob_spawns: Array[Vector2] = []
 ## Crawler spawns (#43): feet positions on the middle and ground storey floors.
 var crawler_spawns: Array[Vector2] = []
-## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
+## Extract zones: {name, rect (pixels), conditional, kind (open, conditional, smuggler, oneshot), hidden}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
 var power_switch_pos := Vector2.ZERO
@@ -163,7 +163,7 @@ func _build_assembled() -> void:
 	for e in l.extracts:
 		var r: Rect2i = e.tiles
 		extracts.append({"name": e.name, "rect": Rect2(Vector2(r.position) * TILE, Vector2(r.size) * TILE),
-			"conditional": e.conditional})
+			"conditional": e.conditional, "kind": e.kind, "hidden": e.hidden})
 
 
 ## Feet position (bottom centre) of a standing tile.
@@ -282,10 +282,10 @@ func _build_fixed() -> void:
 
 	# Extracts: 3 fixed exits (one per storey) + 1 conditional lift.
 	extracts = [
-		{"name": "GROUND EAST", "rect": _zone(76, 66, 8), "conditional": false},
-		{"name": "MID WEST", "rect": _zone(3, 44, 4), "conditional": false},
-		{"name": "ROOF EAST", "rect": _zone(150, 22, 8), "conditional": false},
-		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true},
+		{"name": "GROUND EAST", "rect": _zone(76, 66, 8), "conditional": false, "kind": "open", "hidden": false},
+		{"name": "MID WEST", "rect": _zone(3, 44, 4), "conditional": false, "kind": "open", "hidden": false},
+		{"name": "ROOF EAST", "rect": _zone(150, 22, 8), "conditional": false, "kind": "open", "hidden": false},
+		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true, "kind": "conditional", "hidden": false},
 	]
 	power_switch_pos = Vector2(64 * TILE + 8, 22 * TILE) # top storey, powers the lift
 	emergency_lights = [
