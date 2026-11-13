@@ -108,7 +108,7 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
-	inv.changed.connect(func() -> void: g.size = Vector2(inv.width, inv.height) * CELL) # pockets add a row (#14)
+	inv.changed.connect(g.fit) # pockets add a row (#14); bound to g so it disconnects when the screen is freed
 
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
@@ -258,6 +258,9 @@ func _build_level_display() -> void:
 class GridView extends Control:
 	var inv: Inventory
 	var screen: StashScreen
+
+	func fit() -> void:
+		size = Vector2(inv.width, inv.height) * CELL
 
 	func _draw() -> void:
 		for y in inv.height:
