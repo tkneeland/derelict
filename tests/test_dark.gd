@@ -65,7 +65,7 @@ func press(action: StringName) -> void:
 ## Real Level + a real Player standing still (physics off, so the test owns aim_angle).
 func make_world(player_at: Vector2) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = PLAYER_SCENE.instantiate()
@@ -103,7 +103,7 @@ func children_of(node: Node, type: Variant) -> Array:
 # --- darkness -------------------------------------------------------------------
 
 func test_the_derelict_is_dark() -> void:
-	var level := Level.new()
+	var level := Level.fixed()
 	root.add_child(level)
 	check(level.dark, "the derelict level is dark")
 	check(level.emergency_lights.size() >= 4 and level.emergency_lights.size() <= 6,
@@ -118,7 +118,7 @@ func test_the_derelict_is_dark() -> void:
 
 func test_dark_level_gets_a_dark_tint_and_emergency_lights() -> void:
 	var host := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	host.add_child(level)
 	root.add_child(host)
 	var tint := Darkness.apply(host, level)
@@ -138,7 +138,7 @@ func test_dark_level_gets_a_dark_tint_and_emergency_lights() -> void:
 
 func test_a_lit_level_gets_no_tint() -> void:
 	var host := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	host.add_child(level)
 	root.add_child(host)
 	level.dark = false

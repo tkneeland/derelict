@@ -9,6 +9,11 @@ extends RefCounted
 const DEFAULT_CELLS := Vector2i(8, 4)
 ## Extracts sit at least this many rooms (over open sockets) from the start when the map allows it.
 const FAR_ROOMS := 4
+## Gunners and crawlers per map (the design's 6 and 3).
+const GUNNERS := 6
+const CRAWLERS := 3
+## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
+const CRATES := 8
 ## Chance an open side socket gets a door.
 const DOOR_CHANCE := 0.35
 ## Chance of the 50% variant markers (`?` crate, `l` light).
@@ -343,10 +348,29 @@ func _carve() -> void:
 					_put(x, y, "H")
 
 
-## Keeps a budget of the mob and crawler spots (about one gunner per 3 rooms, one crawler per 5), chosen by seed.
+## Keeps CRATES crate spots and GUNNERS mob spots spread round-robin over every floor and CRAWLERS crawler spots over the floors below the
+## top one (one per floor first), chosen by seed from the room markers.
 func _pick_mobs() -> void:
-	var n := cells.x * cells.y
-	_shuffle(mobs)
-	_shuffle(crawlers)
-	mobs = mobs.slice(0, maxi(1, n / 3))
-	crawlers = crawlers.slice(0, maxi(1, n / 5))
+	crates = _spread(crates, CRATES, 0)
+	mobs = _spread(mobs, GUNNERS, 0)
+	crawlers = _spread(crawlers, CRAWLERS, 1)
+
+
+func _spread(spots: Array[Vector2i], budget: int, top_floor: int) -> Array[Vector2i]:
+	_shuffle(spots)
+	var by_floor: Array = []
+	for f in cells.y:
+		by_floor.append([])
+	for t in spots:
+		var f := t.y / RoomChunk.H
+		if f >= top_floor:
+			by_floor[f].append(t)
+	var out: Array[Vector2i] = []
+	var progress := true
+	while out.size() < budget and progress:
+		progress = false
+		for f in by_floor.size():
+			if out.size() < budget and not by_floor[f].is_empty():
+				out.append(by_floor[f].pop_front())
+				progress = true
+	return out

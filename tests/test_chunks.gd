@@ -1,4 +1,6 @@
 extends SceneTree
+
+const Reach := preload("res://tests/level_reach.gd")
 ## Headless room-chunk tests (#35): every room file parses and lines up with its neighbours, mirroring,
 ## and the seeded assembler. Run: godot --headless --path . -s tests/test_chunks.gd. Exits 1 on any failed check.
 
@@ -20,6 +22,9 @@ func _initialize() -> void:
 	test_rooms_are_mirrored_per_placement()
 	test_last_raid_rooms_are_avoided()
 	test_avoid_falls_back_when_the_pool_is_too_small()
+	test_a_level_builds_the_assembled_map_from_its_seed()
+	test_the_fixed_debug_layout_is_still_available()
+	await test_reachability_on_assembled_maps()
 	print("chunk tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -274,3 +279,97 @@ func test_avoid_falls_back_when_the_pool_is_too_small() -> void:
 	var l := _assemble(5, every)
 	check(l.rooms.size() == 32 and l.extracts.size() >= 2 and l.start != Vector2i(-1, -1),
 		"with every room avoided the map still fills all 32 cells with every role")
+
+
+# --- Level ----------------------------------------------------------------------
+
+func _level(seed: int) -> Level:
+	var l := Level.new()
+	l.layout_seed = seed
+	root.add_child(l)
+	return l
+
+
+func test_a_level_builds_the_assembled_map_from_its_seed() -> void:
+	var lv := _level(9)
+	var plan := RoomLayout.assemble(9, RoomLibrary.all())
+	check(Level.W == 128 and Level.H == 36 and lv.world_rect().size == Vector2(2048, 576),
+		"an assembled level is 128x36 tiles (%dx%d)" % [Level.W, Level.H])
+	var same := true
+	for y in Level.H:
+		for x in Level.W:
+			var t := lv.get_cell_atlas_coords(Vector2i(x, y))
+			var want: Vector2i = {"#": Level.T_SOLID, ".": Vector2i(-1, -1), "H": Level.T_LADDER,
+				"-": Level.T_LADDER_TOP if plan.tile(x, y + 1) == "H" else Level.T_PLATFORM}[plan.tile(x, y)]
+			same = same and t == want
+	check(same, "the level paints the seed's tiles (ladder tops over ladders)")
+	check(lv.player_spawn == Vector2(plan.spawn.x * 16 + 8, (plan.spawn.y + 1) * 16), "player_spawn is the start room's P, at its feet")
+	check(lv.power_switch_pos == Vector2(plan.switch.x * 16 + 8, (plan.switch.y + 1) * 16), "the power switch is the power room's S")
+	check(lv.extracts.size() == plan.extracts.size() and lv.extracts[0].rect == Rect2(Vector2(plan.extracts[0].tiles.position) * 16,
+		Vector2(plan.extracts[0].tiles.size) * 16), "extract rects are the X runs, 3 tiles tall")
+	check(lv.mob_spawns.size() == plan.mobs.size() and lv.crawler_spawns.size() == plan.crawlers.size() \
+		and lv.crate_spawns.size() == plan.crates.size() and lv.emergency_lights.size() == plan.lights.size(),
+		"mobs, crawlers, crates and lights come from the room markers (%d, %d, %d, %d)" \
+		% [lv.mob_spawns.size(), lv.crawler_spawns.size(), lv.crate_spawns.size(), lv.emergency_lights.size()])
+	var floors := {}
+	for p in lv.mob_spawns:
+		floors[int(p.y - 1) / (RoomChunk.H * Level.TILE)] = true
+	var crawlers_low := lv.crawler_spawns.all(func(p: Vector2) -> bool: return p.y > RoomChunk.H * Level.TILE)
+	var crate_floors := {}
+	for p in lv.crate_spawns:
+		crate_floors[int(p.y - 1) / (RoomChunk.H * Level.TILE)] = true
+	check(lv.mob_spawns.size() == 6 and floors.size() == 4 and lv.crawler_spawns.size() == 3 and crawlers_low,
+		"a full map has 6 gunners over all 4 floors and 3 crawlers below the top floor")
+	check(lv.crate_spawns.size() == 8 and crate_floors.size() == 4, "a full map has 8 crates over all 4 floors")
+	var doors_ok := not lv.door_spawns.is_empty()
+	for at in lv.door_spawns:
+		var c := Reach.cell_of(at)
+		doors_ok = doors_ok and lv.get_cell_atlas_coords(c + Vector2i.DOWN) == Level.T_SOLID
+		for dy in 3:
+			doors_ok = doors_ok and lv.get_cell_atlas_coords(c + Vector2i(0, -dy)) == Vector2i(-1, -1)
+		doors_ok = doors_ok and lv.get_cell_atlas_coords(c + Vector2i(0, -3)) == Level.T_SOLID
+	check(doors_ok, "every door (%d) stands on a floor in a 3-tile gap under a wall" % lv.door_spawns.size())
+	var lit := true
+	for e in lv.extracts:
+		lit = lit and lv.emergency_lights.any(func(p: Vector2) -> bool: return e.rect.grow(48).has_point(p))
+	lit = lit and lv.emergency_lights.any(func(p: Vector2) -> bool: return p.distance_to(lv.power_switch_pos) < 64)
+	check(lit, "an emergency light marks every extract and the power switch")
+	check(lv.room_ids == plan.room_ids() and lv.room_ids.size() >= 10, "the level reports the rooms it used (%d)" % lv.room_ids.size())
+	lv.free()
+
+
+func test_the_fixed_debug_layout_is_still_available() -> void:
+	var lv := Level.fixed()
+	root.add_child(lv)
+	check(Level.W == 160 and Level.H == 68 and lv.door_spawns.size() == 4 and lv.room_ids.is_empty(),
+		"Level.fixed() builds the old hand-placed 160x68 map")
+	lv.free()
+
+
+func test_reachability_on_assembled_maps() -> void:
+	var empty := await Reach.measure_jump(self, 0.0)
+	var full := await Reach.measure_jump(self, 1.0)
+	for seed in SEEDS:
+		var lv := _level(1000 + seed)
+		var model := Reach.new(lv)
+		var spawn := Reach.cell_of(lv.player_spawn)
+		model.use_profile(empty, true)
+		var reach := model.flood(spawn)
+		var missing := model.unreachable_surfaces(reach)
+		for run in Reach.runs(missing):
+			printerr("seed %d unreachable surface (empty bag): row %d, x %d..%d (room %s)" \
+				% [1000 + seed, run.y, run.x, run.z, lv.room_layout.rooms[Vector2i(run.x / 16, run.y / 9)].id])
+		check(missing.is_empty(), "seed %d: every surface is reachable with an empty bag" % (1000 + seed))
+		model.use_profile(full, true)
+		reach = model.flood(spawn)
+		var ok := lv.extracts.size() in [2, 3]
+		for e in lv.extracts:
+			ok = ok and model.rect_reached(reach, e.rect)
+		var sw := Reach.cell_of(lv.power_switch_pos)
+		check(ok and reach.has(sw) and model.is_standing(sw),
+			"seed %d: %d extracts and the power switch are reachable with a full bag" % [1000 + seed, lv.extracts.size()])
+		var stuck := model.stuck_cells(reach)
+		if not stuck.is_empty():
+			printerr("seed %d cells with no route to an extract: %s" % [1000 + seed, stuck.slice(0, 10)])
+		check(stuck.is_empty(), "seed %d: an extract is reachable from every cell a full bag reaches" % (1000 + seed))
+		lv.free()

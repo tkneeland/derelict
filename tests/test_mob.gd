@@ -48,7 +48,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 ## Real Level (+ a real Player when player_at is a Vector2) under a fresh root.
 func make_world(player_at: Variant) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = null
@@ -260,9 +260,9 @@ func test_main_spawns_mobs_across_the_storeys() -> void:
 	var grounded := true
 	for m in mobs:
 		grounded = grounded and m.is_on_floor() and m.state != Mob.State.DEAD
-		storeys[int(m.global_position.y) / (22 * TILE)] = true
+		storeys[int(m.global_position.y - 1) / (RoomChunk.H * TILE)] = true # main builds the assembled map (#35)
 		check(m.target == main.get_node("Player"), "spawned mob hunts the player")
 	check(grounded, "every spawned mob stands on a floor")
-	check(storeys.size() == 3, "mobs are spread over all three storeys")
+	check(storeys.size() == Level.H / RoomChunk.H, "mobs are spread over all %d floors (got %d)" % [Level.H / RoomChunk.H, storeys.size()])
 	main.queue_free()
 	await frames(2)

@@ -43,7 +43,7 @@ func frames(n: int) -> void:
 ## Player on the ground-storey floor with an inventory holding the given med ids.
 func make_world(meds: Array, hp: float) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.level_path = NodePath("../Level")

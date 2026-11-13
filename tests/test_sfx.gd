@@ -93,7 +93,7 @@ func step() -> void:
 ## Level + real Player (+ optional FogOfWar) under a fresh root.
 func make_world(player_at: Vector2, with_fog := true) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"
@@ -352,7 +352,7 @@ func test_dummy_hit_and_death() -> void:
 
 func make_raid_world() -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"

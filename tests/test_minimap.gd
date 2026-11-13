@@ -44,7 +44,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 ## Level + real Player + optional FogOfWar + Minimap under a fresh root.
 func make_world(player_at: Vector2, with_fog := true, with_raid := false) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"
