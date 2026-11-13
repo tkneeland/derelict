@@ -43,19 +43,23 @@ const SOUNDS := {
 ## Test sink: when an Array, every call appends
 ## {name, positional, pos, muffled, bus, volume_db}. Playback still happens.
 static var sink: Variant = null
+## Headless runs (tests, a dedicated server) record but play nothing, so no
+## playback is alive when they quit. test_sfx.gd turns this on to exercise the
+## real playback path on the Dummy audio driver.
+static var play_headless := false
 
 static var _node: Sfx
-static var _streams := {}
 static var _rng := RandomNumberGenerator.new()
+static var _started := 0
 
 var _pools := {} # "name:2d" / "name" -> {players: Array, next: int}
 
 
+## The imported stream for a sound, or null. Not cached here: a static cache would
+## outlive the tree (ResourceCache already shares loaded streams).
 static func stream(sound: StringName) -> AudioStream:
-	if not _streams.has(sound):
-		var path := DIR + String(sound) + ".wav"
-		_streams[sound] = load(path) if SOUNDS.has(sound) and ResourceLoader.exists(path) else null
-	return _streams[sound]
+	var path := DIR + String(sound) + ".wav"
+	return load(path) if SOUNDS.has(sound) and ResourceLoader.exists(path) else null
 
 
 ## Non-positional sound (player, UI, raid).
@@ -80,6 +84,33 @@ static func volume_db() -> float:
 	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(BUS))
 
 
+## Voices started since load (a playback-path probe for tests).
+static func voices_started() -> int:
+	return _started
+
+
+## Stops every voice (e.g. before quitting, so no playback outlives the tree).
+static func stop_all() -> void:
+	if is_instance_valid(_node):
+		for p in _node.get_children():
+			p.call("stop")
+
+
+## Pick-up / place sounds for an inventory's grid moves.
+static func watch_inventory(inv: Inventory) -> void:
+	if not inv.placed.is_connected(_on_placed):
+		inv.placed.connect(_on_placed)
+		inv.removed.connect(_on_removed)
+
+
+static func _on_placed(_stack: ItemStack) -> void:
+	play(&"inv_place")
+
+
+static func _on_removed(_stack: ItemStack) -> void:
+	play(&"inv_pickup")
+
+
 static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bool, volume_db: float) -> void:
 	var bus := MUFFLED_BUS if muffled else BUS
 	if sink is Array:
@@ -87,6 +118,8 @@ static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bo
 			"bus": bus, "volume_db": volume_db})
 	if not SOUNDS.has(sound):
 		push_warning("Sfx: unknown sound %s" % sound)
+		return
+	if DisplayServer.get_name() == "headless" and not play_headless:
 		return
 	var n := _instance()
 	if n == null:
@@ -140,6 +173,7 @@ func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, v
 	if positional:
 		(p as AudioStreamPlayer2D).global_position = pos
 	p.call("play")
+	_started += 1
 
 
 func _voice(sound: StringName, positional: bool) -> Node:

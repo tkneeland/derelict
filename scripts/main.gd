@@ -12,6 +12,7 @@ const DUMMY_RESPAWN_DELAY := 2.5
 
 func _ready() -> void:
 	player.inventory = Inventory.new() # carried kg drives player.weight
+	Sfx.watch_inventory(player.inventory)
 	player.global_position = level.player_spawn
 	var r := level.world_rect()
 	camera.limit_left = int(r.position.x)

@@ -13,6 +13,7 @@ var _checks := 0
 
 func _initialize() -> void:
 	await process_frame # let the root enter the tree before building nodes
+	Sfx.play_headless = true # exercise real playback on the Dummy audio driver
 	test_every_sound_has_a_stream()
 	await test_out_of_sight_positional_sound_is_muffled()
 	await test_no_fog_means_no_muffling()
@@ -23,8 +24,18 @@ func _initialize() -> void:
 	await test_ladder_climb()
 	await test_bullet_impacts_follow_the_fog_rule()
 	await test_dummy_hit_and_death()
+	test_raid_timer_warning_at_60s()
+	test_raid_last_10s_ticks_and_mia_sting()
+	test_extract_countdown_and_success()
+	test_kia_sting()
+	test_power_switch_use()
+	test_inventory_pick_up_and_place()
+	await test_main_scene_inventory_has_sound()
+	check(Sfx.voices_started() > 0, "voices were really started on the audio driver (%d)" % Sfx.voices_started())
 	print("sfx tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
+	Sfx.stop_all()
+	await create_timer(0.3).timeout # the audio thread retires stopped playbacks
 	quit(1 if _failures > 0 else 0)
 
 
@@ -325,3 +336,129 @@ func test_dummy_hit_and_death() -> void:
 	hidden.take_damage(1000.0)
 	check(sink.size() == 1 and sink[0].name == &"dummy_death" and sink[0].muffled, "death of a dummy out of sight is muffled")
 	teardown(w)
+
+
+# --- raid, power switch, inventory --------------------------------------------------
+
+func make_raid_world() -> Dictionary:
+	var root_node := Node2D.new()
+	var level := Level.new()
+	level.name = "Level"
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	var raid := Raid.new()
+	raid.name = "Raid"
+	raid.level_path = NodePath("../Level")
+	raid.player_path = NodePath("../Player")
+	root_node.add_child(level)
+	root_node.add_child(player)
+	root_node.add_child(raid)
+	root.add_child(root_node)
+	return {"root": root_node, "level": level, "player": player, "raid": raid}
+
+
+func teardown_raid(w: Dictionary) -> void:
+	paused = false
+	teardown(w)
+
+
+func tick(raid: Raid, seconds: float, step_s := 0.1) -> void:
+	var left := seconds
+	while left > 0.0001 and not raid.is_over():
+		var d := minf(step_s, left)
+		raid._physics_process(d)
+		left -= d
+
+
+func zone_named(raid: Raid, zone_name: String) -> ExtractZone:
+	for z in raid.zones:
+		if z.zone_name == zone_name:
+			return z
+	return null
+
+
+func test_raid_timer_warning_at_60s() -> void:
+	var w := make_raid_world()
+	var sink := record()
+	w.raid.time_left = 61.0
+	tick(w.raid, 0.9)
+	check(only(sink, &"timer_warning").is_empty(), "no warning above 60 s")
+	tick(w.raid, 0.3)
+	check(only(sink, &"timer_warning").size() == 1, "the raid timer warns once on entering the last 60 s")
+	tick(w.raid, 5.0)
+	check(only(sink, &"timer_warning").size() == 1 and only(sink, &"timer_tick").is_empty(), "no more warnings or ticks before the last 10 s")
+	check(sink.all(func(c: Dictionary) -> bool: return not c.positional), "raid sounds are non-positional")
+	teardown_raid(w)
+
+
+func test_raid_last_10s_ticks_and_mia_sting() -> void:
+	var w := make_raid_world()
+	var sink := record()
+	w.raid.time_left = 10.25
+	tick(w.raid, 0.2)
+	check(only(sink, &"timer_tick").is_empty(), "no tick above 10 s")
+	tick(w.raid, 10.5)
+	check(only(sink, &"timer_tick").size() == 10, "one tick per second in the last 10 s (got %d)" % only(sink, &"timer_tick").size())
+	check(w.raid.outcome == Raid.Outcome.MIA, "fixture: the raid ended MIA")
+	check(only(sink, &"sting").size() == 1, "MIA plays the sting once")
+	teardown_raid(w)
+
+
+func test_extract_countdown_and_success() -> void:
+	var w := make_raid_world()
+	var sink := record()
+	zone_named(w.raid, "GROUND EAST").body_entered.emit(w.player)
+	tick(w.raid, 3.05)
+	check(only(sink, &"extract_tick").size() == 3, "extract countdown ticks once per second (got %d)" % only(sink, &"extract_tick").size())
+	tick(w.raid, 6.0)
+	check(w.raid.outcome == Raid.Outcome.EXTRACTED, "fixture: extracted")
+	check(only(sink, &"extract_tick").size() == 7, "seven countdown ticks before the 8 s extract (got %d)" % only(sink, &"extract_tick").size())
+	check(only(sink, &"extract_success").size() == 1 and only(sink, &"sting").is_empty(), "extraction plays the success jingle, not the sting")
+	teardown_raid(w)
+
+
+func test_kia_sting() -> void:
+	var w := make_raid_world()
+	var sink := record()
+	w.player.take_damage(w.player.max_hp)
+	check(w.raid.outcome == Raid.Outcome.KIA, "fixture: KIA")
+	check(names(sink) == [&"player_death", &"sting"], "KIA plays the player death then the sting (got %s)" % [names(sink)])
+	teardown_raid(w)
+
+
+func test_power_switch_use() -> void:
+	var w := make_raid_world()
+	var sink := record()
+	var sw: PowerSwitch = w.raid.power_switch
+	check(not sw.try_flip() and sink.is_empty(), "a switch out of reach makes no sound")
+	sw.body_entered.emit(w.player)
+	check(sw.try_flip() and names(sink) == [&"power_switch"], "flipping the power switch plays its sound")
+	check(not sw.try_flip() and sink.size() == 1, "a flipped switch stays silent")
+	teardown_raid(w)
+
+
+func test_inventory_pick_up_and_place() -> void:
+	var inv := Inventory.new(4, 4)
+	Sfx.watch_inventory(inv)
+	var sink := record()
+	var pistol := ItemStack.new(ItemRegistry.get_def(&"pistol"), 1)
+	inv.place(pistol, Vector2i(0, 0))
+	check(names(sink) == [&"inv_place"], "placing an item plays the place sound")
+	sink.clear()
+	inv.remove(pistol)
+	check(names(sink) == [&"inv_pickup"], "taking an item out plays the pick-up sound")
+	sink.clear()
+	check(not inv.place(ItemStack.new(ItemRegistry.get_def(&"pistol"), 1), Vector2i(9, 9)) and sink.is_empty(), "a rejected place is silent")
+
+
+func test_main_scene_inventory_has_sound() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	var sink := record()
+	var p: Player = main.get_node("Player")
+	p.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"alien_alloy"), 1))
+	check(names(sink).has(&"inv_place"), "the main-scene player inventory plays inventory sounds")
+	paused = false
+	root.remove_child(main)
+	main.free()
