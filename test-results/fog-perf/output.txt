@@ -1,6 +1,7 @@
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-P1 fog tick: eyes=234 ticks=703 avg_usec=1597 p99_usec=3509 max_usec=4359
-P1 rows rebuilt per tick: avg=27.2 max=40 (of 68)
-PASS: P1 avg 1597 us <= 2500 us
-PASS: P1 p99 3509 us <= 4000 us
+P1 fog tick: eyes=234 ticks=703 avg_usec=1342 p99_usec=2869 max_usec=4822
+P1 tiles faded per tick: avg=294.9 max=2964 (of 10880)
+P1 fade + upload share: avg_usec=125 p99_usec=859 max_usec=972
+PASS: P1 avg 1342 us <= 2500 us
+PASS: P1 p99 2869 us <= 4000 us

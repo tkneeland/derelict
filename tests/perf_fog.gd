@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless fog compute budget (P1, AC2). Run: godot --headless --path . -s tests/perf_fog.gd
 ## Times the full FogOfWar physics tick (sight polygon, +12 px grow, tile
-## classification and the incremental run rebuild) with the real GameCamera
+## classification, the fade step and the fog texture upload) with the real GameCamera
 ## following, at 234 eyes: every 2 tiles across all three storeys.
 ## Timing is machine-dependent, so this is not part of TEST_CMD. Exits 1 over budget.
 
@@ -18,7 +18,8 @@ class TickProbe extends Node:
 	var fog: FogOfWar
 	var recording := false
 	var usec := PackedInt32Array()
-	var rows := PackedInt32Array()
+	var faded := PackedInt32Array()
+	var fade_usec := PackedInt32Array()
 
 	func _init() -> void:
 		process_physics_priority = 200
@@ -26,7 +27,8 @@ class TickProbe extends Node:
 	func _physics_process(_delta: float) -> void:
 		if recording:
 			usec.append(fog.last_tick_usec)
-			rows.append(fog.last_rows_rebuilt)
+			faded.append(fog.last_tiles_faded)
+			fade_usec.append(fog.last_fade_usec)
 
 
 func _initialize() -> void:
@@ -83,13 +85,20 @@ func _initialize() -> void:
 	var avg := float(total) / n
 	var p99: int = samples[mini(int(ceil(n * 0.99)) - 1, n - 1)]
 	var mx: int = samples[n - 1]
-	var rows_total := 0
-	var rows_max := 0
-	for v in probe.rows:
-		rows_total += v
-		rows_max = maxi(rows_max, v)
+	var faded_total := 0
+	var faded_max := 0
+	for v in probe.faded:
+		faded_total += v
+		faded_max = maxi(faded_max, v)
 	print("P1 fog tick: eyes=%d ticks=%d avg_usec=%.0f p99_usec=%d max_usec=%d" % [eyes.size(), n, avg, p99, mx])
-	print("P1 rows rebuilt per tick: avg=%.1f max=%d (of %d)" % [float(rows_total) / probe.rows.size(), rows_max, Level.H])
+	print("P1 tiles faded per tick: avg=%.1f max=%d (of %d)" % [float(faded_total) / probe.faded.size(), faded_max, Level.W * Level.H])
+	var fades: Array[int] = []
+	fades.assign(Array(probe.fade_usec))
+	fades.sort()
+	var fade_total := 0
+	for v in fades:
+		fade_total += v
+	print("P1 fade + upload share: avg_usec=%.0f p99_usec=%d max_usec=%d" % [float(fade_total) / fades.size(), fades[mini(int(ceil(fades.size() * 0.99)) - 1, fades.size() - 1)], fades[fades.size() - 1]])
 	var failed := 0
 	if avg <= AVG_BUDGET_USEC:
 		print("PASS: P1 avg %.0f us <= %d us" % [avg, AVG_BUDGET_USEC])

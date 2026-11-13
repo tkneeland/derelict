@@ -14,7 +14,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   player host could cheat loot).
 - Solo or duo queue. Bigger groups form in-raid through alliances. Larger pre-made parties: open question.
 - Business model: buy-to-play with cosmetic-only purchases. Nothing that gives an in-raid edge.
-- Engine: Godot 4.6, GL Compatibility renderer.
+- Engine: Godot 4.6, GL Compatibility renderer. On macOS it runs through ANGLE (Metal-backed,
+  `rendering/gl_compatibility/driver.macos="opengl3_angle"`): native OpenGL froze the game on a secondary, non-native
+  display (#19).
 
 ## World
 
@@ -23,11 +25,15 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   where they are.
   - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so
     crouching behind cover lowers your view. Only solid tiles block sight; one-way platforms and ladders do not (the
-    same rule as bullets). Terrain fog is tile-granular (16 px blocks): tiles in sight are clear, terrain you have
-    seen stays dimly visible (explored memory), and never-seen terrain is opaque. Enemies, bullets and hit effects are
-    shown only while one of their sample points is exactly in sight, and are never remembered; a wall spark is judged
-    3 px in front of the wall. Extract zones, their labels and the power switch are world features: they are dimmed
-    and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
+    same rule as bullets). Terrain fog is classified per 16 px tile but drawn soft (#19): one fog-alpha pixel per tile,
+    scaled up with linear filtering, so fog edges blend over a tile instead of showing hard squares. Tiles in sight
+    are clear, terrain you have seen stays dimly visible under 0.55 fog (explored memory), and never-seen terrain is
+    near-black fog. Fog fades instead of popping: a tile clears in about 0.1 s and fogs over in about 0.3 s. Open
+    air (the clear colour, 0.13/0.13/0.18) is kept clearly lighter than fog (0.02/0.02/0.035) so fog reads as fog.
+    The fade is cosmetic only: enemies are still shown and hidden instantly by exact line of sight. Enemies, bullets and
+    hit effects are shown only while one of their sample points is exactly in sight, and are never remembered; a wall
+    spark is judged 3 px in front of the wall. Extract zones, their labels and the power switch are world features: they
+    are dimmed and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) â†’ ruins (tight corridors, mobs) â†’ deep vault (boss lair, best loot).

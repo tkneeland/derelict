@@ -97,13 +97,34 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 beyond_view=20 exposed=0 mismatched=0
-PASS: U12: 120 real frames checked
-PASS: U12: the camera left the classified view rect on some frames (20)
-PASS: U12: lit, remembered and unseen tiles were all drawn
-PASS: U12: no canvas tile is shown unfogged unless LIT (got 0)
-PASS: U12: drawn runs match the classification across the whole level (got 0)
-fog tests: 58 checks, 0 failed
+U12: frames=120 ticks=948 beyond_view=35 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 948 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (35)
+PASS: U12: clear, remembered and opaque fog were all drawn
+PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
+PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
+PASS: U12: no tile's alpha moves away from its target (got 0)
+PASS: U12: every tile reaches its target within the fade time + one frame (got 0)
+PASS: U13: tile never seen is drawn opaque (1.000)
+PASS: U13 reveal: tile is LIT from the first tick
+PASS: U13 reveal unseen: first tick moves one step 1.000 -> 0.833 (got 0.835)
+PASS: U13 reveal unseen: drawn alpha moves monotonically toward 0.00
+PASS: U13 reveal unseen: no jump larger than one tick's step 0.167 (max 0.165)
+PASS: U13 reveal unseen: reaches 0.00 within 7 ticks (tick 6)
+PASS: U13 reveal unseen: and stays at 0.00 (last 0.000)
+PASS: U13 re-fog: tile behind the cover block is REMEMBERED from the first tick
+PASS: U13 re-fog: the tile stays inside the view rect (on screen)
+PASS: U13 re-fog remembered: first tick moves one step 0.000 -> 0.056 (got 0.055)
+PASS: U13 re-fog remembered: drawn alpha moves monotonically toward 0.55
+PASS: U13 re-fog remembered: no jump larger than one tick's step 0.056 (max 0.055)
+PASS: U13 re-fog remembered: reaches 0.55 within 19 ticks (tick 9)
+PASS: U13 re-fog remembered: and stays at 0.55 (last 0.549)
+PASS: U13 reveal remembered: first tick moves one step 0.550 -> 0.383 (got 0.384)
+PASS: U13 reveal remembered: drawn alpha moves monotonically toward 0.00
+PASS: U13 reveal remembered: no jump larger than one tick's step 0.167 (max 0.166)
+PASS: U13 reveal remembered: reaches 0.00 within 7 ticks (tick 3)
+PASS: U13 reveal remembered: and stays at 0.00 (last 0.000)
+fog tests: 79 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 max-weight jump height 39.2px -> rise limit 2 tiles
