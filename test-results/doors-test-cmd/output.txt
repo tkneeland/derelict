@@ -104,8 +104,8 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=946 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 946 fog ticks checked
+U12: frames=120 ticks=948 beyond_view=37 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 948 fog ticks checked
 PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
@@ -410,7 +410,7 @@ PASS: rotated rifle restored at its position
 PASS: ammo count restored
 PASS: loadout restored
 PASS: pouch restored
-PASS: file carries version 1
+PASS: file carries the current version (2)
 PASS: loadout items land in the stash
 PASS: pouch items land in the stash
 PASS: loadout and pouch are emptied
@@ -438,7 +438,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:41)
+       [0] load_profile (res://scripts/meta/profile.gd:49)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -946,6 +946,49 @@ dark tests: 32 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 ambience tests: 35 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ammo has a value (2)
+PASS: bandage has a value (40)
+PASS: medkit has a value (150)
+PASS: frag has a value (80)
+PASS: pistol has a value (200)
+PASS: smg has a value (450)
+PASS: rifle has a value (700)
+PASS: alien_alloy has a value (600)
+PASS: scrap has a value (30)
+PASS: stock item pistol exists
+PASS: stock item smg exists
+PASS: stock item rifle exists
+PASS: stock item ammo exists
+PASS: stock item bandage exists
+PASS: stock item medkit exists
+PASS: stock item frag exists
+PASS: selling a rifle pays 420
+PASS: rifle gone, credits 500 -> 920
+PASS: a 60 round ammo stack pays 60
+PASS: bandage pays 24
+PASS: frag x3 pays 144, balance adds up
+PASS: pouch item can be sold
+PASS: loadout item is not sold
+PASS: buying a pistol costs 200
+PASS: pistol is in the stash
+PASS: buying ammo costs 120
+PASS: ammo arrives as one 60 round stack
+PASS: an item not in stock cannot be bought
+PASS: buy with 199 credits for a 200 pistol fails
+PASS: no credits taken, nothing placed
+PASS: buy into a full stash fails
+PASS: credits and stash unchanged
+PASS: ammo buy with only 10 rounds of room fails
+PASS: existing ammo stack and credits untouched
+PASS: a new profile starts with 500 credits
+PASS: a missing file loads with 500 credits
+PASS: v1 profile migrates with 500 credits
+PASS: v1 stash is kept
+PASS: re-saved file is version 2
+PASS: credits survive save and load
+trader tests: 40 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a closed door hides a point behind it from the fog's sight query
