@@ -18,6 +18,8 @@ const WHEEL_REPEAT_MSEC := 80
 const PAN_STEP := 1.0
 ## A pan gesture this long after the previous one starts a fresh accumulation.
 const PAN_RESET_MSEC := 300
+## After a pan step, pan deltas are dropped for this long, so macOS momentum after a flick does not keep stepping.
+const PAN_REPEAT_MSEC := 250
 
 ## Gate for debug-only inputs and HUD hints. Static so tests can flip it; defaults to the build flavour.
 static var debug_enabled := OS.is_debug_build()
@@ -120,6 +122,7 @@ var _switch_timer := 0.0
 var _last_wheel_msec := -WHEEL_REPEAT_MSEC
 var _pan_accum := 0.0
 var _last_pan_msec := -PAN_RESET_MSEC
+var _last_pan_step_msec := -PAN_REPEAT_MSEC
 var _mags: Array[int] = []
 var _prev_fire := false
 var _semi_pending := false # a semi-auto press waiting for the cooldown / reload / switch to end
@@ -220,10 +223,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if now - _last_pan_msec > PAN_RESET_MSEC: # a new scroll: forget a stale partial one
 			_pan_accum = 0.0
 		_last_pan_msec = now
-		_pan_accum += pg.delta.y
-		if absf(_pan_accum) >= PAN_STEP:
-			_wheel_step(1 if _pan_accum > 0.0 else -1)
+		if now - _last_pan_step_msec < PAN_REPEAT_MSEC: # momentum tail of the last step: drop it
 			_pan_accum = 0.0
+		else:
+			_pan_accum += pg.delta.y
+			if absf(_pan_accum) >= PAN_STEP:
+				_last_pan_step_msec = now
+				_wheel_step(1 if _pan_accum > 0.0 else -1)
+				_pan_accum = 0.0
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("flashlight"):

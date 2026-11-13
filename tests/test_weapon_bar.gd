@@ -195,7 +195,7 @@ func test_wheel_debounce_and_pan_gesture() -> void:
 	p._unhandled_input(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	p._unhandled_input(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	check(p.slot == 1, "V3b: two wheel events back to back make one step (slot %d)" % p.slot)
-	await create_timer(0.1).timeout
+	await create_timer(0.2).timeout
 	p._unhandled_input(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	check(p.slot == 2, "V3b: after the repeat window another step lands")
 	await free_player(p)
@@ -206,14 +206,19 @@ func test_wheel_debounce_and_pan_gesture() -> void:
 	p._unhandled_input(pan)
 	p._unhandled_input(pan)
 	check(p.slot == 0, "V3e: a 0.8 pan does not step yet")
-	await create_timer(0.1).timeout
+	await create_timer(0.2).timeout
 	p._unhandled_input(pan)
 	check(p.slot == 1, "V3e: pan reaching 1.2 steps once (slot %d)" % p.slot)
+	# Momentum tail (review): deltas right after a pan step are dropped, so a flick steps once.
+	for k in 5:
+		p._unhandled_input(pan)
+	check(p.slot == 1, "V3e: momentum right after a pan step is dropped (slot %d)" % p.slot)
 	var back := InputEventPanGesture.new()
 	back.delta = Vector2(0, -1.0)
-	await create_timer(0.1).timeout
+	await create_timer(0.35).timeout
 	p._unhandled_input(back)
 	check(p.slot == 0, "V3e: an upward pan steps back (slot %d)" % p.slot)
+	await create_timer(0.35).timeout
 	p._unhandled_input(pan)
 	await create_timer(0.4).timeout
 	p._unhandled_input(pan)
@@ -235,7 +240,7 @@ func test_real_input_pipeline() -> void:
 	send(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	await frames(2)
 	check(player.slot == 1, "V3: wheel down through the viewport selects slot 1 (slot %d)" % player.slot)
-	await create_timer(0.1).timeout
+	await create_timer(0.2).timeout
 	send(wheel_event(MOUSE_BUTTON_WHEEL_UP))
 	await frames(2)
 	check(player.slot == 0, "V3: wheel up selects slot 0 (slot %d)" % player.slot)
@@ -251,7 +256,7 @@ func test_real_input_pipeline() -> void:
 	check(looting != null and looting.open_bag(), "V3d: the bag panel opens")
 	if looting != null:
 		player.select_slot(0)
-		await create_timer(0.1).timeout
+		await create_timer(0.2).timeout
 		await frames(2)
 		send(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 		await frames(2)
@@ -260,7 +265,7 @@ func test_real_input_pipeline() -> void:
 		await frames(2)
 		check(player.slot == 1, "V3d: key 2 still switches while the panel is open (slot %d)" % player.slot)
 		looting.close_bag()
-		await create_timer(0.1).timeout
+		await create_timer(0.2).timeout
 		send(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 		await frames(2)
 		check(player.slot == 2, "V3d: the wheel works again once the panel closes (slot %d)" % player.slot)

@@ -230,9 +230,9 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
 - **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
   `1 PST 12/12`; short names match the loot grid: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
   are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
-  two-finger scroll does the same), wrapping, at most one step per 80 ms, with the same rules as keys 1-3 (0.3 s switch,
+  two-finger scroll does the same, one step per 250 ms so a flick's momentum does not keep stepping), wrapping, at most one step per 80 ms, with the same rules as keys 1-3 (0.3 s switch,
   no firing meanwhile, cancels a reload); it does nothing with fewer than two guns. The wheel does not switch while the
-  loot or bag panel is open (the panel takes it); keys 1-3 still do. The bar only reads the player; switching stays in
+  loot or bag panel is open (the player ignores it while looting); keys 1-3 still do. The bar only reads the player; switching stays in
   the `Player` simulation.
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
