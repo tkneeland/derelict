@@ -14,6 +14,8 @@ func _initialize() -> void:
 	test_every_item_has_a_value()
 	test_sell_credits()
 	test_sell_from_pouch_and_loadout()
+	test_ammo_sells_per_stack_at_sensible_prices()
+	test_trader_shows_the_stack_price()
 	test_buy_places_and_deducts()
 	test_broke_buy_fails()
 	test_full_stash_buy_fails()
@@ -57,15 +59,15 @@ func test_sell_credits() -> void:
 	p.stash.place(rifle, Vector2i(0, 0))
 	check(p.sell(rifle) == 420, "selling a rifle pays 420")
 	check(p.credits == 920 and p.stash.items().is_empty(), "rifle gone, credits 500 -> 920")
-	var ammo := stack(&"ammo", 60) # 60% of 2 = 1 each
+	var ammo := stack(&"ammo", 60) # 60% of the stack's 60 credits
 	p.stash.place(ammo, Vector2i(0, 0))
-	check(p.sell(ammo) == 60, "a 60 round ammo stack pays 60")
+	check(p.sell(ammo) == 36, "a 60 round ammo stack pays 36")
 	var bandage := stack(&"bandage", 1) # 40 -> 24
 	p.stash.place(bandage, Vector2i(0, 0))
 	check(p.sell(bandage) == 24, "bandage pays 24")
 	var frag := stack(&"frag", 3) # 80 -> 48 each, 144
 	p.stash.place(frag, Vector2i(0, 0))
-	check(p.sell(frag) == 144 and p.credits == 500 + 420 + 60 + 24 + 144, "frag x3 pays 144, balance adds up")
+	check(p.sell(frag) == 144 and p.credits == 500 + 420 + 36 + 24 + 144, "frag x3 pays 144, balance adds up")
 
 
 func test_sell_from_pouch_and_loadout() -> void:
@@ -78,17 +80,37 @@ func test_sell_from_pouch_and_loadout() -> void:
 	check(p.sell(l) == 0 and l.owner_inventory == p.loadout and p.credits == 518, "loadout item is not sold")
 
 
+func test_ammo_sells_per_stack_at_sensible_prices() -> void:
+	var full := Profile.sell_price(stack(&"ammo", 60))
+	check(full >= 15 and full <= 40, "a full ammo stack sells for 15-40 cr (%d)" % full)
+	# Rounding happens once per stack, not per round: 7 rounds at 60% of 1 cr is 4, not 7 x 0.
+	check(Profile.sell_price(stack(&"ammo", 7)) == 4, "a partial stack is priced as a whole (7 rounds -> 4)")
+	check(Profile.sell_price(stack(&"ammo", 1)) == 0, "a single round is not worth a credit")
+	check(Profile.sell_price(stack(&"frag", 3)) == 144, "other stacks keep their price")
+	check(Profile.buy_price(&"ammo") > full, "buying a stack costs more than selling one back")
+
+
+func test_trader_shows_the_stack_price() -> void:
+	Profile.current = Profile.new()
+	var s := StashScreen.new()
+	root.add_child(s)
+	var full := stack(&"ammo", 60)
+	check(s.sell_label(full) == "%d" % Profile.sell_price(full) and s.sell_label(full) != "", "the trader labels a stack with its total price")
+	s.free()
+	Profile.current = null
+
+
 func test_buy_places_and_deducts() -> void:
 	var p := Profile.new()
 	check(p.buy(&"pistol") and p.credits == 300, "buying a pistol costs 200")
 	check(p.stash.items().size() == 1 and p.stash.items()[0].def.id == &"pistol", "pistol is in the stash")
-	check(p.buy(&"ammo") and p.credits == 180, "buying ammo costs 120")
+	check(p.buy(&"ammo") and p.credits == 240, "buying ammo costs 60")
 	var n := 0
 	for s in p.stash.items():
 		if s.def.id == &"ammo":
 			n = s.count
 	check(n == 60, "ammo arrives as one 60 round stack")
-	check(not p.buy(&"alien_alloy") and p.credits == 180, "an item not in stock cannot be bought")
+	check(not p.buy(&"alien_alloy") and p.credits == 240, "an item not in stock cannot be bought")
 
 
 func test_broke_buy_fails() -> void:
@@ -136,7 +158,7 @@ func test_v1_migration() -> void:
 	check(p.stash.items().size() == 1 and p.stash.items()[0].def.id == &"rifle", "v1 stash is kept")
 	p.save()
 	var data = JSON.parse_string(FileAccess.get_file_as_string(TMP))
-	check(int(data["version"]) == 2, "re-saved file is version 2")
+	check(int(data["version"]) == Profile.VERSION, "re-saved file carries the current version")
 
 
 func test_credits_round_trip() -> void:

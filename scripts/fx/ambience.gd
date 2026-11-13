@@ -10,6 +10,10 @@ const EERIE: Array[StringName] = [&"eerie_groan", &"eerie_creak", &"eerie_thud",
 const DRONE := &"ambient_drone"
 const CRACKLE := &"spark_crackle"
 const DRONE_DB := -14.0
+## The Ambience bus (#100): the drone and the eerie one-shots, 6 dB under the level they used to have. It feeds the
+## SFX bus, so the SFX volume still applies. `ambience_volume` (0..1) scales it further.
+const BUS := &"Ambience"
+const BUS_DB := -6.0
 const DUCK_DB := -8.0
 const DUCK_HOLD := 0.4
 const DUCK_RECOVER := 0.5
@@ -26,6 +30,8 @@ const SPARK_LIGHTS := 2
 ## Where the setting is saved (tests point this elsewhere).
 static var settings_path := "user://settings.cfg"
 static var enabled := true
+## The ambience_volume setting: 0..1 linear, 1 = the bus at BUS_DB.
+static var volume := 1.0
 
 var seed_value := 0
 ## Where eerie sounds are placed around (the player). Tests set this.
@@ -63,7 +69,8 @@ func _ready() -> void:
 		loop.loop_end = loop.data.size() / 2 # 16-bit mono
 		_drone = AudioStreamPlayer.new()
 		_drone.stream = loop
-		_drone.bus = Sfx.BUS
+		ensure_bus()
+		_drone.bus = BUS
 		_drone.volume_db = drone_db()
 		add_child(_drone)
 		if enabled:
@@ -97,7 +104,7 @@ func tick(delta: float) -> void:
 	_eerie_left -= delta
 	while _eerie_left <= 0.0:
 		if enabled and listener.is_valid():
-			Sfx.play_at(eerie_pick(seed_value, _eerie_n), (listener.call() as Vector2) + eerie_offset(seed_value, _eerie_n), EERIE_DB)
+			Sfx.play_at(eerie_pick(seed_value, _eerie_n), (listener.call() as Vector2) + eerie_offset(seed_value, _eerie_n), EERIE_DB, false, true)
 		_eerie_n += 1
 		_eerie_left += eerie_delay(seed_value, _eerie_n)
 	var step := int(_t * FLICKER_RATE)
@@ -192,10 +199,42 @@ static func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path) # keep any other sections
 	cfg.set_value("audio", "ambience", enabled)
+	cfg.set_value("audio", "ambience_volume", volume)
 	cfg.save(settings_path)
 
 
+## Loads the saved settings and makes sure the bus exists at the saved level (called at start by main.gd).
 static func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) == OK:
 		enabled = bool(cfg.get_value("audio", "ambience", true))
+		volume = clampf(float(cfg.get_value("audio", "ambience_volume", 1.0)), 0.0, 1.0)
+	apply_volume()
+
+
+# --- Ambience bus (#100) ---------------------------------------------------------------
+
+## Creates the Ambience bus in code if the bus layout did not (feeds SFX, at BUS_DB).
+static func ensure_bus() -> void:
+	if AudioServer.get_bus_index(BUS) != -1:
+		return
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, BUS)
+	AudioServer.set_bus_send(i, Sfx.BUS)
+	AudioServer.set_bus_volume_db(i, BUS_DB)
+
+
+## Puts the bus at BUS_DB plus the ambience_volume setting; zero mutes it.
+static func apply_volume() -> void:
+	ensure_bus()
+	var i := AudioServer.get_bus_index(BUS)
+	AudioServer.set_bus_mute(i, volume <= 0.0)
+	AudioServer.set_bus_volume_db(i, BUS_DB + (linear_to_db(volume) if volume > 0.0 else 0.0))
+
+
+## Sets the ambience_volume setting (clamped 0..1), applies and saves it.
+static func set_volume(v: float) -> void:
+	volume = clampf(v, 0.0, 1.0)
+	apply_volume()
+	save_settings()

@@ -19,6 +19,8 @@ func _initialize() -> void:
 	await test_kill_shows_kill_marker_and_yellow_number()
 	await test_hit_out_of_sight_shows_no_number()
 	await test_non_player_bullet_shows_nothing()
+	await test_numbers_escape_the_darkness_tint()
+	await test_lit_level_numbers_stay_in_the_world()
 	await test_markers_expire()
 	await test_player_damage_raises_vignette_and_shake()
 	await test_casing_cap()
@@ -127,6 +129,44 @@ func test_hit_out_of_sight_shows_no_number() -> void:
 	CombatFeedback.on_hit(d, at, 10.0, false, w.player)
 	check(numbers(w).is_empty(), "a hit out of line of sight shows no number")
 	check(CombatFeedback.hit_marker_active(), "the crosshair marker still shows for an unseen hit")
+	teardown(w)
+
+
+func all_numbers(w: Dictionary) -> Array:
+	return w.root.find_children("*", "Fx", true, false).filter(func(n: Node) -> bool: return (n as Fx).kind == Fx.Kind.NUMBER)
+
+
+func test_numbers_escape_the_darkness_tint() -> void:
+	var w := await make_world()
+	var tint := Darkness.apply(w.root, w.root.get_node("Level") as Level)
+	var d := spawn_dummy(w, feet_on(74, 22))
+	await frames(3)
+	await shoot(w, w.player, 10.0)
+	check(d.hp < d.max_hp, "fixture: the bullet hit the dummy")
+	var n := all_numbers(w)
+	check(n.size() == 1, "the damage number still spawns in a dark raid (got %d)" % n.size())
+	if n.size() == 1:
+		var f := n[0] as Fx
+		check(f.get_canvas() != tint.get_canvas(), "the number is drawn outside the CanvasModulate's canvas")
+		check(f.is_in_group(FogOfWar.GROUP), "the number is still registered with the fog (hidden out of sight)")
+		check(f.text == "10" and f.color == Color.WHITE, "it still reads the damage in white")
+		check(f.global_position.distance_to(d.global_position + Vector2(0, -8)) < 40.0, "it stays in world space over the target (%s)" % f.global_position)
+	var d2 := spawn_dummy(w, feet_on(94, 22)) # behind the cover block
+	await frames(3)
+	var at := Vector2(1470, 280)
+	var before := all_numbers(w).size()
+	CombatFeedback.on_hit(d2, at, 10.0, false, w.player)
+	check(all_numbers(w).size() == before, "a hit out of sight still shows no number in the dark")
+	teardown(w)
+
+
+func test_lit_level_numbers_stay_in_the_world() -> void:
+	var w := await make_world()
+	var d := spawn_dummy(w, feet_on(74, 22))
+	await frames(3)
+	await shoot(w, w.player, 10.0)
+	var n := all_numbers(w)
+	check(n.size() == 1 and n[0].get_parent() == w.root, "without darkness the number is a plain child of the world")
 	teardown(w)
 
 
