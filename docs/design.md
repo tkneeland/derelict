@@ -21,6 +21,15 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 ## World
 
 - Side view, pixel art: 16px tiles, 640×360 base resolution, integer scaling.
+- **Text** (#56): one pixel font for every label, toast, HUD readout, the raid result, the stash screen, the loot panel and
+  damage numbers: Silkscreen (SIL OFL 1.1, from google/fonts, `assets/fonts/silkscreen.ttf` with its license next to
+  it), set as the project's default theme font (`gui/theme/custom_font`, which also replaces `ThemeDB.fallback_font`
+  for `draw_string`). Imported with antialiasing, hinting and subpixel positioning off and no system font fallback, so
+  every glyph pixel is fully on or off. It is drawn on an 8 px em: UI text uses size 8, big text (raid timer, raid
+  result) 16; never a size that is not a multiple of 8. Text is drawn into the 640×360 viewport and upscaled with
+  the integer stretch, so it stays crisp at 1× to 4× and in fullscreen. Silkscreen is caps-only (lowercase draws as
+  caps). Its wider glyphs moved the loot panel to 20 px cells (from 14, with 8 px labels instead of 6) and its
+  controls hint under the grids, and the HUD readout wraps left of the minimap.
 - **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
   where they are.
   - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so

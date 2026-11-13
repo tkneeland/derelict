@@ -5,10 +5,11 @@ extends Control
 ## does the move). E or Esc closes it; it consumes that key in _input, before Player._input feeds
 ## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only.
 
-const CELL := 14
+const CELL := 20 # fits a 3-letter label in the 8 px pixel font (#56)
 const GAP := 24
 const PAD := 8
 const TITLE_H := 12
+const HINT_H := 12 # the controls hint line under the grids
 const SHORT := {
 	&"ammo": "AMO", &"medkit": "MED", &"pistol": "PST", &"smg": "SMG", &"rifle": "RFL",
 	&"alien_alloy": "ALY", &"scrap": "SCR",
@@ -123,22 +124,31 @@ func _draw() -> void:
 	var a := grid_origin(0)
 	var b := grid_origin(1)
 	var box := Rect2(a, _grid_px(g[0])).merge(Rect2(b, _grid_px(g[1])))
-	box = Rect2(box.position - Vector2(PAD, PAD + TITLE_H), box.size + Vector2(PAD * 2, PAD * 2 + TITLE_H))
-	draw_rect(box, Color(0.04, 0.05, 0.07, 0.88))
-	draw_rect(box, Color(0.5, 0.55, 0.6), false, 1.0)
 	var font := ThemeDB.fallback_font
+	# Short grid titles above each grid; the controls hint sits under the grids, and the box widens to fit it.
+	var hint := "click: move  E/Esc: close"
+	var titles := []
 	if looting.bag_open:
-		draw_string(font, a + Vector2(0, -4), "BAG  (click: pouch  right-click: drop  Tab/Esc: close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
+		hint = "click: pouch  right-click: drop  Tab/Esc: close"
+		titles.append(["BAG", a, Color(0.6, 0.9, 1)])
 		if g[1] != null:
-			draw_string(font, b + Vector2(0, -4), "POUCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.9, 0.85, 0.6))
+			titles.append(["POUCH", b, Color(0.9, 0.85, 0.6)])
 	else:
 		var title := "BODY"
 		if looting.current.kind == LootContainer.Kind.CRATE:
 			title = "CRATE"
 		elif looting.current.kind == LootContainer.Kind.PILE:
 			title = "PILE"
-		draw_string(font, a + Vector2(0, -4), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.9, 0.85, 0.6))
-		draw_string(font, b + Vector2(0, -4), "YOU  (click: move  E/Esc: close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
+		titles.append([title, a, Color(0.9, 0.85, 0.6)])
+		titles.append(["YOU", b, Color(0.6, 0.9, 1)])
+	var hint_at := Vector2(box.position.x, box.end.y + HINT_H)
+	box = box.merge(Rect2(hint_at, Vector2(font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 1)))
+	box = Rect2(box.position - Vector2(PAD, PAD + TITLE_H), box.size + Vector2(PAD * 2, PAD * 2 + TITLE_H))
+	draw_rect(box, Color(0.04, 0.05, 0.07, 0.88))
+	draw_rect(box, Color(0.5, 0.55, 0.6), false, 1.0)
+	for t in titles:
+		draw_string(font, t[1] + Vector2(0, -4), t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, t[2])
+	draw_string(font, hint_at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.65, 0.7))
 	_draw_grid(g[0], a)
 	_draw_grid(g[1], b)
 
@@ -154,7 +164,7 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 		var r := Rect2(o + Vector2(s.pos) * CELL, Vector2(s.footprint()) * CELL).grow(-1.0)
 		draw_rect(r, Color(0.22, 0.3, 0.26, 0.95))
 		draw_rect(r, Color(0.55, 0.75, 0.6), false, 1.0)
-		draw_string(font, r.position + Vector2(1, 7), SHORT.get(s.def.id, str(s.def.id).left(3).to_upper()),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color.WHITE)
+		draw_string(font, r.position + Vector2(1, 8), SHORT.get(s.def.id, str(s.def.id).left(3).to_upper()),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
 		if s.def.stackable:
-			draw_string(font, r.position + Vector2(1, 13), str(s.count), HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1, 0.9, 0.5))
+			draw_string(font, r.position + Vector2(1, 16), str(s.count), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.9, 0.5))

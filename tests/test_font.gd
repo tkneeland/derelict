@@ -1,0 +1,176 @@
+extends SceneTree
+## Headless pixel-font tests (#56): the bundled Silkscreen font is the project's default theme font, it is rasterized
+## with antialiasing, hinting and subpixel positioning off (every glyph pixel fully on or off at the UI sizes), every
+## UI text path (Labels, Buttons, draw_string through ThemeDB.fallback_font) resolves to it, and the window keeps the
+## 640x360 viewport stretch with integer scaling (the default 1280x720 window is an exact 2x). Run:
+## godot --headless --path . -s tests/test_font.gd. Exits 1 on any failed check.
+
+const FONT_PATH := "res://assets/fonts/silkscreen.ttf"
+const SIZES := [8, 16] # every font size the UI uses: 8 (labels, toasts, HUD) and 16 (raid timer, raid result)
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	await process_frame
+	test_the_project_default_theme_font_is_the_bundled_pixel_font()
+	test_the_font_is_imported_with_antialiasing_hinting_and_subpixel_off()
+	test_glyphs_rasterize_with_no_partial_pixels()
+	await test_labels_buttons_and_draw_string_use_the_pixel_font()
+	test_only_whole_pixel_font_sizes_are_used_in_ui_code()
+	test_the_window_keeps_integer_viewport_scaling_at_2x()
+	test_the_license_is_bundled_next_to_the_font()
+	print("font tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		print("FAIL: " + msg)
+
+
+func test_the_project_default_theme_font_is_the_bundled_pixel_font() -> void:
+	check(ProjectSettings.get_setting("gui/theme/custom_font", "") == FONT_PATH,
+			"project setting gui/theme/custom_font is %s" % FONT_PATH)
+	var f := ThemeDB.fallback_font
+	check(f != null and f.resource_path == FONT_PATH, "ThemeDB.fallback_font is the bundled pixel font (got %s)" % (f.resource_path if f else "null"))
+
+
+func test_the_font_is_imported_with_antialiasing_hinting_and_subpixel_off() -> void:
+	var f := load(FONT_PATH) as FontFile
+	check(f != null, "the font loads as a FontFile")
+	if f == null:
+		return
+	check(f.antialiasing == TextServer.FONT_ANTIALIASING_NONE, "antialiasing is off")
+	check(f.hinting == TextServer.HINTING_NONE, "hinting is off")
+	check(f.subpixel_positioning == TextServer.SUBPIXEL_POSITIONING_DISABLED, "subpixel positioning is off")
+	check(not f.multichannel_signed_distance_field, "no MSDF (it would smooth glyph edges)")
+	check(not f.generate_mipmaps, "no mipmaps")
+	check(not f.allow_system_fallback, "no system font fallback (a fallback glyph would come from a smooth system font)")
+	var missing := ""
+	for c in range(32, 127):
+		if not f.has_char(c):
+			missing += char(c)
+	check(missing == "", "every printable ASCII glyph is in the font (missing: '%s')" % missing)
+	check(f.has_char(0x2014), "the em dash used by the vault door label is in the font")
+
+
+## Rasterizes the printable ASCII range at each UI size and counts glyph-atlas pixels whose alpha is neither 0 nor 1.
+## An antialiased font leaves grey edge pixels that blur when upscaled; a crisp pixel font leaves none.
+func test_glyphs_rasterize_with_no_partial_pixels() -> void:
+	var f := load(FONT_PATH) as FontFile
+	if f == null:
+		check(false, "the font loads for rasterizing")
+		return
+	for size: int in SIZES:
+		var key := Vector2i(size, 0)
+		f.render_range(0, key, 32, 126)
+		var lit := 0
+		var partial := 0
+		for t in f.get_texture_count(0, key):
+			var im: Image = f.get_texture_image(0, key, t)
+			if im == null:
+				continue
+			for y in im.get_height():
+				for x in im.get_width():
+					var a := im.get_pixel(x, y).a
+					if a > 0.0:
+						lit += 1
+						if a < 1.0:
+							partial += 1
+		check(lit > 0, "size %d: glyphs rasterize (%d lit pixels)" % [size, lit])
+		check(partial == 0, "size %d: no partial (antialiased) glyph pixels (got %d)" % [size, partial])
+	# The fallback default font would fail the same check: proves the check can fail.
+	var smooth := f.duplicate() as FontFile
+	smooth.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	smooth.render_range(0, Vector2i(8, 0), 32, 126)
+	var grey := 0
+	for t in smooth.get_texture_count(0, Vector2i(8, 0)):
+		var im: Image = smooth.get_texture_image(0, Vector2i(8, 0), t)
+		for y in im.get_height():
+			for x in im.get_width():
+				var a := im.get_pixel(x, y).a
+				if a > 0.0 and a < 1.0:
+					grey += 1
+	check(grey > 0, "control: the same font with antialiasing on does leave partial pixels (%d)" % grey)
+
+
+func test_labels_buttons_and_draw_string_use_the_pixel_font() -> void:
+	var host := Control.new()
+	root.add_child(host)
+	var label := Label.new()
+	label.text = "HP 100/100"
+	label.add_theme_font_size_override("font_size", 8)
+	host.add_child(label)
+	var button := Button.new()
+	button.text = "Start Raid"
+	host.add_child(button)
+	await process_frame
+	check(label.get_theme_font("font").resource_path == FONT_PATH, "a Label uses the pixel font")
+	check(button.get_theme_font("font").resource_path == FONT_PATH, "a Button uses the pixel font")
+	check(host.get_theme_default_font().resource_path == FONT_PATH, "the theme default font is the pixel font")
+	host.free()
+	# The stash screen, loot panel, HUD raid panel, damage numbers, extract zones and the power switch draw text with
+	# ThemeDB.fallback_font; the custom_font setting replaces exactly that font.
+	var users := 0
+	for path in _gd_files("res://scripts"):
+		if FileAccess.get_file_as_string(path).contains("ThemeDB.fallback_font"):
+			users += 1
+	check(users > 0, "draw_string call sites use ThemeDB.fallback_font (%d scripts), which is the pixel font" % users)
+
+
+## Silkscreen is drawn on an 8 px em: only multiples of 8 land every glyph pixel on a screen pixel.
+func test_only_whole_pixel_font_sizes_are_used_in_ui_code() -> void:
+	var bad: Array[String] = []
+	var size_re := RegEx.create_from_string("font_size\"?, (\\d+)\\)|font_size = (\\d+)")
+	# draw_string(font, pos, text, alignment, width, font_size, ...): the size follows the alignment and the width.
+	var draw_re := RegEx.create_from_string("HORIZONTAL_ALIGNMENT_\\w+, [^,]+, (\\d+)")
+	var files := _gd_files("res://scripts")
+	files.append("res://scenes/main.tscn")
+	for path in files:
+		var lines := FileAccess.get_file_as_string(path).split("\n")
+		for i in lines.size():
+			for m in size_re.search_all(lines[i]):
+				var v := int(m.get_string(1) if m.get_string(1) != "" else m.get_string(2))
+				if v % 8 != 0:
+					bad.append("%s:%d size %d" % [path, i + 1, v])
+			for m in draw_re.search_all(lines[i]):
+				var v := int(m.get_string(1))
+				if v % 8 != 0:
+					bad.append("%s:%d draw size %d" % [path, i + 1, v])
+	check(bad.is_empty(), "every UI font size is a multiple of 8 %s" % [bad])
+
+
+func test_the_window_keeps_integer_viewport_scaling_at_2x() -> void:
+	var vw: int = ProjectSettings.get_setting("display/window/size/viewport_width")
+	var vh: int = ProjectSettings.get_setting("display/window/size/viewport_height")
+	var ww: int = ProjectSettings.get_setting("display/window/size/window_width_override")
+	var wh: int = ProjectSettings.get_setting("display/window/size/window_height_override")
+	check(vw == 640 and vh == 360, "viewport is 640x360")
+	check(ProjectSettings.get_setting("display/window/stretch/mode") == "viewport", "stretch mode is viewport (text is drawn at 640x360, then upscaled)")
+	check(ProjectSettings.get_setting("display/window/stretch/scale_mode") == "integer", "stretch scale mode is integer (no fractional scale in fullscreen)")
+	check(ww == vw * 2 and wh == vh * 2, "the default window is an exact 2x (%dx%d)" % [ww, wh])
+	check(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter") == 0, "default canvas texture filter is nearest")
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT, "the root window renders through a 640x360 viewport")
+	check(root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_INTEGER, "the root window stretches by whole factors")
+	check(root.content_scale_size == Vector2i(640, 360), "the root content size is 640x360")
+
+
+func test_the_license_is_bundled_next_to_the_font() -> void:
+	var lic := FileAccess.get_file_as_string("res://assets/fonts/silkscreen-OFL.txt")
+	check(lic.contains("SIL Open Font License, Version 1.1"), "the OFL 1.1 license text sits next to the font")
+
+
+func _gd_files(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_gd_files(dir.path_join(d)))
+	return out

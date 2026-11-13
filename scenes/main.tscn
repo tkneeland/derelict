@@ -28,13 +28,14 @@ raid_path = NodePath("../Raid")
 [node name="Label" type="Label" parent="HUD"]
 offset_left = 6.0
 offset_top = 4.0
-offset_right = 634.0
+offset_right = 496.0
 offset_bottom = 40.0
 theme_override_colors/font_color = Color(0.9, 0.95, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 8
 text = "HUD"
+autowrap_mode = 3
 
 [node name="Crosshair" type="Control" parent="HUD"]
 layout_mode = 3
