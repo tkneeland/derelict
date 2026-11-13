@@ -15,5 +15,8 @@
   "permissions": {
     "ask": [],
     "deny": []
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
   }
 }

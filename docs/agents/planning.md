@@ -13,7 +13,7 @@ invoked skill.
 | Classification | Trigger | Required consideration |
 |---|---|---|
 | confirmed team policy | Gameplay or design decision change | Update docs/design.md in the same PR. |
-| confirmed team policy | Ticket is p1, conflict-risk, or has more than one deliverable | Run /atlas-plan first (hive.md rule 14); p1 also gets /atlas-red-team. |
+| confirmed team policy | Ticket is an epic or labelled `needs-plan` | Run /atlas-plan first (hive.md rule 14); /atlas-red-team only when the owner asks. |
 | discovered repository fact | Edit to project.godot | project.godot is a hive HOT_FILE: the ticket is conflict-risk, one in flight at a time. |
 | Atlas recommendation | Networking, loot, damage or extraction logic | Plan for server authority and anti-cheat: the client sends input only; the server owns outcomes. |
 | Atlas recommendation | Inventory, stash or item data model change | Plan duplication safety (single owner per item) and save-data compatibility. |

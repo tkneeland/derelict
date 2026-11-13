@@ -176,6 +176,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   platforms rise at most 3 tiles (48 px) above the floor or platform below and sit at most 3 columns across, so an
   empty-bag player always has spare height; mandatory routes rise at most 2 tiles. The level test checks, with a
   2 px margin, that every standable surface is reachable from spawn with an empty bag and every extract with a full bag.
+- **Jump input** (#13): a jump buffered before landing (0.12 s) is always a full jump, even if the key was released
+  before landing; Space pressed up to 0.12 s before grabbing a ladder jumps off it at once; one press feeds one
+  jump; S onto a ladder top always grabs it. A ladder jump with W still held is cut when W is released, as before.
+  A bullet fired from inside a body hits that body, for player and mob shots alike (a player standing in a mob
+  shoots it, and is shot by it).
 - **Guns** (`GunDef` resources, built in `GunRegistry`; ids match the inventory items). Every gun uses the `ammo` item.
 
   | Gun | Fire | Rate | Mag | Reload | Damage | Bullet speed | Spread | Shot pitch |
@@ -223,6 +228,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   Damage and the alert are simulation-side. Presentation: `explosion` sound, a particle burst, a 6.0 camera shake
   through `CombatFeedback.shake` (the F8 toggle applies), and a ring ping (`Fx.ping`) that is not fog-hidden, so the
   blast shows through the fog like a sound cue. The grenade itself is a fog entity, hidden when unseen.
+- **Melee** (#136, `Player.melee` / `melee_strike`): **C** (the `melee` action; V stays the flashlight) is a quick
+  knife slash along the aim with any gun out or none; it uses no ammo. A press starts a 0.08 s wind-up and a small
+  lunge (150 px/s along the aim's side, which ground friction eats within a few px), then strikes once. Cooldown 0.45 s
+  from the press; holding C swings once, mashing swings at most once per 0.45 s. It is refused while dead or looting,
+  and it cancels a reload (the magazine stays as it was) or a med use. The strike hits the **nearest** damageable whose
+  body centre is within **28 px of the shoulder** (about one tile of reach past touching a human-sized mob), inside a
+  60° half-angle cone around the aim, with no solid tile between: **35 damage**, **70 (backstab, 2x)** on a mob still on
+  PATROL, which has not noticed you (ALERT, FIGHT and RETREAT take the normal 35). It is quiet: only mobs within 48 px
+  of the shoulder hear it (`Mob.hear`), where a gunshot carries 480 px to a scavenger, so a melee kill does not give
+  you away. The damage is decided in the player simulation; the input only starts the swing. Presentation: the
+  `melee_slash` swish at -12 dB (the movement-sound level, #125), a pale arc sweeping the cone at reach for 0.12 s,
+  the target's usual hit flash, a white spark, and the gun's hit marker and damage number (`CombatFeedback.on_hit`).
+  Crouch-walking up to a patrolling mob and knifing it is the stealth payoff (see Fear: sound runs both ways).
 - **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
   RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way
   platforms (same gravity and one-way rules as the player). They notice the player by line of sight from the eye

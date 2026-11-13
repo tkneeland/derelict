@@ -123,6 +123,7 @@ var facing := 1.0
 var _level: Level
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _ladder_jump_buffer := 0.0 # Space only (W climbs); one press feeds one jump (#13)
 var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
 var _fire_cd := 0.0
@@ -299,6 +300,7 @@ func _wheel_step(dir: int) -> void:
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 	_update_aim()
+	_update_melee(delta)
 	_update_med(delta)
 	_update_grenade()
 	if on_ladder:
@@ -312,6 +314,9 @@ func _physics_process(delta: float) -> void:
 func _tick_timers(delta: float) -> void:
 	_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	_ladder_jump_buffer = maxf(_ladder_jump_buffer - delta, 0.0)
+	if Input.is_action_just_pressed("jump"):
+		_ladder_jump_buffer = jump_buffer_time
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	_switch_timer = maxf(_switch_timer - delta, 0.0)
 	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
@@ -354,6 +359,7 @@ func _normal_physics(delta: float) -> void:
 		if Input.is_action_pressed("move_down") and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
 				and not Input.is_action_pressed("jump") and _can_grab_ladder(true):
+			_ladder_jump_buffer = 0.0 # climbing down: a Space tapped before landing must not throw you off (#13)
 			_grab_ladder()
 			return
 
@@ -365,6 +371,7 @@ func _normal_physics(delta: float) -> void:
 	if _jump_buffer > 0.0 and grounded and Input.is_action_pressed("move_down") \
 			and _level != null and _level.is_platform_at(global_position + Vector2(0, 4)):
 		_jump_buffer = 0.0
+		_ladder_jump_buffer = 0.0
 		_coyote = 0.0
 		_drop_timer = drop_through_time
 		_collide_platforms(false)
@@ -392,8 +399,9 @@ func _normal_physics(delta: float) -> void:
 		if not crouching:
 			velocity.y = -jump_velocity()
 			_jump_buffer = 0.0
+			_ladder_jump_buffer = 0.0
 			_coyote = 0.0
-			_jumping = true
+			_jumping = _jump_held() # a key already released at take-off gives the full jump (#13)
 			Sfx.play(&"jump", SFX_MOVE_DB)
 
 	# Variable jump height: cut upward speed once when the key is released.
@@ -450,10 +458,12 @@ func _ladder_physics(delta: float) -> void:
 	if snap_dx != 0.0:
 		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
-	if Input.is_action_just_pressed("jump"):
+	if _ladder_jump_buffer > 0.0:
 		_release_ladder()
+		_jump_buffer = 0.0
+		_ladder_jump_buffer = 0.0
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
-		_jumping = true
+		_jumping = _jump_held()
 		Sfx.play(&"jump", SFX_MOVE_DB)
 		move_and_slide()
 		return
@@ -832,6 +842,120 @@ func _update_grenade() -> void:
 		throw_grenade()
 
 
+# --- melee (#136) ---------------------------------------------------------
+# Simulation-side: the strike picks its target and applies the damage here; the input only starts the swing.
+# C (melee) slashes along the aim with any gun out or none, ammo untouched. A press starts a short wind-up and a small
+# lunge, then the strike hits the nearest damageable whose body centre is within MELEE_RANGE of the shoulder, inside
+# the MELEE_ARC_DEG cone around the aim, with no solid tile between. A mob still on PATROL (it has not noticed you)
+# takes MELEE_BACKSTAB_MULT. Quiet: only mobs within MELEE_HEAR_RADIUS hear it (a gunshot carries 480 px).
+
+const MELEE_DAMAGE := 35.0
+const MELEE_BACKSTAB_MULT := 2.0
+const MELEE_COOLDOWN := 0.45
+const MELEE_WINDUP := 0.08
+## Shoulder to target body centre: about one tile of reach past touching a human-sized mob.
+const MELEE_RANGE := 28.0
+## Half-angle of the slash cone around the aim.
+const MELEE_ARC_DEG := 60.0
+const MELEE_LUNGE_SPEED := 150.0
+const MELEE_HEAR_RADIUS := 48.0
+## The slash plays at the movement-sound level (#125's -12 dB footstep trim).
+const MELEE_SFX_DB := -12.0
+const MELEE_SLASH_TIME := 0.12
+
+## Emitted when a swing resolves: the node it hit (null on a miss), the damage dealt and whether it was a backstab.
+signal melee_struck(target: Node, damage: float, backstab: bool)
+
+var _melee_cd := 0.0
+var _melee_windup := 0.0
+var _melee_dir := Vector2.RIGHT
+var _slash_left := 0.0
+
+
+## Seconds until the next swing is allowed.
+func melee_cooldown() -> float:
+	return _melee_cd
+
+
+## Start a swing along aim_angle. Refused while dead, looting, mid-swing or on cooldown. Cancels a reload or a med
+## use. Returns true when the swing starts; the strike lands MELEE_WINDUP later.
+func melee() -> bool:
+	if hp <= 0.0 or looting or _melee_cd > 0.0 or _melee_windup > 0.0:
+		return false
+	cancel_med()
+	if reloading:
+		reloading = false
+		reload_progress = 0.0
+	_melee_cd = MELEE_COOLDOWN
+	_melee_windup = MELEE_WINDUP
+	_melee_dir = Vector2.from_angle(aim_angle)
+	if not on_ladder:
+		var lx := signf(_melee_dir.x) if absf(_melee_dir.x) > 0.2 else facing
+		velocity.x = lx * maxf(absf(velocity.x), MELEE_LUNGE_SPEED)
+	Sfx.play(&"melee_slash", MELEE_SFX_DB)
+	return true
+
+
+func _update_melee(delta: float) -> void:
+	_melee_cd = maxf(_melee_cd - delta, 0.0)
+	_slash_left = maxf(_slash_left - delta, 0.0)
+	if _melee_windup > 0.0:
+		_melee_windup -= delta
+		if _melee_windup <= 0.0:
+			_melee_windup = 0.0
+			melee_strike(_melee_dir)
+	if Input.is_action_just_pressed("melee"):
+		melee()
+
+
+## The target a strike along `dir` would hit right now, or null.
+func melee_target(dir: Vector2) -> Node2D:
+	var from := global_position + shoulder_local()
+	var space := get_world_2d().direct_space_state
+	var best: Node2D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group(&"damageable"):
+		var t := n as Node2D
+		if t == null or t == self or not t.has_method("damage_center") or not t.has_method("take_damage"):
+			continue
+		if t is Mob and (t as Mob).state == Mob.State.DEAD:
+			continue
+		var c: Vector2 = t.call("damage_center")
+		var to := c - from
+		var d := to.length()
+		if d > MELEE_RANGE or d >= best_d:
+			continue
+		if d > 0.5 and absf(dir.angle_to(to)) > deg_to_rad(MELEE_ARC_DEG):
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters2D.create(from, c, Layers.WORLD)).is_empty():
+			continue # a solid tile in the way
+		best = t
+		best_d = d
+	return best
+
+
+## Resolve a swing along `dir`: damage the target, then let only mobs within MELEE_HEAR_RADIUS hear it.
+func melee_strike(dir: Vector2) -> Node2D:
+	_slash_left = MELEE_SLASH_TIME
+	var from := global_position + shoulder_local()
+	var t := melee_target(dir)
+	var dmg := 0.0
+	var backstab := false
+	if t != null:
+		backstab = t is Mob and (t as Mob).state == Mob.State.PATROL # not yet noticed you (not ALERT or FIGHT)
+		dmg = MELEE_DAMAGE * (MELEE_BACKSTAB_MULT if backstab else 1.0)
+		var c: Vector2 = t.call("damage_center")
+		t.call("take_damage", dmg, dir, c)
+		var killed := (t is Mob and (t as Mob).state == Mob.State.DEAD) or ("hp" in t and float(t.get("hp")) <= 0.0)
+		Fx.spark(get_parent(), c, -dir, Color(1, 1, 1))
+		CombatFeedback.on_hit(t, c, dmg, killed, self)
+	for n in get_tree().get_nodes_in_group(&"damageable"):
+		if n is Mob and n != t and (n as Mob).global_position.distance_to(from) <= MELEE_HEAR_RADIUS:
+			(n as Mob).hear(from)
+	melee_struck.emit(t, dmg, backstab)
+	return t
+
+
 # --- sound (#20) ----------------------------------------------------------
 
 const SFX_STEP_DISTANCE := 24.0 # px of ground travel per footstep
@@ -905,4 +1029,20 @@ func _draw() -> void:
 	draw_rect(Rect2(14 + k, -1, 2, 1), Color(0.4, 0.4, 0.45)) # barrel
 	if _flash > 0.0:
 		draw_circle(Vector2(muzzle_distance + 2, -0.5), 3.0, Color(1, 0.9, 0.5))
+	draw_set_transform(Vector2.ZERO)
+	_draw_slash()
+
+
+## Melee slash (#136): a pale arc that sweeps across the strike cone at reach, then fades.
+func _draw_slash() -> void:
+	if _slash_left <= 0.0:
+		return
+	var k := 1.0 - _slash_left / MELEE_SLASH_TIME
+	var arc := deg_to_rad(MELEE_ARC_DEG)
+	var flip := -1.0 if _melee_dir.x < 0.0 else 1.0
+	draw_set_transform(shoulder_local(), _melee_dir.angle(), Vector2(1, flip))
+	var end := -arc + 2.0 * arc * minf(k * 2.0, 1.0)
+	var c := Color(0.9, 0.95, 1.0, 0.85 * (1.0 - k))
+	draw_arc(Vector2.ZERO, MELEE_RANGE - 6.0, -arc, end, 10, c, 2.0)
+	draw_arc(Vector2.ZERO, MELEE_RANGE - 10.0, -arc * 0.6, end * 0.6, 8, Color(c, c.a * 0.5), 1.0)
 	draw_set_transform(Vector2.ZERO)
