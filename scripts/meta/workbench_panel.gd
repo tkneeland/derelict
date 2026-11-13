@@ -4,7 +4,7 @@ extends Control
 ## count of every input ("scrap 2/3"). Disabled while locked ("Lvl N"), short of inputs or without room. Crafting itself
 ## is Workbench.craft; this only draws and reports.
 
-const ROW_H := 18
+const ROW_H := 26 # two text lines: the output, then the inputs (#56 pixel font is too wide for one)
 
 var profile: Profile
 var _status: Label
@@ -27,11 +27,12 @@ func setup(p_profile: Profile) -> void:
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 8)
 		b.position = Vector2(0, 12 + i * ROW_H)
-		b.size = Vector2(size.x, ROW_H - 2)
+		b.clip_text = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(craft.bind(i))
 		add_child(b)
+		b.size = Vector2(size.x, ROW_H - 2) # after add_child, so the font minimum does not override it
 		_rows[i] = b
 	_status = Label.new()
 	_status.position = Vector2(0, 12 + Workbench.RECIPES.size() * ROW_H)
@@ -48,16 +49,16 @@ func row(i: int) -> Button:
 	return _rows[i]
 
 
-## Row text: output first, then each input as have/need, or the level that unlocks it.
+## Row text on two lines: the output (after the unlocking level while locked), then each input as have/need.
 func row_text(recipe: Dictionary) -> String:
 	var parts: Array[String] = []
 	for pair in recipe.inputs:
 		parts.append("%s %d/%d" % [pair[0], Workbench.have(profile, pair[0]), pair[1]])
 	var out := ItemRegistry.get_def(recipe.output).name
-	var text := "%s%s: %s" % [out, "" if recipe.count == 1 else " x%d" % recipe.count, ", ".join(parts)]
+	var head := "%s%s" % [out, "" if recipe.count == 1 else " x%d" % recipe.count]
 	if profile.level() < Workbench.unlock_level(recipe):
-		text = "Lvl %d  %s" % [Workbench.unlock_level(recipe), text]
-	return text
+		head = "Lvl %d  %s" % [Workbench.unlock_level(recipe), head]
+	return "%s\n%s" % [head, "  ".join(parts)]
 
 
 func refresh() -> void:
