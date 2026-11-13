@@ -41,6 +41,10 @@ func _ready() -> void:
 		bar.player = _player
 		add_child(bar)
 		move_child(bar, _crosshair.get_index())
+		var gauge := BatteryGauge.new() # flashlight state + charge (#143)
+		gauge.player = _player
+		add_child(gauge)
+		move_child(gauge, _crosshair.get_index())
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH

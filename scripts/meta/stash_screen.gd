@@ -16,6 +16,7 @@ var _trader_on := false
 ## Repair section of the trader tab (#99): one button per worn stash item, rebuilt by refresh_repairs.
 var _repair_box: Control
 var _repair_buttons := {}
+var _workbench: WorkbenchPanel
 var _level_label: Label
 var _xp_bar: ProgressBar
 ## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
@@ -72,6 +73,26 @@ func _ready() -> void:
 	tab.focus_mode = Control.FOCUS_NONE
 	add_child(tab)
 	tab.size = Vector2(60, 16)
+	var bench := Button.new() # Workbench (#126): crafts ammo and meds from stash salvage; the panel is WorkbenchPanel
+	bench.text = "Workbench"
+	bench.toggle_mode = true
+	bench.add_theme_font_size_override("font_size", 8)
+	bench.position = Vector2(534, 22)
+	bench.focus_mode = Control.FOCUS_NONE
+	add_child(bench)
+	bench.size = Vector2(70, 16) # after add_child, like tab: the font's minimum size would override it before
+	_workbench = WorkbenchPanel.new()
+	_workbench.position = Vector2(470, 44) # the trader column; the two toggles are mutually exclusive
+	_workbench.visible = false
+	add_child(_workbench)
+	_workbench.setup(profile)
+	bench.toggled.connect(func(on: bool) -> void:
+		_workbench.visible = on
+		if on:
+			tab.button_pressed = false)
+	tab.toggled.connect(func(on: bool) -> void:
+		if on:
+			bench.button_pressed = false)
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()

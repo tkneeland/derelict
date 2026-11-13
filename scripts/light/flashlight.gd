@@ -20,10 +20,15 @@ var _cone: PointLight2D
 var _feet: PointLight2D
 var _muzzle: PointLight2D
 var _muzzle_left := 0.0
+## Low-battery flicker (#143): seconds left in the current dropout. Presentation only (mobs read Player.flashlight_on).
+var _flicker_left := 0.0
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_player = get_parent() as Player
+	if _player != null:
+		_player.battery.fitted = true # the battery only drains where a flashlight is carried (dark raids)
 	_cone = PointLight2D.new()
 	_cone.texture = cone_texture()
 	_cone.texture_scale = RANGE / (CONE_PX / 2.0)
@@ -57,6 +62,19 @@ func is_lit() -> bool:
 	return _cone.enabled
 
 
+## Current cone reach in px (RANGE, faded by a low battery, #143).
+func beam_range() -> float:
+	return _cone.texture_scale * CONE_PX / 2.0
+
+
+func beam_energy() -> float:
+	return _cone.energy
+
+
+func flickering() -> bool:
+	return _flicker_left > 0.0
+
+
 ## Global rotation of the cone (it points along +x).
 func cone_rotation() -> float:
 	return _cone.global_rotation
@@ -72,6 +90,14 @@ func _sync(delta: float) -> void:
 		return
 	position = _player.shoulder_local()
 	_cone.enabled = _player.flashlight_on
+	# Battery (#143): below LightTuning.BATTERY_LOW the beam shrinks and dims with the charge, and now and then drops out.
+	var k := FlashlightBattery.beam_scale(_player.battery.charge)
+	_cone.texture_scale = RANGE * k / (CONE_PX / 2.0)
+	_flicker_left = maxf(_flicker_left - delta, 0.0)
+	if _player.flashlight_on and _player.battery.is_low() and _flicker_left <= 0.0 \
+			and _rng.randf() < LightTuning.BATTERY_FLICKER_RATE * delta:
+		_flicker_left = LightTuning.BATTERY_FLICKER_TIME
+	_cone.energy = LightTuning.FLASHLIGHT_ENERGY * k * (0.15 if _flicker_left > 0.0 else 1.0)
 	_cone.rotation = _player.aim_angle
 	_feet.position = Vector2(0, -8) - position
 	_muzzle_left = maxf(_muzzle_left - delta, 0.0)

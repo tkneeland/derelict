@@ -74,6 +74,8 @@ func _ready() -> void:
 	add_child(fog)
 	($Raid as Raid).fog = fog # #98: hidden extracts are revealed by what the fog has seen
 	# Dark raid (#61): world tint + emergency lights, and the player's flashlight. Fog still decides visibility.
+	if Profile.current != null:
+		player.battery.charge = Profile.current.battery_charge # #143: the charge carries over between raids
 	var tint := Darkness.apply(self, level)
 	if tint != null:
 		var budget := ShadowBudget.new() # #121: only the nearest emergency lights keep shadows
@@ -166,6 +168,7 @@ func _spawn_mobs() -> void:
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).
 func _on_raid_ended(outcome: Raid.Outcome) -> void:
 	var profile := Profile.get_current()
+	profile.battery_charge = player.battery.charge # saved by apply_extract / apply_death below (#143)
 	if outcome == Raid.Outcome.EXTRACTED:
 		profile.apply_extract(player.inventory)
 	else:

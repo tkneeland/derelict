@@ -227,7 +227,7 @@ func test_level_up_banner_data() -> void:
 # --- trader unlocks ---------------------------------------------------------------
 
 func test_unlock_levels() -> void:
-	var want := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
+	var want := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"battery": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
 	for id in want:
 		check(Profile.unlock_level(id) == want[id], "%s unlocks at level %d" % [id, want[id]])
 	for id in Profile.TRADER_STOCK:

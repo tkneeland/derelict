@@ -257,9 +257,14 @@ func _notification(what: int) -> void:
 ## Flashlight (#61): on at the start of a raid; V toggles it. Mobs notice a lit player from further away
 ## (Mob.notice_range_for). The light itself is the Flashlight node Main adds in a dark raid.
 var flashlight_on := true
+## Its battery (#143): drains while on, B swaps in a spare from the bag. An empty battery will not turn on.
+var battery := FlashlightBattery.new()
 
 
 func toggle_flashlight() -> void:
+	if not flashlight_on and battery.is_empty():
+		Sfx.play(&"empty_click")
+		return
 	flashlight_on = not flashlight_on
 	Sfx.play(&"flashlight_click")
 
@@ -289,6 +294,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("flashlight"):
 		toggle_flashlight()
 		return
+	if event.is_action_pressed("swap_battery"):
+		battery.start_swap(inventory)
+		return
 	for i in MAX_SLOTS:
 		if event.is_action_pressed("weapon_%d" % (i + 1)):
 			select_slot(i)
@@ -317,6 +325,9 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 	_update_melee(delta)
 	_update_med(delta)
+	if battery.tick(delta, flashlight_on, inventory):
+		flashlight_on = false # ran dry (#143)
+		Sfx.play(&"empty_click")
 	_update_grenade()
 	if on_ladder:
 		_ladder_physics(delta)
