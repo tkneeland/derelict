@@ -5,6 +5,7 @@ extends SceneTree
 ## failed check.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const MAIN_SCENE := preload("res://scenes/main.tscn")
 const TILE := 16
 
 var _failures := 0
@@ -18,6 +19,9 @@ func _initialize() -> void:
 	await test_only_changed_rows_rewritten()
 	await test_markers_appear_once_seen()
 	await test_extract_marker_open_only_when_powered()
+	await test_player_dot_follows_player()
+	await test_m_toggles_minimap()
+	await test_main_scene_has_minimap_top_right()
 	print("minimap tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -206,3 +210,68 @@ func test_extract_marker_open_only_when_powered() -> void:
 	await step()
 	check(marker(mm, "SERVICE LIFT").get("open") == true, "M5: once powered, the lift's marker is open")
 	teardown(w)
+
+
+func test_player_dot_follows_player() -> void:
+	var w := await make_world(feet_on(6, 66))
+	var mm: Minimap = w.minimap
+	# Worked example: feet (104, 1056), dot one tile up -> tile (6.5, 65.5).
+	# 128x64 window clamped to the 160x68 level: origin (0, 4); +1 px border.
+	check(mm.player_dot() == Vector2(7, 62), "M6: dot at spawn is (7, 62) (got %s)" % mm.player_dot())
+	w.player.global_position = feet_on(80, 44) # tile (80.5, 43.5), window origin (16, 4)
+	await step()
+	check(mm.player_dot() == Vector2(65, 40), "M6: dot follows the player to (65, 40) (got %s)" % mm.player_dot())
+	check(Rect2(Vector2.ZERO, mm.size).has_point(mm.player_dot()), "M6: the dot is inside the panel (size %s)" % mm.size)
+	teardown(w)
+
+
+func press_toggle() -> void:
+	var ev := InputEventAction.new()
+	ev.action = "toggle_minimap"
+	ev.pressed = true
+	root.push_input(ev)
+	var up := InputEventAction.new()
+	up.action = "toggle_minimap"
+	up.pressed = false
+	root.push_input(up)
+
+
+func test_m_toggles_minimap() -> void:
+	check(InputMap.has_action("toggle_minimap"), "M7: toggle_minimap is a real input action")
+	var bound_m := false
+	if InputMap.has_action("toggle_minimap"):
+		for e in InputMap.action_get_events("toggle_minimap"):
+			if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_M:
+				bound_m = true
+	check(bound_m, "M7: toggle_minimap is bound to M")
+	var w := await make_world(feet_on(6, 66))
+	var mm: Minimap = w.minimap
+	check(mm.visible, "M7: the minimap starts shown")
+	press_toggle()
+	await process_frame
+	check(not mm.visible, "M7: M hides the minimap")
+	press_toggle()
+	await process_frame
+	check(mm.visible, "M7: M shows it again")
+	teardown(w)
+
+
+func test_main_scene_has_minimap_top_right() -> void:
+	var main: Node2D = MAIN_SCENE.instantiate()
+	root.add_child(main)
+	await process_frame
+	var mm: Minimap = null
+	for c in main.get_node("HUD").get_children():
+		if c is Minimap:
+			mm = c
+	check(mm != null, "M8: main scene HUD has a Minimap")
+	if mm != null:
+		var r := mm.get_global_rect()
+		var vp := root.get_visible_rect().size
+		print("M8 minimap rect %s in viewport %s" % [r, vp])
+		check(r.end.x <= vp.x - 4.0 and r.end.x >= vp.x - 16.0, "M8: minimap hugs the right edge")
+		check(r.position.y >= 22.0 and r.position.y <= 40.0, "M8: minimap sits just below the raid timer")
+		check(r.size.x <= 140.0 and r.size.y <= 70.0, "M8: minimap is about 128x64")
+		var crosshair: Control = main.get_node("HUD/Crosshair")
+		check(mm.get_index() < crosshair.get_index(), "M8: the crosshair draws over the minimap")
+	main.free()

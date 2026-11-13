@@ -3,10 +3,14 @@ extends Control
 ## HUD minimap (#23): explored terrain only, one pixel per tile. Presentation
 ## only; decides nothing.
 ## Source of truth is FogOfWar's seen memory: a tile appears once it has been
-## seen. Each physics tick (after the fog's) only rows whose seen state changed
+## seen. The map is a 1 px per tile window of VIEW tiles that follows the
+## player, clamped to the level (nearest filtering, no scaling). Each physics tick (after the fog's) only rows whose seen state changed
 ## are rewritten, and the texture is uploaded at most once. With no live fog,
 ## or a disabled one, the whole level is shown.
 
+const VIEW := Vector2i(128, 64) # window in tiles = pixels
+const MARGIN := 8.0 # from the screen's right edge
+const TOP := 26.0 # below the raid timer
 const SOLID_COLOR := Color(0.78, 0.81, 0.88, 1.0)
 const PLATFORM_COLOR := Color(0.72, 0.62, 0.38, 1.0)
 const AIR_COLOR := Color(0.16, 0.2, 0.27, 0.85)
@@ -15,6 +19,9 @@ const BORDER_COLOR := Color(0.6, 0.66, 0.78, 0.8)
 const EXTRACT_OPEN_COLOR := Color(0.3, 1.0, 0.5)
 const EXTRACT_CLOSED_COLOR := Color(0.75, 0.25, 0.2, 0.8)
 const SWITCH_COLOR := Color(1.0, 0.8, 0.25)
+const SWITCH_ON_COLOR := Color(0.3, 1.0, 0.5)
+const DOT_COLOR := Color(1.0, 1.0, 0.55)
+const BLINK_MSEC := 250
 
 ## Rows rewritten on the last refresh, and its cost in microseconds.
 var last_rows_rewritten := 0
@@ -36,6 +43,12 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_physics_priority = 110 # after the fog's tick (100)
+	# Top-right of the HUD, under the raid timer: VIEW plus a 1 px border.
+	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	offset_right = -MARGIN
+	offset_left = -MARGIN - VIEW.x - 2
+	offset_top = TOP
+	offset_bottom = TOP + VIEW.y + 2
 
 
 ## fog may be null: the minimap then shows the whole level. raid may be null:
@@ -63,6 +76,28 @@ func pixel(cell: Vector2i) -> Color:
 		return Color(0, 0, 0, 0)
 	var o := (cell.y * Level.W + cell.x) * 4
 	return Color8(_bytes[o], _bytes[o + 1], _bytes[o + 2], _bytes[o + 3])
+
+
+## Top-left level tile of the map window: centred on the player, clamped so
+## the window stays inside the level.
+func view_origin() -> Vector2i:
+	if _level == null or not is_instance_valid(_player):
+		return Vector2i.ZERO
+	var c := Vector2i(_player_tile().floor())
+	return Vector2i(clampi(c.x - VIEW.x / 2, 0, maxi(Level.W - VIEW.x, 0)), clampi(c.y - VIEW.y / 2, 0, maxi(Level.H - VIEW.y, 0)))
+
+
+## Player dot in this control's pixels (whole pixels, border included).
+func player_dot() -> Vector2:
+	if _level == null or not is_instance_valid(_player):
+		return Vector2(-1, -1)
+	return (Vector2.ONE + _player_tile() - Vector2(view_origin())).floor()
+
+
+## Player position in tiles: half a tile above the feet (inside the body).
+func _player_tile() -> Vector2:
+	var p := _player.global_position - _level.global_position - Vector2(0, Level.TILE / 2.0)
+	return p / float(Level.TILE)
 
 
 ## Markers for world features whose tile has been seen: extracts
@@ -106,6 +141,12 @@ func _extract_open(e: Dictionary) -> bool:
 
 
 # --- update --------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_minimap"):
+		visible = not visible
+		get_viewport().set_input_as_handled()
+
 
 func _physics_process(_delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
@@ -175,9 +216,33 @@ func _build_terrain() -> PackedByteArray:
 # --- drawing -------------------------------------------------------------------
 
 func _draw() -> void:
-	if _tex == null:
+	if _tex == null or _level == null:
 		return
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, PANEL_COLOR)
 	draw_rect(r.grow(-0.5), BORDER_COLOR, false, 1.0)
-	draw_texture_rect(_tex, Rect2(Vector2.ONE, Vector2(Level.W, Level.H)), false)
+	var o := view_origin()
+	var area := Rect2(Vector2.ONE, Vector2(VIEW))
+	draw_texture_rect_region(_tex, area, Rect2(Vector2(o), Vector2(VIEW)))
+	var blink_on := (Time.get_ticks_msec() / BLINK_MSEC) % 2 == 0
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 250.0)
+	for m in markers():
+		var cells: Rect2i = m.rect
+		var mr := Rect2(Vector2.ONE + Vector2(cells.position - o), Vector2(cells.size))
+		if m.kind == "extract":
+			if m.open: # glow: soft halo plus a pulsing core
+				_rect_clipped(mr.grow(1.0), Color(EXTRACT_OPEN_COLOR, 0.25 + 0.2 * pulse), area)
+				_rect_clipped(mr, Color(EXTRACT_OPEN_COLOR, 0.65 + 0.35 * pulse), area)
+			else:
+				_rect_clipped(mr, EXTRACT_CLOSED_COLOR, area)
+		else:
+			_rect_clipped(mr.grow(0.5).abs(), SWITCH_ON_COLOR if m.open else SWITCH_COLOR, area)
+	var d := player_dot()
+	_rect_clipped(Rect2(d - Vector2(1.5, 1.5), Vector2(4, 4)), Color(0, 0, 0, 0.8), area)
+	_rect_clipped(Rect2(d - Vector2(0.5, 0.5), Vector2(2, 2)), DOT_COLOR if blink_on else Color(DOT_COLOR, 0.35), area)
+
+
+func _rect_clipped(rect: Rect2, col: Color, clip: Rect2) -> void:
+	var c := rect.intersection(clip)
+	if c.has_area():
+		draw_rect(c, col)
