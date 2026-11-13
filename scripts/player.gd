@@ -9,11 +9,6 @@ signal died
 
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
-const MASK_WORLD := 1
-const MASK_PLATFORMS := 2
-
-## Gate for debug-only inputs and HUD hints. Static so tests can flip it; defaults to the build flavour.
-static var debug_enabled := OS.is_debug_build()
 
 @export var level_path: NodePath
 
@@ -107,6 +102,8 @@ var _collider: CollisionShape2D
 
 
 func _ready() -> void:
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.WORLD | Layers.PLATFORM
 	_level = get_node_or_null(level_path) as Level
 	hp = max_hp
 	ammo = magazine_size
@@ -158,7 +155,7 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 # --- loop -----------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not debug_enabled:
+	if not get_node("/root/Debug").enabled:
 		return
 	if event.is_action_pressed("weight_up"):
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
@@ -220,7 +217,7 @@ func _normal_physics(delta: float) -> void:
 			return
 		if Input.is_action_pressed("move_down") and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
-				and not Input.is_action_pressed("jump") and _can_grab_ladder():
+				and not Input.is_action_pressed("jump") and _can_grab_ladder(true):
 			_grab_ladder()
 			return
 
@@ -276,16 +273,27 @@ func _normal_physics(delta: float) -> void:
 
 
 ## Grabbing stands the player up, so a crouched player needs headroom to do it.
-func _can_grab_ladder() -> bool:
+## Going down from a ladder top, the stand-up happens one crouch-height lower.
+func _can_grab_ladder(down := false) -> bool:
+	if down:
+		return _can_stand(_stand_drop())
 	return not crouching or _can_stand()
 
 
+func _stand_drop() -> Vector2:
+	return Vector2(0, STAND_SIZE.y - CROUCH_SIZE.y)
+
+
 func _grab_ladder() -> void:
+	var x_ref := global_position + Vector2(0, -2) if _ladder_here() else global_position + Vector2(0, 4)
 	if crouching:
+		if not _can_stand():
+			set_collision_mask_value(2, false) # the ladder-top platform must not block the drop
+			position += _stand_drop()
 		_set_crouch(false)
 	on_ladder = true
 	_jumping = false
-	_ladder_x = _level.column_center_x(global_position + Vector2(0, -2) if _ladder_here() else global_position + Vector2(0, 4))
+	_ladder_x = _level.column_center_x(x_ref)
 	velocity = Vector2.ZERO
 	set_collision_mask_value(2, false) # climb through ladder tops
 
@@ -320,13 +328,13 @@ func _ladder_physics(delta: float) -> void:
 		_release_ladder() # reached the bottom, or walked off
 
 
-func _can_stand() -> bool:
+func _can_stand(offset := Vector2.ZERO) -> bool:
 	var q := PhysicsShapeQueryParameters2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = STAND_SIZE - Vector2(2, 2)
 	q.shape = rect
-	q.transform = Transform2D(0.0, global_position + Vector2(0, -STAND_SIZE.y / 2.0 - 1.0))
-	q.collision_mask = MASK_WORLD
+	q.transform = Transform2D(0.0, global_position + offset + Vector2(0, -STAND_SIZE.y / 2.0 - 1.0))
+	q.collision_mask = Layers.WORLD
 	q.exclude = [get_rid()]
 	return get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
 

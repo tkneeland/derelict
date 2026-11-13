@@ -74,7 +74,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact"):
 		power_switch.try_flip()
-	elif not Player.debug_enabled:
+	elif not get_node("/root/Debug").enabled:
 		return
 	elif event.is_action_pressed("debug_damage"):
 		_player.take_damage(debug_damage)
