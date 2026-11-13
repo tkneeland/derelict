@@ -4,6 +4,9 @@ extends Camera2D
 ## Look-ahead uses the cursor's screen offset (not world position) so the
 ## camera does not chase its own movement.
 
+## Covers vertical_offset (24) plus max_look_ahead (80) plus slack, so neither pushes the view into the limit.
+const VERTICAL_LIMIT_MARGIN := 120
+
 @export var target_path: NodePath
 @export var vertical_offset := -24.0
 ## Fraction of the cursor's offset from screen centre to lead by.
@@ -21,6 +24,16 @@ func _ready() -> void:
 	_target = get_node_or_null(target_path) as Node2D
 	if _target:
 		global_position = _target.global_position + Vector2(0, vertical_offset)
+
+
+## Left/right clamp to the map; top/bottom are loosened by half the view plus margin so the player keeps
+## its normal framing (and clear of the HUD) right up to the map's edge (#116). Hull or black shows past it.
+func apply_limits(r: Rect2) -> void:
+	var pad := int(get_viewport_rect().size.y / 2.0) + VERTICAL_LIMIT_MARGIN
+	limit_left = int(r.position.x)
+	limit_right = int(r.end.x)
+	limit_top = int(r.position.y) - pad
+	limit_bottom = int(r.end.y) + pad
 
 
 func add_shake(amount: float) -> void:

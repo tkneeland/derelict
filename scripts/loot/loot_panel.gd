@@ -1,22 +1,19 @@
 class_name LootPanel
 extends Control
 ## HUD loot panel (#5, and the Tab bag view #57): the open container's grid and the player's grid side by side, one cell per grid
-## cell, items labelled with a short name. Click an item to quick-move it to the other grid (Looting
+## cell, items drawn as icons with the stack count (ItemIcons). Click an item to quick-move it to the other grid (Looting
 ## does the move). E or Esc closes it; it consumes that key in _input, before Player._input feeds
 ## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only.
 
-const CELL := 20 # fits a 3-letter label in the 8 px pixel font (#56)
+const CELL := 18 # item rect 16 px: icons draw 1:1 and an "x60" count in the 8 px pixel font fits (#56)
 const GAP := 24
 const PAD := 8
 const TITLE_H := 12
 const HINT_H := 12 # the controls hint line under the grids
-const SHORT := {
-	&"ammo": "AMO", &"medkit": "MED", &"pistol": "PST", &"smg": "SMG", &"rifle": "RFL",
-	&"alien_alloy": "ALY", &"scrap": "SCR",
-}
 
 var looting: Looting
 var player: Player
+var _tip: ItemTooltip
 
 
 func setup(p_looting: Looting, p_player: Player) -> void:
@@ -28,6 +25,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP # only while visible: hidden Controls get no input
 	visible = false
+	_tip = ItemTooltip.attach(self)
+	mouse_exited.connect(_tip.hide_tip)
 	if looting != null:
 		looting.opened.connect(func(_c: LootContainer) -> void: _show(true))
 		looting.closed.connect(func(_c: LootContainer) -> void: _show(false))
@@ -37,6 +36,8 @@ func _ready() -> void:
 
 func _show(on: bool) -> void:
 	visible = on
+	if not on and _tip != null:
+		_tip.hide_tip()
 	queue_redraw()
 
 
@@ -62,12 +63,15 @@ func _input(event: InputEvent) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and _tip != null:
+		_tip.show_for(stack_at(event.position), event.position, size) # hover tooltip (#115)
 	var mb := event as InputEventMouseButton
 	if mb == null or not mb.pressed or looting == null:
 		return
 	if mb.button_index != MOUSE_BUTTON_LEFT and not (mb.button_index == MOUSE_BUTTON_RIGHT and looting.bag_open):
 		return
 	accept_event()
+	_tip.hide_tip()
 	var s := stack_at(mb.position)
 	if s == null:
 		return
@@ -159,12 +163,8 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 	for y in inv.height:
 		for x in inv.width:
 			draw_rect(Rect2(o + Vector2(x, y) * CELL, Vector2(CELL, CELL)), Color(0.3, 0.33, 0.38, 0.8), false, 1.0)
-	var font := ThemeDB.fallback_font
 	for s in inv.items():
 		var r := Rect2(o + Vector2(s.pos) * CELL, Vector2(s.footprint()) * CELL).grow(-1.0)
 		draw_rect(r, Color(0.22, 0.3, 0.26, 0.95))
 		draw_rect(r, Color(0.55, 0.75, 0.6), false, 1.0)
-		draw_string(font, r.position + Vector2(1, 8), SHORT.get(s.def.id, str(s.def.id).left(3).to_upper()),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
-		if s.def.stackable:
-			draw_string(font, r.position + Vector2(1, 16), str(s.count), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.9, 0.5))
+		ItemIcons.draw_stack(self, s, r, 8) # 8: the pixel font's em (#56)

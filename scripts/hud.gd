@@ -36,6 +36,11 @@ func _ready() -> void:
 	add_child(_raid_panel)
 	move_child(_raid_panel, _crosshair.get_index())
 	_raid_panel.draw.connect(_draw_raid)
+	if _player != null:
+		var bar := WeaponBar.new()
+		bar.player = _player
+		add_child(bar)
+		move_child(bar, _crosshair.get_index())
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -109,7 +114,7 @@ func _process(delta: float) -> void:
 	if DebugGate.on():
 		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
 			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",
+			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",
 		]
 	_label.text = text
 	_crosshair.visible = MouseCapture.captured
@@ -134,7 +139,7 @@ func _draw_raid() -> void:
 		var r := Rect2((vp.x - w) / 2.0, vp.y - 60.0, w, 6.0)
 		_raid_panel.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.8))
 		_raid_panel.draw_rect(Rect2(r.position, Vector2(w * _raid.extract_fraction(), r.size.y)), Color(0.3, 1.0, 0.5))
-		var msg := "EXTRACTING %s  %.1fs" % [_raid.current_zone.zone_name, maxf(_raid.extract_time - _raid.extract_progress, 0.0)]
+		var msg := "EXTRACTING %s (%s)  %.1fs" % [_raid.current_zone.zone_name, _raid.current_zone.kind.to_upper(), maxf(_raid.extract_time - _raid.extract_progress, 0.0)]
 		var mw := font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		_raid_panel.draw_string_outline(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
 		_raid_panel.draw_string(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))

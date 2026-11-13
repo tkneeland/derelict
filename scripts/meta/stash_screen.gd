@@ -4,10 +4,12 @@ extends Control
 ## loadout, shift-click moves it to the pouch. Start Raid / Enter begins the next raid with the loadout.
 
 const CELL := 20
+const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 
 var profile: Profile
 var _notice: Label
+var _hint: Label
 var _credits_label: Label
 var _trader_panel: Control
 var _trader_on := false
@@ -16,6 +18,8 @@ var _repair_box: Control
 var _repair_buttons := {}
 var _level_label: Label
 var _xp_bar: ProgressBar
+## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
+var _tip: ItemTooltip
 
 
 func _ready() -> void:
@@ -45,6 +49,9 @@ func _ready() -> void:
 	btn.size = Vector2(100, 24)
 	btn.pressed.connect(start_raid)
 	add_child(btn)
+	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
+	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -54,10 +61,12 @@ func _ready() -> void:
 	tab.position = Vector2(470, 22)
 	tab.size = Vector2(60, 16)
 	tab.toggled.connect(set_trader_open)
+	tab.focus_mode = Control.FOCUS_NONE
 	add_child(tab)
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()
+	_tip = ItemTooltip.attach(self)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -72,11 +81,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func start_raid() -> void:
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
+	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 
-func short_name(stack: ItemStack) -> String:
-	return stack.def.name.substr(0, 3).to_upper() + ("" if stack.count == 1 else "x%d" % stack.count)
+## The hover tooltip text for a stack (#115); the hook a pad cursor uses too.
+func tooltip_for(stack: ItemStack) -> String:
+	return ItemTooltip.tooltip_for(stack)
+
+
+## Shows the tooltip for `stack` near `at` (screen coordinates); null hides it.
+func show_tip(stack: ItemStack, at: Vector2) -> void:
+	if _tip != null:
+		_tip.show_for(stack, at, size)
+
+
+func hide_tip() -> void:
+	if _tip != null:
+		_tip.hide_tip()
 
 
 func _label(text: String, pos: Vector2) -> Label:
@@ -102,10 +124,11 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
-	inv.changed.connect(func() -> void: g.size = Vector2(inv.width, inv.height) * CELL) # pockets add a row (#14)
+	inv.changed.connect(g.fit) # pockets add a row (#14); bound to g so it disconnects when the screen is freed
 
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
+	hide_tip()
 	if _trader_on:
 		# Trader tab: click sells a whole stack from the stash or pouch (Profile decides; loadout is ignored).
 		var paid := profile.sell(stack)
@@ -119,6 +142,16 @@ func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 func set_trader_open(on: bool) -> void:
 	_trader_on = on
 	_trader_panel.visible = on
+	if not on:
+		get_viewport().gui_release_focus() # never leave Space / Enter on a hidden button (#100)
+	for g in find_children("*", "Control", true, false):
+		if g is GridView:
+			g.queue_redraw() # sell prices show only while the trader is open
+
+
+## The total credits the trader pays for `stack`, as shown on its grid cell while selling.
+func sell_label(stack: ItemStack) -> String:
+	return str(Profile.sell_price(stack))
 
 
 ## Click handler for a stock row. The price and the room check are Profile.buy's call; this only reports.
@@ -168,7 +201,14 @@ func _build_trader_panel() -> void:
 		b.position = Vector2(0, y)
 		b.size = Vector2(150, 16)
 		b.pressed.connect(buy_item.bind(id))
+		b.focus_mode = Control.FOCUS_NONE
 		_trader_panel.add_child(b)
+		var icon := IconView.new() # the item's icon at the right end of its stock row (#115)
+		icon.def = def
+		icon.position = Vector2(134, 1)
+		icon.size = Vector2(14, 14)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(icon)
 		y += 20
 	_repair_box.position = Vector2(0, y + 4)
 	profile.stash.changed.connect(refresh_repairs)
@@ -237,10 +277,21 @@ func _build_level_display() -> void:
 	add_child(_xp_bar)
 
 
-## One inventory drawn as cells with item short names.
+## A small control drawing one item's icon (trader stock rows).
+class IconView extends Control:
+	var def: ItemDef
+
+	func _draw() -> void:
+		ItemIcons.draw(self, def, Rect2(Vector2.ZERO, size))
+
+
+## One inventory drawn as cells with item icons and stack counts.
 class GridView extends Control:
 	var inv: Inventory
 	var screen: StashScreen
+
+	func fit() -> void:
+		size = Vector2(inv.width, inv.height) * CELL
 
 	func _draw() -> void:
 		for y in inv.height:
@@ -251,13 +302,22 @@ class GridView extends Control:
 			var fp := s.footprint()
 			var r := Rect2(Vector2(s.pos) * CELL, Vector2(fp) * CELL - Vector2.ONE)
 			draw_rect(r, Color(0.25, 0.4, 0.55))
-			draw_string(font, r.position + Vector2(2, 9), screen.short_name(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color.WHITE)
+			ItemIcons.draw_stack(self, s, r.grow(-1.0))
 			if s.max_durability > 0.0: # durability bar along the bottom of the cell (#99)
 				var k := s.durability / s.max_durability
 				draw_rect(Rect2(r.position.x + 1, r.end.y - 4, r.size.x - 2, 3), Color(0, 0, 0, 0.8))
 				draw_rect(Rect2(r.position.x + 1, r.end.y - 4, (r.size.x - 2) * k, 3), Color(0.3, 0.8, 1.0) if k > 0.3 else Color(1, 0.3, 0.3))
+			if screen._trader_on and inv != screen.profile.loadout: # the stack's total sell price (#100)
+				draw_string_outline(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, 2, Color.BLACK)
+				draw_string(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color(0.5, 1.0, 0.6))
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_EXIT:
+			screen.hide_tip()
 
 	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseMotion:
+			screen.show_tip(inv.item_at(Vector2i(event.position / CELL)), position + event.position)
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			var cell := Vector2i(event.position / CELL)
 			var s := inv.item_at(cell)
@@ -301,13 +361,22 @@ class ArmorSlotView extends Control:
 		if s == null:
 			return
 		draw_rect(Rect2(1, 1, BOX - 2, BOX - 2), Color(0.35, 0.4, 0.3))
-		draw_string(font, Vector2(2, 10), screen.short_name(s), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color.WHITE)
+		ItemIcons.draw(self, s.def, Rect2(4, 3, BOX - 8, BOX - 14))
+		draw_string_outline(font, Vector2(2, 9), s.def.short, HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, 2, Color.BLACK)
+		draw_string(font, Vector2(2, 9), s.def.short, HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color.WHITE)
 		if s.perk != &"":
-			draw_string(font, Vector2(2, 20), String(s.perk).substr(0, 6), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color(1.0, 0.85, 0.4))
+			draw_string(font, Vector2(2, BOX - 8), String(s.perk).substr(0, 6), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color(1.0, 0.85, 0.4))
 		var k := s.durability / s.max_durability if s.max_durability > 0.0 else 0.0
 		draw_rect(Rect2(2, BOX - 6, BOX - 4, 3), Color(0, 0, 0, 0.8))
 		draw_rect(Rect2(2, BOX - 6, (BOX - 4) * k, 3), Color(0.3, 0.8, 1.0) if k > 0.0 else Color(1, 0.3, 0.3))
 
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_EXIT:
+			screen.hide_tip()
+
 	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseMotion:
+			screen.show_tip(screen.profile.armor.piece(slot), position + event.position)
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			screen.hide_tip()
 			screen.on_armor_slot_clicked(slot)

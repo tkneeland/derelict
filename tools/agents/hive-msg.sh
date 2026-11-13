@@ -9,13 +9,22 @@
 #   hive-msg.sh backfill              one pass: append the channel's cached last 12h (ntfy poll) to msg-inbox.log, skipping
 #                                   lines already there; hive_usage_backfill runs it when the inbox is missing or 6h+ stale
 #   hive-msg.sh claimed <n>           exit 0 when another account CLAIMed <n> in the last 24h and has not RELEASEd it
-#   hive-msg.sh heartbeat             one pass: send HELLO every 15 min; wake (MSG FIRE peer-silent) when a peer is silent 1h+;
-#                                   ASK a peer whose USAGE has no real numbers to fix its status line (every 6h at most)
+#   hive-msg.sh heartbeat             one pass: send HELLO when this account sent nothing for 60 min; wake (MSG FIRE peer-silent)
+#                                   when a peer sent nothing (any type) for 2h+; ASK a peer whose USAGE has no real numbers to
+#                                   fix its status line (every 6h at most)
 #   hive-msg.sh run                   supervisor: keeps `listen` alive and runs `heartbeat` every 60 s (screen/launchd/systemd;
 #                                   windows/hive-supervise.sh msg on Windows). hive-join.sh restarts it when it is down.
-# Conf $HIVE_STATE/msg.conf: HIVE_MSG_TOPIC=..., optional HIVE_MSG_SERVER (default https://ntfy.sh). Off in SINGLE_ACCOUNT
-# (and so PRIVATE) mode: nothing is sent or read.
-# Env: HIVE_NOW (epoch override for tests), HIVE_MSG_NOSEND=1 (heartbeat sends nothing).
+#   hive-msg.sh status [line]         writes msg-status.json (state running, the line, and quota: the 429 backoff's until ISO or null)
+# One listener and one supervisor per $HIVE_STATE: `listen` holds msg-listen.pid and `run` msg-run.pid (hive_pidlock); a second
+# one exits 0 at once.
+# Send budget (issue #111; ntfy.sh's free tier allows about 250 messages a day per IP): send counts this account's sends per
+# UTC day in .msg-count. Once 70% of HIVE_MSG_DAILY_MAX (default 100) is used, USAGE, HELLO and INFO are dropped (exit 4,
+# logged to beacon.log); CLAIM, RELEASE, ASK, ANSWER, FIRE and TM always go out. On HTTP 429 sends stop until now +
+# retry-after (.msg-backoff-until, exit 3, logged once); other failures are logged with their HTTP code (exit 1).
+# Conf $HIVE_STATE/msg.conf: HIVE_MSG_TOPIC=..., optional HIVE_MSG_SERVER (default https://ntfy.sh), optional HIVE_MSG_TOKEN
+# (an ntfy access token, sent as Authorization: Bearer through the curl config on stdin, for a paid tier or a self-hosted
+# server). Off in SINGLE_ACCOUNT (and so PRIVATE) mode: nothing is sent or read.
+# Env: HIVE_NOW (epoch override for tests), HIVE_MSG_NOSEND=1 (heartbeat sends nothing), HIVE_MSG_DAILY_MAX.
 . "$(dirname "$0")/hive-env.sh" || exit 1
 CONF=$HIVE_STATE/msg.conf
 INBOX=$HIVE_STATE/msg-inbox.log
@@ -32,24 +41,57 @@ late_answer() {  # late_answer <account> <answer text>
   [ -n "$hit" ]
 }
 now() { echo "${HIVE_NOW:-$(date -u +%s)}"; }
+iso() { TZ=UTC hive_fmt "$1" +%Y-%m-%dT%H:%M:%SZ; }
+log() { echo "$(iso "$(now)") hive-msg: $*" >> "$HIVE_STATE/beacon.log"; }
+conf_val() { sed -n "s/^$1=//p" "$CONF" | tr -d '\r"'"'"' ' | head -n 1; }
 load_conf() {
-  HIVE_MSG_TOPIC=""; HIVE_MSG_SERVER=""
+  HIVE_MSG_TOPIC=""; HIVE_MSG_SERVER=""; HIVE_MSG_TOKEN=""
   # read the conf without sourcing it, tolerating CRLF (Windows editors) and quotes
-  [ -f "$CONF" ] && { HIVE_MSG_TOPIC=$(sed -n 's/^HIVE_MSG_TOPIC=//p' "$CONF" | tr -d '\r"'"'"' ' | head -n 1)
-    HIVE_MSG_SERVER=$(sed -n 's/^HIVE_MSG_SERVER=//p' "$CONF" | tr -d '\r"'"'"' ' | head -n 1); }
+  [ -f "$CONF" ] && { HIVE_MSG_TOPIC=$(conf_val HIVE_MSG_TOPIC); HIVE_MSG_SERVER=$(conf_val HIVE_MSG_SERVER); HIVE_MSG_TOKEN=$(conf_val HIVE_MSG_TOKEN); }
   HIVE_MSG_SERVER=${HIVE_MSG_SERVER:-https://ntfy.sh}
   [ -n "$HIVE_MSG_TOPIC" ]
 }
-# The topic URL as a curl config line, fed on stdin (`curl -K -`): in argv the secret topic shows in `ps`.
-# Optional $1 is appended to the URL (a path and query). load_conf has stripped quotes and spaces from both parts.
-topic_url_conf() { printf 'url = "%s/%s%s"\n' "$HIVE_MSG_SERVER" "$HIVE_MSG_TOPIC" "${1:-}"; }
-send() {  # send <TYPE> <text...>
-  local type=$1; shift
+# The topic URL (and the access token, if any) as curl config lines, fed on stdin (`curl -K -`): in argv the secrets show in
+# `ps`. Optional $1 is appended to the URL (a path and query). load_conf has stripped quotes and spaces from all parts.
+topic_url_conf() {
+  printf 'url = "%s/%s%s"\n' "$HIVE_MSG_SERVER" "$HIVE_MSG_TOPIC" "${1:-}"
+  [ -z "$HIVE_MSG_TOKEN" ] || printf 'header = "Authorization: Bearer %s"\n' "$HIVE_MSG_TOKEN"
+}
+send() {  # send <TYPE> <text...>   exit 0 sent, 1 failed or refused, 2 bad type, 3 quota backoff (429), 4 over the budget
+  local type=$1 t day n code hdr ra u max=${HIVE_MSG_DAILY_MAX:-100}; shift
   case $type in CLAIM|RELEASE|USAGE|ASK|ANSWER|INFO|FIRE|HELLO|TM) ;; *) echo "hive-msg: bad type '$type'" >&2; return 2;; esac
   load_conf || { echo "hive-msg: no topic configured (run hive-msg.sh init); not sent" >&2; return 0; }
   case "$*" in *"$HIVE_MSG_TOPIC"*) echo "hive-msg: refusing to send text containing the topic" >&2; return 1;; esac
-  topic_url_conf | curl -sf -m 5 -K - -d "$HIVE_ACCOUNT $type $*" >/dev/null 2>&1 || return 1
-  touch "$HIVE_STATE/.msg-sent-ok"
+  if [ -n "$HIVE_MSG_TOKEN" ]; then case "$*" in *"$HIVE_MSG_TOKEN"*) echo "hive-msg: refusing to send text containing the access token" >&2; return 1;; esac; fi
+  t=$(now)
+  hive_msg_quota_until >/dev/null && return 3   # paused after a 429 (logged once, when it started)
+  day=$(TZ=UTC hive_fmt "$t" +%Y-%m-%d)
+  n=$(cat "$HIVE_STATE/.msg-count" 2>/dev/null | tr -d '\r'); case $n in "$day "[0-9]*) n=${n#* };; *) n=0;; esac
+  case $n in ''|*[!0-9]*) n=0;; esac
+  case $type in USAGE|HELLO|INFO)
+    if [ $((n * 100)) -ge $((max * 70)) ]; then log "dropped $type: $n of $max daily sends used (USAGE/HELLO/INFO stop at 70%)"; return 4; fi;; esac
+  hdr=$HIVE_STATE/.msg-hdr.$$
+  code=$(topic_url_conf | curl -s -m 5 -K - -D "$hdr" -o /dev/null -w '%{http_code}' -d "$HIVE_ACCOUNT $type $*" 2>/dev/null)
+  ra=$(tr -d '\r' 2>/dev/null < "$hdr" | sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*//p' | tail -n 1); rm -f "$hdr"
+  case $code in
+    2[0-9][0-9]) ;;
+    429) case $ra in ''|*[!0-9]*) ra=3600;; esac; [ "$ra" -gt 86400 ] && ra=86400
+         u=$((t + ra)); echo "$u" > "$HIVE_STATE/.msg-backoff-until"
+         log "$type failed: HTTP 429 (daily quota); all sends paused until $(iso "$u")"; return 3;;
+    *) log "$type failed: HTTP ${code:-000}"; return 1;;
+  esac
+  echo "$day $((n + 1))" > "$HIVE_STATE/.msg-count"; echo "$t" > "$HIVE_STATE/.msg-last-sent"; touch "$HIVE_STATE/.msg-sent-ok"
+}
+# epoch of this account's last successful send (.msg-last-sent; .msg-sent-ok's mtime from older versions); 0 when none
+last_sent() {
+  local s; s=$(tr -d '\r ' 2>/dev/null < "$HIVE_STATE/.msg-last-sent")
+  case $s in ''|*[!0-9]*) s=$(hive_mtime "$HIVE_STATE/.msg-sent-ok" || true);; esac
+  echo "${s:-0}"
+}
+write_status() {  # write_status <line>: msg-status.json, the liveness signal hive-join.sh and hive-tm-check.sh read
+  local q qi=""; q=$(hive_msg_quota_until) && qi=$(iso "$q")
+  jq -n --arg a "$HIVE_ACCOUNT" --arg l "${1:-}" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg q "$qi" \
+    '{account:$a,state:"running",line:$l,at:$t,quota:(if $q == "" then null else $q end)}' > "$HIVE_STATE/msg-status.json"
 }
 cmd=${1:-}; [ $# -gt 0 ] && shift
 if [ "$SINGLE_ACCOUNT" = 1 ]; then case $cmd in claimed) exit 1;; listen|run|backfill) echo "hive-msg: single-account mode, no channel" >&2; exit 3;; *) exit 0;; esac; fi
@@ -69,6 +111,9 @@ case $cmd in
     if [ "$cmd" = claim ]; then send CLAIM "$n"; else send RELEASE "$n"; fi; exit $?;;
   listen)
     load_conf || { echo "hive-msg: no topic configured; run: bash $HIVE_DIR/hive-msg.sh init" >&2; exit 3; }
+    LOCK=$HIVE_STATE/msg-listen.pid
+    hive_pidlock "$LOCK" || { echo "hive-msg: listener already running (pid $(cat "$LOCK" 2>/dev/null)); not starting a second" >&2; exit 0; }
+    trap 'exit 0' INT TERM; trap 'hive_pidunlock "$LOCK"' EXIT
     delay=5
     while true; do
       since=$(cat "$HIVE_STATE/.msg-last-id" 2>/dev/null); since=${since:-24h}
@@ -122,11 +167,9 @@ EOT
     exit $?;;
   heartbeat)
     t=$(now)
-    hl=$(hive_mtime "$HIVE_STATE/.msg-hello-last" || true); hl=${hl:-0}
-    if [ -z "${HIVE_MSG_NOSEND:-}" ] && [ $(( $(date -u +%s) - hl )) -gt 900 ]; then
-      send HELLO "$HIVE_ACCOUNT" && touch "$HIVE_STATE/.msg-hello-last"
-    fi
-    ok=$(hive_mtime "$HIVE_STATE/.msg-sent-ok" || true); ok=${ok:-0}
+    # HELLO only when nothing else went out for 60 min: any send proves this account is alive
+    if [ -z "${HIVE_MSG_NOSEND:-}" ] && [ $(( t - $(last_sent) )) -ge 3600 ]; then send HELLO "$HIVE_ACCOUNT"; fi
+    ok=$(last_sent)
     for peer in $(hive_peers); do
       [ -f "$INBOX" ] || break
       # A peer whose USAGE carries no real numbers (reset 1970 or ?%) has a broken status line: ask it to fix, every 6h at most.
@@ -136,22 +179,26 @@ EOT
         send ASK "$peer: your USAGE reports no real numbers ($u). Point your Claude statusLine at tools/agents/statusline.sh with HIVE_ACCOUNT=$peer (Windows: the Git Bash command in tools/agents/windows/README.md), restart Claude, then reply ANSWER." \
           && touch "$HIVE_STATE/.msg-usage-nudge-$peer"
       fi
-      last=$(awk -F'|' -v p="$peer" '$2==p && $3=="HELLO" && $1>m {m=$1} END {print m+0}' "$INBOX")
+      # silent = no message of any type for 2 h (HELLO goes out only after an hour with no other send)
+      last=$(hive_peer_heard "$peer")
       [ "$last" -gt 0 ] || continue
-      [ $(( t - last )) -gt 3600 ] || continue
-      [ $(( $(date -u +%s) - ok )) -lt 1200 ] || continue   # our own sends work, so the network is up
+      [ $(( t - last )) -gt 7200 ] || continue
+      # our own sends work (one goes out at least hourly), so the network is up; not while we are quota-blocked
+      [ $(( t - ok )) -lt 4200 ] || continue
       [ "$(cat "$HIVE_STATE/.msg-silent-$peer" 2>/dev/null)" != "$last" ] || continue
-      line="MSG FIRE peer-silent $peer (last HELLO $(TZ=UTC hive_fmt "$last" +%Y-%m-%dT%H:%M:%SZ))"
+      line="MSG FIRE peer-silent $peer (last message $(iso "$last"))"
       echo "$line" > "$WAKE"; echo "$last" > "$HIVE_STATE/.msg-silent-$peer"; echo "$line"
     done
     exit 0;;
   run)
     load_conf || { echo "hive-msg: no topic configured; run: bash $HIVE_DIR/hive-msg.sh init" >&2; exit 3; }
+    LOCK=$HIVE_STATE/msg-run.pid   # shared with windows/hive-supervise.sh msg
+    hive_pidlock "$LOCK" || { echo "hive-msg: channel supervisor already running (pid $(cat "$LOCK" 2>/dev/null)); not starting a second" >&2; exit 0; }
     lp=""
     # the listener runs in its own process group (set -m) so stopping it also stops its curl | reader pipeline
     stop_listener() { [ -n "$lp" ] && kill -- -"$lp" 2>/dev/null; kill "$lp" 2>/dev/null; }
     trap 'stop_listener; exit 0' INT TERM
-    trap stop_listener EXIT
+    trap 'stop_listener; hive_pidunlock "$LOCK"' EXIT
     while true; do
       if [ -z "$lp" ] || ! kill -0 "$lp" 2>/dev/null; then
         [ -n "$lp" ] && kill -- -"$lp" 2>/dev/null
@@ -159,8 +206,9 @@ EOT
       fi
       bash "$HIVE_DIR/hive-msg.sh" heartbeat >> "$HIVE_STATE/msg-heartbeat.log" 2>&1 || true
       # the liveness signal hive-join.sh and hive-tm-check.sh read (windows/hive-supervise.sh msg writes the same file)
-      jq -n --arg a "$HIVE_ACCOUNT" --arg l "listener pid $lp" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{account:$a,state:"running",line:$l,at:$t}' > "$HIVE_STATE/msg-status.json"
+      write_status "listener pid $lp"
       sleep 60 & wait $!
     done;;
-  *) echo "usage: hive-msg.sh init|send <TYPE> <text>|claim <n>|release <n>|listen|backfill|claimed <n>|heartbeat|run" >&2; exit 2;;
+  status) write_status "${1:-}"; exit 0;;
+  *) echo "usage: hive-msg.sh init|send <TYPE> <text>|claim <n>|release <n>|listen|backfill|claimed <n>|heartbeat|run|status [line]" >&2; exit 2;;
 esac

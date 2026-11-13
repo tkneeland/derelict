@@ -79,7 +79,7 @@ func test_round_trip() -> void:
 	var f := FileAccess.open(TMP, FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
-	check(int(d["version"]) == Profile.VERSION, "file carries the current version (2)")
+	check(int(d["version"]) == Profile.VERSION, "file carries the current version (3)")
 
 
 func test_extract_moves_loadout_and_pouch_to_stash() -> void:

@@ -20,6 +20,7 @@ func _initialize() -> void:
 	await test_labels_buttons_and_draw_string_use_the_pixel_font()
 	test_only_whole_pixel_font_sizes_are_used_in_ui_code()
 	test_the_window_keeps_integer_viewport_scaling_at_2x()
+	await test_text_does_not_run_into_the_minimap_timer_or_credits()
 	test_the_license_is_bundled_next_to_the_font()
 	print("font tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -132,11 +133,30 @@ func test_labels_buttons_and_draw_string_use_the_pixel_font() -> void:
 	host.free()
 	# The stash screen, loot panel, HUD raid panel, damage numbers, extract zones and the power switch draw text with
 	# ThemeDB.fallback_font; the custom_font setting replaces exactly that font.
-	var users := 0
-	for path in _gd_files("res://scripts"):
-		if FileAccess.get_file_as_string(path).contains("ThemeDB.fallback_font"):
-			users += 1
-	check(users > 0, "draw_string call sites use ThemeDB.fallback_font (%d scripts), which is the pixel font" % users)
+	# Every draw_string / draw_string_outline / get_string_size call passes a font named `font` (assigned from
+	# ThemeDB.fallback_font) or ThemeDB.fallback_font itself, and nothing loads or overrides another font.
+	var call_re := RegEx.create_from_string("draw_string(?:_outline)?\\(\\s*([^,)]*)")
+	var assign_re := RegEx.create_from_string("var font\\b[^=]*:?=\\s*(.+)$")
+	var calls := 0
+	var stray: Array[String] = []
+	var files := _gd_files("res://scripts")
+	files.append_array(["res://scenes/main.tscn", "res://scenes/stash_screen.tscn", "res://scenes/boot.tscn"])
+	for path in files:
+		var text := FileAccess.get_file_as_string(path)
+		for m in call_re.search_all(text):
+			calls += 1
+			var arg := m.get_string(1).strip_edges()
+			if not arg.ends_with("font") and arg != "ThemeDB.fallback_font" and not arg.begins_with("\""):
+				stray.append("%s: %s" % [path.get_file(), arg])
+		for line in text.split("\n"):
+			var a := assign_re.search(line.strip_edges())
+			if a != null and a.get_string(1).strip_edges() != "ThemeDB.fallback_font":
+				stray.append("%s: var font = %s" % [path.get_file(), a.get_string(1)])
+		for banned in ["FontFile", "SystemFont", "FontVariation", "add_theme_font_override", "theme_override_fonts/", ".ttf\"", ".fnt\""]:
+			if text.contains(banned):
+				stray.append("%s: %s" % [path.get_file(), banned])
+	check(calls > 10, "text draw calls found (%d)" % calls)
+	check(stray.is_empty(), "every text draw uses ThemeDB.fallback_font (the pixel font) and no other font is loaded or set %s" % [stray])
 
 
 ## Silkscreen is drawn on an 8 px em: only multiples of 8 land every glyph pixel on a screen pixel.
@@ -145,6 +165,7 @@ func test_only_whole_pixel_font_sizes_are_used_in_ui_code() -> void:
 	var size_re := RegEx.create_from_string("font_size\"?, (\\d+)\\)|font_size = (\\d+)")
 	# draw_string(font, pos, text, alignment, width, font_size, ...): the size follows the alignment and the width.
 	var draw_re := RegEx.create_from_string("HORIZONTAL_ALIGNMENT_\\w+, [^,]+, (\\d+)")
+	var stack_re := RegEx.create_from_string("draw_stack\\([^)]*, (\\d+)\\)|font_size := (\\d+)")
 	var files := _gd_files("res://scripts")
 	files.append("res://scenes/main.tscn")
 	for path in files:
@@ -174,6 +195,40 @@ func test_the_window_keeps_integer_viewport_scaling_at_2x() -> void:
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT, "the root window renders through a 640x360 viewport")
 	check(root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_INTEGER, "the root window stretches by whole factors")
 	check(root.content_scale_size == Vector2i(640, 360), "the root content size is 640x360")
+
+
+## The pixel font is wider than the old built-in font: the HUD readout wraps left of the minimap and the raid
+## timer, and the stash help line ends before the credits readout.
+func test_text_does_not_run_into_the_minimap_timer_or_credits() -> void:
+	var font := ThemeDB.fallback_font
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	var hud_label := main.get_node("HUD/Label") as Label
+	var minimap_left := 640.0 - Minimap.MARGIN - Minimap.VIEW.x
+	var timer_left := 640.0 - 8.0 - font.get_string_size("88:88", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	check(hud_label.autowrap_mode != TextServer.AUTOWRAP_OFF, "the HUD readout wraps")
+	check(hud_label.offset_right <= minimap_left and hud_label.offset_right <= timer_left,
+			"the HUD readout ends at x %d, left of the minimap (%d) and the raid timer (%d)" % [hud_label.offset_right, minimap_left, timer_left])
+	main.free()
+	Profile.save_path = "user://test_font_tmp.json"
+	Profile.current = Profile.new()
+	var screen: Control = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var help: Label = null
+	var credits: Label = null
+	for c in screen.get_children():
+		if c is Label and c.text.begins_with("Click:"):
+			help = c
+		elif c is Label and c.text.to_lower().contains("credits"):
+			credits = c
+	check(help != null and credits != null, "the stash help and credits labels exist")
+	if help != null and credits != null:
+		var help_end := help.position.x + font.get_string_size(help.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		check(help_end < credits.position.x, "the stash help line ends at x %d, before the credits at x %d" % [help_end, credits.position.x])
+	screen.free()
+	Profile.current = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
 
 
 func test_the_license_is_bundled_next_to_the_font() -> void:

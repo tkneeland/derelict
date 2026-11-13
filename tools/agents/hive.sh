@@ -1,7 +1,7 @@
 #!/bin/bash
 # One screen of the whole hive, on any machine. Modelled on the status line (statusline.sh, hive-status-refresh.sh):
 # peers from the private channel's inbox (msg-inbox.log), GitHub from one batched call.
-#   hive.sh status            per account: online/offline (last HELLO/USAGE, with its age), role, 5h and 7d usage
+#   hive.sh status            per account: online/offline (last channel message of any type, with its age), role, 5h and 7d usage
 #                             with resets in HIVE_TZ, running agents, claimed tickets, ready queue, open PRs by review
 #                             state; then the team: fires, unhandled reports in the Discord bug and dev channels,
 #                             needs-triage waiting for a ✅, decisions waiting on the owner (open "- [ ]" items under
@@ -81,14 +81,14 @@ row() {
   local h=$1 ca cidle role on son s last use suse agents claimed ready pr_pass pr_block pr_wait prs srole sprs
   role=dev; [ "$h" = "$tm" ] && role=triagemaster
   [ "$role" = dev ] && hive_is_reserve "$h" && role=reserve
-  # online: this machine by its channel supervisor (msg-status.json, rewritten every minute); a peer by its last HELLO/USAGE
+  # online: this machine by its channel supervisor (msg-status.json, rewritten every minute); a peer by its last message (any type)
   if [ "$h" = "$HIVE_ACCOUNT" ]; then
     s=$(hive_mtime "$HIVE_STATE/msg-status.json" || true)
     if [ -n "$s" ] && [ $((now - s)) -le 180 ]; then on="online (this machine)"; son="on"; else on="channel down (this machine)"; son="down"; fi
   else
-    last=$(awk -F'|' -v p="$h" '$2 == p && ($3 == "HELLO" || $3 == "USAGE") && $1 + 0 > m { m = $1 + 0 } END { print int(m) }' "$INBOX" 2>/dev/null)
+    last=$(hive_peer_heard "$h")
     if [ "${last:-0}" -le 0 ]; then on="offline (never heard)"; son="off"
-    elif [ $((now - last)) -le 3600 ]; then on="online $(ago $((now - last)))"; son="on $(ago $((now - last)))"
+    elif [ $((now - last)) -le "$HIVE_PEER_LIVE_SECS" ]; then on="online $(ago $((now - last)))"; son="on $(ago $((now - last)))"
     else on="offline $(ago $((now - last)))"; son="off $(ago $((now - last)))"; fi
   fi
   # claude idle: this machine from its newest transcript write, a peer from claude_at in its newest USAGE (under 1 h old)

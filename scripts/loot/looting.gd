@@ -53,6 +53,7 @@ func open_bag() -> bool:
 		return false
 	bag_open = true
 	player.looting = true
+	_release_gui_focus()
 	Sfx.play(&"loot_open")
 	bag_opened.emit()
 	return true
@@ -64,8 +65,15 @@ func close_bag() -> void:
 	bag_open = false
 	if player != null:
 		player.looting = false
+	_release_gui_focus()
 	Sfx.play(&"loot_open", 0.0, 0.8)
 	bag_closed.emit()
+
+
+## Tab also moves GUI focus; the bag must never leave it on a button that Space / Enter would press unseen (#100).
+func _release_gui_focus() -> void:
+	if is_inside_tree():
+		get_viewport().gui_release_focus()
 
 
 ## E: closes the bag first, then opens the nearest container in range. With no container in range it toggles the

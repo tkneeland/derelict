@@ -13,6 +13,7 @@ var _checks := 0
 func _initialize() -> void:
 	await process_frame
 	await test_tab_opens_and_closes_the_bag()
+	await test_tab_never_leaves_focus_on_a_button()
 	await test_esc_closes_the_bag_without_releasing_the_mouse()
 	await test_no_firing_while_the_bag_is_open()
 	await test_clicking_moves_an_item_between_bag_and_pouch()
@@ -112,6 +113,37 @@ func test_tab_opens_and_closes_the_bag() -> void:
 	await frames(1)
 	check(not lt.bag_open and not panel.visible and not w.player.looting, "Tab again closes it")
 	await teardown(w)
+
+
+func test_tab_never_leaves_focus_on_a_button() -> void:
+	var w := make_world()
+	var lt: Looting = w.looting
+	var btn := Button.new()
+	w.panel.get_parent().add_child(btn)
+	await frames(2)
+	btn.grab_focus()
+	check(root.gui_get_focus_owner() == btn, "fixture: a button holds focus")
+	press(&"inventory")
+	await frames(1)
+	check(lt.bag_open and root.gui_get_focus_owner() == null, "opening the bag leaves no focus on a button")
+	btn.grab_focus()
+	press(&"inventory")
+	await frames(1)
+	check(not lt.bag_open and root.gui_get_focus_owner() == null, "closing the bag leaves no focus on a button")
+	await teardown(w)
+	# The between-raid screen: Tab must not land on a stash or trader button either.
+	Profile.current = Profile.new()
+	var s := StashScreen.new()
+	root.add_child(s)
+	await process_frame
+	var buttons := s.find_children("*", "Button", true, false)
+	check(not buttons.is_empty() and buttons.all(func(x: Button) -> bool: return x.focus_mode == Control.FOCUS_NONE), "no stash screen button can take keyboard focus")
+	s.set_trader_open(true)
+	buttons[0].grab_focus()
+	s.set_trader_open(false)
+	check(root.gui_get_focus_owner() == null, "closing the trader panel leaves no focus behind")
+	s.free()
+	Profile.current = null
 
 
 func test_esc_closes_the_bag_without_releasing_the_mouse() -> void:

@@ -230,6 +230,8 @@ func test_jump_and_land_scaled_by_fall_speed() -> void:
 	await press(&"jump")
 	await frames(2)
 	check(names(sink).has(&"jump"), "jumping plays the jump sound")
+	var jumps := only(sink, &"jump")
+	check(not jumps.is_empty() and jumps[0].volume_db <= -10.0, "the jump sits at least 10 dB under gunfire (#125)")
 	await frames(40)
 	Input.action_release(&"jump")
 	await frames(40)
@@ -273,6 +275,8 @@ func test_footsteps_quieter_when_crouched() -> void:
 	check(sneak.size() >= 1 and sneak.size() < walk.size(), "crouch-walking for the same 1 s plays strictly fewer footsteps (%d < %d)" % [sneak.size(), walk.size()])
 	if walk.size() > 0 and sneak.size() > 0:
 		check(sneak[0].volume_db < walk[0].volume_db, "crouched footsteps are quieter (%.1f < %.1f dB)" % [sneak[0].volume_db, walk[0].volume_db])
+	if walk.size() > 0:
+		check(walk[0].volume_db <= -10.0, "footsteps sit at least 10 dB under gunfire (#125, got %.1f dB)" % walk[0].volume_db)
 	teardown(w)
 
 
