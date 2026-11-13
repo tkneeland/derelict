@@ -208,6 +208,32 @@ hive_outbox() { printf '[%s] %s\n' "$1" "$2" >> "$HIVE_OUTBOX"; }
 # Inbox lines are "epoch|from|TYPE|rest". A USAGE line's rest is "<5h>% <7d>% <7d reset ISO> r5=<5h reset ISO> agents=<n>
 # at=<snapshot ISO> [claude_at=<ISO>]" (hive-beacon.sh sends it). Nothing here touches GitHub.
 HIVE_INBOX=$HIVE_STATE/msg-inbox.log
+# A peer is live while any channel message from it (any type: HELLO goes out only after an hour with no other send, USAGE
+# only on change or hourly) is under HIVE_PEER_LIVE_SECS old. hive-msg.sh heartbeat wakes peer-silent only after 2 h.
+: "${HIVE_PEER_LIVE_SECS:=5400}"
+# hive_peer_heard <handle>: epoch of the newest inbox line of any type from <handle>; 0 when none.
+hive_peer_heard() { awk -F'|' -v p="$1" '$2 == p && $1 + 0 > m { m = $1 + 0 } END { print int(m) }' "$HIVE_INBOX" 2>/dev/null || echo 0; }
+# hive_msg_quota_until: prints the epoch an ntfy 429 backoff ends ($HIVE_STATE/.msg-backoff-until, written by hive-msg.sh
+# send) while it is still ahead of now (HIVE_NOW overrides now); else exit 1.
+hive_msg_quota_until() {
+  local u; u=$(tr -d '\r ' 2>/dev/null < "$HIVE_STATE/.msg-backoff-until")
+  case $u in ''|*[!0-9]*) return 1;; esac
+  [ "$u" -gt "${HIVE_NOW:-$(date -u +%s)}" ] && echo "$u"
+}
+# hive_pidlock <pidfile>: takes a pidfile lock for this shell ($$; noclobber makes the create atomic). Exit 1 when a live
+# process holds it; a stale file (dead pid) is replaced. hive_pidunlock <pidfile> removes it only while it holds our pid.
+hive_pidlock() {
+  local p i
+  for i in 1 2; do
+    ( set -C; echo "$$" > "$1" ) 2>/dev/null && return 0
+    p=$(tr -d '\r ' 2>/dev/null < "$1")
+    [ "$p" = "$$" ] && return 0
+    case $p in ''|*[!0-9]*) ;; *) kill -0 "$p" 2>/dev/null && return 1;; esac
+    rm -f "$1"
+  done
+  return 1
+}
+hive_pidunlock() { [ "$(tr -d '\r ' 2>/dev/null < "$1")" = "$$" ] && rm -f "$1"; return 0; }
 # hive_beacon <handle>: sets b_age (s, 999999 if none) b_p5 b_r5 b_used b_reset (7d) b_at (ISO stamp) from the handle's newest
 # USAGE line, or from this account's own usage-snapshot.json. Percent values are floored and empty when unknown ("?", or a
 # 1970 reset). The age is from at= (when the snapshot was taken) when present. Run hive_usage_backfill first so a machine

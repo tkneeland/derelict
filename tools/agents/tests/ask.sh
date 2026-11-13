@@ -12,9 +12,10 @@ hive_fixture "$T" || exit 1
 mkdir -p "$T/bin" "$T/state"
 cat > "$T/bin/curl" <<'STUB'
 #!/bin/bash
-cfg=$(cat); data=""
-while [ $# -gt 0 ]; do [ "$1" = -d ] && data=$2; shift; done
+cfg=$(cat); data=""; w=""
+while [ $# -gt 0 ]; do case $1 in -d) data=$2;; -w) w=$2;; esac; shift; done
 [ -n "$data" ] && echo "SEND $data" >> "$HIVE_TEST_LOG"
+[ -n "$w" ] && printf 200   # send reads the HTTP code (-w)
 case $cfg in *poll=1*) ;; */json*) cat "$HIVE_TEST_STREAM" 2>/dev/null;; esac
 exit 0
 STUB
