@@ -54,6 +54,16 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. 4–6 dim red emergency lights
   (`Level.emergency_lights`) mark the exits, the shaft and the power switch. Lights cast no shadows; walls still hide
   things through the fog. Flashlight upgrades and a battery are a later ticket.
+- **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
+  dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
+  -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
+  one-shots (`eerie_groan`, `eerie_creak`, `eerie_thud`, `eerie_hiss`, `eerie_clank`) plays positionally (`Sfx.play_at`)
+  from a random direction 200-400 px from the player. About half of the existing emergency lights flicker
+  (deterministic dips to 10-50% brightness, 12 steps per second); no second light set. Two of the flickering lights
+  also throw an occasional `Fx.spark` with a `spark_crackle`. Schedule, picks, offsets and flicker are pure functions
+  of `level.loot_seed` (so a raid is reproducible per seed). **F9** (`toggle_ambience`) toggles the drone and the eerie
+  sounds with a HUD toast, saved in `user://settings.cfg` (`[audio] ambience`); it is a player setting, not debug.
+  Gunfire and other SFX are untouched; the crackle is not gated by F9.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, ~35 min raids (the prototype raid is 25 min). First playable: ~10×6 screens, 6–10 players.
