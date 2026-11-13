@@ -650,7 +650,7 @@ func test_main_handles_empty_cells() -> void:
 	var empties: Array = lv.room_layout.empty.keys()
 	check(not empties.is_empty(), "the raid map has empty hull cells (%s)" % [empties])
 	var r := lv.world_rect()
-	check(r.size == Vector2(lv.room_layout.w, lv.room_layout.h) * Level.TILE and cam.limit_right == int(r.end.x) and cam.limit_bottom == int(r.end.y),
+	check(r.size == Vector2(lv.room_layout.w, lv.room_layout.h) * Level.TILE and cam.limit_left == int(r.position.x) and cam.limit_right == int(r.end.x) and cam.limit_bottom >= int(r.end.y), # top/bottom are padded past the map since #116
 		"the camera limits span the whole grid, empty cells included")
 	check(fog != null and mm != null and tint, "the raid has its fog, minimap and darkness tint")
 	if fog != null and mm != null:
