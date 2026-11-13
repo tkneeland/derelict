@@ -360,6 +360,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   assets and no licence questions. Change a sound by editing the script and rerunning it.
 - Playback goes through one static `Sfx` helper (`scripts/sfx.gd`) with a small voice pool per sound. Repeated sounds
   (shots, steps, impacts, hits, ladder) get a slight random pitch (about ±5–8%).
+- **Movement trim** (#125): player steps, jumps and landings carry `SFX_MOVE_DB` (-12 dB, `scripts/player.gd`) so they
+  sit well below gunfire; crouch steps (-8 dB) and the fall-speed landing scale stay as offsets on top.
 - Buses live in the committed `default_bus_layout.tres`: `SFX` (sends to Master) and `SFX Muffled` (a low-pass that
   sends to `SFX`).
 - **SFX volume** is a real player setting, not debug: `-` and `=` step the `SFX` bus in 3 dB steps from 0 dB down to

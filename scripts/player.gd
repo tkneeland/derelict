@@ -394,7 +394,7 @@ func _normal_physics(delta: float) -> void:
 			_jump_buffer = 0.0
 			_coyote = 0.0
 			_jumping = true
-			Sfx.play(&"jump")
+			Sfx.play(&"jump", SFX_MOVE_DB)
 
 	# Variable jump height: cut upward speed once when the key is released.
 	if _jumping:
@@ -454,7 +454,7 @@ func _ladder_physics(delta: float) -> void:
 		_release_ladder()
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
 		_jumping = true
-		Sfx.play(&"jump")
+		Sfx.play(&"jump", SFX_MOVE_DB)
 		move_and_slide()
 		return
 
@@ -838,6 +838,7 @@ const SFX_STEP_DISTANCE := 24.0 # px of ground travel per footstep
 const SFX_CLIMB_STEP := 14.0 # px of climbing per ladder rung sound
 const SFX_LAND_MIN_SPEED := 120.0 # slower touchdowns are silent
 const SFX_CROUCH_STEP_DB := -8.0
+const SFX_MOVE_DB := -12.0 # trim on step, jump and land so they sit below gunfire (#125)
 
 var _sfx_step := 0.0
 var _sfx_climb_acc := 0.0
@@ -851,7 +852,7 @@ func _sfx_after_move(was_grounded: bool, fall_speed: float, delta: float) -> voi
 	if not was_grounded:
 		if fall_speed >= SFX_LAND_MIN_SPEED:
 			var k := clampf((fall_speed - SFX_LAND_MIN_SPEED) / maxf(max_fall_speed - SFX_LAND_MIN_SPEED, 1.0), 0.0, 1.0)
-			Sfx.play(&"land", lerpf(-14.0, 0.0, k))
+			Sfx.play(&"land", SFX_MOVE_DB + lerpf(-14.0, 0.0, k))
 		_sfx_step = 0.0
 		return
 	if absf(velocity.x) < 10.0:
@@ -859,7 +860,7 @@ func _sfx_after_move(was_grounded: bool, fall_speed: float, delta: float) -> voi
 	_sfx_step += absf(velocity.x) * delta
 	if _sfx_step >= SFX_STEP_DISTANCE:
 		_sfx_step -= SFX_STEP_DISTANCE
-		Sfx.play(&"step", SFX_CROUCH_STEP_DB if crouching else 0.0)
+		Sfx.play(&"step", SFX_MOVE_DB + (SFX_CROUCH_STEP_DB if crouching else 0.0))
 
 
 func _sfx_climb(distance: float) -> void:
