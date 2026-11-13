@@ -9,10 +9,32 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (2 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
-[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (15 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | ItemRegistry[39m[0m
+[   6% ] [90m[1mupdate_scripts_classes[22m | LairLights[39m[0m
+[  12% ] [90m[1mupdate_scripts_classes[22m | LootContainer[39m[0m
+[  18% ] [90m[1mupdate_scripts_classes[22m | LootTable[39m[0m
+[  25% ] [90m[1mupdate_scripts_classes[22m | AcidSpit[39m[0m
+[  31% ] [90m[1mupdate_scripts_classes[22m | Captain[39m[0m
+[  37% ] [90m[1mupdate_scripts_classes[22m | Mob[39m[0m
+[  43% ] [90m[1mupdate_scripts_classes[22m | RoomChunk[39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | RoomLayout[39m[0m
+[  56% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
+[  62% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
+[  68% ] [90m[1mupdate_scripts_classes[22m | Sfx[39m[0m
+[  75% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  81% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  87% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (6 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | boss_charge.wav[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | boss_growl.wav[39m[0m
+[  28% ] [90m[1m_update_scan_actions[22m | boss_roar.wav[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | boss_spit.wav[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | boss_step.wav[39m[0m
+[  71% ] [90m[1m_update_scan_actions[22m | boss_swipe.wav[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
@@ -109,9 +131,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=36 below=0 jumps=0 away=0 late=0
+U12: frames=120 ticks=960 beyond_view=37 below=0 jumps=0 away=0 late=0
 PASS: U12: 120 real frames and 960 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (36)
+PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -833,14 +855,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (212.0, 271.9253) stands on a walkable floor
-PASS: crawler at (212.0, 271.9253) is below the top floor
+PASS: crawler at (1752.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1752.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1860.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1860.0, 415.9253) is below the top floor
+PASS: crawler at (408.0, 415.9253) stands on a walkable floor
+PASS: crawler at (408.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1412.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1412.0, 559.9252) is below the top floor
+PASS: crawler at (152.0, 559.9252) stands on a walkable floor
+PASS: crawler at (152.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1227,7 +1249,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 7 of 7)
+PASS: main spawns the level's doors (got 6 of 6)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1609,8 +1631,8 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (32)
-PASS: a light near the enraged captain fades (0.42 of 1.00)
+PASS: lights elsewhere on the map are untouched (33)
+PASS: a light near the enraged captain fades (0.40 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
 boss tests: 132 checks, 0 failed
