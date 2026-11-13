@@ -49,6 +49,25 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - Every extract must be reachable, and every area escapable, at max carry weight: no mandatory rise taller than the max-weight jump (about 2 tiles).
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
 
+## Audio
+
+- Original retro SFX only: `tools/sfx/gen_sfx.py` (stdlib, sfxr-style, fixed seeds) synthesises every sound into
+  `assets/sfx/` as 16-bit mono 44.1 kHz WAVs. Rerunning it gives byte-identical files, so there are no third-party
+  assets and no licence questions. Change a sound by editing the script and rerunning it.
+- Playback goes through one static `Sfx` helper (`scripts/sfx.gd`) with a small voice pool per sound and an `SFX` bus
+  whose volume is the player-facing setting. Repeated sounds (shots, steps, impacts, hits, ladder) get a slight random
+  pitch (about ±5–8%).
+- World sounds (bullet impacts on walls, dummy hits and deaths) are 2D-positional. Player, UI and raid sounds are not.
+- **Fog rule**: a world sound from outside the player's line of sight still plays, because sound is information in an
+  extraction shooter, but it is 9 dB quieter and low-passed (the `SFX Muffled` bus). A wall impact is judged where its
+  spark is, 3 px in front of the wall; a dummy is judged at its centre.
+- Prototype sound list: gunshot, empty click, reload start and finish, wall impact, dummy hit, dummy death, player
+  hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
+  crouched), ladder rungs, inventory pick-up and place, raid timer warning (entering the last 60 s) and ticks (each of
+  the last 10 s), extract countdown ticks (each second in the zone), extract success, MIA/KIA sting, power switch.
+- Sound is presentation only and decides nothing. Headless runs (tests, a dedicated server) record `Sfx` calls but
+  play nothing.
+
 ## Social
 
 - In-raid alliance: offer and accept → friendly fire off, shared vision through fog, shared pings.
