@@ -26,3 +26,7 @@ PASS: the Tab bag view opens
 saved res://test-results/font-capture/hud-bag.png at 2x
 saved res://test-results/font-capture/raid-result.png at 2x
 font capture: 14 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
