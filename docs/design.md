@@ -56,7 +56,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   things through the fog. Flashlight upgrades and a battery are a later ticket.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
-- Final target: ~20×10 screens, 20–30 players, ~35 min raids (the prototype raid is 25 min). First playable: ~10×6 screens, 6–10 players.
+- Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
   for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
 
@@ -253,7 +253,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Home station and hub
 
 - Home is a private, instanced home station docked at a shared central hub (safe zone, trader, board, cantina).
-- The home station holds the stash, trader and workbench. Its upgrades are the long-term sink and are never wiped.
+- The home station holds your stash, workbench, hangar and med bay. The trader, contract board and cantina are on the shared hub. Home-station upgrades are the long-term sink and are never wiped.
 - Late game, a player can move home to a planet or own a mobile station.
 - The ship's hold is at risk until you dock.
 
