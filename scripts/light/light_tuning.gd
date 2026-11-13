@@ -28,6 +28,19 @@ const FEET_ENERGY := 0.5
 const MUZZLE_RADIUS := 24.0
 const MUZZLE_ENERGY := 1.0
 
+# --- Flashlight battery (#143, scripts/light/flashlight_battery.gd) -----------------------------------------------
+## Seconds of beam from a full battery. Drains only while the flashlight is on (the headlamp is free).
+const BATTERY_LIFE_SEC := 240.0
+## Below this charge the beam fades and flickers, and a spare battery can be swapped in.
+const BATTERY_LOW := 0.2
+## Fraction of the cone's range and energy left at 0 charge (the fade runs from 1.0 at BATTERY_LOW down to this).
+const BATTERY_EMPTY_SCALE := 0.6
+## Low-charge flicker: average dropouts per second, and how long each one blanks the beam.
+const BATTERY_FLICKER_RATE := 0.6
+const BATTERY_FLICKER_TIME := 0.08
+## Seconds a battery swap (B) takes.
+const BATTERY_SWAP_TIME := 1.0
+
 # --- Headlamp perk (scripts/light/headlamp.gd) -------------------------------------------------------------------
 ## A soft radial light around the head. The texture fades linearly to nothing at RADIUS, so the readable reach is
 ## about 80% of it: 112 px reads about 5-6 tiles (80-96 px). #14 shipped 64 px / 0.45 (about 3 tiles).

@@ -17,6 +17,9 @@ const KILL_COLOR := Color.YELLOW
 ## Where the shake setting is saved (tests point this elsewhere).
 static var settings_path := "user://settings.cfg"
 static var shake_enabled := true
+## Screen-shake intensity 0..1 (settings menu, #108) and the damage-number toggle.
+static var shake_scale := 1.0
+static var damage_numbers := true
 
 static var _hit_left := 0.0
 static var _kill_left := 0.0
@@ -41,7 +44,7 @@ static func on_hit(target: Object, at: Vector2, damage: float, killed: bool, sho
 	var parent: Node = (target as Node).get_parent() if target is Node else null
 	if parent == null:
 		parent = (shooter as Node).get_parent()
-	if parent != null and FogOfWar.point_in_sight(at):
+	if damage_numbers and parent != null and FogOfWar.point_in_sight(at):
 		Fx.number(parent, at + Vector2(0, -8), damage, KILL_COLOR if killed else HIT_COLOR)
 
 
@@ -81,8 +84,8 @@ static func watch_player(player: Player, camera: GameCamera) -> void:
 
 ## Adds camera shake unless the player turned shake off.
 static func shake(camera: GameCamera, amount: float) -> void:
-	if shake_enabled and camera != null:
-		camera.add_shake(amount)
+	if shake_enabled and camera != null and shake_scale > 0.0:
+		camera.add_shake(amount * shake_scale)
 
 
 static func toggle_shake() -> bool:
