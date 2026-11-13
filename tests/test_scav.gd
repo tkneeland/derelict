@@ -367,8 +367,9 @@ func test_maps_place_2_scavengers_on_m_spots_on_20_seeds() -> void:
 		ok_gunners = ok_gunners and l.mobs.size() == RoomLayout.GUNNERS
 		for t in l.scavs:
 			var cell := Vector2i(t.x / RoomChunk.W, t.y / RoomChunk.H)
-			var room: RoomChunk = l.rooms[cell]
-			ok_marker = ok_marker and room.at(t.x % RoomChunk.W, t.y % RoomChunk.H) == "m"
+			var room: RoomChunk = l.room_at_tile(t) # big rooms (#118): local coords from the room's origin
+			var local := l.local_of_tile(t)
+			ok_marker = ok_marker and room.at(local.x, local.y) == "m"
 			ok_start = ok_start and cell != l.start
 			ok_apart = ok_apart and not l.mobs.has(t)
 		ok_apart = ok_apart and (l.scavs.size() < 2 or l.scavs[0] != l.scavs[1])

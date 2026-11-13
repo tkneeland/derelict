@@ -64,10 +64,18 @@ func _room_distances(l: RoomLayout, from: Vector2i) -> Dictionary:
 	for e in l.edges:
 		adj.get_or_add(e[0], []).append(e[1])
 		adj.get_or_add(e[1], []).append(e[0])
+	# A big room's cells (#118) are one open space: distance 0 between them.
+	var members := {}
+	for c in l.origins:
+		members.get_or_add(l.origins[c], []).append(c)
 	var dist := {from: 0}
 	var queue: Array[Vector2i] = [from]
 	while not queue.is_empty():
 		var c: Vector2i = queue.pop_front()
+		for n in members.get(l.origins.get(c, c), []):
+			if not dist.has(n):
+				dist[n] = dist[c]
+				queue.push_front(n)
 		for n in adj.get(c, []):
 			if not dist.has(n):
 				dist[n] = dist[c] + 1
