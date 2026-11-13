@@ -157,7 +157,15 @@ func _on_player_damaged(_amount: float) -> void:
 
 ## Death wins over a same-frame timer expiry; _end resolves the outcome once.
 func _on_player_died() -> void:
+	_drop_body()
 	_end(Outcome.KIA)
+
+
+## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
+func _drop_body() -> void:
+	var body := LootContainer.player_body(_player.inventory)
+	_level.add_child(body)
+	body.global_position = _player.global_position
 
 
 func _on_power_flipped() -> void:

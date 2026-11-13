@@ -32,8 +32,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     air (the clear colour, 0.13/0.13/0.18) is kept clearly lighter than fog (0.02/0.02/0.035) so fog reads as fog.
     The fade is cosmetic only: enemies are still shown and hidden instantly by exact line of sight. Enemies, bullets and
     hit effects are shown only while one of their sample points is exactly in sight, and are never remembered; a wall
-    spark is judged 3 px in front of the wall. Extract zones, their labels and the power switch are world features: they
-    are dimmed and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
+    spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch and loot crates are world
+    features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
+    when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
   128Ã—64 px window of the map at 1 px per tile that follows the player (clamped to the level). It reveals only
@@ -118,12 +119,12 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - Prototype sound list: gunshot, empty click, reload start and finish, wall impact, dummy hit, dummy death, player
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
-  pick-up and place, raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
+  pick-up and place, loot container open and close (one lid sound, played lower for closing), raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
   ticks (each second in the zone), extract success, MIA/KIA sting, power switch.
 - The gun auto-reloads on its last round: the reload-start sound plays once per reload, and every trigger pull at 0
   ammo plays the empty click.
 - Inventory pick-up and place hook the inventory's `placed` / `removed` signals (a merge-only quick-move counts as a
-  place). Nothing in the game moves items yet, so they become audible once the inventory UI lands.
+  place). Moving items in the loot panel and the stash screen plays them.
 - Restarting a raid stops every sound, so the end-of-raid sting does not carry into the new raid.
 - Sound is presentation only and decides nothing. Headless runs (tests, a dedicated server) record `Sfx` calls but
   play nothing.
@@ -144,6 +145,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
   (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued.
 - Death drops everything as a lootable body, except a small **secure pouch**.
+- **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at fixed spots across the three storeys
+  (`Level.crate_spawns`). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
+  stacks, medkits, scrap, alien alloy and occasionally a pistol, SMG or rifle. Every container's RNG is seeded from the
+  level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
+  level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
+  rifle 15) plus 15-45 ammo, rolled at death. A **dead player** leaves a body in the level holding the raid inventory
+  (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
+  the simulation (`Looting`), never by the UI.
+- **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
+  side by side with short item names; a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
+  doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
+  closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is carried, not equipped:
+  carried guns are equipped at raid start.
 - **One re-insert per raid**: with â‰¥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.

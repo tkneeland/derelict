@@ -96,6 +96,8 @@ var switching: bool:
 	get:
 		return _switch_timer > 0.0
 var reloading := false
+## True while a loot panel is open (#5): no firing; movement stays allowed.
+var looting := false
 var reload_progress := 0.0 # 0..1 while reloading
 var crouching := false
 var on_ladder := false
@@ -453,7 +455,7 @@ func _update_gun(delta: float) -> void:
 	_prev_fire = down
 	if gun == null:
 		return
-	var trigger := down and MouseCapture.trigger_live()
+	var trigger := down and MouseCapture.trigger_live() and not looting
 	if ammo <= 0 and not switching and trigger and not _sfx_trigger_down:
 		Sfx.play(&"empty_click") # trigger pulled on an empty gun
 	_sfx_trigger_down = trigger
@@ -471,7 +473,7 @@ func _update_gun(delta: float) -> void:
 	if Input.is_action_just_pressed("reload") and _can_reload():
 		_start_reload()
 		return
-	if down and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
+	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
 		if ammo > 0:
 			_fire()
 		elif _can_reload():

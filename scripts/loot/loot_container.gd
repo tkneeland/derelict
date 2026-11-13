@@ -1,0 +1,74 @@
+class_name LootContainer
+extends Node2D
+## Something lootable (#5): a crate on the floor, or a body. Origin is at the floor (feet).
+## Holds its own Inventory grid; contents are rolled in the simulation (LootTable), never by the UI.
+
+enum Kind { CRATE, MOB_BODY, PLAYER_BODY }
+
+const GROUP := "loot_containers"
+const CRATE_GRID := Vector2i(4, 3)
+const CRATE_SIZE := Vector2(16, 16)
+
+var kind := Kind.CRATE
+var inventory := Inventory.new(CRATE_GRID.x, CRATE_GRID.y)
+
+
+func _init() -> void:
+	add_to_group(GROUP)
+
+
+## A crate filled from LootTable.CRATE with `seed`.
+static func crate(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	LootTable.fill_crate(c.inventory, seed)
+	return c
+
+
+## A dead mob's body: one gun from LootTable.MOB_GUN plus ammo. Attach it to the mob (the mob draws the body).
+static func mob_body(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.MOB_BODY
+	LootTable.fill_mob(c.inventory, seed)
+	return c
+
+
+## A dead player's body: takes every stack out of the raid inventory `source` (same grid size, same
+## places). The secure pouch is a separate Inventory and never passes through here.
+static func player_body(source: Inventory) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.PLAYER_BODY
+	if source == null:
+		return c
+	c.inventory = Inventory.new(source.width, source.height)
+	for s in source.items():
+		var pos := s.pos
+		var rot := s.rotated
+		source.remove(s)
+		if not c.inventory.place(s, pos, rot):
+			c.inventory.auto_place(s)
+	return c
+
+
+func _ready() -> void:
+	if kind == Kind.PLAYER_BODY:
+		FogOfWar.register(self) # a body is an entity: hidden when unseen. A mob body hides with its mob.
+
+
+## Fog sample points for a player body lying on the floor.
+func fog_sample_points() -> PackedVector2Array:
+	var p := global_position
+	return PackedVector2Array([p + Vector2(0, -3), p + Vector2(-10, -3), p + Vector2(10, -3)])
+
+
+func _draw() -> void:
+	if kind == Kind.PLAYER_BODY:
+		draw_rect(Rect2(-14, -6, 28, 6), Color(0.2, 0.42, 0.5))
+		draw_rect(Rect2(8, -7, 6, 5), Color(0.6, 0.55, 0.45))
+		return
+	if kind != Kind.CRATE:
+		return
+	var r := Rect2(Vector2(-CRATE_SIZE.x / 2.0, -CRATE_SIZE.y), CRATE_SIZE)
+	draw_rect(r, Color(0.38, 0.33, 0.24))
+	draw_rect(r, Color(0.6, 0.52, 0.34), false, 1.0)
+	draw_line(r.position + Vector2(1, 5), r.position + Vector2(15, 5), Color(0.25, 0.22, 0.16), 1.0)
+	draw_rect(Rect2(-2, -10, 4, 2), Color(0.75, 0.68, 0.3))

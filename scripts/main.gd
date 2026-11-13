@@ -30,7 +30,13 @@ func _ready() -> void:
 	camera.global_position = player.global_position
 	player.shot_fired.connect(func(_dir: Vector2) -> void: CombatFeedback.shake(camera, 1.2))
 	CombatFeedback.watch_player(player, camera)
+	level.loot_seed = randi() # a fresh roll of crate and body loot every raid
 	_spawn_mobs()
+	# Loot (#5): crates, E to open the nearest container, the loot panel in the HUD.
+	var looting := Looting.new()
+	looting.setup(player)
+	add_child(looting)
+	looting.spawn_crates(level)
 	# Line-of-sight fog, built in code so main.tscn is untouched.
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
@@ -42,6 +48,10 @@ func _ready() -> void:
 	mm.setup(level, player, fog, $Raid as Raid)
 	hud.add_child(mm)
 	hud.move_child(mm, hud.get_node("Crosshair").get_index())
+	var loot_panel := LootPanel.new()
+	loot_panel.setup(looting, player)
+	hud.add_child(loot_panel)
+	hud.move_child(loot_panel, hud.get_node("Crosshair").get_index())
 
 
 ## Gun defs for the gun items in an inventory, in registry slot order (pistol, smg, rifle), one per type.
@@ -53,8 +63,10 @@ static func carried_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
-	for at in level.mob_spawns:
+	for i in level.mob_spawns.size():
+		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()
+		m.loot_seed = LootTable.seed_for(level.loot_seed, 100 + i) # bodies use indices after the crates'
 		add_child(m)
 		m.global_position = at
 		m.target = player

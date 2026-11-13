@@ -57,6 +57,8 @@ const COVER_STEP := 8.0
 
 ## Who it hunts (the player); null = it only patrols.
 var target: Player
+## Seed for its body's loot (#5), set by whoever spawns it (level loot seed + index).
+var loot_seed := 0
 var state := State.PATROL
 var hp := 60.0
 var facing := 1.0
@@ -205,7 +207,8 @@ func _retreat(delta: float) -> void:
 func _die() -> void:
 	hp = 0.0
 	state = State.DEAD
-	collision_layer = 0 # bullets pass the body; it stays as a marker (#5)
+	collision_layer = 0 # bullets pass the body; it stays as a lootable body (#5)
+	add_child(LootContainer.mob_body(loot_seed)) # loot rolled in the simulation, at death
 	Sfx.play_at(&"dummy_death", global_position + Vector2(0, -15))
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)

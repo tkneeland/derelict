@@ -28,6 +28,10 @@ var mob_spawns: Array[Vector2] = []
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
 var power_switch_pos := Vector2.ZERO
+## Loot crate spots (#5): feet positions on floors, spread over the three storeys.
+var crate_spawns: Array[Vector2] = []
+## Seeds every crate and mob body (LootTable.seed_for(loot_seed, index)). Main rolls it per raid.
+var loot_seed := 0
 
 
 func _ready() -> void:
@@ -148,6 +152,16 @@ func _build_map() -> void:
 		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true},
 	]
 	power_switch_pos = Vector2(64 * TILE + 8, 22 * TILE) # top storey, powers the lift
+	crate_spawns = [
+		Vector2(14 * TILE + 8, 22 * TILE), # top storey, west
+		Vector2(56 * TILE + 8, 16 * TILE), # top storey, on the long platform
+		Vector2(140 * TILE + 8, 22 * TILE), # top storey, east of the shaft
+		Vector2(12 * TILE + 8, 44 * TILE), # middle storey, by the west exit
+		Vector2(60 * TILE + 8, 38 * TILE), # middle storey, on the platform
+		Vector2(150 * TILE + 8, 44 * TILE), # middle storey, far east
+		Vector2(45 * TILE + 8, 53 * TILE), # ground storey, on the high platform
+		Vector2(154 * TILE + 8, 62 * TILE), # ground storey, on the east block
+	]
 
 
 ## Zone rect standing on the floor whose top row is floor_row: w tiles wide, 3 tall.
