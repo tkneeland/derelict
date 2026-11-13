@@ -194,10 +194,10 @@ func _draw_raid() -> void:
 	# Raid event announcement (#107), top centre.
 	if _raid.events != null and _raid.events.announcement_left > 0.0 and not _raid.is_over():
 		var at := _raid.events.announcement
-		var aw := font.get_string_size(at, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var aw := font.get_string_size(at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		var apos := Vector2((vp.x - aw) / 2.0, 70.0)
-		_raid_panel.draw_string_outline(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
-		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.35))
+		_raid_panel.draw_string_outline(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
+		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
 	# Extract progress bar, lower centre, while standing in an open zone.
 	if _raid.current_zone != null and not _raid.is_over():
 		var w := 160.0
