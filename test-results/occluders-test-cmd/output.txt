@@ -113,9 +113,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=37 below=0 jumps=0 away=0 late=0
+U12: frames=120 ticks=960 beyond_view=36 below=0 jumps=0 away=0 late=0
 PASS: U12: 120 real frames and 960 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (37)
+PASS: U12: the camera left the classified view rect on some frames (36)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -387,7 +387,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (110)
+PASS: voices were really started on the audio driver (109)
 sfx tests: 90 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -748,7 +748,8 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 10)
+PASS: main places 8 crates plus the vault's 2-3 (got 11)
+PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -763,7 +764,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 61 checks, 0 failed
+loot tests: 62 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -839,14 +840,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1780.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1780.0, 271.9253) is below the top floor
+PASS: crawler at (472.0, 271.9253) stands on a walkable floor
+PASS: crawler at (472.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1492.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1492.0, 415.9253) is below the top floor
+PASS: crawler at (468.0005, 415.9253) stands on a walkable floor
+PASS: crawler at (468.0005, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1348.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1348.0, 559.9252) is below the top floor
+PASS: crawler at (212.0, 559.9252) stands on a walkable floor
+PASS: crawler at (212.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
