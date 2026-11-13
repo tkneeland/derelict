@@ -217,7 +217,6 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> GridView:
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
 	inv.changed.connect(g.fit) # pockets add a row (#14); bound to g so it disconnects when the screen is freed
-	inv.changed.connect(func() -> void: g.size = Vector2(inv.width, inv.height) * CELL) # pockets add a row (#14)
 	g.focus_mode = Control.FOCUS_NONE
 	g.focus_entered.connect(g.queue_redraw)
 	g.focus_exited.connect(g.queue_redraw)
@@ -413,13 +412,12 @@ class GridView extends Control:
 			if screen._trader_on and inv != screen.profile.loadout: # the stack's total sell price (#100)
 				draw_string_outline(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, 2, Color.BLACK)
 				draw_string(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color(0.5, 1.0, 0.6))
+		if has_focus(): # pad cell cursor (#102)
+			draw_rect(Rect2(Vector2(cursor) * CELL, Vector2(CELL, CELL) - Vector2.ONE), Color(1, 0.85, 0.3), false, 1.0)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_MOUSE_EXIT:
 			screen.hide_tip()
-				draw_string(font, r.position + Vector2(2, 18), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color(0.5, 1.0, 0.6))
-		if has_focus():
-			draw_rect(Rect2(Vector2(cursor) * CELL, Vector2(CELL, CELL) - Vector2.ONE), Color(1, 0.85, 0.3), false, 1.0)
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:

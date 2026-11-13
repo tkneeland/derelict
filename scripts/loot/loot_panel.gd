@@ -179,10 +179,6 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 		draw_rect(r, Color(0.55, 0.75, 0.6), false, 1.0)
 		ItemIcons.draw_stack(self, s, r, 8) # 8: the pixel font's em (#56)
 		ItemIcons.draw_stack(self, s, r, 6)
-		draw_string(font, r.position + Vector2(1, 7), SHORT.get(s.def.id, str(s.def.id).left(3).to_upper()),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color.WHITE)
-		if s.def.stackable:
-			draw_string(font, r.position + Vector2(1, 13), str(s.count), HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1, 0.9, 0.5))
 
 
 # --- pad (#102) -----------------------------------------------------------
