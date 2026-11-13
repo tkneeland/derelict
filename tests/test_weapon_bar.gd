@@ -209,6 +209,15 @@ func test_wheel_debounce_and_pan_gesture() -> void:
 	await create_timer(0.1).timeout
 	p._unhandled_input(pan)
 	check(p.slot == 1, "V3e: pan reaching 1.2 steps once (slot %d)" % p.slot)
+	var back := InputEventPanGesture.new()
+	back.delta = Vector2(0, -1.0)
+	await create_timer(0.1).timeout
+	p._unhandled_input(back)
+	check(p.slot == 0, "V3e: an upward pan steps back (slot %d)" % p.slot)
+	p._unhandled_input(pan)
+	await create_timer(0.4).timeout
+	p._unhandled_input(pan)
+	check(p.slot == 0, "V3e: a stale partial pan is forgotten (slot %d)" % p.slot)
 	await free_player(p)
 
 
