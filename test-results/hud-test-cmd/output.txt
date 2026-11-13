@@ -404,7 +404,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (116)
+PASS: voices were really started on the audio driver (110)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -540,7 +540,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1187.562, 328.0446))
+PASS: it stays in world space over the target ((1182.372, 328.0498))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -771,8 +771,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -787,7 +786,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -808,7 +807,8 @@ PASS: debug build with a rifle in the bag: just the rifle
 equip tests: 15 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: saved profile boots to the stash screen
+PASS: saved profile with the tutorial done boots into space
+PASS: saved profile with the tutorial pending boots to the stash screen
 PASS: first launch goes straight into a raid
 PASS: headless runs use their own profile, never the player's
 PASS: windowed runs keep the normal profile path
@@ -825,7 +825,7 @@ PASS: extract clears the flag in the same save
 PASS: extract still banks the loot
 PASS: death clears the flag and the loadout in one save
 PASS: no raid in progress leaves the loadout alone
-flow tests: 17 checks, 0 failed
+flow tests: 18 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crawler is a Mob (it shares the gunner's state machine)
@@ -863,14 +863,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (612.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (612.0005, 271.9253) is below the top floor
+PASS: crawler at (1240.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1240.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1252.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1252.0, 415.9253) is below the top floor
+PASS: crawler at (324.0005, 415.9253) stands on a walkable floor
+PASS: crawler at (324.0005, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1404.846, 559.9252) stands on a walkable floor
-PASS: crawler at (1404.846, 559.9252) is below the top floor
+PASS: crawler at (2020.0, 559.9252) stands on a walkable floor
+PASS: crawler at (2020.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1010,7 +1010,7 @@ PASS: the flashlight cone, feet light and muzzle light have shadow_enabled (3)
 PASS: the headlamp has shadow_enabled
 PASS: every Light2D in the dark raid casts shadows (10)
 PASS: no emergency light starts inside a solid tile (0 of 6)
-PASS: no emergency light starts inside a solid tile (0 of 48)
+PASS: no emergency light starts inside a solid tile (0 of 41)
 PASS: Darkness reads its values from LightTuning
 PASS: Flashlight reads its values from LightTuning
 PASS: Headlamp reads its values from LightTuning
@@ -1310,214 +1310,247 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 10 of 10)
+PASS: main spawns the level's doors (got 3 of 3)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: room files load from res://data/rooms
-PASS: room 'bridge_aux_power' is 16x9 tiles
+PASS: room 'bridge_aux_power' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_aux_power' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_aux_power' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_aux_power' is unique
-PASS: room 'bridge_command' is 16x9 tiles
+PASS: room 'bridge_command' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_command' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_command' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_command' is unique
-PASS: room 'bridge_corridor' is 16x9 tiles
+PASS: room 'bridge_command_spine' is 48x9 tiles (3x1 cells)
+PASS: room 'bridge_command_spine' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'bridge_command_spine' keeps its side sockets and ladder shaft clear
+PASS: room id 'bridge_command_spine' is unique
+PASS: room 'bridge_corridor' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_corridor' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_corridor' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_corridor' is unique
-PASS: room 'bridge_lair' is 16x9 tiles
+PASS: room 'bridge_lair' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_lair' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_lair' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_lair' is unique
-PASS: room 'bridge_navigation' is 16x9 tiles
+PASS: room 'bridge_navigation' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_navigation' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_navigation' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_navigation' is unique
-PASS: room 'bridge_observation' is 16x9 tiles
+PASS: room 'bridge_observation' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_observation' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_observation' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_observation' is unique
-PASS: room 'bridge_shuttle' is 16x9 tiles
+PASS: room 'bridge_shuttle' is 16x9 tiles (1x1 cells)
 PASS: room 'bridge_shuttle' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_shuttle' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_shuttle' is unique
-PASS: room 'cargo_airlock' is 16x9 tiles
+PASS: room 'cargo_airlock' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_airlock' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_airlock' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_airlock' is unique
-PASS: room 'cargo_bay' is 16x9 tiles
+PASS: room 'cargo_bay' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_bay' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_bay' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_bay' is unique
-PASS: room 'cargo_bulkhead' is 16x9 tiles
+PASS: room 'cargo_bulkhead' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_bulkhead' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_bulkhead' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_bulkhead' is unique
-PASS: room 'cargo_container_yard' is 16x9 tiles
+PASS: room 'cargo_container_yard' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_container_yard' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_container_yard' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_container_yard' is unique
-PASS: room 'cargo_crane' is 16x9 tiles
+PASS: room 'cargo_crane' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_crane' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_crane' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_crane' is unique
-PASS: room 'cargo_crate_rows' is 16x9 tiles
+PASS: room 'cargo_crate_rows' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_crate_rows' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_crate_rows' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_crate_rows' is unique
-PASS: room 'cargo_forklift' is 16x9 tiles
+PASS: room 'cargo_forklift' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_forklift' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_forklift' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_forklift' is unique
-PASS: room 'cargo_hatch' is 16x9 tiles
+PASS: room 'cargo_hangar' is 32x18 tiles (2x2 cells)
+PASS: room 'cargo_hangar' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_hangar' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_hangar' is unique
+PASS: room 'cargo_hatch' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_hatch' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_hatch' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_hatch' is unique
-PASS: room 'cargo_loading_dock' is 16x9 tiles
+PASS: room 'cargo_hold' is 32x9 tiles (2x1 cells)
+PASS: room 'cargo_hold' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_hold' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_hold' is unique
+PASS: room 'cargo_loading_dock' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_loading_dock' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_loading_dock' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_loading_dock' is unique
-PASS: room 'cargo_power_relay' is 16x9 tiles
+PASS: room 'cargo_power_relay' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_power_relay' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_power_relay' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_power_relay' is unique
-PASS: room 'cargo_stacks' is 16x9 tiles
+PASS: room 'cargo_stacks' is 16x9 tiles (1x1 cells)
 PASS: room 'cargo_stacks' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_stacks' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_stacks' is unique
-PASS: room 'engine_boiler' is 16x9 tiles
+PASS: room 'engine_boiler' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_boiler' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_boiler' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_boiler' is unique
-PASS: room 'engine_breakers' is 16x9 tiles
+PASS: room 'engine_breakers' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_breakers' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_breakers' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_breakers' is unique
-PASS: room 'engine_catwalk' is 16x9 tiles
+PASS: room 'engine_catwalk' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_catwalk' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_catwalk' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_catwalk' is unique
-PASS: room 'engine_coolant' is 16x9 tiles
+PASS: room 'engine_coolant' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_coolant' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_coolant' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_coolant' is unique
-PASS: room 'engine_escape_pod' is 16x9 tiles
+PASS: room 'engine_escape_pod' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_escape_pod' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_escape_pod' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_escape_pod' is unique
-PASS: room 'engine_furnace' is 16x9 tiles
+PASS: room 'engine_furnace' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_furnace' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_furnace' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_furnace' is unique
-PASS: room 'engine_gantry' is 16x9 tiles
+PASS: room 'engine_gantry' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_gantry' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_gantry' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_gantry' is unique
-PASS: room 'engine_pipes' is 16x9 tiles
+PASS: room 'engine_pipes' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_pipes' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_pipes' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_pipes' is unique
-PASS: room 'engine_reactor' is 16x9 tiles
+PASS: room 'engine_reactor' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_reactor' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_reactor' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_reactor' is unique
-PASS: room 'engine_service_hatch' is 16x9 tiles
+PASS: room 'engine_reactor_core' is 32x18 tiles (2x2 cells)
+PASS: room 'engine_reactor_core' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_reactor_core' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_reactor_core' is unique
+PASS: room 'engine_service_hatch' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_service_hatch' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_service_hatch' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_service_hatch' is unique
-PASS: room 'engine_turbine_pit' is 16x9 tiles
+PASS: room 'engine_shaft' is 16x18 tiles (1x2 cells)
+PASS: room 'engine_shaft' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_shaft' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_shaft' is unique
+PASS: room 'engine_turbine_hall' is 32x9 tiles (2x1 cells)
+PASS: room 'engine_turbine_hall' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_turbine_hall' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_turbine_hall' is unique
+PASS: room 'engine_turbine_pit' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_turbine_pit' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_turbine_pit' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_turbine_pit' is unique
-PASS: room 'engine_vent' is 16x9 tiles
+PASS: room 'engine_vent' is 16x9 tiles (1x1 cells)
 PASS: room 'engine_vent' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_vent' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_vent' is unique
-PASS: room 'medbay_beds' is 16x9 tiles
+PASS: room 'medbay_atrium' is 16x18 tiles (1x2 cells)
+PASS: room 'medbay_atrium' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_atrium' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_atrium' is unique
+PASS: room 'medbay_beds' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_beds' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_beds' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_beds' is unique
-PASS: room 'medbay_generator' is 16x9 tiles
+PASS: room 'medbay_generator' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_generator' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_generator' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_generator' is unique
-PASS: room 'medbay_lab' is 16x9 tiles
+PASS: room 'medbay_lab' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_lab' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_lab' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_lab' is unique
-PASS: room 'medbay_morgue' is 16x9 tiles
+PASS: room 'medbay_morgue' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_morgue' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_morgue' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_morgue' is unique
-PASS: room 'medbay_pharmacy' is 16x9 tiles
+PASS: room 'medbay_pharmacy' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_pharmacy' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_pharmacy' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_pharmacy' is unique
-PASS: room 'medbay_quarantine' is 16x9 tiles
+PASS: room 'medbay_quarantine' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_quarantine' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_quarantine' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_quarantine' is unique
-PASS: room 'medbay_surgery' is 16x9 tiles
+PASS: room 'medbay_surgery' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_surgery' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_surgery' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_surgery' is unique
-PASS: room 'medbay_triage' is 16x9 tiles
+PASS: room 'medbay_triage' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_triage' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_triage' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_triage' is unique
-PASS: room 'medbay_ward' is 16x9 tiles
+PASS: room 'medbay_ward' is 16x9 tiles (1x1 cells)
 PASS: room 'medbay_ward' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_ward' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_ward' is unique
-PASS: room 'quarters_barracks' is 16x9 tiles
+PASS: room 'quarters_barracks' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_barracks' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_barracks' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_barracks' is unique
-PASS: room 'quarters_bunks' is 16x9 tiles
+PASS: room 'quarters_bunks' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_bunks' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_bunks' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_bunks' is unique
-PASS: room 'quarters_cryo' is 16x9 tiles
+PASS: room 'quarters_cryo' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_cryo' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_cryo' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_cryo' is unique
-PASS: room 'quarters_dormitory' is 16x9 tiles
+PASS: room 'quarters_dormitory' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_dormitory' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_dormitory' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_dormitory' is unique
-PASS: room 'quarters_galley' is 16x9 tiles
+PASS: room 'quarters_galley' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_galley' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_galley' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_galley' is unique
-PASS: room 'quarters_hall' is 16x9 tiles
+PASS: room 'quarters_hall' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_hall' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_hall' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_hall' is unique
-PASS: room 'quarters_laundry' is 16x9 tiles
+PASS: room 'quarters_laundry' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_laundry' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_laundry' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_laundry' is unique
-PASS: room 'quarters_lockers' is 16x9 tiles
+PASS: room 'quarters_lockers' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_lockers' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_lockers' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_lockers' is unique
-PASS: room 'quarters_mess' is 16x9 tiles
+PASS: room 'quarters_mess' is 16x9 tiles (1x1 cells)
 PASS: room 'quarters_mess' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_mess' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_mess' is unique
-PASS: room 'vault_strongroom' is 16x9 tiles
+PASS: room 'quarters_mess_hall' is 32x9 tiles (2x1 cells)
+PASS: room 'quarters_mess_hall' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'quarters_mess_hall' keeps its side sockets and ladder shaft clear
+PASS: room id 'quarters_mess_hall' is unique
+PASS: room 'vault_strongroom' is 16x9 tiles (1x1 cells)
 PASS: room 'vault_strongroom' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'vault_strongroom' keeps its side sockets and ladder shaft clear
 PASS: room id 'vault_strongroom' is unique
-PASS: at least 16 distinct rooms (got 49)
-PASS: there are start, power and set-piece rooms ({ "power": 4, "normal": 41, "set_piece": 4, "boss": 1, "extract": 5, "start": 4, "vault": 1 })
+PASS: at least 16 distinct rooms (got 57)
+PASS: there are start, power and set-piece rooms ({ "power": 4, "normal": 49, "set_piece": 4, "boss": 1, "extract": 5, "start": 4, "vault": 1 })
 PASS: at least 3 extract rooms, so 3 extracts can be distinct (5)
-PASS: at least 10 normal rooms (41)
+PASS: at least 10 normal rooms (49)
 PASS: all five themes are used (["bridge", "cargo", "engine", "medbay", "quarters"])
 PASS: room bridge_aux_power has no 1-tile floor notch (got [])
 PASS: room bridge_command has no 1-tile floor notch (got [])
+PASS: room bridge_command_spine has no 1-tile floor notch (got [])
 PASS: room bridge_corridor has no 1-tile floor notch (got [])
 PASS: room bridge_lair has no 1-tile floor notch (got [])
 PASS: room bridge_navigation has no 1-tile floor notch (got [])
@@ -1530,7 +1563,9 @@ PASS: room cargo_container_yard has no 1-tile floor notch (got [])
 PASS: room cargo_crane has no 1-tile floor notch (got [])
 PASS: room cargo_crate_rows has no 1-tile floor notch (got [])
 PASS: room cargo_forklift has no 1-tile floor notch (got [])
+PASS: room cargo_hangar has no 1-tile floor notch (got [])
 PASS: room cargo_hatch has no 1-tile floor notch (got [])
+PASS: room cargo_hold has no 1-tile floor notch (got [])
 PASS: room cargo_loading_dock has no 1-tile floor notch (got [])
 PASS: room cargo_power_relay has no 1-tile floor notch (got [])
 PASS: room cargo_stacks has no 1-tile floor notch (got [])
@@ -1543,9 +1578,13 @@ PASS: room engine_furnace has no 1-tile floor notch (got [])
 PASS: room engine_gantry has no 1-tile floor notch (got [])
 PASS: room engine_pipes has no 1-tile floor notch (got [])
 PASS: room engine_reactor has no 1-tile floor notch (got [])
+PASS: room engine_reactor_core has no 1-tile floor notch (got [])
 PASS: room engine_service_hatch has no 1-tile floor notch (got [])
+PASS: room engine_shaft has no 1-tile floor notch (got [])
+PASS: room engine_turbine_hall has no 1-tile floor notch (got [])
 PASS: room engine_turbine_pit has no 1-tile floor notch (got [])
 PASS: room engine_vent has no 1-tile floor notch (got [])
+PASS: room medbay_atrium has no 1-tile floor notch (got [])
 PASS: room medbay_beds has no 1-tile floor notch (got [])
 PASS: room medbay_generator has no 1-tile floor notch (got [])
 PASS: room medbay_lab has no 1-tile floor notch (got [])
@@ -1564,8 +1603,9 @@ PASS: room quarters_hall has no 1-tile floor notch (got [])
 PASS: room quarters_laundry has no 1-tile floor notch (got [])
 PASS: room quarters_lockers has no 1-tile floor notch (got [])
 PASS: room quarters_mess has no 1-tile floor notch (got [])
+PASS: room quarters_mess_hall has no 1-tile floor notch (got [])
 PASS: room vault_strongroom has no 1-tile floor notch (got [])
-PASS: at least 45 room files (got 49)
+PASS: at least 45 room files (got 57)
 PASS: a room with a blocked shaft and a blocked door approach reports both (["door approach blocked at row 7 (columns 1 and 14 must be open)", "solid tile in the ladder shaft at 7,5"])
 PASS: a room with the wrong size is reported
 PASS: mirroring flips each row (row 3 '#..........----#')
@@ -1577,6 +1617,7 @@ PASS: mirroring twice gives the original
 PASS: a mirrored room keeps its id, tags and theme
 PASS: mirrored room 'bridge_aux_power' is still valid
 PASS: mirrored room 'bridge_command' is still valid
+PASS: mirrored room 'bridge_command_spine' is still valid
 PASS: mirrored room 'bridge_corridor' is still valid
 PASS: mirrored room 'bridge_lair' is still valid
 PASS: mirrored room 'bridge_navigation' is still valid
@@ -1589,7 +1630,9 @@ PASS: mirrored room 'cargo_container_yard' is still valid
 PASS: mirrored room 'cargo_crane' is still valid
 PASS: mirrored room 'cargo_crate_rows' is still valid
 PASS: mirrored room 'cargo_forklift' is still valid
+PASS: mirrored room 'cargo_hangar' is still valid
 PASS: mirrored room 'cargo_hatch' is still valid
+PASS: mirrored room 'cargo_hold' is still valid
 PASS: mirrored room 'cargo_loading_dock' is still valid
 PASS: mirrored room 'cargo_power_relay' is still valid
 PASS: mirrored room 'cargo_stacks' is still valid
@@ -1602,9 +1645,13 @@ PASS: mirrored room 'engine_furnace' is still valid
 PASS: mirrored room 'engine_gantry' is still valid
 PASS: mirrored room 'engine_pipes' is still valid
 PASS: mirrored room 'engine_reactor' is still valid
+PASS: mirrored room 'engine_reactor_core' is still valid
 PASS: mirrored room 'engine_service_hatch' is still valid
+PASS: mirrored room 'engine_shaft' is still valid
+PASS: mirrored room 'engine_turbine_hall' is still valid
 PASS: mirrored room 'engine_turbine_pit' is still valid
 PASS: mirrored room 'engine_vent' is still valid
+PASS: mirrored room 'medbay_atrium' is still valid
 PASS: mirrored room 'medbay_beds' is still valid
 PASS: mirrored room 'medbay_generator' is still valid
 PASS: mirrored room 'medbay_lab' is still valid
@@ -1623,38 +1670,39 @@ PASS: mirrored room 'quarters_hall' is still valid
 PASS: mirrored room 'quarters_laundry' is still valid
 PASS: mirrored room 'quarters_lockers' is still valid
 PASS: mirrored room 'quarters_mess' is still valid
+PASS: mirrored room 'quarters_mess_hall' is still valid
 PASS: mirrored room 'vault_strongroom' is still valid
 PASS: the same seed gives the same tiles, rooms and markers
 PASS: the default map is 8x4 rooms, 128x36 tiles (got 128x36)
 PASS: five seeds give five different maps (5 distinct)
-PASS: for 20 seeds every room cell is filled and reachable over open sockets
+PASS: for 20 seeds every non-empty cell is filled and reachable over open sockets
 PASS: each map is a spanning tree plus 2-6 loops
 PASS: used side sockets are 3-tile doorways and used vertical sockets are ladders; unused ones stay solid
 PASS: every map has 1 start, 3-4 extracts (exactly one powered, one smuggler), 1 power switch room and 1 set piece
 PASS: every room is tagged for the role it plays
 PASS: extracts are at least 4 rooms from the start, the power switch at least 3
 PASS: the spawn is in the start room, the switch in the power room, and no mob starts in the start room
-PASS: some rooms are placed mirrored, some not (11 of 32)
+PASS: some rooms are placed mirrored, some not (13 of 31)
 PASS: each room's terrain is painted in its placed orientation
-PASS: a raid avoids the rooms seen last raid while unseen rooms for the role remain (last ["bridge_aux_power", "bridge_lair", "bridge_shuttle", "cargo_hatch", "cargo_loading_dock", "engine_service_hatch", "quarters_dormitory", "vault_strongroom"], now ["bridge_lair", "bridge_shuttle", "cargo_airlock", "cargo_hatch", "engine_breakers", "engine_escape_pod", "medbay_quarantine", "vault_strongroom"])
+PASS: a raid avoids the rooms seen last raid while unseen rooms for the role remain (last ["bridge_aux_power", "bridge_lair", "bridge_shuttle", "cargo_hatch", "cargo_loading_dock", "engine_service_hatch", "quarters_cryo", "vault_strongroom"], now ["bridge_lair", "bridge_shuttle", "cargo_container_yard", "cargo_hatch", "engine_breakers", "engine_escape_pod", "quarters_dormitory", "vault_strongroom"])
 PASS: the next raid is not the same room set (4 of 8 repeat)
-PASS: with every room avoided the map still fills all 32 cells with every role
+PASS: with every room avoided the map still fills all 30 non-empty cells with every role
 PASS: an assembled level is 128x36 tiles (128x36)
 PASS: the level paints the seed's tiles (ladder tops over ladders)
 PASS: player_spawn is the start room's P, at its feet
 PASS: the power switch is the power room's S
 PASS: extract rects are the X runs, 3 tiles tall
-PASS: mobs, crawlers, crates and lights come from the room markers (6, 3, 8, 53)
+PASS: mobs, crawlers, crates and lights come from the room markers (6, 3, 8, 43)
 PASS: a full map has 6 gunners over all 4 floors and 3 crawlers below the top floor
 PASS: a full map has 8 crates over all 4 floors
-PASS: every door (8) stands on a floor in a 3-tile gap under a wall
+PASS: every door (7) stands on a floor in a 3-tile gap under a wall
 PASS: an emergency light marks every extract and the power switch
-PASS: the level reports the rooms it used (31)
+PASS: the level reports the rooms it used (23)
 PASS: Level.fixed() builds the old hand-placed 160x68 map
 jump at weight 0.0: max rise 76.9 px (4.80 tiles), full-run gap 99.7 px (6.23 tiles)
 jump at weight 1.0: max rise 37.0 px (2.31 tiles), full-run gap 60.8 px (3.80 tiles)
 PASS: seed 1000: every surface is reachable with an empty bag
-PASS: seed 1000: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1000: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1000: an extract is reachable from every cell a full bag reaches
 PASS: seed 1001: every surface is reachable with an empty bag
 PASS: seed 1001: 4 extracts and the power switch are reachable with a full bag
@@ -1663,22 +1711,22 @@ PASS: seed 1002: every surface is reachable with an empty bag
 PASS: seed 1002: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1002: an extract is reachable from every cell a full bag reaches
 PASS: seed 1003: every surface is reachable with an empty bag
-PASS: seed 1003: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1003: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1003: an extract is reachable from every cell a full bag reaches
 PASS: seed 1004: every surface is reachable with an empty bag
-PASS: seed 1004: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1004: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1004: an extract is reachable from every cell a full bag reaches
 PASS: seed 1005: every surface is reachable with an empty bag
 PASS: seed 1005: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1005: an extract is reachable from every cell a full bag reaches
 PASS: seed 1006: every surface is reachable with an empty bag
-PASS: seed 1006: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1006: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1006: an extract is reachable from every cell a full bag reaches
 PASS: seed 1007: every surface is reachable with an empty bag
-PASS: seed 1007: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1007: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1007: an extract is reachable from every cell a full bag reaches
 PASS: seed 1008: every surface is reachable with an empty bag
-PASS: seed 1008: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1008: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1008: an extract is reachable from every cell a full bag reaches
 PASS: seed 1009: every surface is reachable with an empty bag
 PASS: seed 1009: 4 extracts and the power switch are reachable with a full bag
@@ -1693,27 +1741,27 @@ PASS: seed 1012: every surface is reachable with an empty bag
 PASS: seed 1012: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1012: an extract is reachable from every cell a full bag reaches
 PASS: seed 1013: every surface is reachable with an empty bag
-PASS: seed 1013: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1013: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1013: an extract is reachable from every cell a full bag reaches
 PASS: seed 1014: every surface is reachable with an empty bag
 PASS: seed 1014: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1014: an extract is reachable from every cell a full bag reaches
 PASS: seed 1015: every surface is reachable with an empty bag
-PASS: seed 1015: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1015: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1015: an extract is reachable from every cell a full bag reaches
 PASS: seed 1016: every surface is reachable with an empty bag
-PASS: seed 1016: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1016: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1016: an extract is reachable from every cell a full bag reaches
 PASS: seed 1017: every surface is reachable with an empty bag
-PASS: seed 1017: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1017: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1017: an extract is reachable from every cell a full bag reaches
 PASS: seed 1018: every surface is reachable with an empty bag
-PASS: seed 1018: 4 extracts and the power switch are reachable with a full bag
+PASS: seed 1018: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1018: an extract is reachable from every cell a full bag reaches
 PASS: seed 1019: every surface is reachable with an empty bag
 PASS: seed 1019: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1019: an extract is reachable from every cell a full bag reaches
-PASS: seeds 1000-1019 use at least 24 distinct rooms (got 49)
+PASS: seeds 1000-1019 use at least 24 distinct rooms (got 57)
 PASS: with no profile and no file there is nothing to avoid
 PASS: without a profile the rooms are kept in user://
 PASS: with a profile the rooms go in the profile
@@ -1723,7 +1771,32 @@ PASS: RoomHistory reads them back from the profile
 PASS: main hands the level last raid's rooms to avoid
 PASS: main remembers this raid's rooms for the next one
 PASS: the raid map is the one its seed and avoid list give (a server can rebuild it)
-chunk tests: 407 checks, 0 failed
+big rooms in the pool: { "3x1": ["bridge_command_spine"], "2x2": ["cargo_hangar", "engine_reactor_core"], "2x1": ["cargo_hold", "engine_turbine_hall", "quarters_mess_hall"], "1x2": ["engine_shaft", "medbay_atrium"] }
+PASS: the pool has at least 8 big rooms (got 8)
+PASS: the pool has at least 2 2x1 rooms (["cargo_hold", "engine_turbine_hall", "quarters_mess_hall"])
+PASS: the pool has at least 2 1x2 rooms (["engine_shaft", "medbay_atrium"])
+PASS: the pool has at least 2 2x2 rooms (["cargo_hangar", "engine_reactor_core"])
+room shapes placed over seeds 1000-1019: { "2x2": 13, "1x1": 447, "1x2": 14, "3x1": 6, "2x1": 23 }; distinct big rooms used: 8 ["engine_reactor_core", "engine_shaft", "bridge_command_spine", "cargo_hangar", "medbay_atrium", "engine_turbine_hall", "quarters_mess_hall", "cargo_hold"]
+PASS: every one of 20 seeds places at least one big room (20 did)
+PASS: 2x1 rooms appear across the seeds (23 placed)
+PASS: 1x2 rooms appear across the seeds (14 placed)
+PASS: 2x2 rooms appear across the seeds (13 placed)
+PASS: at least 6 different big rooms show up over 20 seeds (got 8)
+PASS: for 20 seeds every cell is empty or in exactly one room, and no two rooms overlap
+PASS: every room, big or small, is painted at its origin in its placed orientation
+PASS: every open socket joins two different rooms on their outer walls: doorways at rows 5-7 of the cell, ladders down the whole lower room
+PASS: a big room's inner cell lines are open interior, not walls
+empty cells over 20 seeds: 49 (20 seeds have some), 19 distinct silhouettes
+PASS: at least half the seeds have empty hull cells (20 of 20)
+PASS: the map silhouette varies over the seeds (19 distinct)
+PASS: an empty cell is solid hull, every tile
+PASS: empty cells sit on the grid's border above the bottom floor
+PASS: a small grid keeps every cell and only 1x1 rooms
+PASS: the raid map has empty hull cells ([(0, 2)])
+PASS: the camera limits span the whole grid, empty cells included
+PASS: the raid has its fog, minimap and darkness tint
+PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
+chunk tests: 477 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the pool has one boss lair room (got 1)
@@ -1856,7 +1929,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (48)
+PASS: lights elsewhere on the map are untouched (46)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -1934,7 +2007,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.138361)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.830006)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -1998,7 +2071,7 @@ PASS: V5: the bar sits at the bottom, inside the viewport
 PASS: V5: the bar clears the extract bar
 PASS: V6: the stash screen has the hint label
 PASS: V6: hint text is the specified sentence
-PASS: V6: the hint is visible and on screen ([P: (270.0, 326.0), S: (187.0, 12.0)])
+PASS: V6: the hint is visible and on screen ([P: (270.0, 326.0), S: (258.0, 11.0)])
 PASS: V6: the hint overlaps no button, grid, label or bar
 weapon bar tests: 53 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2006,8 +2079,8 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 PASS: 20 seeds: every map has exactly one smuggler extract and it is hidden
 PASS: every map keeps a visible always-open extract
 PASS: every extract has a known kind and one conditional per map
-PASS: one-shot extracts mix in on some seeds (6 of 20 maps)
-PASS: some always-open extracts are hidden, not all (1 of 26)
+PASS: one-shot extracts mix in on some seeds (4 of 20 maps)
+PASS: some always-open extracts are hidden, not all (5 of 27)
 PASS: Level.extracts mirror the layout's kind and hidden flags
 PASS: the fixed layout's extracts are open or conditional, all visible
 PASS: the smuggler zone starts closed
@@ -2023,9 +2096,9 @@ PASS: the payment is saved at once (quitting does not refund it)
 PASS: the fee is charged once per raid
 PASS: a paid smuggler extracts after 8 s
 PASS: extracting charges nothing more
-PASS: the result says how you left (got 'Exited via CARGO HATCH, the smuggler (paid 250 cr), with 24:52 left. You keep everything.')
+PASS: the result says how you left (got 'Exited via LOADING DOCK, the smuggler (paid 250 cr), with 24:52 left. You keep everything.')
 PASS: a seed with a one-shot extract exists
-PASS: a one-shot zone is open and labelled one-shot (got 'ONE-SHOT: CARGO HATCH')
+PASS: a one-shot zone is open and labelled one-shot (got 'ONE-SHOT: SHUTTLE DOCK')
 PASS: the one-shot extracts once
 PASS: afterwards it is sealed, closed and says SEALED (got 'SEALED')
 PASS: a hidden zone is not revealed or drawn before it is seen
@@ -2114,9 +2187,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (441.4994, 127.9253) stands on a floor
+PASS: scavenger at (1753.501, 271.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1319.168, 559.9252) stands on a floor
+PASS: scavenger at (121.5001, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2351,7 +2424,7 @@ PASS: standing in an open extract shows the extract prompt
 PASS: seeing an enemy shows the shoot and reload prompt
 PASS: low HP shows the meds prompt
 PASS: a situation seen before shows nothing the second time
-PASS: each prompt fired once and is saved as seen ({ &"ladder": 1, &"enemy": 1, &"crate": 1, &"extract": 1, &"low_hp": 1 })
+PASS: each prompt fired once and is saved as seen ({ &"ladder": 1, &"crate": 1, &"enemy": 1, &"extract": 1, &"low_hp": 1 })
 PASS: dying in the guided raid finishes the tutorial
 PASS: and that is saved
 PASS: the next raid is a normal one
@@ -2481,6 +2554,384 @@ PASS: gauge sits beside the weapon bar, not on it
 battery tests: 64 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
+PASS: input scrap exists
+PASS: output ammo exists
+PASS: [[&"scrap", 2]] -> 60 ammo: output 60 <= input 60 (no credits created)
+PASS: [[&"scrap", 2]] -> 60 ammo: output 60 > 60% of input 60
+PASS: input scrap exists
+PASS: output bandage exists
+PASS: [[&"scrap", 2]] -> 1 bandage: output 40 <= input 60 (no credits created)
+PASS: [[&"scrap", 2]] -> 1 bandage: output 40 > 60% of input 60
+PASS: input bandage exists
+PASS: input scrap exists
+PASS: output medkit exists
+PASS: [[&"bandage", 3], [&"scrap", 1]] -> 1 medkit: output 150 <= input 150 (no credits created)
+PASS: [[&"bandage", 3], [&"scrap", 1]] -> 1 medkit: output 150 > 60% of input 150
+PASS: input scrap exists
+PASS: output frag exists
+PASS: [[&"scrap", 3]] -> 1 frag: output 80 <= input 90 (no credits created)
+PASS: [[&"scrap", 3]] -> 1 frag: output 80 > 60% of input 90
+PASS: input alien_alloy exists
+PASS: output medkit exists
+PASS: [[&"alien_alloy", 1]] -> 3 medkit: output 450 <= input 600 (no credits created)
+PASS: [[&"alien_alloy", 1]] -> 3 medkit: output 450 > 60% of input 600
+PASS: bandage recipe available with 3 scrap
+PASS: craft succeeds
+PASS: exactly 2 scrap removed (1 left)
+PASS: 1 bandage added
+PASS: unrelated item untouched
+PASS: result survives save and load
+PASS: 1 scrap: missing
+PASS: craft refused
+PASS: nothing changed
+PASS: 2 of 3 bandage: missing
+PASS: frag Lvl 2, medkit Lvl 3
+PASS: frag locked at level 1
+PASS: locked craft changes nothing
+PASS: frag unlocked at level 2
+PASS: ammo recipe is level 1
+PASS: scrap in loadout/pouch is not counted
+PASS: inputs outside the stash do not count
+PASS: stash is full
+PASS: 3 medkits do not fit in one freed 2x2: FULL
+PASS: craft refused
+PASS: full stash: nothing changed
+PASS: 2 scrap fill the gap
+PASS: ammo fits in the freed cells
+PASS: with one free 2x2 plus the freed alloy cells, 3 medkits fit
+PASS: alloy 20 -> 18 (one removed by hand, one consumed), 3 medkits
+PASS: refused when the output does not fit
+PASS: inputs not consumed, positions unchanged
+PASS: alloy crafts
+PASS: 1 alloy -> 3 medkits
+PASS: 3 bandage + 1 scrap crafts
+PASS: inputs gone, 4 medkits
+PASS: ammo crafts next to a partial stack
+PASS: 30 + 60 = 90 rounds, none lost
+PASS: forced failure reports FULL
+PASS: stash exactly as before: alloy back, no medkits left behind
+PASS: no half-crafted output
+PASS: unrelated stack state kept
+PASS: crafting works again afterwards
+PASS: ammo stack count and scrap restored
+PASS: dry-run copy keeps durability, mag and place
+PASS: row shows have/need: 5.56 Ammo x60
+scrap 2/2
+PASS: ammo row enabled with the inputs
+PASS: frag row locked, shows Lvl 2: Lvl 2  Frag Grenade
+scrap 2/3
+PASS: medkit row disabled: Lvl 3  Medkit
+bandage 0/3  scrap 2/1
+PASS: pressing the row crafts
+PASS: row disables and updates after
+PASS: panel starts closed
+PASS: Workbench button opens the panel
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: found stash, loadout, pouch and 4 armor rects (7)
+PASS: panel is on screen
+PASS: row 0 stays inside the panel ((168.0, 30.0))
+PASS: row 0 line fits: "5.56 Ammo x60" is 74 px of 168
+PASS: row 0 line fits: "scrap 0/2" is 51 px of 168
+PASS: row 0 text has two lines
+PASS: row 1 stays inside the panel ((168.0, 30.0))
+PASS: row 1 line fits: "Bandage" is 42 px of 168
+PASS: row 1 line fits: "scrap 0/2" is 51 px of 168
+PASS: row 1 text has two lines
+PASS: row 2 stays inside the panel ((168.0, 30.0))
+PASS: row 2 line fits: "Lvl 3  Medkit" is 67 px of 168
+PASS: row 2 line fits: "bandage 0/3  scrap 0/1" is 121 px of 168
+PASS: row 2 text has two lines
+PASS: row 3 stays inside the panel ((168.0, 30.0))
+PASS: row 3 line fits: "Lvl 2  Frag Grenade" is 103 px of 168
+PASS: row 3 line fits: "scrap 0/3" is 51 px of 168
+PASS: row 3 text has two lines
+PASS: row 4 stays inside the panel ((168.0, 30.0))
+PASS: row 4 line fits: "Lvl 3  Medkit x3" is 84 px of 168
+PASS: row 4 line fits: "alien_alloy 0/1" is 81 px of 168
+PASS: row 4 text has two lines
+PASS: opening Trader closes the Workbench
+PASS: opening Workbench closes the Trader
+workbench tests: 100 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: project setting gui/theme/custom_font is res://assets/fonts/silkscreen.res
+PASS: ThemeDB.fallback_font is the bundled pixel font (got res://assets/fonts/silkscreen.res)
+PASS: the font loads as a FontFile
+PASS: antialiasing is off
+PASS: hinting is off
+PASS: subpixel positioning is off
+PASS: no MSDF (it would smooth glyph edges)
+PASS: no mipmaps
+PASS: no system font fallback (a fallback glyph would come from a smooth system font)
+PASS: every printable ASCII glyph is in the font (missing: '')
+PASS: the em dash used by the vault door label is in the font
+PASS: every character in the scripts' string literals has a glyph (missing: {  })
+PASS: size 8: glyphs rasterize (821 lit pixels)
+PASS: size 8: no partial (antialiased) glyph pixels (got 0)
+PASS: size 16: glyphs rasterize (3284 lit pixels)
+PASS: size 16: no partial (antialiased) glyph pixels (got 0)
+PASS: control: the same font with antialiasing on does leave partial pixels (47)
+PASS: a Label uses the pixel font
+PASS: a Button uses the pixel font
+PASS: the theme default font is the pixel font
+PASS: text draw calls found (26)
+PASS: every text draw uses ThemeDB.fallback_font (the pixel font) and no other font is loaded or set []
+PASS: every UI font size is a multiple of 8 []
+PASS: viewport is 640x360
+PASS: stretch mode is viewport (text is drawn at 640x360, then upscaled)
+PASS: stretch scale mode is integer (no fractional scale in fullscreen)
+PASS: the default window is an exact 2x (1280x720)
+PASS: default canvas texture filter is nearest
+PASS: the root window renders through a 640x360 viewport
+PASS: the root window stretches by whole factors
+PASS: the root content size is 640x360
+PASS: the HUD readout wraps
+PASS: the HUD readout ends at x 496, left of the minimap (504) and the raid timer (578)
+PASS: the stash help and credits labels exist
+PASS: the stash help line ends at x 424, before the credits at x 470
+PASS: the OFL 1.1 license text sits next to the font
+PASS: the font is a saved FontFile resource (res://assets/fonts/silkscreen.res)
+PASS: the font has no .import file (nothing to import first)
+PASS: the TTF source folder is ignored by Godot (never imported)
+PASS: the font resource embeds the TTF data
+PASS: some item stacks (the check is not empty)
+PASS: the widest stack count '20' (12 px + 1 px outline) fits the 16 px item rect
+PASS: the tooltip still prints x60
+PASS: trader tab 'Level 1  0/100 XP' ends at x 219 (box x 219, bottom 331), inside 640x360
+PASS: trader tab 'Battery  50' ends at x 530 (box x 620, bottom 231), inside 640x360
+PASS: trader tab 'Frag Grenade  80  Lvl 2' ends at x 593 (box x 620, bottom 211), inside 640x360
+PASS: trader tab 'Medkit  150  Lvl 3' ends at x 562 (box x 620, bottom 191), inside 640x360
+PASS: trader tab 'Bandage  40' ends at x 532 (box x 620, bottom 171), inside 640x360
+PASS: trader tab '5.56 Ammo x60  60' ends at x 564 (box x 620, bottom 151), inside 640x360
+PASS: trader tab 'Rifle  700  Lvl 4' ends at x 555 (box x 620, bottom 131), inside 640x360
+PASS: trader tab 'SMG  450  Lvl 2' ends at x 550 (box x 620, bottom 111), inside 640x360
+PASS: trader tab 'Pistol  200' ends at x 527 (box x 620, bottom 91), inside 640x360
+PASS: trader tab 'Repair: nothing worn' ends at x 579 (box x 579, bottom 247), inside 640x360
+PASS: trader tab 'Click item: sell (60%) / Click below: buy' ends at x 579 (box x 579, bottom 69), inside 640x360
+PASS: trader tab 'Workbench' ends at x 589 (box x 604, bottom 41), inside 640x360
+PASS: trader tab 'Trader' ends at x 504 (box x 530, bottom 41), inside 640x360
+PASS: trader tab 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
+PASS: trader tab 'Undock' ends at x 161 (box x 206, bottom 325), inside 640x360
+PASS: trader tab 'Replay tutorial' ends at x 97 (box x 116, bottom 315), inside 640x360
+PASS: trader tab 'Guns in your loadout are the guns you raid with.' ends at x 528 (box x 528, bottom 337), inside 640x360
+PASS: trader tab 'Start Raid' ends at x 69 (box x 116, bottom 344), inside 640x360
+PASS: trader tab 'Free kit issued' ends at x 325 (box x 325, bottom 261), inside 640x360
+PASS: trader tab 'Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid' ends at x 424 (box x 424, bottom 19), inside 640x360
+PASS: trader tab 'ARMOR (lost on death)' ends at x 130 (box x 130, bottom 227), inside 640x360
+PASS: trader tab 'POUCH (kept on death)' ends at x 363 (box x 363, bottom 189), inside 640x360
+PASS: trader tab 'LOADOUT' ends at x 290 (box x 290, bottom 39), inside 640x360
+PASS: trader tab 'STASH' ends at x 45 (box x 45, bottom 39), inside 640x360
+PASS: trader tab has visible text to check
+PASS: trader row 'Pistol  200' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Pistol  200' text ends at x 61, left of its icon at x 134
+PASS: trader row 'SMG  450  Lvl 2' keeps its 150x16 row (is 150x19)
+PASS: trader row 'SMG  450  Lvl 2' text ends at x 84, left of its icon at x 134
+PASS: trader row 'Rifle  700  Lvl 4' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Rifle  700  Lvl 4' text ends at x 89, left of its icon at x 134
+PASS: trader row '5.56 Ammo x60  60' keeps its 150x16 row (is 150x19)
+PASS: trader row '5.56 Ammo x60  60' text ends at x 98, left of its icon at x 134
+PASS: trader row 'Bandage  40' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Bandage  40' text ends at x 66, left of its icon at x 134
+PASS: trader row 'Medkit  150  Lvl 3' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Medkit  150  Lvl 3' text ends at x 96, left of its icon at x 134
+PASS: trader row 'Frag Grenade  80  Lvl 2' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Frag Grenade  80  Lvl 2' text ends at x 127, left of its icon at x 134
+PASS: trader row 'Battery  50' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Battery  50' text ends at x 64, left of its icon at x 134
+PASS: trader false: the stash screen has 5 visible buttons
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: the stash screen has 13 visible buttons
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: the pause menu main page panel [P: (276.5, 128.5), S: (87.0, 103.0)] is inside 640x360
+PASS: pause menu main 'Quit to desktop' ends at x 355 (box x 363, bottom 231), inside 640x360
+PASS: pause menu main 'Controls' ends at x 323 (box x 363, bottom 208), inside 640x360
+PASS: pause menu main 'Settings' ends at x 319 (box x 363, bottom 185), inside 640x360
+PASS: pause menu main 'Resume' ends at x 311 (box x 363, bottom 162), inside 640x360
+PASS: pause menu main 'Menu' ends at x 301 (box x 363, bottom 139), inside 640x360
+PASS: pause menu main has visible text to check
+PASS: the pause menu settings page panel [P: (223.0, 81.0), S: (194.0, 198.0)] is inside 640x360
+PASS: pause menu settings 'Back' ends at x 247 (box x 417, bottom 279), inside 640x360
+PASS: pause menu settings 'Show damage numbers' ends at x 335 (box x 417, bottom 256), inside 640x360
+PASS: pause menu settings 'Integer scale lock' ends at x 319 (box x 417, bottom 228), inside 640x360
+PASS: pause menu settings 'Fullscreen' ends at x 279 (box x 417, bottom 200), inside 640x360
+PASS: pause menu settings 'Screen shake' ends at x 291 (box x 313, bottom 169), inside 640x360
+PASS: pause menu settings 'Ambience volume' ends at x 308 (box x 313, bottom 149), inside 640x360
+PASS: pause menu settings 'SFX volume' ends at x 281 (box x 313, bottom 129), inside 640x360
+PASS: pause menu settings 'Master volume' ends at x 298 (box x 313, bottom 109), inside 640x360
+PASS: pause menu settings 'Settings' ends at x 266 (box x 417, bottom 92), inside 640x360
+PASS: pause menu settings has visible text to check
+PASS: the pause menu controls page panel [P: (216.5, 20.5), S: (207.0, 319.0)] is inside 640x360
+PASS: pause menu controls 'Back' ends at x 240 (box x 423, bottom 339), inside 640x360
+PASS: pause menu controls 'R - Physical' ends at x 394 (box x 394, bottom 316), inside 640x360
+PASS: pause menu controls 'Restart (result)' ends at x 300 (box x 326, bottom 316), inside 640x360
+PASS: pause menu controls 'Equal - Physical' ends at x 416 (box x 416, bottom 301), inside 640x360
+PASS: pause menu controls 'SFX volume up' ends at x 290 (box x 326, bottom 301), inside 640x360
+PASS: pause menu controls 'Minus - Physical' ends at x 417 (box x 417, bottom 286), inside 640x360
+PASS: pause menu controls 'SFX volume down' ends at x 304 (box x 326, bottom 286), inside 640x360
+PASS: pause menu controls 'F9' ends at x 341 (box x 341, bottom 271), inside 640x360
+PASS: pause menu controls 'Ambience' ends at x 261 (box x 326, bottom 271), inside 640x360
+PASS: pause menu controls 'F8' ends at x 341 (box x 341, bottom 256), inside 640x360
+PASS: pause menu controls 'Screen shake' ends at x 284 (box x 326, bottom 256), inside 640x360
+PASS: pause menu controls 'M - Physical' ends at x 395 (box x 395, bottom 241), inside 640x360
+PASS: pause menu controls 'Minimap' ends at x 255 (box x 326, bottom 241), inside 640x360
+PASS: pause menu controls 'V - Physical' ends at x 395 (box x 395, bottom 226), inside 640x360
+PASS: pause menu controls 'Flashlight' ends at x 269 (box x 326, bottom 226), inside 640x360
+PASS: pause menu controls 'Tab' ends at x 347 (box x 347, bottom 211), inside 640x360
+PASS: pause menu controls 'Inventory' ends at x 269 (box x 326, bottom 211), inside 640x360
+PASS: pause menu controls 'E - Physical' ends at x 393 (box x 393, bottom 196), inside 640x360
+PASS: pause menu controls 'Interact / loot' ends at x 294 (box x 326, bottom 196), inside 640x360
+PASS: pause menu controls 'Q - Physical' ends at x 394 (box x 394, bottom 181), inside 640x360
+PASS: pause menu controls 'Throw grenade' ends at x 291 (box x 326, bottom 181), inside 640x360
+PASS: pause menu controls 'F - Physical' ends at x 393 (box x 393, bottom 166), inside 640x360
+PASS: pause menu controls 'Use med' ends at x 255 (box x 326, bottom 166), inside 640x360
+PASS: pause menu controls 'R - Physical' ends at x 394 (box x 394, bottom 151), inside 640x360
+PASS: pause menu controls 'Reload' ends at x 250 (box x 326, bottom 151), inside 640x360
+PASS: pause menu controls 'Left Mouse Button' ends at x 423 (box x 423, bottom 136), inside 640x360
+PASS: pause menu controls 'Fire' ends at x 235 (box x 326, bottom 136), inside 640x360
+PASS: pause menu controls 'Space - Physical' ends at x 417 (box x 417, bottom 121), inside 640x360
+PASS: pause menu controls 'Jump' ends at x 241 (box x 326, bottom 121), inside 640x360
+PASS: pause menu controls 'S - Physical' ends at x 394 (box x 394, bottom 106), inside 640x360
+PASS: pause menu controls 'Move down (ladder)' ends at x 317 (box x 326, bottom 106), inside 640x360
+PASS: pause menu controls 'W - Physical' ends at x 395 (box x 395, bottom 91), inside 640x360
+PASS: pause menu controls 'Move up (ladder)' ends at x 303 (box x 326, bottom 91), inside 640x360
+PASS: pause menu controls 'D - Physical' ends at x 394 (box x 394, bottom 76), inside 640x360
+PASS: pause menu controls 'Move right' ends at x 271 (box x 326, bottom 76), inside 640x360
+PASS: pause menu controls 'A - Physical' ends at x 394 (box x 394, bottom 61), inside 640x360
+PASS: pause menu controls 'Move left' ends at x 265 (box x 326, bottom 61), inside 640x360
+PASS: pause menu controls 'Esc' ends at x 347 (box x 347, bottom 46), inside 640x360
+PASS: pause menu controls 'Menu / release mouse' ends at x 326 (box x 326, bottom 46), inside 640x360
+PASS: pause menu controls 'Controls' ends at x 263 (box x 423, bottom 31), inside 640x360
+PASS: pause menu controls has visible text to check
+PASS: tutorial prompt 'move' is 150 px wide (with outline), inside 640
+PASS: tutorial prompt 'ladder' is 125 px wide (with outline), inside 640
+PASS: tutorial prompt 'crate' is 191 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy' is 211 px wide (with outline), inside 640
+PASS: tutorial prompt 'low_hp' is 124 px wide (with outline), inside 640
+PASS: tutorial prompt 'extract' is 150 px wide (with outline), inside 640
+font tests: 240 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: coasting burns no fuel
+PASS: a second of thrust burns FUEL_PER_SEC
+PASS: turning is free
+PASS: refuel fills the tank
+PASS: fuel clamps at zero
+PASS: no thrust with an empty tank
+PASS: thrust at heading 0 flies up
+PASS: turning right raises the heading
+PASS: the ship stays inside the sector
+PASS: the sector has the hub and 2 derelicts
+PASS: open space has nothing to dock at
+PASS: near the hub finds the hub
+PASS: docking in open space does nothing
+PASS: no scene change in open space
+PASS: docking at the hub opens the stash screen
+PASS: the hub refills the tank for free
+PASS: a hub dock is not a raid
+PASS: docking at derelict_a starts a raid
+PASS: the raid from derelict_a returns to space
+PASS: docking at derelict_b starts a raid
+PASS: the raid from derelict_b returns to space
+PASS: extracting lands you next to that derelict
+PASS: fuel carries through the raid
+PASS: you come back at rest
+PASS: a finished-tutorial save boots into space
+PASS: a first launch is still the guided raid
+overworld tests: 26 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
 PASS: full HP fills the bar
 PASS: fill matches hp/max_hp after damage (0.70)
 PASS: 70 of 100 HP is 0.7
@@ -2498,7 +2949,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: SERVICE HATCH, ESCAPE POD, SHUTTLE DOCK)
+PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, SHUTTLE DOCK)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
