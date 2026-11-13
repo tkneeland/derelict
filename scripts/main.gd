@@ -14,11 +14,11 @@ func _ready() -> void:
 	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
 	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
 	Sfx.watch_inventory(player.inventory)
-	var carried := carried_guns(player.inventory)
+	var carried := raid_guns(player.inventory)
 	if not carried.is_empty():
 		player.equip(carried) # guns brought from the stash are the ones you fight with
-	elif Player.debug_enabled:
-		player.equip(GunRegistry.all()) # debug builds with an empty bag start with all three guns
+	# Guns gained or lost mid-raid are equipped or dropped right away (#47).
+	player.inventory.changed.connect(func() -> void: player.sync_guns(raid_guns(player.inventory)))
 	Sfx.load_settings()
 	CombatFeedback.load_settings()
 	player.global_position = level.player_spawn
@@ -60,6 +60,14 @@ static func carried_guns(inv: Inventory) -> Array:
 	for s in inv.items():
 		ids[s.def.id] = true
 	return GunRegistry.all().filter(func(g: GunDef) -> bool: return ids.has(g.id))
+
+
+## Guns to fight with for this bag: the carried ones; debug builds with no gun in the bag keep all three.
+static func raid_guns(inv: Inventory) -> Array:
+	var carried := carried_guns(inv)
+	if carried.is_empty() and Player.debug_enabled:
+		return GunRegistry.all()
+	return carried
 
 
 func _spawn_mobs() -> void:

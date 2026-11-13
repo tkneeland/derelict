@@ -77,7 +77,7 @@ func _show_toast(text: String) -> void:
 func _gun_text(p: Player) -> String:
 	var g := p.gun
 	if g == null:
-		return ""
+		return "NO GUN"
 	var mag := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, g.magazine_size]
 	var reserve := p.reserve_ammo()
 	var reserve_text := "inf" if reserve <= 0 and Player.debug_enabled else str(reserve)
