@@ -1,10 +1,9 @@
 class_name Main
 extends Node2D
-## Test level wiring: places player + dummy at the level's spawns, sets camera
-## limits, hooks shot shake, and respawns the dummy after it dies.
+## Test level wiring: places the player and the mobs (#6) at the level's spawns,
+## sets camera limits and hooks shot shake. Dead mobs stay down as bodies.
 
-const DUMMY_SCENE := preload("res://scenes/dummy.tscn")
-const DUMMY_RESPAWN_DELAY := 2.5
+const MOB_SCENE := preload("res://scenes/mob.tscn")
 
 @onready var level: Level = $Level
 @onready var player: Player = $Player
@@ -29,7 +28,7 @@ func _ready() -> void:
 	camera.limit_bottom = int(r.end.y)
 	camera.global_position = player.global_position
 	player.shot_fired.connect(func(_dir: Vector2) -> void: camera.add_shake(1.2))
-	_spawn_dummy()
+	_spawn_mobs()
 	# Line-of-sight fog, built in code so main.tscn is untouched.
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
@@ -51,16 +50,12 @@ static func carried_guns(inv: Inventory) -> Array:
 	return GunRegistry.all().filter(func(g: GunDef) -> bool: return ids.has(g.id))
 
 
-func _spawn_dummy() -> void:
-	var d: Dummy = DUMMY_SCENE.instantiate()
-	add_child(d)
-	d.global_position = level.enemy_spawn
-	d.died.connect(_on_dummy_died)
-
-
-func _on_dummy_died(_d: Dummy) -> void:
-	await get_tree().create_timer(DUMMY_RESPAWN_DELAY, false).timeout
-	_spawn_dummy()
+func _spawn_mobs() -> void:
+	for at in level.mob_spawns:
+		var m: Mob = MOB_SCENE.instantiate()
+		add_child(m)
+		m.global_position = at
+		m.target = player
 
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).

@@ -42,6 +42,13 @@ func _initialize() -> void:
 		quit(1)
 		return
 	_camera.look_ahead = 0.0
+	# main.tscn spawns mobs (#6), not the dummy: swap them for the dummy these captures were written around.
+	for c in _main.get_children():
+		if c is Mob:
+			c.free()
+	var d: Dummy = preload("res://scenes/dummy.tscn").instantiate()
+	_main.add_child(d)
+	d.global_position = _level.enemy_spawn
 	print("window size=%s viewport=%s" % [DisplayServer.window_get_size(), root.get_visible_rect().size])
 	if OS.get_cmdline_user_args().has("--minimap"):
 		await capture_minimap()

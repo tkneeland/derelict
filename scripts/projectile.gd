@@ -2,8 +2,11 @@ class_name Projectile
 extends Node2D
 ## Visible, fast bullet. Ray-steps each physics frame so it never tunnels.
 ## Passes through one-way platforms (mask: world + enemies only).
+## Mob bullets (#6) set hit_mask to world + player, so they pass through mobs.
 
 const HIT_MASK := 1 | 8 # world, enemies
+
+var hit_mask := HIT_MASK
 
 var velocity := Vector2.ZERO
 var damage := 10.0
@@ -38,7 +41,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var to := global_position + velocity * delta
-	var q := PhysicsRayQueryParameters2D.create(_last, to, HIT_MASK, _exclude)
+	var q := PhysicsRayQueryParameters2D.create(_last, to, hit_mask, _exclude)
 	var hit := get_world_2d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		var at: Vector2 = hit.position
