@@ -21,6 +21,8 @@ const MASK_WORLD := Level.LAYER_WORLD
 const MASK_FLOOR := Level.LAYER_WORLD | Level.LAYER_PLATFORM
 const BULLET_MASK := Level.LAYER_WORLD | Layers.PLAYER
 const COVER_STEP := 8.0
+## How long a heard sound keeps a mob in ALERT with nothing in sight.
+const HEARD_TIME := 4.0
 
 @export_group("Health")
 @export var max_hp := 60.0
@@ -69,6 +71,8 @@ var hp := 60.0
 var facing := 1.0
 
 var _alert := 0.0
+var _heard := 0.0 # seconds left of a loud sound's alert (#42)
+var _heard_at := Vector2.ZERO
 var _unseen := 0.0
 var _cooldown := 0.0
 var _burst_left := 0
@@ -81,7 +85,27 @@ var _shake := 0.0
 
 func _ready() -> void:
 	hp = max_hp
+	add_to_group(&"damageable")
 	FogOfWar.register(self)
+
+
+## Where a blast or hit lands on it (body centre).
+func damage_center() -> Vector2:
+	return global_position + Vector2(0, -15)
+
+
+## A loud sound at `at` (a grenade): a patrolling mob turns toward it and goes ALERT for HEARD_TIME even with no
+## target in sight. Mobs already fighting or retreating are left as they are; the dead hear nothing.
+func hear(at: Vector2) -> void:
+	if state == State.DEAD:
+		return
+	_heard = HEARD_TIME
+	_heard_at = at
+	if state == State.PATROL:
+		_alert = 0.0
+		state = State.ALERT
+		if absf(at.x - global_position.x) > 0.5:
+			facing = signf(at.x - global_position.x)
 
 
 ## Fog sample points, as the dummy: feet, centre, head, left/right at mid-height.
@@ -129,8 +153,10 @@ func _physics_process(delta: float) -> void:
 				state = State.ALERT
 		State.ALERT:
 			velocity.x = 0.0
+			_heard = maxf(_heard - delta, 0.0)
 			if not _sees_target(notice_range):
-				state = State.PATROL
+				if _heard <= 0.0:
+					state = State.PATROL
 			else:
 				_face_target()
 				_alert += delta

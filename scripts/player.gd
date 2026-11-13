@@ -125,6 +125,7 @@ var _collider: CollisionShape2D
 func _ready() -> void:
 	_level = get_node_or_null(level_path) as Level
 	hp = max_hp
+	add_to_group(&"damageable")
 	if guns.is_empty():
 		equip([GunRegistry.get_def(&"smg")])
 	_collider = $CollisionShape2D
@@ -155,6 +156,11 @@ func shoulder_local() -> Vector2:
 
 func muzzle_global() -> Vector2:
 	return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * muzzle_distance
+
+
+## Body centre, for blast damage.
+func damage_center() -> Vector2:
+	return global_position + Vector2(0, -_shape.size.y / 2.0)
 
 
 func _sync_weight() -> void:
@@ -200,6 +206,7 @@ func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 	_update_aim()
 	_update_med(delta)
+	_update_grenade()
 	if on_ladder:
 		_ladder_physics(delta)
 	else:
@@ -624,6 +631,50 @@ func _update_med(delta: float) -> void:
 	else:
 		inventory.changed.emit()
 	Sfx.play(&"med_done")
+
+
+# --- grenades (#42) -----------------------------------------------------
+# Simulation-side: the throw consumes the frag here. G (throw_grenade) throws along the aim, harder the farther
+# the cursor is (120..320 px/s).
+
+const FRAG := &"frag"
+
+
+func frag_stack() -> ItemStack:
+	if inventory == null:
+		return null
+	for s in inventory.items():
+		if s.def.id == FRAG:
+			return s
+	return null
+
+
+## Throw one frag along aim_angle at `speed` (default: from the cursor distance). Refused while looting, using a
+## med, reloading or dead, or with no frag. Returns the grenade, or null.
+func throw_grenade(speed := -1.0) -> Grenade:
+	if hp <= 0.0 or looting or med_using or reloading:
+		return null
+	var s := frag_stack()
+	if s == null:
+		return null
+	if speed < 0.0:
+		speed = Grenade.throw_speed(get_global_mouse_position().distance_to(global_position + shoulder_local()))
+	s.count -= 1
+	if s.count <= 0:
+		inventory.remove(s)
+	else:
+		inventory.changed.emit()
+	var dir := Vector2.from_angle(aim_angle)
+	var g := Grenade.new()
+	get_parent().add_child(g)
+	g.global_position = global_position + shoulder_local()
+	g.velocity = dir * speed
+	return g
+
+
+func _update_grenade() -> void:
+	if Input.is_action_just_pressed("throw_grenade"):
+		throw_grenade()
 
 
 # --- sound (#20) ----------------------------------------------------------

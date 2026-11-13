@@ -393,13 +393,13 @@ func test_same_seed_gives_same_contents() -> void:
 			differs = true
 		other.free()
 	check(differs, "other container indices give other contents")
-	var allowed := [&"ammo", &"medkit", &"bandage", &"scrap", &"alien_alloy", &"pistol", &"smg", &"rifle"]
+	var allowed := [&"ammo", &"medkit", &"bandage", &"scrap", &"alien_alloy", &"frag", &"pistol", &"smg", &"rifle"]
 	var ok := true
 	for i in 40:
 		var c := LootContainer.crate(LootTable.seed_for(1, i))
 		for s in c.inventory.items():
 			ok = ok and allowed.has(s.def.id) and s.is_valid()
 		c.free()
-	check(ok, "crates only hold ammo, medkits, bandages, scrap, alien alloy and guns")
+	check(ok, "crates only hold ammo, medkits, bandages, scrap, alien alloy, frags and guns")
 	a.free()
 	b.free()

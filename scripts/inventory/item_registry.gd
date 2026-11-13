@@ -22,6 +22,7 @@ static func _ensure() -> void:
 		ItemDef.make(&"ammo", "5.56 Ammo", Vector2i(1, 1), 0.3, 60),
 		ItemDef.make_med(&"bandage", "Bandage", Vector2i(1, 1), 0.1, 20.0, 2.0),
 		ItemDef.make_med(&"medkit", "Medkit", Vector2i(1, 2), 0.5, 60.0, 5.0),
+		ItemDef.make(&"frag", "Frag Grenade", Vector2i(1, 1), 0.4, 3),
 		ItemDef.make(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 1),
 		ItemDef.make(&"smg", "SMG", Vector2i(1, 2), 2.0, 1),
 		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1),

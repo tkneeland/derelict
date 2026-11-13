@@ -1,0 +1,101 @@
+class_name Grenade
+extends Node2D
+## Frag grenade (#42): a bouncing throwable that explodes 2.0 s after the throw.
+## Simulation only: flight, damage and the mob alert run here (a headless server too); the sound, burst, shake
+## and ping are presentation. Flight is a custom kinematic arc (semi-implicit Euler, a point ray per step against
+## solid tiles) so it is deterministic: tests drive step(delta) directly. It collides with world tiles only, so
+## one-way platforms are ignored.
+
+const MASK_WORLD := Level.LAYER_WORLD
+const FUSE := 2.0
+const RESTITUTION := 0.4
+const MIN_SPEED := 120.0
+const MAX_SPEED := 320.0
+const RADIUS := 48.0
+const DAMAGE_CENTRE := 80.0
+const DAMAGE_EDGE := 10.0
+const ALERT_RADIUS := 200.0
+const SHAKE := 6.0
+const SKIN := 2.0 # kept this far off a surface after a bounce
+const GROUP := &"damageable"
+
+@export var gravity := 600.0
+
+var velocity := Vector2.ZERO
+var age := 0.0
+var exploded := false
+
+
+## Throw speed for a cursor `dist` px from the thrower, clamped to 120..320 px/s.
+static func throw_speed(dist: float) -> float:
+	return clampf(dist, MIN_SPEED, MAX_SPEED)
+
+
+func _ready() -> void:
+	FogOfWar.register(self)
+
+
+func fog_sample_points() -> PackedVector2Array:
+	return PackedVector2Array([global_position])
+
+
+func _physics_process(delta: float) -> void:
+	step(delta)
+	queue_redraw()
+
+
+## Advance one tick: gravity, move, bounce off solid tiles, explode when the fuse ends.
+func step(delta: float) -> void:
+	if exploded:
+		return
+	age += delta
+	velocity.y += gravity * delta
+	var from := global_position
+	var q := PhysicsRayQueryParameters2D.create(from, from + velocity * delta, MASK_WORLD)
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		global_position = from + velocity * delta
+	else:
+		var n: Vector2 = hit.normal
+		global_position = (hit.position as Vector2) + n * SKIN
+		var vn := velocity.dot(n)
+		if vn < 0.0:
+			velocity -= (1.0 + RESTITUTION) * vn * n # the normal part flips and shrinks to 0.4; the slide is kept
+	if age >= FUSE:
+		exploded = true
+		explode(get_parent(), global_position)
+		queue_free()
+
+
+## Blast at `at` in `world_node`'s world: sound, burst, shake and ping, then damage and alert.
+## `camera` defaults to the viewport's current camera (a GameCamera), for the shake.
+static func explode(world_node: Node, at: Vector2, camera: GameCamera = null) -> void:
+	Sfx.play_at(&"explosion", at)
+	Fx.burst(world_node, at, Color(1.0, 0.65, 0.2), 40)
+	Fx.ping(world_node, at, RADIUS)
+	if camera == null and world_node.get_viewport() != null:
+		camera = world_node.get_viewport().get_camera_2d() as GameCamera
+	CombatFeedback.shake(camera, SHAKE)
+	var space: PhysicsDirectSpaceState2D = world_node.get_world_2d().direct_space_state
+	for n in world_node.get_tree().get_nodes_in_group(GROUP):
+		if n is Mob and (n as Mob).global_position.distance_to(at) <= ALERT_RADIUS:
+			(n as Mob).hear(at) # sound ignores cover
+	for n in world_node.get_tree().get_nodes_in_group(GROUP):
+		var t := n as Node2D
+		if t == null or not t.is_inside_tree() or t.get_world_2d() != world_node.get_world_2d():
+			continue
+		var c: Vector2 = t.call("damage_center")
+		var d := at.distance_to(c)
+		if d > RADIUS:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(at, c, MASK_WORLD)
+		if not space.intersect_ray(q).is_empty():
+			continue # full tile cover
+		var dmg := lerpf(DAMAGE_CENTRE, DAMAGE_EDGE, d / RADIUS)
+		t.call("take_damage", dmg, (c - at).normalized(), at)
+
+
+func _draw() -> void:
+	draw_circle(Vector2.ZERO, 3.0, Color(0.25, 0.4, 0.2))
+	if fmod(age, 0.4) < 0.1:
+		draw_circle(Vector2(0, -3), 1.0, Color(1.0, 0.3, 0.2))
