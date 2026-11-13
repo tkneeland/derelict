@@ -422,7 +422,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **UI**: the stash screen shows four armor boxes (head, chest, legs, boots) under the stash, each with the piece,
   its perk and a durability bar. Clicking armor in the stash or loadout wears it in its own slot (the piece there goes
   back to where the new one came from, else the stash); shift-click still sends it to the pouch; clicking a box takes
-  the piece off into the stash. The HUD adds `ARMOR n%` (current soak) after HP while anything is worn.
+  the piece off into the stash. The HUD shows worn armor as a thin strip under the HP bar (its soak).
 
 ## Audio
 
@@ -476,7 +476,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   and does not wear.
 - **Worn spread**: under 30% of max the spread grows linearly from x1 at 30% to x1.5 at 0 (`ItemStack.spread_mult`).
 - **Jam**: at 0 the gun will not fire until repaired. The trigger plays the existing `empty_click` and no ammo is
-  spent. The HUD reads `DUR n%` after the ammo, `JAMMED` at 0. Stash cells draw a durability bar.
+  spent. The weapon bar's ammo line reads `DUR n%` after the ammo, `JAMMED` at 0. Stash cells draw a durability bar.
 - **Repair** (trader tab, a Repair section under the stock; stash items only): `Profile.repair(stack)` restores the
   item to its current max. Cost = `missing / current max x 40% of value`, rounded up, minimum 5 cr
   (`Profile.repair_cost`). Each repair then lowers max durability by 5% of the original max, floor 50% of the
@@ -528,6 +528,14 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
   reload carries on), and with no guns left you are unarmed and the HUD reads `NO GUN`. Debug builds with no gun in the
   bag keep all three guns.
+- **HUD declutter (#119)**: HP is a 10-segment bar top-left (`scripts/hud/health_bar.gd`) with a small number; damage
+  flashes the bar and leaves a pale ghost over the lost HP that drains, a heal lights the regained part green (heal tick).
+  There is no stamina in the game, so no stamina bar. The top-left text is trimmed to a fading objective/extract hint
+  (`scripts/hud/hint_feed.gd`: shown 6 s, fades over 1 s, reappears only when the text changes), an amber `OVERLOADED`
+  line only at the weight limit, and dev text (controls, jump/climb multipliers) only when `OS.is_debug_build()` and the
+  debug gate are both on. The raid timer is compact (10 px) top-right above the minimap. Ammo (`AMMO n`, `DUR`, `JAMMED`,
+  `RELOADING`, `NO GUN`) is a line centred just above the weapon bar. Tests: `tests/test_hud.gd`; captures:
+  `tests/capture_hud.gd` -> `test-results/hud-*`.
 - **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
   `1 PST 12/12`; short names are `ItemDef.short`: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
   are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
