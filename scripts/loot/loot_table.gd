@@ -12,6 +12,7 @@ const CRATE := [
 	{"id": &"scrap", "weight": 20, "min": 1, "max": 1},
 	{"id": &"alien_alloy", "weight": 8, "min": 1, "max": 1},
 	{"id": &"frag", "weight": 6, "min": 1, "max": 1},
+	{"id": &"battery", "weight": 10, "min": 1, "max": 2}, # flashlight battery (#143)
 	{"id": &"pistol", "weight": 5, "min": 1, "max": 1},
 	{"id": &"smg", "weight": 4, "min": 1, "max": 1},
 	{"id": &"rifle", "weight": 3, "min": 1, "max": 1},

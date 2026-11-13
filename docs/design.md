@@ -60,7 +60,23 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   `visible` while it is closed and hidden once the open slide finishes (the same moment its collision goes). The
   shadow filter stays at the default `SHADOW_FILTER_NONE`, the cheapest on the Compatibility renderer. Emergency
   lights are placed in open air (a test checks no light starts in or on a solid tile), because a light inside an
-  occluder goes dark. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades and a battery are a later ticket.
+  occluder goes dark. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades are a later ticket.
+- **Flashlight battery** (#143): the flashlight runs on a battery (`FlashlightBattery`,
+  `scripts/light/flashlight_battery.gd`, owned and ticked by the Player; numbers in `LightTuning`). A full charge is
+  240 s (4 min) of beam. It drains only while the flashlight is on and carried (a `Flashlight` node fits it, so lit
+  raids never drain it); the headlamp is free. Below 20% the cone's range and energy fade linearly with the charge to
+  60% at empty, and the beam drops out for 0.08 s now and then (about 0.6 times a second; presentation only, so mobs
+  still read `flashlight_on`). At 0 the light switches off, and V will not turn it on: an `empty_click` plays instead.
+  **Swap: B** (`swap_battery`, its own action rather than reload-while-holding-V, which would fight the V toggle and the
+  gun reload). Allowed below 20% (or empty) with a `battery` in the bag; it takes 1 s (`reload_start` /
+  `reload_finish` clicks, no new sounds), then uses one battery and refills to full. A spare dropped mid-swap refills
+  nothing. Firing and moving are not blocked. The `battery` item is 1x1, stacks to 4, 0.2 kg, value 50; crates roll
+  it at weight 10 (1-2), and the trader sells it singly from level 1. The HUD shows a small cell left of the weapon
+  bar (`BatteryGauge`, same cell style): "LT" / "OFF" and a charge bar (green, yellow under 50%, red under 20%), "SWP"
+  with the swap's progress mid-swap; hidden in lit raids. The charge is saved in the profile (`battery`, a 0..1
+  float; missing in older saves = full, no version bump) and carries over between raids whatever the outcome (the
+  flashlight is not loot). **Debug**: like reloads with an empty bag, a swap with no spare still refills, using
+  nothing; the charge still drains (no infinite battery), so the low and empty states stay playable in debug.
 - **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
   full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
   landed on terrain. Fix: **inset occluders on open faces.** Each solid cell gets one of 15 alternative tiles of
@@ -457,10 +473,10 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
   pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * count * 60%)`
-  (rounded once per stack, #100); while the trader is open each stash and pouch cell shows its stack's total price. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
+  (rounded once per stack, #100); while the trader is open each stash and pouch cell shows its stack's total price. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag, battery (#143). Ammo is
   one stack of 60 rounds (price = 60 x unit value); everything else is a single item. A buy fails with no change when
   credits are short or the stash has no room, and the UI toasts why. Values: ammo 1 (a full 60 round stack sells for 36 and costs 60), bandage 40, medkit 150, frag 80,
-  pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30.
+  pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30, battery 50.
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at room crate markers spread over the
   floors (`Level.crate_spawns`, #35). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
@@ -624,7 +640,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
     give the kill XP only.
   - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
     Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
-  - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage. Level 2: SMG, frag. Level 3:
+  - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage, battery. Level 2: SMG, frag. Level 3:
     medkit. Level 4: rifle. Levels 5-10 only show progress for now. `Profile.buy` refuses a locked item; the stash screen
     shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
   - The raid result screen shows the XP earned and a level-up banner.

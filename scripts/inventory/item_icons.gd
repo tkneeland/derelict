@@ -62,7 +62,7 @@ static func has_icon(id: StringName) -> bool:
 
 
 const ICON_IDS: Array[StringName] = [&"ammo", &"bandage", &"medkit", &"frag", &"pistol", &"smg", &"rifle", &"alien_alloy",
-		&"scrap", &"captain_id", &"cap", &"helmet", &"vest", &"plate", &"pants", &"greaves", &"runners", &"combat_boots"]
+		&"scrap", &"battery", &"captain_id", &"cap", &"helmet", &"vest", &"plate", &"pants", &"greaves", &"runners", &"combat_boots"]
 
 
 ## A filled rect in icon units (0..16), origin at the icon's top-left.
@@ -97,6 +97,8 @@ static func _draw_id(id: StringName) -> void:
 		&"scrap":
 			_r(4, 4, 8, 8, STEEL); _r(7, 1, 2, 3, STEEL); _r(7, 12, 2, 3, STEEL); _r(1, 7, 3, 2, STEEL); _r(12, 7, 3, 2, STEEL)
 			_r(2, 2, 2, 2, STEEL); _r(12, 2, 2, 2, STEEL); _r(2, 12, 2, 2, STEEL); _r(12, 12, 2, 2, STEEL); _r(6, 6, 4, 4, BLACK)
+		&"battery":
+			_r(6, 1, 4, 2, STEEL); _r(4, 3, 8, 12, BLACK); _r(5, 4, 6, 10, DARK); _r(5, 9, 6, 5, BRASS); _r(7, 5, 2, 3, WHITE)
 		&"captain_id":
 			_r(1, 3, 14, 10, BLUE); _r(3, 5, 4, 5, WHITE); _r(8, 5, 5, 1, WHITE); _r(8, 7, 5, 1, WHITE); _r(8, 10, 3, 1, BRASS)
 			_r(1, 3, 14, 1, STEEL)
