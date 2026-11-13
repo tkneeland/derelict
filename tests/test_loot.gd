@@ -327,6 +327,11 @@ func test_player_death_drops_a_body_with_the_raid_inventory_not_the_pouch() -> v
 	p.inventory.auto_place(ammo)
 	var kept := ItemStack.new(ItemRegistry.get_def(&"medkit"))
 	profile.pouch.auto_place(kept)
+	p.armor = ArmorSet.new()
+	var plate := ItemStack.new(ItemRegistry.get_def(&"plate"))
+	var boots := ItemStack.new(ItemRegistry.get_def(&"combat_boots"))
+	p.armor.wear(plate)
+	p.armor.wear(boots)
 	await frames(2)
 	p.take_damage(1000.0)
 	var bodies := get_nodes_in_group(LootContainer.GROUP).filter(
@@ -337,6 +342,8 @@ func test_player_death_drops_a_body_with_the_raid_inventory_not_the_pouch() -> v
 		check(body.inventory.items().has(rifle) and body.inventory.items().has(ammo) and ammo.count == 30,
 			"the body holds the raid inventory")
 		check(not body.inventory.items().has(kept) and kept.owner_inventory == profile.pouch, "the secure pouch is not on the body")
+		check(body.inventory.items().has(plate) and body.inventory.items().has(boots) and p.armor.pieces().is_empty(),
+			"worn armor comes off into the body (#14)")
 		check(body.global_position.distance_to(p.global_position) < 1.0, "the body lies where the player died")
 		check(body.get_parent() == w.level, "the body stays in the level")
 		check(body.is_in_group(FogOfWar.GROUP), "the body is a fog-hidden entity, like a mob")
