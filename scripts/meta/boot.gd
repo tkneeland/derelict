@@ -9,6 +9,11 @@ const SPACE_SCENE := "res://scenes/space_map.tscn"
 const HEADLESS_PROFILE := "user://profile_headless.json"
 const NET_SCENE := "res://scenes/net_raid.tscn"
 
+## Test seam: where Boot loads the profile from instead of the real one ("" = the usual path).
+static var save_path_override := ""
+## Headless runs (smoke, agents) skip the abandoned-raid summary so they never wait on UI; tests turn this on.
+static var show_summary_headless := false
+
 
 static func route(profile_existed: bool, tutorial_done := true) -> String:
 	if not profile_existed:
@@ -44,10 +49,11 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(NET_SCENE)
 		return
 	MouseCapture.release() # non-raid screen: show the OS cursor; the raid HUD recaptures (#55)
-	Profile.save_path = profile_path_for(DisplayServer.get_name())
+	Profile.save_path = save_path_override if save_path_override != "" else profile_path_for(DisplayServer.get_name())
 	var existed := FileAccess.file_exists(Profile.save_path)
 	var profile := Profile.get_current()
-	if profile.resolve_abandoned_raid():
+	var abandoned := profile.resolve_abandoned_raid()
+	if abandoned and (show_summary_headless or DisplayServer.get_name() != "headless"):
 		_show_abandoned_summary(RaidStats.for_abandoned(profile.abandoned_loss), existed)
 		return
 	_go(existed)

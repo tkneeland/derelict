@@ -198,7 +198,7 @@ func _draw_raid() -> void:
 	var font := ThemeDB.fallback_font
 	var vp := _raid_panel.size
 	# Raid timer, compact, top right. Turns red in the last minute.
-	var t := Raid.format_time(_raid.time_left)
+	var t := RaidStats.format_time(_raid.time_left)
 	var tcol := Color(1, 0.35, 0.3) if _raid.time_left <= 60.0 else Color(0.9, 0.95, 1)
 	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)

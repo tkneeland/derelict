@@ -1,7 +1,7 @@
 class_name RaidSummary
 extends CanvasLayer
 ## The raid summary screen (#139): shown when a raid ends, and at boot for a raid that was quit mid-way. It only
-## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc).
+## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc and R).
 
 signal continued
 
@@ -11,6 +11,8 @@ const AMBER := Color(1.0, 0.7, 0.25)
 const RED := Color(1.0, 0.3, 0.25)
 
 var continue_button: Button
+## The text column (title and body lines); tests measure it against the Continue button.
+var box: VBoxContainer
 var _done := false
 
 
@@ -27,11 +29,11 @@ func setup(stats: RaidStats) -> void:
 	var col := RED
 	if stats.is_extracted():
 		col = GREEN
-	elif stats.outcome == RaidStats.MIA:
+	elif stats.outcome == Raid.Outcome.MIA:
 		col = AMBER
 
-	var box := VBoxContainer.new()
-	box.position = Vector2(160, 40)
+	box = VBoxContainer.new()
+	box.position = Vector2(160, 32)
 	box.custom_minimum_size = Vector2(320, 0)
 	box.add_theme_constant_override("separation", 2)
 	add_child(box)
@@ -45,7 +47,8 @@ func setup(stats: RaidStats) -> void:
 	continue_button.add_theme_font_size_override("font_size", FONT)
 	continue_button.position = Vector2(280, 312)
 	continue_button.size = Vector2(80, 20)
-	continue_button.pressed.connect(_continue)
+	continue_button.focus_mode = Control.FOCUS_NONE # Enter is handled here, not by a focused button (as the stash screen, #100)
+	continue_button.pressed.connect(continue_now)
 	add_child(continue_button)
 	var hint := _label("Enter / Space / Esc / R", FONT, Color(0.6, 0.65, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 	hint.position = Vector2(160, 336)
@@ -68,13 +71,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
-	if k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
+	var plain_restart := event.is_action_pressed("restart") and not k.shift_pressed # Shift+R is the debug restart (Raid)
+	if plain_restart or k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
-		_continue()
+		continue_now()
 
 
-func _continue() -> void:
+## The one way out of the summary (button, Enter, Space, Esc, R): fires `continued` once.
+func continue_now() -> void:
 	if _done:
 		return
 	_done = true

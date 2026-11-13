@@ -46,6 +46,11 @@ var pack: Array = []
 var _pack_alerted := false # entering FIGHT through a packmate's alert: no screech of its own
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Crawler"
+
+
 func xp_reward() -> int:
 	return SWARM_XP if is_swarm else 10
 

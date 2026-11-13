@@ -247,12 +247,13 @@ func test_level_up_banner_data() -> void:
 	Profile.current.xp = 80 # 20 short of level 2
 	extract(w)
 	check(w.raid.levels_gained == 1 and w.raid.level_after == 2, "50 XP on 80 XP is a level up to 2")
-	check(w.raid.xp_text().contains("LEVEL UP") and w.raid.xp_text().contains("+50 XP"), "result text shows XP and the banner")
+	check("
+".join(w.raid.stats.lines()).contains("Level up! → Lvl 2") and w.raid.stats.xp_line().contains("+50 XP"), "the summary shows XP and the level up")
 	check(Profile.current.xp == 80, "the Raid only decides; the profile is not changed until Main banks it")
 	teardown(w)
 	var w2 := make_world()
 	extract(w2)
-	check(w2.raid.levels_gained == 0 and not w2.raid.xp_text().contains("LEVEL UP"), "no banner without a level up")
+	check(w2.raid.levels_gained == 0 and w2.raid.stats.level_up_line() == "", "no level-up line without one")
 	teardown(w2)
 
 

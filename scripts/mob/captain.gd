@@ -92,6 +92,11 @@ func _init() -> void:
 	can_open_doors = false # it keeps to its lair
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Captain (boss)"
+
+
 func xp_reward() -> int:
 	return 250
 

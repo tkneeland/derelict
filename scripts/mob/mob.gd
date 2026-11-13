@@ -291,6 +291,11 @@ func _sound_at(sound: StringName, pos: Vector2) -> void:
 	Sfx.play_at(sound, pos)
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Gunner"
+
+
 ## XP a kill is worth (#53): the gunner's. Subclasses override.
 func xp_reward() -> int:
 	return 25

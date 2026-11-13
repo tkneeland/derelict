@@ -41,7 +41,10 @@ var events: RaidEvents
 
 ## XP decided here, in the simulation (#53): kills so far, then the total once the raid ends.
 var kill_xp := 0
-var kills := 0
+## Kills so far, from the stats (the summary breaks them down by type).
+var kills: int:
+	get:
+		return stats.total_kills()
 var xp_earned := 0
 ## Levels the profile gains from xp_earned (known when the result shows; Main applies the XP).
 var levels_gained := 0
@@ -98,7 +101,6 @@ func _build_extracts() -> void:
 func register_kill(xp: int, mob: Node = null) -> void:
 	if is_over():
 		return
-	kills += 1
 	stats.record_kill(mob)
 	kill_xp += xp
 
@@ -172,12 +174,10 @@ func is_over() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_over():
-		if event.is_action_pressed("restart"):
+		# Plain R (and Enter, Space, Esc) continue from the summary; only the debug Shift+R is handled here.
+		if event.is_action_pressed("restart") and DebugGate.on() and event is InputEventKey and event.shift_pressed:
 			get_viewport().set_input_as_handled()
-			if DebugGate.on() and event is InputEventKey and event.shift_pressed:
-				restart() # debug: straight back into a raid
-			else:
-				to_stash()
+			restart() # debug: straight back into a raid
 		return
 	if event.is_action_pressed("interact"):
 		try_interact()
@@ -194,7 +194,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if is_over():
 		return
-	stats.tick(delta)
 	if time_left <= 0.0:
 		# Timed out last tick and nothing killed the player since: MIA. Resolving one tick
 		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
@@ -339,8 +338,10 @@ func _end(o: Outcome) -> void:
 	outcome = o
 	HitchLog.note("raid end %d" % o)
 	_settle_xp()
+	stats.elapsed = raid_duration - time_left # exact (MIA is the full duration); the debug short timer shortens it
 	if o == Outcome.EXTRACTED:
 		stats.record_items(_bag_stacks())
+		stats.record_exit(extracted_at, extracted_kind, time_left)
 	elif o == Outcome.MIA:
 		stats.record_items(_lost_stacks())
 	stats.finish(o, xp_earned, levels_gained, level_after)
@@ -362,28 +363,8 @@ func _settle_xp() -> void:
 	levels_gained = level_after - before
 
 
-func xp_text() -> String:
-	var t := "+%d XP" % xp_earned
-	if levels_gained > 0:
-		t += "\nLEVEL UP! Level %d" % level_after
-	return t
-
-
 func _show_result() -> void:
 	summary = RaidSummary.new()
 	add_child(summary)
 	summary.setup(stats)
 	summary.continued.connect(to_stash)
-
-
-## How you left, for the result screen.
-func result_detail() -> String:
-	var how: String = {"open": "an open exit", "conditional": "the powered exit",
-		"smuggler": "the smuggler (paid %d cr)" % ExtractZone.SMUGGLER_FEE,
-		"oneshot": "a one-shot exit (now sealed)"}.get(extracted_kind, "an exit")
-	return "Exited via %s, %s, with %s left. You keep everything." % [extracted_at, how, format_time(time_left)]
-
-
-static func format_time(seconds: float) -> String:
-	var s := int(ceilf(seconds))
-	return "%02d:%02d" % [s / 60, s % 60]

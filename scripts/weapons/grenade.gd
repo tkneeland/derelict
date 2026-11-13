@@ -31,6 +31,11 @@ static func throw_speed(dist: float) -> float:
 	return clampf(dist, MIN_SPEED, MAX_SPEED)
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Grenade"
+
+
 func _ready() -> void:
 	FogOfWar.register(self)
 

@@ -3,74 +3,58 @@ extends RefCounted
 ## What a raid was worth (#139): filled by Raid from its signals and hooks, read by RaidSummary. All stat logic and
 ## the summary wording live here; the UI only displays. Simulation-side, so it can move to the server with Raid.
 
-const UNKNOWN := "unknown"
-## Mirror Raid.Outcome's values (EXTRACTED, MIA, KIA) as ints: naming Raid here closes a dependency cycle
-## (Raid -> RaidStats -> Raid -> Player -> Grenade) that GDScript cannot compile. test_raid_summary checks they match.
-const NONE := 0
-const EXTRACTED := 1
-const MIA := 2
-const KIA := 3
+## Shown for a time or kill count nobody recorded (a raid quit mid-way).
+const NOT_KNOWN := "unknown"
+## The label of a killer or kill source that has none (the debug damage key, a missing node).
+const UNKNOWN_SOURCE := "Unknown"
+## Item lines shown before the rest fold into "+N more (X cr)", so the text always fits the screen.
+const MAX_ITEM_LINES := 8
 
-var outcome := NONE
+var outcome: Raid.Outcome
 ## True for a raid quit mid-way (#40): resolved at the next launch, so time and kills are not known.
 var abandoned := false
-## Seconds the raid ran (the Raid ticks it) and the wall-clock start.
-var start_msec := 0
+## Seconds the raid ran (Raid sets it when the raid ends).
 var elapsed := 0.0
 ## Kills by mob label ("Gunner" -> 2).
 var kills_by_type := {}
+## Total damage the player took. Recorded for later use (balance, a future stats screen); the summary does not show it.
 var damage_taken := 0.0
 ## Label of whatever dealt the killing blow ("" = not killed).
 var killer := ""
-## Items brought out (extract) or lost (death / MIA / quit): one line per stack, and their total trader value.
+## Items brought out (extract) or lost (death / MIA / quit): one line per item type, most valuable first.
 var item_lines: Array[String] = []
 var item_value := 0
 var xp_gained := 0
 var levels_gained := 0
 var level_after := 1
+## How the raid was left (extract only): the zone's name and kind, and the raid time still left.
+var exit_name := ""
+var exit_kind := ""
+var exit_time_left := 0.0
+
+var _item_values: Array[int] = [] # value of each entry of item_lines
 
 
-func _init() -> void:
-	start_msec = Time.get_ticks_msec()
-
-
-## Who or what a damage source / dead mob is called on the summary.
+## Who or what a damage source / dead mob is called on the summary (its kill_label()).
 static func mob_label(node: Node) -> String:
-	# By script class name, walking up the inheritance chain: naming the classes would make RaidStats depend on
-	# Mob, Player and Grenade, which depend back on it through Raid and Profile.
-	var script: Script = node.get_script() if node != null else null
-	while script != null:
-		match script.get_global_name():
-			&"Captain":
-				return "Captain (boss)"
-			&"Scavenger":
-				return "Scavenger"
-			&"Crawler":
-				return "Crawler"
-			&"Mob":
-				return "Gunner"
-			&"Grenade":
-				return "Grenade"
-		script = script.get_base_script()
-	return "Unknown"
+	if node != null and node.has_method("kill_label"):
+		return node.call("kill_label")
+	return UNKNOWN_SOURCE
 
 
 ## A raid quit mid-way: the lost loadout's value, read before the death wipes it.
 static func for_abandoned(items: Array[ItemStack]) -> RaidStats:
 	var s := RaidStats.new()
 	s.abandoned = true
-	s.outcome = KIA
+	s.outcome = Raid.Outcome.KIA
 	s.record_items(items)
 	return s
 
 
+## mm:ss, rounding a partial second up (a countdown that shows 00:01 still has time).
 static func format_time(seconds: float) -> String:
 	var t := int(ceilf(seconds))
 	return "%02d:%02d" % [t / 60, t % 60]
-
-
-func tick(delta: float) -> void:
-	elapsed += delta
 
 
 func record_kill(mob: Node) -> void:
@@ -86,17 +70,38 @@ func record_death(source: Node) -> void:
 	killer = mob_label(source)
 
 
-## Replaces the item lines and total with these stacks (what you brought out, or what you lost).
+## How an extract was left, with the raid time still on the clock.
+func record_exit(zone_name: String, kind: String, time_left: float) -> void:
+	exit_name = zone_name
+	exit_kind = kind
+	exit_time_left = time_left
+
+
+## Replaces the item lines and total with these stacks (what you brought out, or what you lost). Stacks of one item
+## type merge into one line with the summed count and value.
 func record_items(stacks: Array[ItemStack]) -> void:
 	item_lines.clear()
+	_item_values.clear()
 	item_value = 0
+	var defs: Array[ItemDef] = []
+	var counts := {}
+	var values := {}
 	for st in stacks:
 		var v := Profile.sell_price(st)
 		item_value += v
-		item_lines.append("%s%s  %d cr" % [st.def.name, " x%d" % st.count if st.count > 1 else "", v])
+		if not counts.has(st.def):
+			defs.append(st.def)
+		counts[st.def] = int(counts.get(st.def, 0)) + st.count
+		values[st.def] = int(values.get(st.def, 0)) + v
+	defs.sort_custom(func(a: ItemDef, b: ItemDef) -> bool:
+		return values[a] > values[b] or (values[a] == values[b] and a.name < b.name))
+	for d in defs:
+		var n: int = counts[d]
+		item_lines.append("%s%s  %d cr" % [d.name, " x%d" % n if n > 1 else "", values[d]])
+		_item_values.append(values[d])
 
 
-func finish(o: int, xp: int, levels: int, level: int) -> void:
+func finish(o: Raid.Outcome, xp: int, levels: int, level: int) -> void:
 	outcome = o
 	xp_gained = xp
 	levels_gained = levels
@@ -111,32 +116,33 @@ func total_kills() -> int:
 
 
 func is_extracted() -> bool:
-	return outcome == EXTRACTED
+	return outcome == Raid.Outcome.EXTRACTED
 
 
 func title() -> String:
 	match outcome:
-		EXTRACTED:
+		Raid.Outcome.EXTRACTED:
 			return "EXTRACTED"
-		MIA:
+		Raid.Outcome.MIA:
 			return "MISSING IN ACTION"
 	return "KILLED IN ACTION"
 
 
 ## Why the raid ended badly ("" for an extract).
 func cause_line() -> String:
-	if is_extracted():
-		return ""
 	if abandoned:
 		return "You quit mid-raid (counts as death, #40)"
-	if outcome == MIA:
-		return "Cause: the raid timer"
-	return "Killed by: %s" % (killer if killer != "" else "Unknown")
+	match outcome:
+		Raid.Outcome.MIA:
+			return "Cause: the raid timer"
+		Raid.Outcome.KIA:
+			return "Killed by: %s" % killer
+	return ""
 
 
 func kills_text() -> String:
 	if abandoned:
-		return UNKNOWN
+		return NOT_KNOWN
 	if kills_by_type.is_empty():
 		return "none"
 	var parts: Array[String] = []
@@ -147,8 +153,19 @@ func kills_text() -> String:
 	return "%d (%s)" % [total_kills(), ", ".join(parts)]
 
 
+## Raid time as mm:ss; whole seconds only (a partial second has not been played yet).
 func time_text() -> String:
-	return UNKNOWN if abandoned else format_time(elapsed)
+	return NOT_KNOWN if abandoned else format_time(floorf(elapsed))
+
+
+## "Exited via GROUND EAST, the smuggler (paid 250 cr), with 24:10 left." ("" when no exit was recorded.)
+func exit_line() -> String:
+	if exit_name == "":
+		return ""
+	var how: String = {"open": "an open exit", "conditional": "the powered exit",
+		"smuggler": "the smuggler (paid %d cr)" % ExtractZone.SMUGGLER_FEE,
+		"oneshot": "a one-shot exit (now sealed)"}.get(exit_kind, "an exit")
+	return "Exited via %s, %s, with %s left. You keep everything." % [exit_name, how, format_time(exit_time_left)]
 
 
 func xp_line() -> String:
@@ -159,7 +176,8 @@ func level_up_line() -> String:
 	return "Level up! → Lvl %d" % level_after if levels_gained > 0 else ""
 
 
-## The body of the summary, one entry per line (blank "" entries are gaps).
+## The body of the summary, one entry per line (blank "" entries are gaps). Everything of fixed size comes first and the
+## item list, the only part that grows, comes last and is capped, so nothing can be pushed off the screen.
 func lines() -> Array[String]:
 	var out: Array[String] = []
 	var cause := cause_line()
@@ -167,15 +185,25 @@ func lines() -> Array[String]:
 		out.append(cause)
 	out.append("Raid time: %s" % time_text())
 	out.append("Kills: %s" % kills_text())
+	var exit := exit_line()
+	if exit != "":
+		out.append(exit)
+	if not abandoned:
+		out.append("")
+		out.append(xp_line())
+		var up := level_up_line()
+		if up != "":
+			out.append(up)
 	out.append("")
 	if is_extracted():
 		out.append("Items brought out: %d cr" % item_value)
 	else:
 		out.append("Items lost: %d cr" % item_value)
-	out.append_array(item_lines)
-	if not abandoned:
-		out.append("")
-		out.append(xp_line())
-		if levels_gained > 0:
-			out.append(level_up_line())
+	var shown := mini(item_lines.size(), MAX_ITEM_LINES)
+	out.append_array(item_lines.slice(0, shown))
+	if item_lines.size() > shown:
+		var rest := 0
+		for i in range(shown, item_lines.size()):
+			rest += _item_values[i]
+		out.append("+%d more (%d cr)" % [item_lines.size() - shown, rest])
 	return out

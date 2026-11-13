@@ -173,7 +173,7 @@ func test_pay_once_then_extract() -> void:
 	tick(w.raid, 8.0)
 	check(w.raid.outcome == Raid.Outcome.EXTRACTED and w.raid.extracted_kind == "smuggler", "a paid smuggler extracts after 8 s")
 	check(Profile.current.credits == 350, "extracting charges nothing more")
-	check(w.raid.result_detail().contains("smuggler"), "the result says how you left (got '%s')" % w.raid.result_detail())
+	check(w.raid.stats.exit_line().contains("smuggler") and w.raid.stats.exit_line().contains(z.zone_name), "the summary says how you left (got '%s')" % w.raid.stats.exit_line())
 	teardown(w)
 
 

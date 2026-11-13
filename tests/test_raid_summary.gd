@@ -1,5 +1,6 @@
 extends SceneTree
 ## Raid summary tests (#139). Run: godot --headless --path . -s tests/test_raid_summary.gd
+## Exits 1 on any failed check.
 ## Seams: Raid.stats (RaidStats) for the numbers, RaidSummary for Continue. Saves to its own temp profile.
 
 const TMP := "user://test_raid_summary_tmp.json"
@@ -17,7 +18,6 @@ func _initialize() -> void:
 	Profile.save_path = TMP
 	_cleanup()
 	await process_frame
-	test_outcome_mirror()
 	test_mob_labels()
 	test_kill_counting_by_type()
 	test_extract_values()
@@ -32,6 +32,14 @@ func _initialize() -> void:
 	test_quit_mid_raid()
 	await test_continue_button_reaches_stash()
 	await test_continue_keys()
+	await test_overflow_with_many_items()
+	test_mia_time_is_exact()
+	test_mia_lost_value()
+	test_exit_line_in_the_extract_summary()
+	await test_real_gunner_shot_kills_as_gunner()
+	await test_real_grenade_kills_as_grenade()
+	await test_boot_quit_mid_raid_summary()
+	await test_boot_headless_skips_the_summary()
 	_cleanup()
 	print("raid summary tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -99,10 +107,6 @@ func extract(w: Dictionary) -> void:
 	zone.body_entered.emit(w.player)
 	for i in 20:
 		w.raid._physics_process(0.5)
-
-
-func test_outcome_mirror() -> void:
-	check(RaidStats.EXTRACTED == Raid.Outcome.EXTRACTED and RaidStats.MIA == Raid.Outcome.MIA and RaidStats.KIA == Raid.Outcome.KIA and RaidStats.NONE == Raid.Outcome.NONE, "RaidStats mirrors Raid.Outcome")
 
 
 func test_mob_labels() -> void:
@@ -231,8 +235,7 @@ func test_death_by_captain_and_grenade_and_debug() -> void:
 func test_kia_lost_value() -> void:
 	var w := make_world()
 	w.player.inventory.auto_place(stack(&"rifle"))
-	var armor := stack(&"ammo", 10)
-	w.player.inventory.auto_place(armor)
+	w.player.inventory.auto_place(stack(&"ammo", 10))
 	var expect := 0
 	for it in w.player.inventory.items():
 		expect += Profile.sell_price(it)
@@ -279,7 +282,7 @@ func test_quit_mid_raid() -> void:
 	check(p.resolve_abandoned_raid(), "an abandoned raid resolves")
 	check(p.loadout.items().is_empty(), "the loadout is wiped")
 	var s := RaidStats.for_abandoned(p.abandoned_loss)
-	check( s.title() == "KILLED IN ACTION", "shown as KIA")
+	check(s.title() == "KILLED IN ACTION", "shown as KIA")
 	check(s.item_value == expect and expect > 0, "the lost value was read before the wipe (got %d)" % s.item_value)
 	check(s.cause_line() == "You quit mid-raid (counts as death, #40)", "cause reads as a quit")
 	var text := "\n".join(s.lines())
@@ -316,6 +319,7 @@ func test_continue_button_reaches_stash() -> void:
 func key(code: Key) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.keycode = code
+	e.physical_keycode = code # actions (restart = R) match on the physical key
 	e.pressed = true
 	return e
 
@@ -340,17 +344,170 @@ func test_continue_keys() -> void:
 	ui2._unhandled_input(key(KEY_A))
 	check(other[0] == 0, "other keys do nothing")
 	ui2.queue_free()
-	# The R (restart) action still continues through the Raid.
+	# Plain R (the restart action) continues, through the summary alone.
+	var ui3 := RaidSummary.new()
+	root.add_child(ui3)
+	ui3.setup(RaidStats.new())
+	var rgot := [0]
+	ui3.continued.connect(func() -> void: rgot[0] += 1)
+	ui3._unhandled_input(key(KEY_R))
+	check(rgot[0] == 1, "plain R continues from the summary")
+	ui3.queue_free()
+	var ui4 := RaidSummary.new()
+	root.add_child(ui4)
+	ui4.setup(RaidStats.new())
+	var sgot := [0]
+	ui4.continued.connect(func() -> void: sgot[0] += 1)
+	var shift_r := key(KEY_R)
+	shift_r.shift_pressed = true
+	ui4._unhandled_input(shift_r)
+	check(sgot[0] == 0, "Shift+R (the debug restart) is not a continue")
+	ui4.queue_free()
+	# Through the Raid: R reaches the stash.
 	var w := make_world()
 	extract(w)
-	var r := InputEventKey.new()
-	r.keycode = KEY_R
-	r.physical_keycode = KEY_R
-	r.pressed = true
-	w.raid._unhandled_input(r)
+	w.raid.summary._unhandled_input(key(KEY_R))
 	for i in 3:
 		await process_frame
-	check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "R still reaches the stash")
+	check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "R reaches the stash")
 	current_scene.queue_free()
 	current_scene = null
+	teardown(w)
+
+
+## Many item types must not push the XP lines or Continue off the screen (review fix).
+func test_overflow_with_many_items() -> void:
+	var stacks: Array[ItemStack] = []
+	for d: ItemDef in ItemRegistry.all():
+		stacks.append(ItemStack.new(d, 2 if d.stackable else 1))
+		stacks.append(ItemStack.new(d, 1)) # a second stack of the same type
+	var s := RaidStats.new()
+	s.elapsed = 600.0
+	s.kills_by_type = {"Gunner": 2, "Crawler": 3, "Scavenger": 1, "Captain (boss)": 1}
+	s.record_items(stacks)
+	s.finish(Raid.Outcome.EXTRACTED, 120, 1, 3)
+	var ui := RaidSummary.new()
+	root.add_child(ui)
+	ui.setup(s)
+	await process_frame
+	await process_frame
+	var bottom := ui.box.get_rect().end.y
+	check(ItemRegistry.all().size() > 9, "fixture: more item types than fit (%d)" % ItemRegistry.all().size())
+	check(bottom < ui.continue_button.position.y, "the text ends above Continue (bottom %f, button %f)" % [bottom, ui.continue_button.position.y])
+	var text := "\n".join(s.lines())
+	check(text.contains("+120 XP") and text.contains("Level up! → Lvl 3"), "the XP and level-up lines are still there")
+	ui.queue_free()
+
+
+func test_mia_time_is_exact() -> void:
+	var w := make_world()
+	w.raid.time_left = 0.0
+	w.raid._physics_process(1.0 / 60.0)
+	var s: RaidStats = w.raid.stats
+	check(s.time_text() == "25:00", "MIA shows the full duration exactly (got %s)" % s.time_text())
+	teardown(w)
+
+
+func test_real_gunner_shot_kills_as_gunner() -> void:
+	var w := make_world()
+	w.player.global_position = w.level.player_spawn
+	var m := spawn(w, MOB_SCENE)
+	m.global_position = w.level.player_spawn + Vector2(60, 0)
+	m.target = w.player
+	m.spread_deg = 0.0
+	m.bullet_damage = 1000.0
+	m._shoot()
+	for i in 60:
+		if w.raid.is_over():
+			break
+		await physics_frame
+	check(w.raid.outcome == Raid.Outcome.KIA and w.raid.stats.killer == "Gunner", "a real gunner's bullet kills as Gunner (got '%s')" % w.raid.stats.killer)
+	teardown(w)
+
+
+func test_real_grenade_kills_as_grenade() -> void:
+	var w := make_world()
+	w.player.global_position = w.level.player_spawn
+	w.player.hp = 1.0
+	var g := Grenade.new()
+	w.root.add_child(g)
+	g.global_position = w.level.player_spawn + Vector2(0, -10)
+	g.step(Grenade.FUSE + 0.1)
+	for i in 3:
+		await physics_frame
+	check(w.raid.outcome == Raid.Outcome.KIA and w.raid.stats.killer == "Grenade", "a real grenade past its fuse kills as Grenade (got '%s')" % w.raid.stats.killer)
+	teardown(w)
+
+
+## Boot's whole path: a profile left mid-raid shows the KIA summary, and Continue reaches the stash.
+func test_boot_quit_mid_raid_summary() -> void:
+	Boot.show_summary_headless = true # the headless test run would otherwise skip it
+	var p := Profile.new()
+	p.loadout.auto_place(stack(&"pistol"))
+	p.mark_raid_started() # saves to TMP with raid_in_progress
+	Profile.current = null
+	Boot.save_path_override = TMP
+	var boot := Boot.new()
+	root.add_child(boot)
+	var summary: RaidSummary = null
+	for c in boot.get_children():
+		if c is RaidSummary:
+			summary = c
+	check(summary != null, "boot shows the abandoned-raid summary")
+	if summary != null:
+		summary.continue_button.pressed.emit()
+		for i in 3:
+			await process_frame
+		check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "Continue reaches the stash from the boot summary")
+		current_scene.queue_free()
+		current_scene = null
+	Boot.save_path_override = ""
+	Boot.show_summary_headless = false
+	boot.queue_free()
+
+
+## Headless runs skip the abandoned-raid summary (they never wait on UI) but still resolve the raid and route on.
+func test_boot_headless_skips_the_summary() -> void:
+	var p := Profile.new()
+	p.loadout.auto_place(stack(&"pistol"))
+	p.mark_raid_started()
+	Profile.current = null
+	Boot.save_path_override = TMP
+	var boot := Boot.new()
+	root.add_child(boot)
+	var shown := false
+	for c in boot.get_children():
+		shown = shown or c is RaidSummary
+	check(not shown, "headless boot shows no summary")
+	check(Profile.get_current().loadout.items().is_empty() and not Profile.get_current().raid_in_progress, "but the abandoned raid is still resolved")
+	for i in 3:
+		await process_frame
+	check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "and boot goes on to the stash")
+	current_scene.queue_free()
+	current_scene = null
+	Boot.save_path_override = ""
+	boot.queue_free()
+
+
+func test_exit_line_in_the_extract_summary() -> void:
+	var s := RaidStats.new()
+	s.finish(Raid.Outcome.EXTRACTED, 50, 0, 1)
+	check(s.exit_line() == "", "no exit recorded, no exit line")
+	s.record_exit("GROUND EAST", "smuggler", 605.0)
+	check(s.exit_line() == "Exited via GROUND EAST, the smuggler (paid 250 cr), with 10:05 left. You keep everything.", "the exit line (got '%s')" % s.exit_line())
+	check("\n".join(s.lines()).contains(s.exit_line()), "the extract summary shows it")
+
+
+func test_mia_lost_value() -> void:
+	var w := make_world()
+	w.player.inventory.auto_place(stack(&"rifle"))
+	w.player.inventory.auto_place(stack(&"ammo", 10))
+	var expect := 0
+	for it in w.player.inventory.items():
+		expect += Profile.sell_price(it)
+	w.raid.time_left = 0.0
+	w.raid._physics_process(0.1)
+	var s: RaidStats = w.raid.stats
+	check(s.item_value == expect and expect > 0, "MIA lost value is the bag (got %d, want %d)" % [s.item_value, expect])
+	check("\n".join(s.lines()).contains("Items lost: %d cr" % expect), "the MIA text says what was lost")
 	teardown(w)
