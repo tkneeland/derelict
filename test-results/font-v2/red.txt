@@ -1,0 +1,148 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: project setting gui/theme/custom_font is res://assets/fonts/silkscreen.res
+PASS: ThemeDB.fallback_font is the bundled pixel font (got res://assets/fonts/silkscreen.res)
+PASS: the font loads as a FontFile
+PASS: antialiasing is off
+PASS: hinting is off
+PASS: subpixel positioning is off
+PASS: no MSDF (it would smooth glyph edges)
+PASS: no mipmaps
+PASS: no system font fallback (a fallback glyph would come from a smooth system font)
+PASS: every printable ASCII glyph is in the font (missing: '')
+PASS: the em dash used by the vault door label is in the font
+PASS: every character in the scripts' string literals has a glyph (missing: {  })
+PASS: size 8: glyphs rasterize (821 lit pixels)
+PASS: size 8: no partial (antialiased) glyph pixels (got 0)
+PASS: size 16: glyphs rasterize (3284 lit pixels)
+PASS: size 16: no partial (antialiased) glyph pixels (got 0)
+PASS: control: the same font with antialiasing on does leave partial pixels (47)
+PASS: a Label uses the pixel font
+PASS: a Button uses the pixel font
+PASS: the theme default font is the pixel font
+PASS: text draw calls found (19)
+PASS: every text draw uses ThemeDB.fallback_font (the pixel font) and no other font is loaded or set []
+PASS: every UI font size is a multiple of 8 []
+PASS: viewport is 640x360
+PASS: stretch mode is viewport (text is drawn at 640x360, then upscaled)
+PASS: stretch scale mode is integer (no fractional scale in fullscreen)
+PASS: the default window is an exact 2x (1280x720)
+PASS: default canvas texture filter is nearest
+PASS: the root window renders through a 640x360 viewport
+PASS: the root window stretches by whole factors
+PASS: the root content size is 640x360
+PASS: the HUD readout wraps
+PASS: the HUD readout ends at x 496, left of the minimap (504) and the raid timer (578)
+PASS: the stash help and credits labels exist
+PASS: the stash help line ends at x 424, before the credits at x 470
+PASS: the OFL 1.1 license text sits next to the font
+PASS: the font is a saved FontFile resource (res://assets/fonts/silkscreen.res)
+PASS: the font has no .import file (nothing to import first)
+PASS: the TTF source folder is ignored by Godot (never imported)
+PASS: the font resource embeds the TTF data
+PASS: some item stacks (the check is not empty)
+PASS: the widest stack count '20' (12 px + 1 px outline) fits the 16 px item rect
+PASS: the tooltip still prints x60
+PASS: trader tab 'Level 1  0/100 XP' ends at x 219 (box x 219, bottom 331), inside 640x360
+FAIL: trader tab 'Frag Grenade  80  Lvl 2' ends at x 593 (box x 724, bottom 221), inside 640x360
+FAIL: trader tab 'Medkit  150  Lvl 3' ends at x 562 (box x 662, bottom 201), inside 640x360
+PASS: trader tab 'Bandage  40' ends at x 532 (box x 620, bottom 181), inside 640x360
+FAIL: trader tab '5.56 Ammo x60  60' ends at x 564 (box x 666, bottom 161), inside 640x360
+FAIL: trader tab 'Rifle  700  Lvl 4' ends at x 555 (box x 648, bottom 141), inside 640x360
+PASS: trader tab 'SMG  450  Lvl 2' ends at x 550 (box x 638, bottom 121), inside 640x360
+PASS: trader tab 'Pistol  200' ends at x 527 (box x 620, bottom 101), inside 640x360
+PASS: trader tab 'Repair: nothing worn' ends at x 579 (box x 579, bottom 227), inside 640x360
+FAIL: trader tab 'Click stash/pouch item: sell (60%) / Click below: buy' ends at x 647 (box x 647, bottom 69), inside 640x360
+PASS: trader tab 'Trader' ends at x 504 (box x 546, bottom 51), inside 640x360
+PASS: trader tab 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
+PASS: trader tab 'Replay tutorial' ends at x 97 (box x 186, bottom 325), inside 640x360
+PASS: trader tab 'Guns in your loadout are the guns you raid with.' ends at x 528 (box x 528, bottom 337), inside 640x360
+PASS: trader tab 'Start Raid' ends at x 69 (box x 130, bottom 349), inside 640x360
+PASS: trader tab 'Free kit issued' ends at x 325 (box x 325, bottom 261), inside 640x360
+PASS: trader tab 'Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid' ends at x 424 (box x 424, bottom 19), inside 640x360
+PASS: trader tab 'ARMOR (lost on death)' ends at x 130 (box x 130, bottom 227), inside 640x360
+PASS: trader tab 'POUCH (kept on death)' ends at x 363 (box x 363, bottom 189), inside 640x360
+PASS: trader tab 'LOADOUT' ends at x 290 (box x 290, bottom 39), inside 640x360
+PASS: trader tab 'STASH' ends at x 45 (box x 45, bottom 39), inside 640x360
+PASS: trader tab has visible text to check
+FAIL: trader row 'Pistol  200' keeps its 150x16 row (is 150x29)
+PASS: trader row 'Pistol  200' text ends at x 61, left of its icon at x 134
+FAIL: trader row 'SMG  450  Lvl 2' keeps its 150x16 row (is 168x29)
+PASS: trader row 'SMG  450  Lvl 2' text ends at x 84, left of its icon at x 134
+FAIL: trader row 'Rifle  700  Lvl 4' keeps its 150x16 row (is 178x29)
+PASS: trader row 'Rifle  700  Lvl 4' text ends at x 89, left of its icon at x 134
+FAIL: trader row '5.56 Ammo x60  60' keeps its 150x16 row (is 196x29)
+PASS: trader row '5.56 Ammo x60  60' text ends at x 98, left of its icon at x 134
+FAIL: trader row 'Bandage  40' keeps its 150x16 row (is 150x29)
+PASS: trader row 'Bandage  40' text ends at x 66, left of its icon at x 134
+FAIL: trader row 'Medkit  150  Lvl 3' keeps its 150x16 row (is 192x29)
+PASS: trader row 'Medkit  150  Lvl 3' text ends at x 96, left of its icon at x 134
+FAIL: trader row 'Frag Grenade  80  Lvl 2' keeps its 150x16 row (is 254x29)
+PASS: trader row 'Frag Grenade  80  Lvl 2' text ends at x 127, left of its icon at x 134
+PASS: the pause menu main page panel [P: (276.5, 128.5), S: (87.0, 103.0)] is inside 640x360
+PASS: pause menu main 'Quit to desktop' ends at x 355 (box x 363, bottom 231), inside 640x360
+PASS: pause menu main 'Controls' ends at x 323 (box x 363, bottom 208), inside 640x360
+PASS: pause menu main 'Settings' ends at x 319 (box x 363, bottom 185), inside 640x360
+PASS: pause menu main 'Resume' ends at x 311 (box x 363, bottom 162), inside 640x360
+PASS: pause menu main 'Menu' ends at x 301 (box x 363, bottom 139), inside 640x360
+PASS: pause menu main has visible text to check
+PASS: the pause menu settings page panel [P: (223.0, 81.0), S: (194.0, 198.0)] is inside 640x360
+PASS: pause menu settings 'Back' ends at x 247 (box x 417, bottom 279), inside 640x360
+PASS: pause menu settings 'Show damage numbers' ends at x 335 (box x 417, bottom 256), inside 640x360
+PASS: pause menu settings 'Integer scale lock' ends at x 319 (box x 417, bottom 228), inside 640x360
+PASS: pause menu settings 'Fullscreen' ends at x 279 (box x 417, bottom 200), inside 640x360
+PASS: pause menu settings 'Screen shake' ends at x 291 (box x 313, bottom 169), inside 640x360
+PASS: pause menu settings 'Ambience volume' ends at x 308 (box x 313, bottom 149), inside 640x360
+PASS: pause menu settings 'SFX volume' ends at x 281 (box x 313, bottom 129), inside 640x360
+PASS: pause menu settings 'Master volume' ends at x 298 (box x 313, bottom 109), inside 640x360
+PASS: pause menu settings 'Settings' ends at x 266 (box x 417, bottom 92), inside 640x360
+PASS: pause menu settings has visible text to check
+PASS: the pause menu controls page panel [P: (216.5, 20.5), S: (207.0, 319.0)] is inside 640x360
+PASS: pause menu controls 'Back' ends at x 240 (box x 423, bottom 339), inside 640x360
+PASS: pause menu controls 'R - Physical' ends at x 394 (box x 394, bottom 316), inside 640x360
+PASS: pause menu controls 'Restart (result)' ends at x 300 (box x 326, bottom 316), inside 640x360
+PASS: pause menu controls 'Equal - Physical' ends at x 416 (box x 416, bottom 301), inside 640x360
+PASS: pause menu controls 'SFX volume up' ends at x 290 (box x 326, bottom 301), inside 640x360
+PASS: pause menu controls 'Minus - Physical' ends at x 417 (box x 417, bottom 286), inside 640x360
+PASS: pause menu controls 'SFX volume down' ends at x 304 (box x 326, bottom 286), inside 640x360
+PASS: pause menu controls 'F9' ends at x 341 (box x 341, bottom 271), inside 640x360
+PASS: pause menu controls 'Ambience' ends at x 261 (box x 326, bottom 271), inside 640x360
+PASS: pause menu controls 'F8' ends at x 341 (box x 341, bottom 256), inside 640x360
+PASS: pause menu controls 'Screen shake' ends at x 284 (box x 326, bottom 256), inside 640x360
+PASS: pause menu controls 'M - Physical' ends at x 395 (box x 395, bottom 241), inside 640x360
+PASS: pause menu controls 'Minimap' ends at x 255 (box x 326, bottom 241), inside 640x360
+PASS: pause menu controls 'V - Physical' ends at x 395 (box x 395, bottom 226), inside 640x360
+PASS: pause menu controls 'Flashlight' ends at x 269 (box x 326, bottom 226), inside 640x360
+PASS: pause menu controls 'Tab' ends at x 347 (box x 347, bottom 211), inside 640x360
+PASS: pause menu controls 'Inventory' ends at x 269 (box x 326, bottom 211), inside 640x360
+PASS: pause menu controls 'E - Physical' ends at x 393 (box x 393, bottom 196), inside 640x360
+PASS: pause menu controls 'Interact / loot' ends at x 294 (box x 326, bottom 196), inside 640x360
+PASS: pause menu controls 'Q - Physical' ends at x 394 (box x 394, bottom 181), inside 640x360
+PASS: pause menu controls 'Throw grenade' ends at x 291 (box x 326, bottom 181), inside 640x360
+PASS: pause menu controls 'F - Physical' ends at x 393 (box x 393, bottom 166), inside 640x360
+PASS: pause menu controls 'Use med' ends at x 255 (box x 326, bottom 166), inside 640x360
+PASS: pause menu controls 'R - Physical' ends at x 394 (box x 394, bottom 151), inside 640x360
+PASS: pause menu controls 'Reload' ends at x 250 (box x 326, bottom 151), inside 640x360
+PASS: pause menu controls 'Left Mouse Button' ends at x 423 (box x 423, bottom 136), inside 640x360
+PASS: pause menu controls 'Fire' ends at x 235 (box x 326, bottom 136), inside 640x360
+PASS: pause menu controls 'Space - Physical' ends at x 417 (box x 417, bottom 121), inside 640x360
+PASS: pause menu controls 'Jump' ends at x 241 (box x 326, bottom 121), inside 640x360
+PASS: pause menu controls 'S - Physical' ends at x 394 (box x 394, bottom 106), inside 640x360
+PASS: pause menu controls 'Move down (ladder)' ends at x 317 (box x 326, bottom 106), inside 640x360
+PASS: pause menu controls 'W - Physical' ends at x 395 (box x 395, bottom 91), inside 640x360
+PASS: pause menu controls 'Move up (ladder)' ends at x 303 (box x 326, bottom 91), inside 640x360
+PASS: pause menu controls 'D - Physical' ends at x 394 (box x 394, bottom 76), inside 640x360
+PASS: pause menu controls 'Move right' ends at x 271 (box x 326, bottom 76), inside 640x360
+PASS: pause menu controls 'A - Physical' ends at x 394 (box x 394, bottom 61), inside 640x360
+PASS: pause menu controls 'Move left' ends at x 265 (box x 326, bottom 61), inside 640x360
+PASS: pause menu controls 'Esc' ends at x 347 (box x 347, bottom 46), inside 640x360
+PASS: pause menu controls 'Menu / release mouse' ends at x 326 (box x 326, bottom 46), inside 640x360
+PASS: pause menu controls 'Controls' ends at x 263 (box x 423, bottom 31), inside 640x360
+PASS: pause menu controls has visible text to check
+PASS: tutorial prompt 'move' is 150 px wide (with outline), inside 640
+PASS: tutorial prompt 'ladder' is 125 px wide (with outline), inside 640
+PASS: tutorial prompt 'crate' is 191 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy' is 211 px wide (with outline), inside 640
+PASS: tutorial prompt 'low_hp' is 124 px wide (with outline), inside 640
+PASS: tutorial prompt 'extract' is 150 px wide (with outline), inside 640
+font tests: 145 checks, 12 failed

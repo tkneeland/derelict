@@ -39,19 +39,26 @@ static func draw(ci: CanvasItem, def: ItemDef, rect: Rect2) -> void:
 	_ci = null
 
 
-## The stack count as it is printed in a cell corner: "x60".
+## The stack count as the tooltip prints it: "x60".
 static func count_text(count: int) -> String:
 	return "x%d" % count
 
 
-## Icon plus the "x60" count in the bottom-right corner (hidden for a single item).
+## The stack count as it is printed in a cell corner: just the digits ("60"), so it fits a 16 px item rect in the
+## 8 px pixel font (#56); the tooltip keeps "x60" (count_text).
+static func cell_count_text(count: int) -> String:
+	return str(count)
+
+
+## Icon plus the "60" count in the bottom-right corner (hidden for a single item), inside the rect.
 static func draw_stack(ci: CanvasItem, stack: ItemStack, rect: Rect2, font_size := 8) -> void:
 	draw(ci, stack.def, rect)
 	if stack.count > 1:
 		var font := ThemeDB.fallback_font
-		var t := count_text(stack.count)
+		var t := cell_count_text(stack.count)
 		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var pos := Vector2(rect.end.x - w - 1, rect.end.y - 1.0 - (3.0 if stack.max_durability > 0.0 else 0.0))
+		var x := maxf(rect.position.x + 1.0, rect.end.x - w)
+		var pos := Vector2(x, rect.end.y - 1.0 - (3.0 if stack.max_durability > 0.0 else 0.0)).floor()
 		ci.draw_string_outline(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 2, Color.BLACK)
 		ci.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.9, 0.5))
 

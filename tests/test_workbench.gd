@@ -277,6 +277,16 @@ func test_panel_layout() -> void:
 			check(not pr.intersects(Rect2(c.global_position, c.size)), "panel overlaps no grid or armor slot (%s)" % c.get_class())
 	check(n >= 7, "found stash, loadout, pouch and 4 armor rects (%d)" % n)
 	check(Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(pr), "panel is on screen")
+	for i in Workbench.RECIPES.size(): # every row, locked or not, fits its button in the project font (#56)
+		var b := panel.row(i)
+		check(pr.encloses(Rect2(b.global_position, b.size)), "row %d stays inside the panel (%s)" % [i, b.size])
+		var font := b.get_theme_font("font")
+		var fs := b.get_theme_font_size("font_size")
+		for line in b.text.split("\n"):
+			var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			check(w <= b.size.x - 8.0, "row %d line fits: \"%s\" is %.0f px of %.0f" % [i, line, w, b.size.x])
+		var locked := panel.row_text(Workbench.RECIPES[i]) # the "Lvl N" variant is the widest
+		check(locked.split("\n").size() == 2, "row %d text has two lines" % i)
 	trader.button_pressed = true
 	check(not panel.visible and not bench.button_pressed, "opening Trader closes the Workbench")
 	bench.button_pressed = true

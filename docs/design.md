@@ -21,6 +21,18 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 ## World
 
 - Side view, pixel art: 16px tiles, 640×360 base resolution, integer scaling.
+- **Text** (#56): one pixel font for every label, toast, HUD readout, the raid result, the stash screen, the loot panel and
+  damage numbers: Silkscreen (SIL OFL 1.1, from google/fonts; source `assets/fonts/src/silkscreen.ttf`, license
+  `assets/fonts/silkscreen-OFL.txt`), built by `tools/font/build_font.gd` into `assets/fonts/silkscreen.res` (a saved
+  FontFile needs no import, so a fresh clone loads it on its first run), set as the project's default theme font (`gui/theme/custom_font`, which also replaces `ThemeDB.fallback_font`
+  for `draw_string`). Antialiasing, hinting and subpixel positioning are off and no system font fallback, so
+  every glyph pixel is fully on or off. It is drawn on an 8 px em: UI text uses size 8, big text (raid timer, raid
+  result) 16; never a size that is not a multiple of 8. Text is drawn into the 640×360 viewport and upscaled with
+  the integer stretch, so it stays crisp at 1× to 4× and in fullscreen. Silkscreen is caps-only (lowercase draws as
+  caps). Its wider glyphs moved the loot panel to 18 px cells (from 14: a 16 px item rect, so icons draw 1:1 and
+  the 8 px count fits; it was 6 px) and its controls hint under the grids, and the HUD readout wraps left of
+  the minimap. The trader tab (x=470, 170 px to the edge) uses a short hint and clipped 150 px stock rows; `tests/test_font.gd`
+  measures every stash trader, pause menu and tutorial prompt string against the 640×360 viewport.
 - **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
   where they are.
   - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so
@@ -746,7 +758,7 @@ loop is fun. Movement and shooting feel come first.
 
 Every item is drawn as a code-made pixel icon on a 16x16 grid (`ItemIcons.draw(canvas_item, def, rect)`), scaled into
 its cell; guns turn to lie along a tall footprint. The stash, the bag and loot panel, the armor slots and the trader
-stock rows all use that one helper. A stack count prints in the cell corner as `x60`; durability bars and trader sell
+stock rows all use that one helper. A stack count prints in the cell corner as `60` (digits only since #56, so it fits a 16 px item rect in the pixel font; the tooltip keeps `x60`); durability bars and trader sell
 prices stay on the stash cells. `ItemDef.short` (3 letters) and `ItemDef.description` live in `ItemRegistry.META`, the
 single source for any remaining text (the weapon bar). Hovering a cell shows `ItemTooltip`: full name (with count),
 description, heal or armor facts, value (per unit and total for stacks) and durability for gear.

@@ -48,9 +48,9 @@ func _ready() -> void:
 	btn.text = "Start Raid"
 	btn.add_theme_font_size_override("font_size", 8)
 	btn.position = Vector2(16, 320)
-	btn.size = Vector2(100, 24)
 	btn.pressed.connect(start_raid)
 	add_child(btn)
+	btn.size = Vector2(100, 24) # after add_child: the minimum size reflects the 8 px override, not the 16 px default
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
@@ -58,10 +58,10 @@ func _ready() -> void:
 	replay.text = "Replay tutorial"
 	replay.add_theme_font_size_override("font_size", 8)
 	replay.position = Vector2(16, 296)
-	replay.size = Vector2(100, 18)
 	replay.focus_mode = Control.FOCUS_NONE # matches the other stash buttons (#100)
 	replay.pressed.connect(replay_tutorial)
 	add_child(replay)
+	replay.size = Vector2(100, 18)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -69,18 +69,18 @@ func _ready() -> void:
 	tab.toggle_mode = true
 	tab.add_theme_font_size_override("font_size", 8)
 	tab.position = Vector2(470, 22)
-	tab.size = Vector2(60, 16)
 	tab.toggled.connect(set_trader_open)
 	tab.focus_mode = Control.FOCUS_NONE
 	add_child(tab)
+	tab.size = Vector2(60, 16)
 	var bench := Button.new() # Workbench (#126): crafts ammo and meds from stash salvage; the panel is WorkbenchPanel
 	bench.text = "Workbench"
 	bench.toggle_mode = true
 	bench.add_theme_font_size_override("font_size", 8)
 	bench.position = Vector2(534, 22)
-	bench.size = Vector2(70, 16)
 	bench.focus_mode = Control.FOCUS_NONE
 	add_child(bench)
+	bench.size = Vector2(70, 16) # after add_child, like tab: the font's minimum size would override it before
 	_workbench = WorkbenchPanel.new()
 	_workbench.position = Vector2(470, 44) # the trader column; the two toggles are mutually exclusive
 	_workbench.visible = false
@@ -216,7 +216,7 @@ func _build_trader_panel() -> void:
 	_trader_panel.position = Vector2(470, 44)
 	add_child(_trader_panel)
 	var hint := Label.new()
-	hint.text = "Click stash/pouch item: sell (60%)\nClick below: buy"
+	hint.text = "Click item: sell (60%)\nClick below: buy"
 	hint.add_theme_font_size_override("font_size", 8)
 	_trader_panel.add_child(hint)
 	_repair_box = Control.new()
@@ -231,11 +231,13 @@ func _build_trader_panel() -> void:
 			b.text += "  Lvl %d" % Profile.unlock_level(id)
 			b.modulate = Color(0.5, 0.5, 0.5) # greyed out; the click still toasts why (Profile refuses the buy)
 		b.add_theme_font_size_override("font_size", 8)
+		b.clip_text = true # a long label must not widen the row past 150 px (and off the 640 px viewport)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT # keeps the text clear of the item icon at the right end
 		b.position = Vector2(0, y)
-		b.size = Vector2(150, 16)
 		b.pressed.connect(buy_item.bind(id))
 		b.focus_mode = Control.FOCUS_NONE
 		_trader_panel.add_child(b)
+		b.size = Vector2(150, 16) # after add_child: the minimum size now reflects the 8 px override, not the 16 px default
 		var icon := IconView.new() # the item's icon at the right end of its stock row (#115)
 		icon.def = def
 		icon.position = Vector2(134, 1)
@@ -289,10 +291,11 @@ func refresh_repairs() -> void:
 		b.text = "%s %d%%  %d cr" % [s.def.name, roundi(s.durability / s.max_durability * 100.0), cost]
 		b.disabled = profile.credits < cost
 		b.add_theme_font_size_override("font_size", 8)
+		b.clip_text = true # a long label must not widen the row past 150 px (and off the 640 px viewport)
 		b.position = Vector2(0, y)
-		b.size = Vector2(150, 16)
 		b.pressed.connect(repair_item.bind(s))
 		_repair_box.add_child(b)
+		b.size = Vector2(150, 16)
 		_repair_buttons[s] = b
 		y += 18
 
