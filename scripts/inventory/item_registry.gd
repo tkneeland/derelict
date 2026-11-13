@@ -23,9 +23,9 @@ static func _ensure() -> void:
 		ItemDef.make_med(&"bandage", "Bandage", Vector2i(1, 1), 0.1, 20.0, 2.0, 40),
 		ItemDef.make_med(&"medkit", "Medkit", Vector2i(1, 2), 0.5, 60.0, 5.0, 150),
 		ItemDef.make(&"frag", "Frag Grenade", Vector2i(1, 1), 0.4, 3, 80),
-		ItemDef.make(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 1, 200),
-		ItemDef.make(&"smg", "SMG", Vector2i(1, 2), 2.0, 1, 450),
-		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1, 700),
+		ItemDef.make_gun(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 200, 600.0),
+		ItemDef.make_gun(&"smg", "SMG", Vector2i(1, 2), 2.0, 450, 800.0),
+		ItemDef.make_gun(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 700, 800.0),
 		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1, 600),
 		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1, 30),
 		# The infested captain's ID card (#34): a light, rare valuable only the captain drops. A future vault key.

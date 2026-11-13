@@ -91,7 +91,11 @@ func _gun_text(p: Player) -> String:
 	var mag := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, g.magazine_size]
 	var reserve := p.reserve_ammo()
 	var reserve_text := "inf" if reserve <= 0 and DebugGate.on() else str(reserve)
-	return "%s %s  [ammo %s]" % [g.name.to_upper(), mag, reserve_text]
+	var text := "%s %s  [ammo %s]" % [g.name.to_upper(), mag, reserve_text]
+	var st := p.gun_stack()
+	if st != null and st.max_durability > 0.0:
+		text += "  JAMMED" if st.jammed() else "  DUR %d%%" % roundi(st.durability / st.max_durability * 100.0)
+	return text
 
 
 func _process(delta: float) -> void:

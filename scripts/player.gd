@@ -633,8 +633,8 @@ func _update_gun(delta: float) -> void:
 	if gun == null:
 		return
 	var trigger := down and MouseCapture.trigger_live() and not looting
-	if ammo <= 0 and not switching and trigger and not _sfx_trigger_down:
-		Sfx.play(&"empty_click") # trigger pulled on an empty gun
+	if (ammo <= 0 or gun_jammed()) and not switching and trigger and not _sfx_trigger_down:
+		Sfx.play(&"empty_click") # trigger pulled on an empty or jammed gun
 	_sfx_trigger_down = trigger
 	if reloading:
 		_reload_timer -= delta
@@ -651,10 +651,23 @@ func _update_gun(delta: float) -> void:
 		_start_reload()
 		return
 	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
-		if ammo > 0:
+		if gun_jammed():
+			pass # jammed (#99): clicks above, no shot, until repaired
+		elif ammo > 0:
 			_fire()
 		elif _can_reload():
 			_start_reload()
+
+
+## The carried item of the gun in hand (null with no gun, no inventory, or a debug gun that is not carried).
+func gun_stack() -> ItemStack:
+	return _gun_stack(gun.id) if gun != null else null
+
+
+## Gun in hand at 0 durability (#99).
+func gun_jammed() -> bool:
+	var st := gun_stack()
+	return st != null and st.jammed()
 
 
 func _start_reload() -> void:
@@ -665,6 +678,9 @@ func _start_reload() -> void:
 
 
 func _fire() -> void:
+	var worn := gun_stack()
+	if worn != null and worn.max_durability > 0.0:
+		worn.durability = maxf(worn.durability - 1.0, 0.0) # each shot wears 1 point (#99)
 	ammo -= 1
 	if ammo <= 0 and _can_reload():
 		_start_reload() # empty after this shot: reload now, not on the next trigger pull
@@ -675,6 +691,8 @@ func _fire() -> void:
 		spread = air_spread_deg
 	elif crouching:
 		spread *= crouch_spread_mult
+	if worn != null:
+		spread *= worn.spread_mult() # a worn gun scatters (#99)
 	var ang := aim_angle + deg_to_rad(randf_range(-spread, spread))
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
