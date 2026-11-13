@@ -4,7 +4,7 @@ extends Node2D
 ## Passes through one-way platforms (mask: world + enemies only).
 ## Mob bullets (#6) set hit_mask to world + player, so they pass through mobs.
 
-const HIT_MASK := 1 | 8 # world, enemies
+const HIT_MASK := Layers.WORLD | Layers.ENEMY
 
 var hit_mask := HIT_MASK
 

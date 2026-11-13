@@ -78,7 +78,7 @@ func spawn_crawler(w: Dictionary, feet: Vector2, target: Player) -> Crawler:
 ## A solid (world-layer) box, like a solid tile: blocks movement and sight.
 func add_solid(w: Dictionary, rect: Rect2) -> void:
 	var body := StaticBody2D.new()
-	body.collision_layer = Level.LAYER_WORLD
+	body.collision_layer = Layers.WORLD
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
 	box.size = rect.size

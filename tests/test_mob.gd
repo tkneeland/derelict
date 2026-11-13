@@ -74,7 +74,7 @@ func spawn_mob(w: Dictionary, feet: Vector2, target: Player) -> Mob:
 ## A solid (world-layer) box, like a solid tile: blocks movement, bullets and sight.
 func add_solid(w: Dictionary, rect: Rect2) -> void:
 	var body := StaticBody2D.new()
-	body.collision_layer = Level.LAYER_WORLD
+	body.collision_layer = Layers.WORLD
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
 	box.size = rect.size
@@ -94,7 +94,7 @@ func teardown(w: Dictionary) -> void:
 
 
 func sight_blocked(w: Dictionary, from: Vector2, to: Vector2) -> bool:
-	var q := PhysicsRayQueryParameters2D.create(from, to, Level.LAYER_WORLD)
+	var q := PhysicsRayQueryParameters2D.create(from, to, Layers.WORLD)
 	return not (w.root as Node2D).get_world_2d().direct_space_state.intersect_ray(q).is_empty()
 
 

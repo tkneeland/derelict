@@ -85,7 +85,7 @@ func _gun_text(p: Player) -> String:
 		return "NO GUN"
 	var mag := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, g.magazine_size]
 	var reserve := p.reserve_ammo()
-	var reserve_text := "inf" if reserve <= 0 and Player.debug_enabled else str(reserve)
+	var reserve_text := "inf" if reserve <= 0 and DebugGate.on() else str(reserve)
 	return "%s %s  [ammo %s]" % [g.name.to_upper(), mag, reserve_text]
 
 
@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 		return
 	var p := _player
 	var text := "HP %d/%d   %s   WEIGHT %.2f" % [p.hp, p.max_hp, _gun_text(p), p.weight]
-	if Player.debug_enabled:
+	if DebugGate.on():
 		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
 			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
 			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",

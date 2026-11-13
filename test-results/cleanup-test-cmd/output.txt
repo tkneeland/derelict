@@ -9,6 +9,37 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (17 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | ItemStack[39m[0m
+[   5% ] [90m[1mupdate_scripts_classes[22m | Darkness[39m[0m
+[  11% ] [90m[1mupdate_scripts_classes[22m | Flashlight[39m[0m
+[  16% ] [90m[1mupdate_scripts_classes[22m | Mob[39m[0m
+[  22% ] [90m[1mupdate_scripts_classes[22m | Raid[39m[0m
+[  27% ] [90m[1mupdate_scripts_classes[22m | DebugGate[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | Dummy[39m[0m
+[  38% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  44% ] [90m[1mupdate_scripts_classes[22m | Layers[39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
+[  55% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
+[  61% ] [90m[1mupdate_scripts_classes[22m | Player[39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | Projectile[39m[0m
+[  72% ] [90m[1mupdate_scripts_classes[22m | Sfx[39m[0m
+[  77% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  83% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  88% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (1 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mreimport[22m | flashlight_click.wav[39m[0m
+[  50% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (1 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
@@ -16,7 +47,11 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [0m
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-inventory tests: 98 checks, 0 failed
+inventory tests: 139 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: not extracted at 7.5s
@@ -40,7 +75,10 @@ PASS: lift extracts once powered
 PASS: extraction via the lift
 PASS: raid ordered before level still gets all 4 zones
 PASS: raid ordered before level still gets the switch
-raid tests: 21 checks, 0 failed
+PASS: closed zone with unchanged progress does not redraw
+PASS: changing progress redraws the zone
+PASS: setting the same progress does not redraw
+raid tests: 24 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: U1: dummy centre east of the cover block is not in sight
@@ -97,9 +135,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=942 beyond_view=35 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 942 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (35)
+U12: frames=120 ticks=626 beyond_view=28 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 626 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (28)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -171,17 +209,25 @@ PASS: M8: the crosshair draws over the minimap
 minimap tests: 40 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-max-weight jump height 39.2px -> rise limit 2 tiles
-reachable cells: 538
+jump at weight 0.0: max rise 76.9 px (4.80 tiles), full-run gap 99.7 px (6.23 tiles)
+jump at weight 1.0: max rise 37.0 px (2.31 tiles), full-run gap 60.8 px (3.80 tiles)
+PASS: empty-bag jump clears 3 tiles (76.9 px)
+PASS: full-bag jump clears 2 tiles (37.0 px)
+PASS: a full bag jumps lower than an empty one
+weight 0.0 profile: rise limit 4 tiles, reach px per rise [95.494140625, 88.99462890625, 84.66162109375, 78.162109375, 69.49609375]
+empty bag: reachable cells 693
+PASS: every standable surface is reachable from spawn with an empty bag (0 cells unreachable)
+weight 1.0 profile: rise limit 2 tiles, reach px per rise [55.09619140625, 49.57080078125, 38.52001953125]
+full bag: reachable cells 538
 PASS: spawn cell is a standing cell
-PASS: extract 'GROUND EAST' reachable at max weight
-PASS: extract 'MID WEST' reachable at max weight
-PASS: extract 'ROOF EAST' reachable at max weight
-PASS: extract 'SERVICE LIFT' reachable at max weight
-PASS: power switch reachable at max weight
+PASS: extract 'GROUND EAST' reachable with a full bag
+PASS: extract 'MID WEST' reachable with a full bag
+PASS: extract 'ROOF EAST' reachable with a full bag
+PASS: extract 'SERVICE LIFT' reachable with a full bag
+PASS: power switch reachable with a full bag
 PASS: an extract is reachable from every reachable cell
 PASS: spawn is reachable from every ground-storey cell west of the shaft
-level tests: 8 checks, 0 failed
+level tests: 12 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: pistol: semi, 6/s, 12 rounds, 0.9 s
@@ -232,6 +278,7 @@ PASS: weight_down is inert when the debug gate is off
 PASS: debug hurt key is inert when the gate is off
 PASS: debug short-timer key is inert when the gate is off
 PASS: debug hurt key works when the gate is on
+PASS: debug short-timer key works when the gate is on
 PASS: HUD keeps HP and ammo with the gate off
 PASS: HUD hides the controls hint with the gate off
 PASS: HUD keeps the plain WEIGHT readout with the gate off
@@ -242,20 +289,38 @@ PASS: resizing one player's shape leaves another's untouched
 PASS: grounded player crouches
 PASS: airborne player does not crouch
 PASS: crouching one player does not shrink another's collider
+PASS: embed helper reports a player with its feet inside a solid tile
+PASS: player layer comes from Layers.PLAYER
+PASS: player mask is world + platforms
 PASS: control: crouched player with headroom grabs the ladder
 PASS: crouched player under a ceiling stays crouched
 PASS: no ladder grab into a ceiling
 PASS: player is not embedded in the ceiling
+PASS: control: crouched at the ladder top under a ceiling, not yet on the ladder
+PASS: S at a crouched ladder top under a low ceiling grabs the ladder
+PASS: player climbed down past the ladder top
+PASS: player stands up on the ladder
+PASS: player is not embedded after climbing down
 PASS: player grabbed the ladder
 PASS: ladder snap stops at the wall instead of crossing it
 PASS: ladder snap does not embed the player in the wall
 PASS: last round was fired
 PASS: magazine starts reloading as soon as it empties, without another trigger pull
 PASS: reload completes and refills the magazine
-player tests: 26 checks, 0 failed
+PASS: pistol equipped from the bag
+PASS: a never-fired gun item starts with a full magazine
+PASS: stashed pistol is no longer equipped
+PASS: the gun item remembers its magazine (3)
+PASS: picked-up pistol is equipped again
+PASS: picking the gun back up does not refill the magazine (got 3 of 12)
+player tests: 41 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: all 28 sounds load a stream (missing [])
+PASS: all 29 sounds load a stream (missing [])
 PASS: two positional calls recorded
 PASS: out-of-sight sound is muffled while an enabled fog is live
 PASS: muffled sound goes to the low-pass bus
@@ -344,7 +409,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (101)
+PASS: voices were really started on the audio driver (98)
 sfx tests: 90 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -358,7 +423,14 @@ PASS: focus-out releases the cursor
 PASS: trigger is live while captured
 PASS: trigger is dead while released (no empty click)
 PASS: the recapture click is not a trigger pull (no empty click)
-mouse capture tests: 10 checks, 0 failed
+PASS: extract: cursor captured during the raid
+PASS: extract: OS cursor visible on the result screen
+PASS: death: cursor captured during the raid
+PASS: death: OS cursor visible on the result screen
+PASS: MIA: cursor captured during the raid
+PASS: MIA: OS cursor visible on the result screen
+PASS: OS cursor visible on the stash screen
+mouse capture tests: 17 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: stash is 10x8
@@ -411,7 +483,7 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: patrolling mob walks toward the platform's east edge (reached x 968)
 PASS: patrolling mob never steps past the ledge (max x 968)
-PASS: patrolling mob never drops off the platform (max feet y 256.0)
+PASS: patrolling mob never drops off the platform (max feet y 304.0)
 PASS: patrolling mob turns at the ledge and walks back
 PASS: mob with no one to see keeps patrolling
 PASS: fixture: the player is within notice range
@@ -635,6 +707,7 @@ PASS: weapon_3 does not use Q or F
 PASS: weight_down does not use Q or F
 PASS: weight_up does not use Q or F
 PASS: interact does not use Q or F
+PASS: inventory does not use Q or F
 PASS: restart does not use Q or F
 PASS: debug_damage does not use Q or F
 PASS: debug_short_timer does not use Q or F
@@ -642,7 +715,8 @@ PASS: sfx_volume_down does not use Q or F
 PASS: sfx_volume_up does not use Q or F
 PASS: toggle_minimap does not use Q or F
 PASS: toggle_shake does not use Q or F
-meds tests: 151 checks, 0 failed
+PASS: flashlight does not use Q or F
+meds tests: 153 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crate has a 4x3 grid
@@ -751,7 +825,7 @@ PASS: a crawler reacts in 0.2 s
 PASS: a crawler's body is at most one tile (16 px) tall (got 14)
 PASS: patrolling crawler walks toward the platform's east edge (reached x 966)
 PASS: patrolling crawler never steps past the ledge (max x 966)
-PASS: patrolling crawler never drops off the platform (max feet y 256.0)
+PASS: patrolling crawler never drops off the platform (max feet y 304.0)
 PASS: patrolling crawler turns at the ledge and walks back
 PASS: crawler with no one to see keeps patrolling
 PASS: patrolling crawler passes through the 1-tile crouch tunnel (x 1848)
@@ -838,3 +912,65 @@ PASS: with shake off the camera stays still
 PASS: frag sits in the crate table at weight 6
 PASS: frag is in the crate loot table
 grenade tests: 46 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: there is an inventory action
+PASS: the bag starts closed
+PASS: Tab opens the bag and shows the panel
+PASS: an open bag marks the player as busy
+PASS: Tab again closes it
+PASS: Esc closes the bag
+PASS: that Esc does not release the mouse
+PASS: the next Esc releases the mouse as usual (control)
+PASS: holding fire with the bag open fires nothing
+PASS: after closing, fire works again (control)
+PASS: the bag panel shows the raid grid and the pouch
+PASS: clicking the medkit in the bag moves it to the pouch
+PASS: clicking it in the pouch moves it back to the bag
+PASS: with no profile the pouch section is hidden
+PASS: nothing moves to a pouch that is not there
+PASS: right-click takes the item out of the bag
+PASS: and leaves one pile (1)
+PASS: the pile is at the player's feet
+PASS: the pile holds the dropped item
+PASS: the pile joins the fog
+PASS: E can pick the pile back up (nearest container)
+PASS: E closes the bag and opens the container in range
+PASS: the player stays busy while the container is open
+bag tests: 23 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: the derelict level is dark
+PASS: the derelict has 4 to 6 emergency lights (got 6)
+PASS: every emergency light sits inside the level
+PASS: a dark level adds a CanvasModulate
+PASS: the tint is dark ((0.12, 0.12, 0.16, 1.0))
+PASS: one light per emergency light position (6)
+PASS: emergency lights are dim red and placed at the level's positions
+PASS: a lit level gets no darkness
+PASS: a lit level adds no tint and no lights
+PASS: the raid has one CanvasModulate
+PASS: the raid player carries a flashlight
+PASS: the HUD is on a CanvasLayer, outside the tint
+PASS: the flashlight action is bound to V (got [86])
+PASS: no other game action uses V ([])
+PASS: the flashlight starts on
+PASS: V turns the flashlight off
+PASS: toggling clicks
+PASS: V turns it back on
+PASS: the cone points along the aim (0.00)
+PASS: the cone points along the aim (1.20)
+PASS: the cone points along the aim (-2.50)
+PASS: the cone shines from the shoulder
+PASS: dead ahead in the beam: x2
+PASS: 30 deg off the beam: x2
+PASS: 40 deg off the beam: x1
+PASS: behind the beam: x1
+PASS: light off, ahead: x0.6
+PASS: light off, behind: x0.6
+PASS: a mob 352 px down the lit beam notices you (state ALERT)
+PASS: a mob 352 px behind the beam does not notice you (state PATROL)
+PASS: with the light off a mob at 160 px misses you (state PATROL)
+PASS: with the light back on (aimed away) it notices you at 160 px
+dark tests: 32 checks, 0 failed
+TEST_CMD exit=0

@@ -33,6 +33,11 @@ func stack_limit() -> int:
 	return maxi(max_stack, 1)
 
 
+## False for a footprint smaller than 1x1.
+func is_valid() -> bool:
+	return size.x >= 1 and size.y >= 1
+
+
 ## A med: using it for use_time seconds restores heal HP.
 static func make_med(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_heal: float, p_use_time: float) -> ItemDef:
 	var d := make(p_id, p_name, p_size, p_weight)

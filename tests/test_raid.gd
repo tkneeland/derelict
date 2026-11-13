@@ -20,6 +20,7 @@ func _initialize() -> void:
 	test_lethal_hit_after_raid_tick_in_expiry_frame_is_kia()
 	test_conditional_extract_locked_until_switch()
 	test_raid_before_level_still_builds_zones()
+	await test_zone_progress_setter_redraws()
 	print("raid tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -181,3 +182,25 @@ func test_raid_before_level_still_builds_zones() -> void:
 	check(w.raid.zones.size() == 4, "raid ordered before level still gets all 4 zones")
 	check(w.raid.power_switch != null, "raid ordered before level still gets the switch")
 	teardown(w)
+
+
+func test_zone_progress_setter_redraws() -> void:
+	var zone := ExtractZone.new()
+	zone.setup("TEST", Rect2(0, 0, 32, 32), true) # closed: no pulse redraws
+	root.add_child(zone)
+	var draws := [0]
+	zone.draw.connect(func() -> void: draws[0] += 1)
+	await process_frame
+	await process_frame
+	draws[0] = 0
+	await process_frame
+	await process_frame
+	check(draws[0] == 0, "closed zone with unchanged progress does not redraw")
+	zone.progress = 0.5
+	await process_frame
+	check(draws[0] >= 1, "changing progress redraws the zone")
+	draws[0] = 0
+	zone.progress = 0.5
+	await process_frame
+	check(draws[0] == 0, "setting the same progress does not redraw")
+	zone.queue_free()

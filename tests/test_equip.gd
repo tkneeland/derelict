@@ -60,7 +60,7 @@ func make_player(loadout: Array) -> Player:
 
 
 func done(p: Player) -> void:
-	Player.debug_enabled = OS.is_debug_build()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build()
 	p.get_parent().queue_free()
 	await frames(1)
 
@@ -125,12 +125,12 @@ func test_no_guns_means_unarmed_and_hud_reads_no_gun() -> void:
 
 func test_raid_guns_follow_the_bag_and_debug_rule() -> void:
 	var inv := Inventory.new()
-	Player.debug_enabled = false
+	root.get_node("/root/Debug").enabled = false
 	check(Main.raid_guns(inv).is_empty(), "release build, empty bag: no guns")
-	Player.debug_enabled = true
+	root.get_node("/root/Debug").enabled = true
 	check(Main.raid_guns(inv).size() == 3, "debug build, empty bag: all three guns")
 	var rifle := ItemStack.new(ItemRegistry.get_def(&"rifle"))
 	inv.auto_place(rifle)
 	var g := Main.raid_guns(inv)
 	check(g.size() == 1 and g[0].id == &"rifle", "debug build with a rifle in the bag: just the rifle")
-	Player.debug_enabled = OS.is_debug_build()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build()
