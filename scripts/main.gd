@@ -20,6 +20,7 @@ func _ready() -> void:
 	elif Player.debug_enabled:
 		player.equip(GunRegistry.all()) # debug builds with an empty bag start with all three guns
 	Sfx.load_settings()
+	CombatFeedback.load_settings()
 	player.global_position = level.player_spawn
 	var r := level.world_rect()
 	camera.limit_left = int(r.position.x)
@@ -27,7 +28,8 @@ func _ready() -> void:
 	camera.limit_right = int(r.end.x)
 	camera.limit_bottom = int(r.end.y)
 	camera.global_position = player.global_position
-	player.shot_fired.connect(func(_dir: Vector2) -> void: camera.add_shake(1.2))
+	player.shot_fired.connect(func(_dir: Vector2) -> void: CombatFeedback.shake(camera, 1.2))
+	CombatFeedback.watch_player(player, camera)
 	_spawn_mobs()
 	# Line-of-sight fog, built in code so main.tscn is untouched.
 	var fog := FogOfWar.new()

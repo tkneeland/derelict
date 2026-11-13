@@ -44,7 +44,7 @@ static func number(parent: Node, at: Vector2, value: float, col := Color(1, 1, 1
 	var f := Fx.new()
 	f.kind = Kind.NUMBER
 	f.color = col
-	f.max_life = 0.5
+	f.max_life = 0.6
 	f.text = str(int(round(value)))
 	_add(parent, f, at + Vector2(randf_range(-4, 4), 0))
 
@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	if kind == Kind.NUMBER:
-		position.y -= 30.0 * delta
+		position.y -= 20.0 * delta # 12 px over 0.6 s
 	for part in _parts:
 		var v: Vector2 = part.v
 		v.y += gravity * delta

@@ -66,6 +66,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   `min(missing, ammo in the inventory)` ammo items; with none it will not start, except in debug builds, which keep an
   infinite reserve. With no loadout a player carries the SMG only; debug builds start with all three. The HUD reads
   `PISTOL 12/12  [ammo 60]`.
+- **Combat feedback** (#31, `scripts/fx/combat_feedback.gd`, presentation only; it decides nothing). `Projectile`
+  calls `CombatFeedback.on_hit(target, at, damage, killed, shooter)` for anything it damages (the dummy, and mobs
+  later); only bullets whose `shooter` is the player give feedback.
+  - Hit marker: 4 small diagonal ticks around the crosshair for 0.15 s. A kill shows a red X for 0.3 s.
+  - Damage numbers: a pixel-font number floats up 12 px over 0.6 s and fades; white for a hit, yellow for a kill. It
+    is shown only when the hit point is in sight (`FogOfWar.point_in_sight`), so an unseen hit gives the marker but no
+    number.
+  - Screen shake: firing 1.2, taking damage 4.0. F8 (`toggle_shake`) turns shake off or on with a HUD toast, saved in
+    `user://settings.cfg` (`[video] screen_shake`).
+  - Hurt vignette: a red edge vignette on the HUD layer, alpha 0.02 per damage point (0.4 at most), fading over 0.35 s.
+  - Muzzle flash: the player's existing 0.04 s flash circle is kept. Each shot also ejects a 2x1 px shell casing
+    sideways and up that falls and is gone after 0.8 s, at most 30 alive (the oldest goes first). Casings register
+    with the fog like bullets, so they are hidden when unseen.
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
 - **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
   RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way

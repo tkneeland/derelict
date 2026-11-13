@@ -494,9 +494,11 @@ func _fire() -> void:
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
 	b.setup(global_position + shoulder_local(), muzzle_global(), dir * gun.bullet_speed, gun.damage, [get_rid()])
+	b.shooter = self
 	get_parent().add_child(b)
 	_recoil = gun.recoil_kick
 	_flash = 0.04
+	CombatFeedback.eject_casing(get_parent(), global_position + shoulder_local(), -1.0 if absf(aim_angle) > PI / 2.0 else 1.0)
 	Sfx.play(&"shot", 0.0, gun.shot_pitch)
 	shot_fired.emit(dir)
 
