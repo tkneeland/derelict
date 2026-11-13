@@ -52,6 +52,13 @@ func _ready() -> void:
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
+	var replay := Button.new()
+	replay.text = "Replay tutorial"
+	replay.add_theme_font_size_override("font_size", 8)
+	replay.position = Vector2(16, 296)
+	replay.size = Vector2(100, 18)
+	replay.pressed.connect(replay_tutorial)
+	add_child(replay)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -99,6 +106,14 @@ func show_tip(stack: ItemStack, at: Vector2) -> void:
 func hide_tip() -> void:
 	if _tip != null:
 		_tip.hide_tip()
+## "Replay tutorial" (#103): the next raid is the guided one, started now.
+func replay_tutorial() -> void:
+	profile.replay_tutorial()
+	start_raid()
+
+
+func short_name(stack: ItemStack) -> String:
+	return stack.def.name.substr(0, 3).to_upper() + ("" if stack.count == 1 else "x%d" % stack.count)
 
 
 func _label(text: String, pos: Vector2) -> Label:

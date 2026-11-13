@@ -47,6 +47,11 @@ var xp := 0
 var raid_in_progress := false
 ## Room ids of the last raid's map (#35), avoided by the next assembly. Missing in older v1 files = none.
 var last_rooms := PackedStringArray()
+## Guided first raid (#103). A profile made in code counts as done; a brand-new one from load_profile (no save yet)
+## has it pending. Saves from before the tutorial load as done, so existing players are never forced into it.
+var tutorial_done := true
+## Tutorial prompt ids already shown (TutorialPrompts); each shows once.
+var tutorial_seen := PackedStringArray()
 
 
 static func get_current() -> Profile:
@@ -58,6 +63,7 @@ static func get_current() -> Profile:
 ## Loads the saved profile; a missing, corrupt or wrong-version file gives a fresh one.
 static func load_profile() -> Profile:
 	var p := Profile.new()
+	p.tutorial_done = false # a new player: the first raid is the guided one (#103)
 	if not FileAccess.file_exists(save_path):
 		return p
 	var f := FileAccess.open(save_path, FileAccess.READ)
@@ -86,6 +92,11 @@ static func load_profile() -> Profile:
 		# lowers XP; saving at once stamps the new version so it is never granted twice.
 		loaded.xp = clampi(maxi(loaded.xp, bag_value(loaded.stash) * MIGRATION_XP_PERCENT / 100), 0, xp_for_level(MAX_LEVEL))
 		loaded.save()
+	loaded.tutorial_done = bool(data.get("tutorial_done", true)) # missing in saves from before #103 = done
+	var seen = data.get("tutorial_seen", [])
+	if typeof(seen) == TYPE_ARRAY:
+		for id in seen:
+			loaded.tutorial_seen.append(str(id))
 	return loaded
 
 
@@ -101,6 +112,8 @@ func save() -> bool:
 		"raid_in_progress": raid_in_progress,
 		"armor": _write_armor(armor),
 		"last_rooms": Array(last_rooms),
+		"tutorial_done": tutorial_done,
+		"tutorial_seen": Array(tutorial_seen),
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -108,6 +121,32 @@ func save() -> bool:
 	f.store_string(JSON.stringify(data))
 	f.close()
 	return true
+
+
+# --- guided first raid (#103) -----------------------------------------------
+
+func has_seen_prompt(id: StringName) -> bool:
+	return tutorial_seen.has(str(id))
+
+
+## Records a tutorial prompt as shown and saves.
+func mark_prompt_seen(id: StringName) -> void:
+	if not has_seen_prompt(id):
+		tutorial_seen.append(str(id))
+	save()
+
+
+## The guided raid is over (extract, death or a debug skip): normal raids from now on.
+func finish_tutorial() -> void:
+	tutorial_done = true
+	save()
+
+
+## Stash screen "Replay tutorial": the next raid is the guided one, with every prompt unseen.
+func replay_tutorial() -> void:
+	tutorial_done = false
+	tutorial_seen = PackedStringArray()
+	save()
 
 
 ## Total XP needed to reach a level (level 1 = 0): 100 * (1 + 2 + ... + (level - 1)).
