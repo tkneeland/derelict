@@ -70,7 +70,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_over():
 		if event.is_action_pressed("restart"):
 			get_viewport().set_input_as_handled()
-			restart()
+			if Player.debug_enabled and event is InputEventKey and event.shift_pressed:
+				restart() # debug: straight back into a raid
+			else:
+				to_stash()
 		return
 	if event.is_action_pressed("interact"):
 		power_switch.try_flip()
@@ -125,6 +128,13 @@ func restart() -> void:
 	Sfx.stop_all() # the sting must not carry into the new raid
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+## Result screen continue: go to the between-raid stash screen.
+func to_stash() -> void:
+	Sfx.stop_all()
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
 
 
 func _zone_with_player() -> ExtractZone:
@@ -201,7 +211,7 @@ func _show_result() -> void:
 	label.add_theme_color_override("font_color", col)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 3)
-	label.text = "%s\n\n%s\n\nR to restart raid" % [title, detail]
+	label.text = "%s\n\n%s\n\nR to continue (stash)" % [title, detail]
 	_result_layer.add_child(label)
 
 

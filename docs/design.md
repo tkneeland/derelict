@@ -106,6 +106,12 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 
 ## Risk and progression
 
+- **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
+  raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 1`.
+  **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
+  the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
+  (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
+  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued.
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **One re-insert per raid**: with â‰¥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
