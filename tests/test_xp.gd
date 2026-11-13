@@ -65,7 +65,7 @@ func write_json(data: Dictionary) -> void:
 func make_world() -> Dictionary:
 	Profile.current = Profile.new() # fresh, saves to TMP
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"

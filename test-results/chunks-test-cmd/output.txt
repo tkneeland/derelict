@@ -104,9 +104,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=37 below=0 jumps=0 away=0 late=0
+U12: frames=120 ticks=960 beyond_view=36 below=0 jumps=0 away=0 late=0
 PASS: U12: 120 real frames and 960 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (37)
+PASS: U12: the camera left the classified view rect on some frames (36)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -378,7 +378,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (93)
+PASS: voices were really started on the audio driver (103)
 sfx tests: 90 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -410,7 +410,7 @@ PASS: rotated rifle restored at its position
 PASS: ammo count restored
 PASS: loadout restored
 PASS: pouch restored
-PASS: file carries version 1
+PASS: file carries the current version (2)
 PASS: loadout items land in the stash
 PASS: pouch items land in the stash
 PASS: loadout and pouch are emptied
@@ -438,7 +438,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:43)
+       [0] load_profile (res://scripts/meta/profile.gd:62)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -823,14 +823,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (468.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (468.0005, 271.9253) is below the top floor
+PASS: crawler at (152.0, 271.9253) stands on a walkable floor
+PASS: crawler at (152.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1496.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1496.0, 415.9253) is below the top floor
+PASS: crawler at (984.0, 415.9253) stands on a walkable floor
+PASS: crawler at (984.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (468.0005, 559.9252) stands on a walkable floor
-PASS: crawler at (468.0005, 559.9252) is below the top floor
+PASS: crawler at (1092.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1092.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -948,6 +948,109 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 ambience tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
+PASS: ammo has a value (2)
+PASS: bandage has a value (40)
+PASS: medkit has a value (150)
+PASS: frag has a value (80)
+PASS: pistol has a value (200)
+PASS: smg has a value (450)
+PASS: rifle has a value (700)
+PASS: alien_alloy has a value (600)
+PASS: scrap has a value (30)
+PASS: stock item pistol exists
+PASS: stock item smg exists
+PASS: stock item rifle exists
+PASS: stock item ammo exists
+PASS: stock item bandage exists
+PASS: stock item medkit exists
+PASS: stock item frag exists
+PASS: selling a rifle pays 420
+PASS: rifle gone, credits 500 -> 920
+PASS: a 60 round ammo stack pays 60
+PASS: bandage pays 24
+PASS: frag x3 pays 144, balance adds up
+PASS: pouch item can be sold
+PASS: loadout item is not sold
+PASS: buying a pistol costs 200
+PASS: pistol is in the stash
+PASS: buying ammo costs 120
+PASS: ammo arrives as one 60 round stack
+PASS: an item not in stock cannot be bought
+PASS: buy with 199 credits for a 200 pistol fails
+PASS: no credits taken, nothing placed
+PASS: buy into a full stash fails
+PASS: credits and stash unchanged
+PASS: ammo buy with only 10 rounds of room fails
+PASS: existing ammo stack and credits untouched
+PASS: a new profile starts with 500 credits
+PASS: a missing file loads with 500 credits
+PASS: v1 profile migrates with 500 credits
+PASS: v1 stash is kept
+PASS: re-saved file is version 2
+PASS: credits survive save and load
+trader tests: 40 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a new profile is level 1 with 0 XP
+PASS: 100 XP reaches level 2
+PASS: 300 XP reaches level 3
+PASS: 600 XP reaches level 4
+PASS: 1000 XP reaches level 5
+PASS: level 10 needs 4500 XP in total
+PASS: 150 XP is 50/200 into level 2
+PASS: 650 XP in one award gains 3 levels (1 -> 4)
+PASS: 50/400 into level 4
+PASS: XP stops at the level 10 threshold (4500)
+PASS: more XP at the cap changes nothing
+PASS: no progress to show at the cap
+PASS: a negative award never takes XP away
+PASS: an empty bag extracts for 50 XP
+PASS: bag value sums value x count (740)
+PASS: 50 + 10% of 740 = 124
+PASS: 10% rounds down (54 -> 5)
+PASS: a gunner kill is 25 XP
+PASS: a crawler kill is 10 XP
+PASS: kills add up (10 + 25)
+PASS: raid extracted
+PASS: extract = kill 25 + 50 + 10% of 700 = 145 (got 145)
+PASS: extracting with nothing earns 50 XP
+PASS: player died
+PASS: death gives the 35 kill XP and no extract XP (got 35)
+PASS: timed out
+PASS: MIA gives kill XP only
+PASS: 50 XP on 80 XP is a level up to 2
+PASS: result text shows XP and the banner
+PASS: the Raid only decides; the profile is not changed until Main banks it
+PASS: no banner without a level up
+PASS: pistol unlocks at level 1
+PASS: ammo unlocks at level 1
+PASS: bandage unlocks at level 1
+PASS: smg unlocks at level 2
+PASS: frag unlocks at level 2
+PASS: medkit unlocks at level 3
+PASS: rifle unlocks at level 4
+PASS: every stock item has an unlock level (pistol)
+PASS: every stock item has an unlock level (smg)
+PASS: every stock item has an unlock level (rifle)
+PASS: every stock item has an unlock level (ammo)
+PASS: every stock item has an unlock level (bandage)
+PASS: every stock item has an unlock level (medkit)
+PASS: every stock item has an unlock level (frag)
+PASS: level 1 cannot buy SMG or frag
+PASS: level 2 cannot buy a medkit
+PASS: level 3 cannot buy a rifle
+PASS: refused buys change nothing
+PASS: level 1 buys a pistol
+PASS: level 2 buys an SMG
+PASS: level 3 buys a medkit
+PASS: level 4 buys a rifle
+PASS: xp and level survive a save and load (430 XP, level 3)
+PASS: a v1 file loads at 0 XP, level 1
+PASS: a v2 file without xp loads at 0 XP and keeps credits
+PASS: an out-of-range saved xp is clamped to the cap
+xp tests: 57 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
 PASS: a closed door hides a point behind it from the fog's sight query
 PASS: a closed door still lets you see the floor in front of it
 PASS: a sliding door keeps blocking sight until the slide finishes
@@ -982,7 +1085,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 7 of 7)
+PASS: main spawns the level's doors (got 10 of 10)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1076,6 +1179,27 @@ PASS: there are start, power and set-piece rooms ({ "set_piece": 2, "normal": 17
 PASS: at least 3 extract rooms, so 3 extracts can be distinct (3)
 PASS: at least 10 normal rooms (17)
 PASS: all five themes are used (["bridge", "cargo", "engine", "medbay", "quarters"])
+PASS: room bridge_command has no 1-tile floor notch (got [])
+PASS: room bridge_corridor has no 1-tile floor notch (got [])
+PASS: room bridge_shuttle has no 1-tile floor notch (got [])
+PASS: room cargo_airlock has no 1-tile floor notch (got [])
+PASS: room cargo_bay has no 1-tile floor notch (got [])
+PASS: room cargo_bulkhead has no 1-tile floor notch (got [])
+PASS: room cargo_hatch has no 1-tile floor notch (got [])
+PASS: room cargo_stacks has no 1-tile floor notch (got [])
+PASS: room engine_breakers has no 1-tile floor notch (got [])
+PASS: room engine_catwalk has no 1-tile floor notch (got [])
+PASS: room engine_escape_pod has no 1-tile floor notch (got [])
+PASS: room engine_pipes has no 1-tile floor notch (got [])
+PASS: room engine_reactor has no 1-tile floor notch (got [])
+PASS: room engine_vent has no 1-tile floor notch (got [])
+PASS: room medbay_beds has no 1-tile floor notch (got [])
+PASS: room medbay_generator has no 1-tile floor notch (got [])
+PASS: room medbay_lab has no 1-tile floor notch (got [])
+PASS: room quarters_bunks has no 1-tile floor notch (got [])
+PASS: room quarters_cryo has no 1-tile floor notch (got [])
+PASS: room quarters_lockers has no 1-tile floor notch (got [])
+PASS: room quarters_mess has no 1-tile floor notch (got [])
 PASS: a room with a blocked shaft and a blocked door approach reports both (["door approach blocked at row 7 (columns 1 and 14 must be open)", "solid tile in the ladder shaft at 7,5"])
 PASS: a room with the wrong size is reported
 PASS: mirroring flips each row (row 3 '#..........----#')
@@ -1204,4 +1328,4 @@ PASS: RoomHistory reads them back from the profile
 PASS: main hands the level last raid's rooms to avoid
 PASS: main remembers this raid's rooms for the next one
 PASS: the raid map is the one its seed and avoid list give (a server can rebuild it)
-chunk tests: 216 checks, 0 failed
+chunk tests: 237 checks, 0 failed

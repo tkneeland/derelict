@@ -12,6 +12,7 @@ func _initialize() -> void:
 	await process_frame
 	test_every_room_file_parses_with_aligned_sockets()
 	test_the_pool_has_at_least_16_rooms_and_every_role()
+	test_no_room_has_a_one_tile_floor_notch()
 	test_a_broken_room_is_reported()
 	test_mirroring_flips_rows_and_moves_markers()
 	test_same_seed_gives_the_same_map()
@@ -81,6 +82,20 @@ func test_the_pool_has_at_least_16_rooms_and_every_role() -> void:
 	check(count.get("extract", 0) >= 3, "at least 3 extract rooms, so 3 extracts can be distinct (%d)" % count.get("extract", 0))
 	check(count.get("normal", 0) >= 10, "at least 10 normal rooms (%d)" % count.get("normal", 0))
 	check(themes.size() == 5, "all five themes are used (%s)" % [themes.keys()])
+
+
+## A one-tile-wide notch in a floor (walls left and right, floor below) traps a 16 px crawler: it drops in on patrol and
+## wedges, never landing. Rooms must not have one.
+func test_no_room_has_a_one_tile_floor_notch() -> void:
+	for room in RoomLibrary.load_dir(RoomLibrary.DIR):
+		var notches: Array[Vector2i] = []
+		for y in range(1, RoomChunk.H - 1):
+			for x in range(1, RoomChunk.W - 1):
+				if room.at(x, y) == "#" or room.at(x, y) == "-":
+					continue
+				if room.at(x - 1, y) == "#" and room.at(x + 1, y) == "#" and room.at(x, y + 1) == "#":
+					notches.append(Vector2i(x, y))
+		check(notches.is_empty(), "room %s has no 1-tile floor notch (got %s)" % [room.id, notches])
 
 
 func test_a_broken_room_is_reported() -> void:
