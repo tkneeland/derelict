@@ -624,7 +624,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Dev tools
 
-- **Hitch logger (#121)**: in debug builds (`DebugGate`) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
+- **Hitch logger (#121)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
   frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> events=[...]`. The events are the last 8
   tags from `HitchLog.note("...")` (profile/settings saves, level build, mob spawns, power/raid end, scene changes); add a
   note at any new heavy point. Freezes with an empty events list and a quiet log usually mean CPU contention (background

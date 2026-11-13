@@ -1,6 +1,7 @@
 class_name HitchLogger
 extends Node
-## Debug-only frame watchdog (#121). Any frame longer than THRESHOLD_MS is appended to user://hitches.log as
+## Frame watchdog for debug builds (#121), on even with the debug gate off so normal playtests from the editor binary
+## still record freezes. Any frame longer than THRESHOLD_MS is appended to user://hitches.log as
 ## "<timestamp> frame=<ms>ms scene=<name> events=[...]" with the last HitchLog notes. Autoloaded as HitchWatch.
 
 const THRESHOLD_MS := 100.0
@@ -10,7 +11,7 @@ var _last_usec := 0
 
 
 func _ready() -> void:
-	if not DebugGate.on():
+	if not OS.is_debug_build():
 		set_process(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS # paused result screens still count
