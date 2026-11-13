@@ -88,6 +88,18 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   The item is consumed, and the HP added (capped at max), only when the use completes. The heal lives in the player
   simulation (`Player.start_med` / `cancel_med`); the HUD only reads `med_using` / `med_progress` and draws a green ring
   (radius 12) around the crosshair. Sounds: `med_start`, `med_done`, `med_cancel`.
+- **Frag grenades** (#42, `scripts/weapons/grenade.gd`): item `frag` (1x1, 0.4 kg, stacks to 3), found in crates at weight 6.
+  G (`throw_grenade`) throws one along the aim; strength is the cursor's distance from the shoulder clamped to
+  120..320 px/s. Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
+  deterministic kinematic arc (gravity 600, a ray per tick against solid tiles only, so one-way platforms are
+  ignored) that bounces with restitution 0.4 and explodes 2.0 s after the throw. `Grenade.explode(world, at)` damages
+  every node in the `damageable` group (mobs, the player, the dummy) within 48 px of its centre: 80 at the centre
+  falling linearly to 10 at the edge; a ray from the blast to the target centre that hits a solid tile blocks it.
+  You can kill yourself. Any mob within 200 px (cover ignored) hears it: `Mob.hear(at)` sends a patrolling mob to
+  ALERT for 4 s even with nothing in sight (mobs already fighting or retreating are unchanged; the dead hear nothing).
+  Damage and the alert are simulation-side. Presentation: `explosion` sound, a particle burst, a 6.0 camera shake
+  through `CombatFeedback.shake` (the F8 toggle applies), and a ring ping (`Fx.ping`) that is not fog-hidden, so the
+  blast shows through the fog like a sound cue. The grenade itself is a fog entity, hidden when unseen.
 - **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
   RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way
   platforms (same gravity and one-way rules as the player). They notice the player by line of sight from the eye
@@ -130,7 +142,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
   pick-up and place, loot container open and close (one lid sound, played lower for closing), raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
-  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech.
+  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion.
 - The gun auto-reloads on its last round: the reload-start sound plays once per reload, and every trigger pull at 0
   ammo plays the empty click.
 - Inventory pick-up and place hook the inventory's `placed` / `removed` signals (a merge-only quick-move counts as a

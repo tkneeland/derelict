@@ -2,13 +2,14 @@ class_name Fx
 extends Node2D
 ## Tiny code-drawn effects: impact sparks, death bursts, damage numbers.
 
-enum Kind { PARTICLES, NUMBER }
+enum Kind { PARTICLES, NUMBER, PING }
 
 var kind := Kind.PARTICLES
 var life := 0.0
 var max_life := 0.2
 var color := Color.WHITE
 var gravity := 0.0
+var ping_radius := 0.0
 var text := ""
 var _parts: Array[Dictionary] = [] # {p: Vector2, v: Vector2}
 ## Sparks are judged at the impact point nudged 3 px back along the hit normal,
@@ -49,6 +50,18 @@ static func number(parent: Node, at: Vector2, value: float, col := Color(1, 1, 1
 	_add(parent, f, at + Vector2(randf_range(-4, 4), 0))
 
 
+## An expanding ring that is never fog-hidden: a loud sound's ping, shown even from out of sight.
+static func ping(parent: Node, at: Vector2, radius: float, col := Color(1.0, 0.8, 0.4)) -> void:
+	var f := Fx.new()
+	f.kind = Kind.PING
+	f.color = col
+	f.max_life = 0.4
+	f.ping_radius = radius
+	f.z_index = 10
+	parent.add_child(f) # deliberately not registered with the fog
+	f.global_position = at
+
+
 static func _add(parent: Node, f: Fx, at: Vector2) -> void:
 	f.z_index = 10
 	FogOfWar.register(f)
@@ -79,6 +92,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var c := color
 	c.a = 1.0 - life / max_life
+	if kind == Kind.PING:
+		draw_arc(Vector2.ZERO, ping_radius * (life / max_life), 0.0, TAU, 32, c, 2.0)
+		return
 	if kind == Kind.NUMBER:
 		draw_string(ThemeDB.fallback_font, Vector2(-8, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 16, 8, c)
 		return

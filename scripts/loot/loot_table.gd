@@ -11,6 +11,7 @@ const CRATE := [
 	{"id": &"bandage", "weight": 12, "min": 1, "max": 1},
 	{"id": &"scrap", "weight": 20, "min": 1, "max": 1},
 	{"id": &"alien_alloy", "weight": 8, "min": 1, "max": 1},
+	{"id": &"frag", "weight": 6, "min": 1, "max": 1},
 	{"id": &"pistol", "weight": 5, "min": 1, "max": 1},
 	{"id": &"smg", "weight": 4, "min": 1, "max": 1},
 	{"id": &"rifle", "weight": 3, "min": 1, "max": 1},

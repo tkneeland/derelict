@@ -136,6 +136,12 @@ SOUNDS = {
     "med_cancel": lambda: mix([
         (0.0, voice("square", 400, 180, sustain=0.02, decay=0.1, duty=0.3, vol=0.6, seed=161)),
     ], 0.5),
+    # --- grenades (#42) ---
+    "explosion": lambda: mix([
+        (0.0, voice("noise", 2200, 120, sustain=0.05, decay=0.45, punch=0.8, lpf=0.5, vol=1.0, seed=241)),
+        (0.0, voice("saw", 90, 35, sustain=0.08, decay=0.4, lpf=0.25, vol=0.9, seed=242)),
+        (0.0, voice("square", 400, 80, sustain=0.01, decay=0.1, punch=0.5, duty=0.3, vol=0.5, seed=243)),
+    ], 0.95),
     # --- world impacts ---
     "impact_wall": lambda: mix([
         (0.0, voice("noise", 4500, 1200, sustain=0.006, decay=0.07, punch=0.4, seed=51)),

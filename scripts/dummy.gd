@@ -18,7 +18,12 @@ var _dead := false
 
 func _ready() -> void:
 	hp = max_hp
+	add_to_group(&"damageable")
 	FogOfWar.register(self)
+
+
+func damage_center() -> Vector2:
+	return global_position + Vector2(0, -15)
 
 
 ## Fog sample points (D4): feet, centre, head, and left/right edges at mid-height,

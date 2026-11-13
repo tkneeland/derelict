@@ -28,6 +28,7 @@ const SOUNDS := {
 	&"med_start": [1, 0.0],
 	&"med_done": [1, 0.0],
 	&"med_cancel": [1, 0.0],
+	&"explosion": [1, 0.0],
 	&"impact_wall": [6, 0.08],
 	&"hit_dummy": [4, 0.06],
 	&"dummy_death": [2, 0.0],
