@@ -22,7 +22,7 @@ var _t := 0.0 # panel slide, 0 closed .. 1 open
 
 
 func _init() -> void:
-	collision_layer = Level.LAYER_WORLD
+	collision_layer = Layers.WORLD
 	collision_mask = 0
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
@@ -93,7 +93,7 @@ func _finish_slide() -> void:
 		target_open = true # something stands in the doorway: slide back open
 		return
 	is_open = false
-	collision_layer = Level.LAYER_WORLD
+	collision_layer = Layers.WORLD
 
 
 ## True when a player or mob body stands in the doorway.
