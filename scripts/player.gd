@@ -275,9 +275,9 @@ func _normal_physics(delta: float) -> void:
 ## Grabbing stands the player up, so a crouched player needs headroom to do it.
 ## Going down from a ladder top, the stand-up happens one crouch-height lower.
 func _can_grab_ladder(down := false) -> bool:
-	if down:
-		return _can_stand(_stand_drop())
-	return not crouching or _can_stand()
+	if not crouching or _can_stand():
+		return true
+	return down and _can_stand(_stand_drop())
 
 
 func _stand_drop() -> Vector2:
