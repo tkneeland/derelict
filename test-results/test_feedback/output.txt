@@ -1,0 +1,36 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: fixture: the bullet hit the dummy
+PASS: a player bullet hit shows the hit marker
+PASS: a player bullet hit spawns exactly one damage number (got 1)
+PASS: the number reads the damage, in white
+PASS: a killing player bullet shows the kill marker
+PASS: the kill number is yellow
+PASS: fixture: the dummy died
+PASS: fixture: the hit point is out of sight
+PASS: a hit out of line of sight shows no number
+PASS: the crosshair marker still shows for an unseen hit
+PASS: fixture: the mob bullet hit the dummy
+PASS: a non-player bullet shows no marker
+PASS: a non-player bullet shows no number
+PASS: a hit with no shooter shows nothing
+PASS: the hit marker is gone after 0.15 s
+PASS: the kill marker is still up at 0.2 s
+PASS: the kill marker is gone after 0.3 s
+PASS: fixture: calm to start
+PASS: 10 damage gives a 0.2 vignette (got 0.200)
+PASS: taking damage shakes the camera by 4.0 (got 4.00)
+PASS: the vignette fades linearly over 0.35 s (got 0.100)
+PASS: the vignette is gone after 0.35 s
+PASS: the vignette alpha caps at 0.4
+PASS: with shake off nothing shakes the camera
+PASS: casings are capped at 30 alive (got 30)
+PASS: casings register with the fog
+PASS: casings are gone after 0.8 s (got 0)
+PASS: firing ejects a casing
+PASS: toggle_shake is in the input map
+PASS: toggling turns shake off
+PASS: [video] screen_shake is saved as false
+PASS: load_settings restores shake off
+PASS: toggling back on persists too
+feedback tests: 33 checks, 0 failed

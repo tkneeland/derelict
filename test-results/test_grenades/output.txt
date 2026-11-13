@@ -1,0 +1,49 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: frag is a 1x1, 0.4 kg item that stacks to 3
+PASS: G is bound to a throw_grenade action
+PASS: cursor on the player: the minimum throw, 120 px/s
+PASS: cursor 200 px away: 200 px/s
+PASS: a far cursor clamps to 320 px/s
+PASS: no drag: 200 px/s for 0.5 s is 100 px across (x 100.00)
+PASS: gravity drops it about 1/2 g t^2 = 75 px in 0.5 s (dropped 77.5)
+PASS: downward speed is about g t = 300 px/s (300.0)
+PASS: a grenade dropped on the floor bounces
+PASS: restitution 0.4: 100 px/s down leaves at 40 px/s up (-40.00)
+PASS: it stays above the floor (y -2.00)
+PASS: a wall bounces it back at 0.4 of the speed (-60.00)
+PASS: it falls through a one-way platform (y -42.5, vy 300.0)
+PASS: still ticking before 2.0 s
+PASS: gone after the 2.0 s fuse
+PASS: it exploded exactly once (1)
+PASS: 0 px from the centre deals about 80.0 (dealt 80.00)
+PASS: 24 px from the centre deals about 45.0 (dealt 45.00)
+PASS: 47 px from the centre deals about 11.5 (dealt 11.46)
+PASS: 49 px away is outside the 48 px radius (dealt 0.00)
+PASS: the open mob is hurt (hp 26.8)
+PASS: a mob behind a solid tile takes nothing (hp 60.0)
+PASS: a blast on your own centre deals the full 80 (hp 100.0 -> 20.0)
+PASS: you can kill yourself (hp 0.0)
+PASS: a mob 190 px away is alerted (state 1)
+PASS: a mob behind a wall within 200 px still hears it
+PASS: a mob 260 px away does not hear it (state 0)
+PASS: a dead mob stays dead
+PASS: the alert is not dropped the next moment (state 1)
+PASS: fixture: three frags
+PASS: G throws one and consumes one frag (2 left)
+PASS: one grenade is in flight
+PASS: thrown at 120..320 px/s (130.0)
+PASS: no throw while looting
+PASS: fixture: using a med
+PASS: no throw while using a med
+PASS: fixture: reloading
+PASS: no throw while reloading
+PASS: no throw while dead
+PASS: no frag, no throw
+PASS: a positional explosion sound
+PASS: a big camera shake (4.0)
+PASS: a particle burst and a fog-proof ping spawn (2 new)
+PASS: with shake off the camera stays still
+PASS: frag sits in the crate table at weight 6
+PASS: frag is in the crate loot table
+grenade tests: 46 checks, 0 failed

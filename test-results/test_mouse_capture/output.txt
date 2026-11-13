@@ -1,0 +1,20 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: cursor starts captured
+PASS: Esc releases the cursor
+PASS: no shot while the cursor is released
+PASS: left click recaptures the cursor
+PASS: the recapture click does not fire, even held
+PASS: a later click fires
+PASS: focus-out releases the cursor
+PASS: trigger is live while captured
+PASS: trigger is dead while released (no empty click)
+PASS: the recapture click is not a trigger pull (no empty click)
+PASS: extract: cursor captured during the raid
+PASS: extract: OS cursor visible on the result screen
+PASS: death: cursor captured during the raid
+PASS: death: OS cursor visible on the result screen
+PASS: MIA: cursor captured during the raid
+PASS: MIA: OS cursor visible on the result screen
+PASS: OS cursor visible on the stash screen
+mouse capture tests: 17 checks, 0 failed

@@ -1,0 +1,45 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: weight_up is inert when the debug gate is off
+PASS: weight_up works when the debug gate is on
+PASS: weight_down is inert when the debug gate is off
+PASS: debug hurt key is inert when the gate is off
+PASS: debug short-timer key is inert when the gate is off
+PASS: debug hurt key works when the gate is on
+PASS: HUD keeps HP and ammo with the gate off
+PASS: HUD hides the controls hint with the gate off
+PASS: HUD keeps the plain WEIGHT readout with the gate off
+PASS: HUD hides the jump/climb multipliers with the gate off
+PASS: HUD hides the debug key hint with the gate off
+PASS: HUD shows hints and weight readout with the gate on
+PASS: resizing one player's shape leaves another's untouched
+PASS: grounded player crouches
+PASS: airborne player does not crouch
+PASS: crouching one player does not shrink another's collider
+PASS: control: crouched player with headroom grabs the ladder
+PASS: crouched player under a ceiling stays crouched
+PASS: no ladder grab into a ceiling
+PASS: player is not embedded in the ceiling
+PASS: player grabbed the ladder
+PASS: ladder snap stops at the wall instead of crossing it
+PASS: ladder snap does not embed the player in the wall
+PASS: last round was fired
+PASS: magazine starts reloading as soon as it empties, without another trigger pull
+PASS: reload completes and refills the magazine
+PASS: control A: held jump rises ~76.9 px, as test_level measures (got 76.9)
+PASS: control B: a jump released 2 frames after take-off is cut (19.8 vs 76.9)
+PASS: a jump buffered then released before landing is a full jump (76.9 vs 76.9)
+PASS: buffered released jump is clearly above the cut jump (76.9 vs 19.8)
+PASS: Space pressed just before grabbing a ladder jumps off it at once
+PASS: a Space press older than the buffer is ignored on the ladder
+PASS: S onto a ladder top grabs it; a Space tapped before landing does not throw you off
+PASS: the rising player grabs the ladder after the ground jump
+PASS: the press that made the ground jump does not also jump off the ladder
+PASS: a shot fired from inside a dummy hits it (lost 10.0)
+PASS: control: a dummy in the line of fire is still hit (lost 10.0)
+PASS: a dummy on a one-way platform is on the floor
+PASS: dummy feet rest on the platform top (y 304.0)
+PASS: camera updates on the physics tick
+PASS: camera does not follow from the idle process callback
+PASS: camera follows on physics frames
+player tests: 42 checks, 0 failed

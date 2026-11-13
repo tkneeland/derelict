@@ -74,7 +74,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   2 px margin, that every standable surface is reachable from spawn with an empty bag and every extract with a full bag.
 - **Jump input** (#13): a jump buffered before landing (0.12 s) is always a full jump, even if the key was released
   before landing; Space pressed up to 0.12 s before grabbing a ladder jumps off it at once; one press feeds one
-  jump. A shot fired from inside a body (the shooter standing in an enemy) hits that body (#13).
+  jump; S onto a ladder top always grabs it. A ladder jump with W still held is cut when W is released, as before.
+  A bullet fired from inside a body hits that body, for player and mob shots alike (a player standing in a mob
+  shoots it, and is shot by it).
 - **Guns** (`GunDef` resources, built in `GunRegistry`; ids match the inventory items). Every gun uses the `ammo` item.
 
   | Gun | Fire | Rate | Mag | Reload | Damage | Bullet speed | Spread | Shot pitch |

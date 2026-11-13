@@ -3,6 +3,7 @@ extends Node2D
 ## Visible, fast bullet. Ray-steps each physics frame so it never tunnels.
 ## Passes through one-way platforms (mask: world + enemies only).
 ## Mob bullets (#6) set hit_mask to world + player, so they pass through mobs.
+## A ray that starts inside a body hits it (#13), for every shooter; the shooter itself is excluded by RID.
 
 const HIT_MASK := 1 | 8 # world, enemies
 

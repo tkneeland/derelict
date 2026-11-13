@@ -23,6 +23,7 @@ func _initialize() -> void:
 	await test_buffered_jump_is_full_jump()
 	await test_buffered_ladder_jump()
 	await test_stale_ladder_press_ignored()
+	await test_down_onto_ladder_top_grabs()
 	await test_one_press_one_jump()
 	await test_shot_from_inside_hits()
 	await test_dummy_stands_on_platform()
@@ -261,14 +262,15 @@ func test_buffered_jump_is_full_jump() -> void:
 	var held := await jump_rise("held")
 	var cut := await jump_rise("cut")
 	var buffered := await jump_rise("buffered")
-	check(absf(held - 76.9) < 2.0, "control A: held jump rises ~76.9 px (got %.1f)" % held)
+	# 76.9 px is the empty-bag rise test_level.gd measures for the current jump tunables (#58).
+	check(absf(held - 76.9) < 2.0, "control A: held jump rises ~76.9 px, as test_level measures (got %.1f)" % held)
 	check(cut < held - 15.0, "control B: a jump released 2 frames after take-off is cut (%.1f vs %.1f)" % [cut, held])
 	check(absf(buffered - held) < 2.0, "a jump buffered then released before landing is a full jump (%.1f vs %.1f)" % [buffered, held])
 	check(buffered > cut + 15.0, "buffered released jump is clearly above the cut jump (%.1f vs %.1f)" % [buffered, cut])
 
 
 ## Falling in the ladder column with no input (row 48), Space pressed, then move_up held `gap` frames later.
-## Returns {w, jumped_frames}: whether a ladder jump (off the ladder, rising) was seen within 3 frames of the grab.
+## Returns {w, jumped, grabbed, on_ladder}: jumped = a ladder jump (off the ladder, rising) was seen within 3 frames.
 func ladder_press(gap: int) -> Dictionary:
 	var w := make_world(LADDER_COL * T + 8, 48.0 * T)
 	var p: Player = w.player
@@ -289,7 +291,7 @@ func ladder_press(gap: int) -> Dictionary:
 
 func test_buffered_ladder_jump() -> void:
 	var r := await ladder_press(2)
-	check(r.jumped, "Space pressed just before grabbing a ladder jumps off it at once")
+	check(r.grabbed and r.jumped, "Space pressed just before grabbing a ladder jumps off it at once")
 	teardown(r.w)
 	await frames(1)
 
@@ -300,6 +302,27 @@ func test_stale_ladder_press_ignored() -> void:
 	teardown(r.w)
 	await frames(1)
 
+
+## Space tapped in the air, then landing on the ladder top holding S: the S grab clears the press, so it climbs down.
+func test_down_onto_ladder_top_grabs() -> void:
+	var top_y := 44.0 * T
+	var w := make_world(LADDER_COL * T + 8, top_y - 2.0 * T)
+	var p: Player = w.player
+	Input.action_press("move_down")
+	while p.global_position.y < top_y - 10.0:
+		await frames(1)
+	Input.action_press("jump")
+	await frames(1)
+	Input.action_release("jump")
+	var grabbed := false
+	var thrown := false
+	for i in 12:
+		await frames(1)
+		grabbed = grabbed or p.on_ladder
+		thrown = thrown or (grabbed and not p.on_ladder and p.velocity.y < 0.0)
+	check(grabbed and not thrown and p.on_ladder, "S onto a ladder top grabs it; a Space tapped before landing does not throw you off")
+	teardown(w)
+	await frames(1)
 
 func test_one_press_one_jump() -> void:
 	var w := make_world(LADDER_COL * T + 8, 66.0 * T)
@@ -326,7 +349,7 @@ func test_one_press_one_jump() -> void:
 	await frames(1)
 
 
-## A Dummy with feet at `feet`; a bullet fired from player's shoulder along +x. Returns the dummy's hp lost.
+## A Dummy with feet at (dummy_x, floor); a bullet fired from player's shoulder along +x. Returns the dummy's hp lost.
 func shot_damage(dummy_x: float) -> float:
 	var w := make_world(6 * T + 8, 66.0 * T)
 	var p: Player = w.player
@@ -347,9 +370,10 @@ func shot_damage(dummy_x: float) -> float:
 
 
 func test_shot_from_inside_hits() -> void:
-	check(await shot_damage(6 * T + 8) == 10.0, "a shot fired from inside a dummy hits it")
+	var inside := await shot_damage(6 * T + 8)
+	check(is_equal_approx(inside, 10.0), "a shot fired from inside a dummy hits it (lost %.1f)" % inside)
 	var far := await shot_damage(6 * T + 8 + 64)
-	check(far == 10.0, "control: a dummy in the line of fire is still hit (lost %.1f)" % far)
+	check(is_equal_approx(far, 10.0), "control: a dummy in the line of fire is still hit (lost %.1f)" % far)
 
 
 func test_dummy_stands_on_platform() -> void:

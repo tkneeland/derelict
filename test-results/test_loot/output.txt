@@ -1,0 +1,61 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a crate has a 4x3 grid
+PASS: a crate is filled at creation (["rifle x1 @ (0, 0) r", "scrap x1 @ (0, 1)"])
+PASS: the same seed gives the same contents
+PASS: other container indices give other contents
+PASS: crates only hold ammo, medkits, bandages, scrap, alien alloy, frags and guns
+PASS: E does nothing with the only container 30 px away
+PASS: E opens the nearest container within 24 px
+PASS: only the nearest one opens
+PASS: fixture: the crate is open
+PASS: click moves an item from the container to the player
+PASS: click moves it back into the container
+PASS: fixture: the player's grid is full
+PASS: quick-move into a full grid fails
+PASS: the item stays in the container
+PASS: fixture: the player holds a medkit
+PASS: quick-move into a full container fails and the item stays
+PASS: fixture: the crate is open
+PASS: still open within 40 px
+PASS: walking more than 40 px away closes it
+PASS: E opens the crate and shows the loot panel
+PASS: holding fire with the panel open fires nothing
+PASS: E again closes the panel
+PASS: after closing, fire works again (control)
+PASS: fixture: crate open, mouse captured
+PASS: Esc closes the loot panel
+PASS: that Esc does not release the mouse
+PASS: the next Esc releases the mouse as usual (control)
+PASS: opening and closing a container each play the lid sound (2)
+PASS: the lid sound has a stream
+PASS: fixture: the panel shows the medkit at its cell
+PASS: clicking the medkit in the container moves it to the player
+PASS: the click does not fire
+PASS: clicking it in the player's grid moves it back
+PASS: a living mob is not lootable
+PASS: a mob's death makes its body a loot container
+PASS: it is a mob body
+PASS: the body holds one gun plus ammo ([&"pistol", &"ammo"])
+PASS: E next to the body opens it
+PASS: the player's death drops one player body
+PASS: the body holds the raid inventory
+PASS: the secure pouch is not on the body
+PASS: the body lies where the player died
+PASS: the body stays in the level
+PASS: the body is a fog-hidden entity, like a mob
+PASS: the level has 8 crate spots (got 8)
+PASS: main places 8 crates (got 8)
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: every crate stands on a floor tile in open air
+PASS: crates are spread over all three storeys
+PASS: every crate is filled at raid start
+PASS: the HUD has a loot panel
+loot tests: 58 checks, 0 failed

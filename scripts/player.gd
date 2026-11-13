@@ -277,6 +277,7 @@ func _normal_physics(delta: float) -> void:
 		if Input.is_action_pressed("move_down") and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
 				and not Input.is_action_pressed("jump") and _can_grab_ladder():
+			_ladder_jump_buffer = 0.0 # climbing down: a Space tapped before landing must not throw you off (#13)
 			_grab_ladder()
 			return
 

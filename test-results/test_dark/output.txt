@@ -1,0 +1,35 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: the derelict level is dark
+PASS: the derelict has 4 to 6 emergency lights (got 6)
+PASS: every emergency light sits inside the level
+PASS: a dark level adds a CanvasModulate
+PASS: the tint is dark ((0.12, 0.12, 0.16, 1.0))
+PASS: one light per emergency light position (6)
+PASS: emergency lights are dim red and placed at the level's positions
+PASS: a lit level gets no darkness
+PASS: a lit level adds no tint and no lights
+PASS: the raid has one CanvasModulate
+PASS: the raid player carries a flashlight
+PASS: the HUD is on a CanvasLayer, outside the tint
+PASS: the flashlight action is bound to V (got [86])
+PASS: no other game action uses V ([])
+PASS: the flashlight starts on
+PASS: V turns the flashlight off
+PASS: toggling clicks
+PASS: V turns it back on
+PASS: the cone points along the aim (0.00)
+PASS: the cone points along the aim (1.20)
+PASS: the cone points along the aim (-2.50)
+PASS: the cone shines from the shoulder
+PASS: dead ahead in the beam: x2
+PASS: 30 deg off the beam: x2
+PASS: 40 deg off the beam: x1
+PASS: behind the beam: x1
+PASS: light off, ahead: x0.6
+PASS: light off, behind: x0.6
+PASS: a mob 352 px down the lit beam notices you (state ALERT)
+PASS: a mob 352 px behind the beam does not notice you (state PATROL)
+PASS: with the light off a mob at 160 px misses you (state PATROL)
+PASS: with the light back on (aimed away) it notices you at 160 px
+dark tests: 32 checks, 0 failed
