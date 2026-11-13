@@ -54,6 +54,12 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - Grounded by default (jump, crouch, ladders, ropes). Grapple, jetpack and dash come from **gear you can lose**.
 - **Weight** lowers jump height, climb speed and how well mobility gear works. Heavy hauls take the long way out.
 - Every extract must be reachable, and every area escapable, at max carry weight: no mandatory rise taller than the max-weight jump (about 2 tiles).
+- **Jump** (#58, measured by `tests/test_level.gd` running the real Player headless, jump held): empty bag rises
+  76.9 px (4.8 tiles) and clears a 99.7 px gap at full run; full bag (weight 1) rises 37.0 px (2.3 tiles) and clears
+  60.8 px. Constants unchanged: `jump_height` 80, `gravity` 950, `heavy_jump_factor` 0.7. Level rule: free-standing
+  platforms rise at most 3 tiles (48 px) above the floor or platform below and sit at most 3 columns across, so an
+  empty-bag player always has spare height; mandatory routes rise at most 2 tiles. The level test checks, with a
+  2 px margin, that every standable surface is reachable from spawn with an empty bag and every extract with a full bag.
 - **Guns** (`GunDef` resources, built in `GunRegistry`; ids match the inventory items). Every gun uses the `ammo` item.
 
   | Gun | Fire | Rate | Mag | Reload | Damage | Bullet speed | Spread | Shot pitch |
