@@ -4,9 +4,8 @@ extends Node
 ## Shares the file with the older per-feature settings (SFX dB, F8 shake, F9 ambience), which keep their own keys;
 ## save() preserves every section and key it does not own. No class_name: the autoload is named Settings.
 ## Volumes are linear 0..1. The SFX slider maps 0 to mute and 1 to 0 dB over Sfx's 30 dB range, so it is the same
-## state the - / = keys step. The Ambience bus is created here only if nothing else has made it (#100 also adds it).
+## state the - / = keys step. The Ambience slider drives Ambience.volume; Ambience owns the bus.
 
-const AMBIENCE_BUS := &"Ambience"
 const MASTER_BUS := &"Master"
 
 var path := "user://settings.cfg"
@@ -60,10 +59,8 @@ func apply() -> void:
 	if m != -1:
 		AudioServer.set_bus_volume_db(m, linear_to_db(maxf(master, 0.0001)))
 		AudioServer.set_bus_mute(m, master <= 0.0)
-	ensure_ambience_bus()
-	var a := AudioServer.get_bus_index(AMBIENCE_BUS)
-	AudioServer.set_bus_volume_db(a, linear_to_db(maxf(ambience, 0.0001)))
-	AudioServer.set_bus_mute(a, ambience <= 0.0)
+	Ambience.volume = ambience # Ambience owns its bus (SFX send, BUS_DB trim); same ambience_volume key
+	Ambience.apply_volume()
 	if sfx <= 0.0:
 		Sfx.set_volume_db(Sfx.MIN_VOLUME_DB)
 		var s := AudioServer.get_bus_index(Sfx.BUS)
@@ -82,15 +79,6 @@ func apply() -> void:
 
 
 ## Creates the Ambience bus (sending to Master) only when it does not exist yet.
-func ensure_ambience_bus() -> void:
-	if AudioServer.get_bus_index(AMBIENCE_BUS) != -1:
-		return
-	AudioServer.add_bus()
-	var i := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(i, AMBIENCE_BUS)
-	AudioServer.set_bus_send(i, MASTER_BUS)
-
-
 func sfx_db() -> float:
 	return Sfx.MIN_VOLUME_DB * (1.0 - sfx)
 

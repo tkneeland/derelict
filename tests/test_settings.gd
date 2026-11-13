@@ -109,7 +109,8 @@ func test_values_reach_buses() -> void:
 	s.apply()
 	check(absf(_bus_linear(&"Master") - 0.5) < 0.01, "Master bus is at 50%% (got %.3f)" % _bus_linear(&"Master"))
 	check(absf(Sfx.volume_db() - -15.0) < 0.01, "SFX slider at 50%% is -15 dB (got %.2f)" % Sfx.volume_db())
-	check(absf(_bus_linear(&"Ambience") - 0.25) < 0.01, "Ambience bus is at 25%% (got %.3f)" % _bus_linear(&"Ambience"))
+	var amb := 0.25 * db_to_linear(Ambience.BUS_DB)
+	check(absf(_bus_linear(&"Ambience") - amb) < 0.01, "Ambience bus is at 25%% of its trim (got %.3f)" % _bus_linear(&"Ambience"))
 	s.sfx = 0.0
 	s.apply()
 	check(Sfx.is_muted(), "SFX slider at 0 mutes the SFX bus")
@@ -121,14 +122,16 @@ func test_values_reach_buses() -> void:
 	s.free()
 
 
-func test_ambience_bus_created_only_if_missing() -> void:
+func test_ambience_slider_drives_ambience_volume() -> void:
 	var s := fresh()
-	s.ensure_ambience_bus()
-	var n := AudioServer.bus_count
+	s.ambience = 0.4
+	s.apply()
 	var i := AudioServer.get_bus_index(&"Ambience")
-	check(i != -1 and AudioServer.get_bus_send(i) == &"Master", "the Ambience bus exists and sends to Master")
-	s.ensure_ambience_bus()
-	check(AudioServer.bus_count == n, "a second call does not add another bus")
+	check(is_equal_approx(Ambience.volume, 0.4), "the Ambience slider sets Ambience.volume")
+	check(i != -1 and AudioServer.get_bus_send(i) == Sfx.BUS, "the one Ambience bus still sends to SFX")
+	var n := AudioServer.bus_count
+	s.apply()
+	check(AudioServer.bus_count == n, "applying again does not add another bus")
 	s.free()
 
 
