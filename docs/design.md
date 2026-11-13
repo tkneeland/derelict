@@ -79,7 +79,14 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Muzzle flash: the player's existing 0.04 s flash circle is kept. Each shot also ejects a 2x1 px shell casing
     sideways and up that falls and is gone after 0.8 s, at most 30 alive (the oldest goes first). Casings register
     with the fog like bullets, so they are hidden when unseen.
-- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
+- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time (see Meds).
+- **Meds** (#32): `bandage` (1x1, +20 HP, 2 s) and `medkit` (1x2, +60 HP, 5 s); `ItemDef.heal` / `use_time` mark an item
+  as a med. H (`use_med`) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
+  largest carried. It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
+  using a med you move at 50% speed; pulling the trigger, jumping or taking damage cancels the use and keeps the item.
+  The item is consumed, and the HP added (capped at max), only when the use completes. The heal lives in the player
+  simulation (`Player.start_med` / `cancel_med`); the HUD only reads `med_using` / `med_progress` and draws a green ring
+  (radius 12) around the crosshair. Sounds: `med_start`, `med_done`, `med_cancel`.
 - **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
   RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way
   platforms (same gravity and one-way rules as the player). They notice the player by line of sight from the eye

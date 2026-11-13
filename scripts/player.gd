@@ -143,7 +143,8 @@ func climb_velocity() -> float:
 
 func max_run_speed() -> float:
 	var s := run_speed * lerpf(1.0, heavy_run_factor, weight)
-	return s * crouch_speed_mult if crouching else s
+	s = s * crouch_speed_mult if crouching else s
+	return s * MED_SPEED_MULT if med_using else s
 
 
 func shoulder_local() -> Vector2:
@@ -162,6 +163,7 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 	if amount <= 0.0 or hp <= 0.0:
 		return
 	hp = maxf(hp - amount, 0.0)
+	cancel_med()
 	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")
 	damaged.emit(amount)
 	if hp <= 0.0:
@@ -195,6 +197,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 	_update_aim()
+	_update_med(delta)
 	if on_ladder:
 		_ladder_physics(delta)
 	else:
@@ -439,6 +442,9 @@ func _finish_reload() -> void:
 
 
 func _update_gun(delta: float) -> void:
+	if med_using:
+		_prev_fire = Input.is_action_pressed("fire")
+		return # no shooting while using a med (a fire press cancels it in _update_med)
 	var down := Input.is_action_pressed("fire")
 	if down and not _prev_fire:
 		_semi_pending = true
@@ -501,6 +507,88 @@ func _fire() -> void:
 	CombatFeedback.eject_casing(get_parent(), global_position + shoulder_local(), -1.0 if absf(aim_angle) > PI / 2.0 else 1.0)
 	Sfx.play(&"shot", 0.0, gun.shot_pitch)
 	shot_fired.emit(dir)
+
+
+# --- meds (#32) ---------------------------------------------------------
+# Simulation-side: the heal is applied here; the HUD only reads med_using / med_progress.
+
+const MED_SPEED_MULT := 0.5
+
+var med_using := false
+var med_progress := 0.0 # 0..1 while using a med
+var _med_stack: ItemStack
+var _med_timer := 0.0
+
+
+## The smallest med whose heal covers the missing HP; when none does, the largest. Null with no meds.
+func best_med() -> ItemStack:
+	if inventory == null:
+		return null
+	var missing := max_hp - hp
+	var best: ItemStack = null
+	for s in inventory.items():
+		if s.def.heal <= 0.0:
+			continue
+		if best == null:
+			best = s
+		elif best.def.heal < missing:
+			if s.def.heal > best.def.heal:
+				best = s
+		elif s.def.heal >= missing and s.def.heal < best.def.heal:
+			best = s
+	return best
+
+
+## Start using the best med. Refused at full HP, dead, mid-use, mid-reload, or with no meds.
+func start_med() -> bool:
+	if med_using or reloading or hp <= 0.0 or hp >= max_hp:
+		return false
+	var m := best_med()
+	if m == null:
+		return false
+	_med_stack = m
+	_med_timer = m.def.use_time
+	med_using = true
+	med_progress = 0.0
+	Sfx.play(&"med_start")
+	return true
+
+
+## Abort the use; the item is kept.
+func cancel_med() -> void:
+	if not med_using:
+		return
+	med_using = false
+	med_progress = 0.0
+	_med_stack = null
+	Sfx.play(&"med_cancel")
+
+
+func _update_med(delta: float) -> void:
+	if not med_using:
+		if Input.is_action_just_pressed("use_med"):
+			start_med()
+		return
+	if Input.is_action_pressed("fire") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+		cancel_med()
+		return
+	_med_timer -= delta
+	med_progress = clampf(1.0 - _med_timer / _med_stack.def.use_time, 0.0, 1.0)
+	if _med_timer > 0.0:
+		return
+	var m := _med_stack
+	med_using = false
+	med_progress = 0.0
+	_med_stack = null
+	if not inventory.items().has(m):
+		return # the item left the inventory mid-use: nothing to consume or heal with
+	hp = minf(hp + m.def.heal, max_hp)
+	m.count -= 1
+	if m.count <= 0:
+		inventory.remove(m)
+	else:
+		inventory.changed.emit()
+	Sfx.play(&"med_done")
 
 
 # --- sound (#20) ----------------------------------------------------------
