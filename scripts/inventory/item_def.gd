@@ -15,6 +15,10 @@ extends Resource
 @export var use_time := 0.0
 ## Trader value in credits for one unit (> 0 for every item).
 @export var value := 0
+## Shared label for any text that remains next to an icon (HUD weapon bar, armor slots): 3 letters, e.g. "PST". Set in ItemRegistry.META (#115).
+@export var short := ""
+## One-line description shown in the hover tooltip (#115).
+@export_multiline var description := ""
 ## Derived from max_stack; not stored.
 var stackable: bool:
 	get:
@@ -60,6 +64,19 @@ static func make_med(p_id: StringName, p_name: String, p_size: Vector2i, p_weigh
 
 func is_armor() -> bool:
 	return armor_slot != &""
+
+
+## Armor and guns wear out (#14, #99): any def with a max durability.
+func has_durability() -> bool:
+	return max_durability > 0.0
+
+
+## A gun item (#99) with its durability; shots wear it, the trader repairs it.
+static func make_gun(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_value: int,
+		p_durability: float) -> ItemDef:
+	var d := make(p_id, p_name, p_size, p_weight, 1, p_value)
+	d.max_durability = p_durability
+	return d
 
 
 ## A wearable piece for `slot` with its armor points, durability and trader value.

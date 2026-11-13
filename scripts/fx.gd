@@ -47,7 +47,13 @@ static func number(parent: Node, at: Vector2, value: float, col := Color(1, 1, 1
 	f.color = col
 	f.max_life = 0.6
 	f.text = str(int(round(value)))
-	_add(parent, f, at + Vector2(randf_range(-4, 4), 0))
+	# In a dark raid the number goes on the untinted world-space layer (#100) so it reads at full brightness.
+	var host: Node = parent
+	if parent.is_inside_tree():
+		var layer := parent.get_tree().get_first_node_in_group(Darkness.TOP_GROUP)
+		if layer != null:
+			host = layer
+	_add(host, f, at + Vector2(randf_range(-4, 4), 0))
 
 
 ## An expanding ring that is never fog-hidden: a loud sound's ping, shown even from out of sight.

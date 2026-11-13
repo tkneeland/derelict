@@ -10,6 +10,14 @@ signal died
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
 const MAX_SLOTS := 3
+## Mouse wheel / trackpad switching (#59): at most one step per this many ms; a pan gesture steps once its accumulated
+## vertical delta reaches PAN_STEP.
+const WHEEL_REPEAT_MSEC := 80
+const PAN_STEP := 1.0
+## A pan gesture this long after the previous one starts a fresh accumulation.
+const PAN_RESET_MSEC := 300
+## After a pan step, pan deltas are dropped for this long, so macOS momentum after a flick does not keep stepping.
+const PAN_REPEAT_MSEC := 250
 
 @export var level_path: NodePath
 
@@ -85,7 +93,7 @@ var armor: ArmorSet:
 @export var max_hp := 100.0
 
 var hp := 100.0
-## Equipped guns (up to MAX_SLOTS); keys 1-3 select. Stats live in GunDef; each gun keeps its own magazine.
+## Equipped guns (up to MAX_SLOTS); keys 1-3 and the mouse wheel select. Stats live in GunDef; each gun keeps its own magazine.
 var guns: Array[GunDef] = []
 var slot := 0
 var ammo: int:
@@ -120,6 +128,10 @@ var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
 var _fire_cd := 0.0
 var _switch_timer := 0.0
+var _last_wheel_msec := -WHEEL_REPEAT_MSEC
+var _pan_accum := 0.0
+var _last_pan_msec := -PAN_RESET_MSEC
+var _last_pan_step_msec := -PAN_REPEAT_MSEC
 var _mags: Array[int] = []
 var _prev_fire := false
 var _semi_pending := false # a semi-auto press waiting for the cooldown / reload / switch to end
@@ -238,6 +250,27 @@ func toggle_flashlight() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_DOWN or mb.button_index == MOUSE_BUTTON_WHEEL_UP):
+		_wheel_step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		get_viewport().set_input_as_handled()
+		return
+	var pg := event as InputEventPanGesture
+	if pg != null and pg.delta.y != 0.0:
+		var now := Time.get_ticks_msec()
+		if now - _last_pan_msec > PAN_RESET_MSEC: # a new scroll: forget a stale partial one
+			_pan_accum = 0.0
+		_last_pan_msec = now
+		if now - _last_pan_step_msec < PAN_REPEAT_MSEC: # momentum tail of the last step: drop it
+			_pan_accum = 0.0
+		else:
+			_pan_accum += pg.delta.y
+			if absf(_pan_accum) >= PAN_STEP:
+				_last_pan_step_msec = now
+				_wheel_step(1 if _pan_accum > 0.0 else -1)
+				_pan_accum = 0.0
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("flashlight"):
 		toggle_flashlight()
 		return
@@ -251,6 +284,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
 	elif event.is_action_pressed("weight_down"):
 		weight = clampf(snappedf(weight - weight_step, 0.05), 0.0, 1.0)
+
+
+## One wheel (or trackpad) step, ignored while looting and dropped if it follows the previous one by less than WHEEL_REPEAT_MSEC.
+func _wheel_step(dir: int) -> void:
+	if looting: # the loot / bag panel is open: the wheel is free for it (keys 1-3 still switch)
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_wheel_msec < WHEEL_REPEAT_MSEC:
+		return
+	_last_wheel_msec = now
+	cycle_slot(dir)
 
 
 func _physics_process(delta: float) -> void:
@@ -357,7 +401,7 @@ func _normal_physics(delta: float) -> void:
 			_ladder_jump_buffer = 0.0
 			_coyote = 0.0
 			_jumping = _jump_held() # a key already released at take-off gives the full jump (#13)
-			Sfx.play(&"jump")
+			Sfx.play(&"jump", SFX_MOVE_DB)
 
 	# Variable jump height: cut upward speed once when the key is released.
 	if _jumping:
@@ -419,7 +463,7 @@ func _ladder_physics(delta: float) -> void:
 		_ladder_jump_buffer = 0.0
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
 		_jumping = _jump_held()
-		Sfx.play(&"jump")
+		Sfx.play(&"jump", SFX_MOVE_DB)
 		move_and_slide()
 		return
 
@@ -505,6 +549,19 @@ func sync_guns(defs: Array) -> void:
 		_switch_timer = switch_time if gun != null else 0.0
 
 
+## Rounds in slot i's magazine (0 for an empty slot). Read-only view for the HUD weapon bar (#59).
+func mag(i: int) -> int:
+	return _mags[i] if i >= 0 and i < _mags.size() else 0
+
+
+## Mouse wheel (#59): step to the next (dir = 1) or previous (dir = -1) held gun, wrapping and skipping
+## empty slots. Same rules as select_slot (switch time, cancels a reload). No-op with fewer than two guns.
+func cycle_slot(dir: int) -> void:
+	if guns.size() < 2 or dir == 0:
+		return
+	select_slot(posmod(slot + signi(dir), guns.size()))
+
+
 ## The inventory item for a gun id, or null (no inventory, or a debug gun that is not carried).
 func _gun_stack(id: StringName) -> ItemStack:
 	if inventory == null:
@@ -585,8 +642,8 @@ func _update_gun(delta: float) -> void:
 	if gun == null:
 		return
 	var trigger := down and MouseCapture.trigger_live() and not looting
-	if ammo <= 0 and not switching and trigger and not _sfx_trigger_down:
-		Sfx.play(&"empty_click") # trigger pulled on an empty gun
+	if (ammo <= 0 or gun_jammed()) and not switching and trigger and not _sfx_trigger_down:
+		Sfx.play(&"empty_click") # trigger pulled on an empty or jammed gun
 	_sfx_trigger_down = trigger
 	if reloading:
 		_reload_timer -= delta
@@ -603,10 +660,23 @@ func _update_gun(delta: float) -> void:
 		_start_reload()
 		return
 	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
-		if ammo > 0:
+		if gun_jammed():
+			pass # jammed (#99): clicks above, no shot, until repaired
+		elif ammo > 0:
 			_fire()
 		elif _can_reload():
 			_start_reload()
+
+
+## The carried item of the gun in hand (null with no gun, no inventory, or a debug gun that is not carried).
+func gun_stack() -> ItemStack:
+	return _gun_stack(gun.id) if gun != null else null
+
+
+## Gun in hand at 0 durability (#99).
+func gun_jammed() -> bool:
+	var st := gun_stack()
+	return st != null and st.jammed()
 
 
 func _start_reload() -> void:
@@ -617,6 +687,9 @@ func _start_reload() -> void:
 
 
 func _fire() -> void:
+	var worn := gun_stack()
+	if worn != null and worn.max_durability > 0.0:
+		worn.durability = maxf(worn.durability - 1.0, 0.0) # each shot wears 1 point (#99)
 	ammo -= 1
 	if ammo <= 0 and _can_reload():
 		_start_reload() # empty after this shot: reload now, not on the next trigger pull
@@ -627,6 +700,8 @@ func _fire() -> void:
 		spread = air_spread_deg
 	elif crouching:
 		spread *= crouch_spread_mult
+	if worn != null:
+		spread *= worn.spread_mult() # a worn gun scatters (#99)
 	var ang := aim_angle + deg_to_rad(randf_range(-spread, spread))
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
@@ -771,7 +846,9 @@ func _update_grenade() -> void:
 const SFX_STEP_DISTANCE := 24.0 # px of ground travel per footstep
 const SFX_CLIMB_STEP := 14.0 # px of climbing per ladder rung sound
 const SFX_LAND_MIN_SPEED := 120.0 # slower touchdowns are silent
-const SFX_CROUCH_STEP_DB := -8.0
+const SFX_CROUCH_STEP_DB := -8.0 # relative to SFX_MOVE_DB
+## Trim on the player's own movement sounds (step, jump, land) so they sit under gunfire and ambience (#125).
+const SFX_MOVE_DB := -12.0
 
 var _sfx_step := 0.0
 var _sfx_climb_acc := 0.0
@@ -785,7 +862,7 @@ func _sfx_after_move(was_grounded: bool, fall_speed: float, delta: float) -> voi
 	if not was_grounded:
 		if fall_speed >= SFX_LAND_MIN_SPEED:
 			var k := clampf((fall_speed - SFX_LAND_MIN_SPEED) / maxf(max_fall_speed - SFX_LAND_MIN_SPEED, 1.0), 0.0, 1.0)
-			Sfx.play(&"land", lerpf(-14.0, 0.0, k))
+			Sfx.play(&"land", SFX_MOVE_DB + lerpf(-14.0, 0.0, k))
 		_sfx_step = 0.0
 		return
 	if absf(velocity.x) < 10.0:
@@ -793,7 +870,7 @@ func _sfx_after_move(was_grounded: bool, fall_speed: float, delta: float) -> voi
 	_sfx_step += absf(velocity.x) * delta
 	if _sfx_step >= SFX_STEP_DISTANCE:
 		_sfx_step -= SFX_STEP_DISTANCE
-		Sfx.play(&"step", SFX_CROUCH_STEP_DB if crouching else 0.0)
+		Sfx.play(&"step", SFX_MOVE_DB + (SFX_CROUCH_STEP_DB if crouching else 0.0))
 
 
 func _sfx_climb(distance: float) -> void:

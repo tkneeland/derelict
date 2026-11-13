@@ -3,10 +3,13 @@ class_name Darkness
 ## emergency lights. The HUD lives on a CanvasLayer, so the tint never touches it. The fog of war stays the
 ## authority on what is visible; light only changes what you can make out.
 
-const TINT := Color(0.12, 0.12, 0.16)
-const EMERGENCY_COLOR := Color(1.0, 0.18, 0.12)
-const EMERGENCY_ENERGY := 0.7
-const EMERGENCY_RADIUS := 56
+## Values live in LightTuning (#117); these names stay for existing callers.
+const TINT := LightTuning.AMBIENT
+const EMERGENCY_COLOR := LightTuning.EMERGENCY_COLOR
+const EMERGENCY_ENERGY := LightTuning.EMERGENCY_ENERGY
+const EMERGENCY_RADIUS := LightTuning.EMERGENCY_RADIUS
+## Group of the world-space CanvasLayer that Fx.number draws into, outside the tint (#100).
+const TOP_GROUP := &"dark_fx_layer"
 
 
 ## Darkens `parent`'s canvas and places the emergency lights when the level is dark. Returns the tint, or null
@@ -29,6 +32,14 @@ static func apply(parent: Node, level: Level) -> CanvasModulate:
 		parent.add_child(l)
 		l.global_position = at
 		lights.append(l)
+	# Floating combat text lives on its own canvas that follows the camera, so the CanvasModulate (which only
+	# tints its own canvas) never dims it. Fog hiding is per node, so it still works there.
+	var top := CanvasLayer.new()
+	top.name = "DarkFxLayer"
+	top.layer = 0
+	top.follow_viewport_enabled = true
+	top.add_to_group(TOP_GROUP)
+	parent.add_child(top)
 	tint.set_meta("lights", lights) # Ambience flickers some of these (#54)
 	return tint
 

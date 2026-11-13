@@ -4,6 +4,28 @@ extends RefCounted
 
 static var _defs: Dictionary = {}
 
+## Per-item short label and tooltip description (#115): id -> [short, description].
+const META := {
+	&"ammo": ["AMO", "5.56 rounds. Every gun uses them; reloading eats the stack."],
+	&"bandage": ["BND", "Quick field dressing. Slow to move while applying."],
+	&"medkit": ["MED", "Full trauma kit. Restores a lot of health, takes a while."],
+	&"frag": ["FRG", "Fragmentation grenade. Throw it around a corner."],
+	&"pistol": ["PST", "Reliable sidearm. Light and accurate."],
+	&"smg": ["SMG", "Fast-firing submachine gun. Burns ammo quickly."],
+	&"rifle": ["RFL", "Long-barrelled rifle. Heavy, hits hard at range."],
+	&"alien_alloy": ["ALY", "Strange glowing metal. Heavy, and worth a fortune."],
+	&"scrap": ["SCR", "Twisted machine parts. Sells for a little."],
+	&"captain_id": ["CID", "The captain's ID card. Opens the vault door."],
+	&"cap": ["CAP", "Padded cap. Light head protection."],
+	&"helmet": ["HLM", "Riot helmet. Heavy head protection."],
+	&"vest": ["VST", "Kevlar vest. Light chest protection."],
+	&"plate": ["PLT", "Plate carrier. The best chest protection, and heavy."],
+	&"pants": ["PNT", "Cargo pants. Light leg protection."],
+	&"greaves": ["GRV", "Leg greaves. Heavy leg protection."],
+	&"runners": ["RUN", "Running shoes. Light and quiet."],
+	&"combat_boots": ["BOT", "Combat boots. Sturdy foot protection."],
+}
+
 
 static func get_def(id: StringName) -> ItemDef:
 	_ensure()
@@ -19,13 +41,13 @@ static func _ensure() -> void:
 	if not _defs.is_empty():
 		return
 	for d in [
-		ItemDef.make(&"ammo", "5.56 Ammo", Vector2i(1, 1), 0.3, 60, 2),
+		ItemDef.make(&"ammo", "5.56 Ammo", Vector2i(1, 1), 0.3, 60, 1),
 		ItemDef.make_med(&"bandage", "Bandage", Vector2i(1, 1), 0.1, 20.0, 2.0, 40),
 		ItemDef.make_med(&"medkit", "Medkit", Vector2i(1, 2), 0.5, 60.0, 5.0, 150),
 		ItemDef.make(&"frag", "Frag Grenade", Vector2i(1, 1), 0.4, 3, 80),
-		ItemDef.make(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 1, 200),
-		ItemDef.make(&"smg", "SMG", Vector2i(1, 2), 2.0, 1, 450),
-		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1, 700),
+		ItemDef.make_gun(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 200, 600.0),
+		ItemDef.make_gun(&"smg", "SMG", Vector2i(1, 2), 2.0, 450, 800.0),
+		ItemDef.make_gun(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 700, 800.0),
 		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1, 600),
 		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1, 30),
 		# The infested captain's ID card (#34): a light, rare valuable only the captain drops. A future vault key.
@@ -44,3 +66,7 @@ static func _ensure() -> void:
 		ItemDef.make_armor(&"combat_boots", "Combat Boots", Vector2i(2, 1), 1.5, &"boots", 6.0, 40.0, 220),
 	]:
 		_defs[d.id] = d
+	for id: StringName in META:
+		var d: ItemDef = _defs[id]
+		d.short = META[id][0]
+		d.description = META[id][1]

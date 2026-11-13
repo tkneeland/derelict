@@ -22,6 +22,8 @@ func _initialize() -> void:
 	test_node_plays_eerie_sounds_on_schedule_and_f9_silences_them()
 	test_spark_lights_are_two_flickering_lights()
 	test_f9_persists()
+	test_ambience_bus_is_six_db_down_and_routes_the_drone()
+	test_ambience_volume_setting()
 	print("ambience tests: %d checks, %d failed" % [_checks, _failures])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	quit(1 if _failures > 0 else 0)
@@ -174,3 +176,40 @@ func test_f9_persists() -> void:
 	Ambience.enabled = false
 	Ambience.load_settings()
 	check(Ambience.enabled and Ambience.label() == "AMBIENCE ON", "the on setting is loaded back")
+
+
+func test_ambience_bus_is_six_db_down_and_routes_the_drone() -> void:
+	Ambience.ensure_bus()
+	var i := AudioServer.get_bus_index(Ambience.BUS)
+	check(i != -1, "an Ambience bus exists")
+	check(is_equal_approx(AudioServer.get_bus_volume_db(i), -6.0), "the Ambience bus sits at -6 dB (%f)" % AudioServer.get_bus_volume_db(i))
+	check(AudioServer.get_bus_send(i) == Sfx.BUS, "the Ambience bus feeds the SFX bus")
+	var count := AudioServer.bus_count
+	Ambience.ensure_bus()
+	check(AudioServer.bus_count == count, "ensure_bus does not add a second bus")
+	var sink: Array = []
+	Sfx.sink = sink
+	Sfx.play_at(&"eerie_groan", Vector2.ZERO, -4.0, false, true) # in sight is unknown here: either bus is Ambience-based
+	Sfx.sink = null
+	check(sink.size() == 1 and (sink[0].bus == Ambience.BUS or sink[0].muffled), "an ambient one-shot plays on the Ambience bus (or its muffled path)")
+
+
+func test_ambience_volume_setting() -> void:
+	Ambience.volume = 1.0
+	Ambience.apply_volume()
+	var i := AudioServer.get_bus_index(Ambience.BUS)
+	check(is_equal_approx(AudioServer.get_bus_volume_db(i), -6.0), "ambience_volume 1.0 leaves the bus at -6 dB")
+	Ambience.set_volume(0.5)
+	check(is_equal_approx(AudioServer.get_bus_volume_db(i), -6.0 + linear_to_db(0.5)), "ambience_volume 0.5 lowers the bus by 6 dB more")
+	Ambience.volume = 1.0
+	Ambience.load_settings()
+	check(is_equal_approx(Ambience.volume, 0.5), "ambience_volume persists in settings.cfg")
+	var cfg := ConfigFile.new()
+	cfg.load(TEST_SETTINGS)
+	check(is_equal_approx(float(cfg.get_value("audio", "ambience_volume", -1.0)), 0.5), "it is saved under [audio] ambience_volume")
+	Ambience.set_volume(5.0)
+	check(Ambience.volume == 1.0, "the setting clamps to 0..1")
+	Ambience.set_volume(-1.0)
+	check(AudioServer.is_bus_mute(i) or AudioServer.get_bus_volume_db(i) <= -80.0, "zero silences the bus")
+	Ambience.set_volume(1.0)
+	check(not AudioServer.is_bus_mute(i) and is_equal_approx(AudioServer.get_bus_volume_db(i), -6.0), "back to 1.0 restores -6 dB")

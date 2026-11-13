@@ -112,7 +112,8 @@ func markers() -> Array[Dictionary]:
 		var r: Rect2 = e.rect
 		var cells := Rect2i(Vector2i((r.position / t).floor()), Vector2i((r.size / t).ceil()))
 		if _any_seen(cells):
-			out.append({"kind": "extract", "name": e.name, "open": _extract_open(e), "rect": cells})
+			out.append({"kind": "extract", "name": e.name, "open": _extract_open(e), "rect": cells,
+				"extract_kind": e.get("kind", "open")})
 	var sc := Vector2i(((_level.power_switch_pos - Vector2(0, t / 2.0)) / t).floor())
 	if _any_seen(Rect2i(sc, Vector2i.ONE)):
 		var on := _raid != null and _raid.power_switch != null and _raid.power_switch.is_on

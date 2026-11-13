@@ -5,6 +5,7 @@ extends Node2D
 
 const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
+const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 
 @onready var level: Level = $Level
@@ -41,15 +42,13 @@ func _ready() -> void:
 	Ambience.load_settings()
 	player.global_position = level.player_spawn
 	var r := level.world_rect()
-	camera.limit_left = int(r.position.x)
-	camera.limit_top = int(r.position.y)
-	camera.limit_right = int(r.end.x)
-	camera.limit_bottom = int(r.end.y)
+	camera.apply_limits(r)
 	camera.global_position = player.global_position
 	player.shot_fired.connect(func(_dir: Vector2) -> void: CombatFeedback.shake(camera, 1.2))
 	CombatFeedback.watch_player(player, camera)
 	level.loot_seed = randi() # a fresh roll of crate and body loot every raid
 	_spawn_mobs()
+	HitchLog.note("spawn crates/doors")
 	# Loot (#5): crates, E to open the nearest container, the loot panel in the HUD.
 	var looting := Looting.new()
 	looting.setup(player)
@@ -63,9 +62,14 @@ func _ready() -> void:
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
 	add_child(fog)
+	($Raid as Raid).fog = fog # #98: hidden extracts are revealed by what the fog has seen
 	# Dark raid (#61): world tint + emergency lights, and the player's flashlight. Fog still decides visibility.
 	var tint := Darkness.apply(self, level)
 	if tint != null:
+		var budget := ShadowBudget.new() # #121: only the nearest emergency lights keep shadows
+		budget.name = "ShadowBudget"
+		budget.setup(tint.get_meta("lights"), player)
+		add_child(budget)
 		player.add_child(Flashlight.new())
 		Headlamp.attach(player, level) # headlamp perk (#14)
 		# Raid atmosphere (#54): drone, eerie one-shots, flickering emergency lights.
@@ -107,6 +111,7 @@ static func raid_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
+	HitchLog.note("spawn mobs %d" % (level.mob_spawns.size() + level.crawler_spawns.size() + level.scav_spawns.size()))
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()
@@ -120,6 +125,13 @@ func _spawn_mobs() -> void:
 		add_child(c)
 		c.global_position = level.crawler_spawns[i]
 		c.target = player
+	for i in level.scav_spawns.size(): # #106: armed human raiders
+		var s: Scavenger = SCAV_SCENE.instantiate()
+		s.loot_seed = LootTable.seed_for(level.loot_seed, 400 + i)
+		s.level = level
+		add_child(s)
+		s.global_position = level.scav_spawns[i]
+		s.target = player
 	if level.has_lair(): # #34: the captain spawns every raid for now
 		captain = CAPTAIN_SCENE.instantiate()
 		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)

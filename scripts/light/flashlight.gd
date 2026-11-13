@@ -5,9 +5,10 @@ extends Node2D
 ## (Mob.notice_range_for). A cone light shines from the shoulder along the aim; a small soft circle keeps your
 ## own feet visible even with the light off; each shot gives a brief muzzle light.
 
-const RANGE := 160.0
-const HALF_ANGLE_DEG := 25.0
-const FEET_RADIUS := 24.0
+## Tuning lives in LightTuning (#117).
+const RANGE := LightTuning.FLASHLIGHT_RANGE
+const HALF_ANGLE_DEG := LightTuning.FLASHLIGHT_HALF_ANGLE_DEG
+const FEET_RADIUS := LightTuning.FEET_RADIUS
 ## Cone texture size in px; scaled up to RANGE.
 const CONE_PX := 128
 ## Width of the soft cone edge.
@@ -26,20 +27,20 @@ func _ready() -> void:
 	_cone = PointLight2D.new()
 	_cone.texture = cone_texture()
 	_cone.texture_scale = RANGE / (CONE_PX / 2.0)
-	_cone.color = Color(1.0, 0.95, 0.82)
-	_cone.energy = 1.2
+	_cone.color = LightTuning.FLASHLIGHT_COLOR
+	_cone.energy = LightTuning.FLASHLIGHT_ENERGY
 	_cone.shadow_enabled = true # walls and closed doors stop the beam (#96)
 	add_child(_cone)
 	_feet = PointLight2D.new()
 	_feet.texture = Darkness.radial_texture(int(FEET_RADIUS * 2.0))
 	_feet.color = Color(1.0, 0.95, 0.85)
-	_feet.energy = 0.5
+	_feet.energy = LightTuning.FEET_ENERGY
 	_feet.shadow_enabled = true
 	add_child(_feet)
 	_muzzle = PointLight2D.new()
-	_muzzle.texture = Darkness.radial_texture(48)
+	_muzzle.texture = Darkness.radial_texture(int(LightTuning.MUZZLE_RADIUS * 2.0))
 	_muzzle.color = Color(1.0, 0.85, 0.5)
-	_muzzle.energy = 1.0
+	_muzzle.energy = LightTuning.MUZZLE_ENERGY
 	_muzzle.shadow_enabled = true
 	_muzzle.enabled = false
 	add_child(_muzzle)

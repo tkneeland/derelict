@@ -41,7 +41,7 @@ echo '{"rate_limits":{"five_hour":{"used_percentage":7.4,"resets_at":1794470400}
 { echo "$((now - 30 * 3600))|bob|FIRE|old fire"
   echo "$((now - 3 * 3600))|bob|HELLO|bob"
   echo "$((now - 3 * 3600))|bob|USAGE|50% 80% 2026-11-14T15:00:00Z r5=2026-11-12T18:30:00Z agents=0 at=$(iso $((now - 3 * 3600)))"
-  echo "$((now - 3600))|bob|FIRE|build broken on main"
+  echo "$((now - 3 * 3600))|bob|FIRE|build broken on main"   # any message counts as alive: bob last heard 3h ago
   echo "$((now - 900))|alice|CLAIM|902"
   echo "$((now - 900))|alice|CLAIM|903"
   echo "$((now - 600))|alice|RELEASE|903"

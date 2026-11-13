@@ -24,6 +24,9 @@ var extract_progress := 0.0 # seconds stood in the current zone
 var current_zone: ExtractZone
 var outcome := Outcome.NONE
 var extracted_at := ""
+var extracted_kind := ""
+## The line-of-sight fog (#98): hidden extracts are revealed once it has seen their tiles. Null = no fog, all revealed.
+var fog: FogOfWar
 var zones: Array[ExtractZone] = []
 var power_switch: PowerSwitch
 
@@ -58,7 +61,7 @@ func _ready() -> void:
 func _build_extracts() -> void:
 	for e in _level.extracts:
 		var z := ExtractZone.new()
-		z.setup(e.name, e.rect, e.conditional)
+		z.setup(e.name, e.rect, e.conditional, e.get("kind", ""), e.get("hidden", false))
 		_level.add_child(z)
 		zones.append(z)
 	power_switch = PowerSwitch.new()
@@ -73,6 +76,65 @@ func register_kill(xp: int) -> void:
 		return
 	kills += 1
 	kill_xp += xp
+
+
+## The interact key: flips the power switch, else pays the smuggler when standing in its zone.
+## Returns true if it did either. Decided here, in the simulation (#98).
+func try_interact() -> bool:
+	Profile.get_current() # loads the profile when the raid was started without one (the interact key is the only caller)
+	_update_zones()
+	if power_switch.try_flip():
+		return true
+	for z in zones:
+		if z.kind == "smuggler" and not z.is_open and not z.sealed and z.has_player():
+			return _pay_smuggler(z)
+	return false
+
+
+func _pay_smuggler(z: ExtractZone) -> bool:
+	var profile := Profile.get_current()
+	if profile.credits < ExtractZone.SMUGGLER_FEE:
+		return false
+	profile.credits -= ExtractZone.SMUGGLER_FEE
+	profile.save() # saved at once: quitting or dying does not refund the fee
+	z.credits_have = profile.credits
+	z.open()
+	Sfx.play(&"power_switch")
+	return true
+
+
+## Names of the extracts the player knows about: every one except hidden ones not yet seen.
+func revealed_extracts() -> Array[String]:
+	var out: Array[String] = []
+	for z in zones:
+		if z.revealed:
+			out.append(z.zone_name)
+	return out
+
+
+func _update_zones() -> void:
+	# Never loads the profile itself: Main decides whether a raid has one (RoomHistory keys off Profile.current).
+	var credits := Profile.current.credits if Profile.current != null else 0
+	var seen := fog.seen_memory() if fog != null and fog.enabled else PackedByteArray()
+	for z in zones:
+		z.credits_have = credits
+		if z.revealed:
+			continue
+		if seen.is_empty() or _any_seen(seen, z):
+			z.reveal()
+
+
+func _any_seen(seen: PackedByteArray, z: ExtractZone) -> bool:
+	var t := float(Level.TILE)
+	var x0 := maxi(int(floorf(z.position.x / t)), 0)
+	var y0 := maxi(int(floorf(z.position.y / t)), 0)
+	var x1 := mini(int(ceilf((z.position.x + z.size.x) / t)), Level.W)
+	var y1 := mini(int(ceilf((z.position.y + z.size.y) / t)), Level.H)
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			if seen[y * Level.W + x]:
+				return true
+	return false
 
 
 func extract_fraction() -> float:
@@ -93,7 +155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				to_stash()
 		return
 	if event.is_action_pressed("interact"):
-		power_switch.try_flip()
+		try_interact()
 	elif not DebugGate.on():
 		return
 	elif event.is_action_pressed("debug_damage"):
@@ -110,6 +172,7 @@ func _physics_process(delta: float) -> void:
 		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
 		_end(Outcome.MIA)
 		return
+	_update_zones()
 	var before := time_left
 	time_left = maxf(time_left - delta, 0.0)
 	_timer_sounds(before, time_left)
@@ -128,6 +191,9 @@ func _physics_process(delta: float) -> void:
 		current_zone.progress = extract_fraction()
 		if extract_progress >= extract_time:
 			extracted_at = current_zone.zone_name
+			extracted_kind = current_zone.kind
+			if extracted_kind == "oneshot":
+				current_zone.seal()
 			_end(Outcome.EXTRACTED)
 
 
@@ -142,6 +208,7 @@ func _timer_sounds(before: float, after: float) -> void:
 
 
 func restart() -> void:
+	HitchLog.note("scene change: restart")
 	Sfx.stop_all() # the sting must not carry into the new raid
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -149,6 +216,7 @@ func restart() -> void:
 
 ## Result screen continue: go to the between-raid stash screen.
 func to_stash() -> void:
+	HitchLog.note("scene change: stash")
 	Sfx.stop_all()
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
@@ -202,6 +270,7 @@ func _strip_armor_into(body: LootContainer) -> void:
 
 
 func _on_power_flipped() -> void:
+	HitchLog.note("power flipped")
 	for z in zones:
 		if z.conditional:
 			z.open()
@@ -211,6 +280,7 @@ func _end(o: Outcome) -> void:
 	if is_over():
 		return
 	outcome = o
+	HitchLog.note("raid end %d" % o)
 	_settle_xp()
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
@@ -253,7 +323,7 @@ func _show_result() -> void:
 	match outcome:
 		Outcome.EXTRACTED:
 			title = "EXTRACTED"
-			detail = "Exited via %s with %s left. You keep everything." % [extracted_at, format_time(time_left)]
+			detail = result_detail()
 			col = Color(0.3, 1.0, 0.5)
 		Outcome.MIA:
 			title = "MISSING IN ACTION"
@@ -274,6 +344,14 @@ func _show_result() -> void:
 	label.add_theme_constant_override("outline_size", 3)
 	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
 	_result_layer.add_child(label)
+
+
+## How you left, for the result screen.
+func result_detail() -> String:
+	var how: String = {"open": "an open exit", "conditional": "the powered exit",
+		"smuggler": "the smuggler (paid %d cr)" % ExtractZone.SMUGGLER_FEE,
+		"oneshot": "a one-shot exit (now sealed)"}.get(extracted_kind, "an exit")
+	return "Exited via %s, %s, with %s left. You keep everything." % [extracted_at, how, format_time(time_left)]
 
 
 static func format_time(seconds: float) -> String:

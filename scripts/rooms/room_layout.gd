@@ -13,6 +13,9 @@ const FAR_ROOMS := 4
 ## Gunners and crawlers per map (the design's 6 and 3).
 const GUNNERS := 6
 const CRAWLERS := 3
+## Scavengers per map (#106), on `m` spots no gunner took: each spot has SCAV_CHANCE, topped up to SCAVS.
+const SCAVS := 2
+const SCAV_CHANCE := 0.3
 ## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
 const CRATES := 8
 ## The vault sits at least this many rooms from the start.
@@ -35,6 +38,10 @@ var roles := {}
 var edges: Array = []
 var start := Vector2i(-1, -1)
 var extract_cells: Array[Vector2i] = []
+## Extract cell -> {kind, hidden} (#98); the conditional and smuggler cells.
+var extract_kinds := {}
+var conditional_cell := Vector2i(-1, -1)
+var smuggler_cell := Vector2i(-1, -1)
 var power_cell := Vector2i(-1, -1)
 var set_piece_cell := Vector2i(-1, -1)
 ## The boss lair's cell (#34), or (-1, -1) when the map has none.
@@ -48,6 +55,7 @@ var spawn := Vector2i.ZERO
 var switch := Vector2i.ZERO
 var mobs: Array[Vector2i] = []
 var crawlers: Array[Vector2i] = []
+var scavs: Array[Vector2i] = []
 var crates: Array[Vector2i] = []
 var lights: Array[Vector2i] = []
 var doors: Array[Vector2i] = []
@@ -101,7 +109,7 @@ func signature() -> String:
 		for cx in cells.x:
 			var r: RoomChunk = rooms[Vector2i(cx, cy)]
 			placed.append("%s%s" % [r.id, "~" if r.is_mirrored else ""])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -184,6 +192,23 @@ func _shuffle(a: Array) -> void:
 		a[j] = t
 
 
+## Kinds for the picked extract cells (#98): the first is always a visible open exit, the last (with 2+) is powered, a
+## middle one is a one-shot half the time, else open and hidden a third of the time.
+func _assign_extract_kinds() -> void:
+	var n := extract_cells.size()
+	for i in n:
+		var c := extract_cells[i]
+		if i == 0:
+			extract_kinds[c] = {"kind": "open", "hidden": false}
+		elif i == n - 1:
+			conditional_cell = c
+			extract_kinds[c] = {"kind": "conditional", "hidden": false}
+		elif _rng.randf() < 0.4:
+			extract_kinds[c] = {"kind": "oneshot", "hidden": false}
+		else:
+			extract_kinds[c] = {"kind": "open", "hidden": _rng.randf() < 0.5}
+
+
 # --- roles --------------------------------------------------------------------
 
 func _all_cells() -> Array[Vector2i]:
@@ -208,6 +233,15 @@ func _assign_roles() -> void:
 		extract_cells.append(c)
 		roles[c] = "extract"
 		far_from.append(_distances(c))
+	_assign_extract_kinds()
+	# The paid smuggler (#98): one more extract room, always hidden.
+	var sc := _pick_far(far_from, FAR_ROOMS)
+	if sc.x >= 0:
+		smuggler_cell = sc
+		extract_cells.append(sc)
+		roles[sc] = "extract"
+		extract_kinds[sc] = {"kind": "smuggler", "hidden": true}
+		far_from.append(_distances(sc))
 	power_cell = _pick_far(far_from, 3)
 	roles[power_cell] = "power"
 	_pick_lair(from_start)
@@ -368,7 +402,7 @@ func _paint() -> void:
 							vault_crates.append(t)
 		if not xs.is_empty():
 			var zone := Rect2i(xs[0].x, xs[0].y - 2, xs.size(), 3)
-			extracts.append({"name": r.name, "tiles": zone, "conditional": false})
+			extracts.append({"name": r.name, "tiles": zone, "conditional": false, "kind": "open", "hidden": false})
 			lights.append(Vector2i(zone.position.x + zone.size.x / 2, zone.position.y - 1))
 	# The extract farthest down the pick order is the powered one; names stay unique.
 	var names := {}
@@ -378,11 +412,12 @@ func _paint() -> void:
 			n = "%s %d" % [n, i + 1]
 		names[n] = true
 		extracts[i].name = n
-	if not extracts.is_empty():
-		var last_cell: Vector2i = extract_cells[-1]
-		for e in extracts:
-			var zc: Vector2i = e.tiles.position
-			e.conditional = Vector2i(zc.x / RoomChunk.W, zc.y / RoomChunk.H) == last_cell
+	for e in extracts:
+		var zc: Vector2i = e.tiles.position
+		var k: Dictionary = extract_kinds.get(Vector2i(zc.x / RoomChunk.W, zc.y / RoomChunk.H), {"kind": "open", "hidden": false})
+		e.kind = k.kind
+		e.hidden = k.hidden
+		e.conditional = k.kind == "conditional"
 
 
 ## Opens the used sockets: a 3-tile doorway (some with a door) between side neighbours, a ladder between stacked ones.
@@ -409,10 +444,29 @@ func _carve() -> void:
 ## top one (one per floor first), chosen by seed from the room markers.
 func _pick_mobs() -> void:
 	crates = _spread(crates, CRATES, 0)
+	var m_spots: Array[Vector2i] = mobs.duplicate()
 	mobs = _spread(mobs, GUNNERS, 0)
 	crawlers = _spread(crawlers, CRAWLERS, 1)
 	_shuffle(vault_crates)
 	vault_crates.resize(mini(vault_crates.size(), _rng.randi_range(2, 3)))
+	_pick_scavs(m_spots) # last, so every earlier pick stays what it was before scavengers (#106)
+
+
+## SCAVS scavenger spots from the `m` spots the gunners left: each has a SCAV_CHANCE roll in seeded order until SCAVS
+## are placed, then the rest top up. Gunner spots are untouched.
+func _pick_scavs(m_spots: Array[Vector2i]) -> void:
+	var left := m_spots.filter(func(t: Vector2i) -> bool: return not mobs.has(t))
+	_shuffle(left)
+	var rest: Array[Vector2i] = []
+	for t: Vector2i in left:
+		if scavs.size() < SCAVS and _rng.randf() < SCAV_CHANCE:
+			scavs.append(t)
+		else:
+			rest.append(t)
+	for t in rest:
+		if scavs.size() >= SCAVS:
+			break
+		scavs.append(t)
 
 
 func _spread(spots: Array[Vector2i], budget: int, top_floor: int) -> Array[Vector2i]:

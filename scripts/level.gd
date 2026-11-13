@@ -37,7 +37,9 @@ var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
 var mob_spawns: Array[Vector2] = []
 ## Crawler spawns (#43): feet positions on the middle and ground storey floors.
 var crawler_spawns: Array[Vector2] = []
-## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
+## Scavenger spawns (#106): feet positions on `m` spots no gunner took (none on the fixed debug map).
+var scav_spawns: Array[Vector2] = []
+## Extract zones: {name, rect (pixels), conditional, kind (open, conditional, smuggler, oneshot), hidden}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
 var power_switch_pos := Vector2.ZERO
@@ -71,10 +73,13 @@ static func fixed() -> Level:
 
 
 func _ready() -> void:
+	HitchLog.note("level build")
 	tile_set = _build_tileset()
 	_build_map()
+	_light_faces()
 	update_internals()
 	is_built = true
+	HitchLog.note("level built")
 	map_built.emit()
 
 
@@ -139,6 +144,7 @@ func _build_assembled() -> void:
 	power_switch_pos = _feet(l.switch)
 	mob_spawns = _all_feet(l.mobs)
 	crawler_spawns = _all_feet(l.crawlers)
+	scav_spawns = _all_feet(l.scavs)
 	crate_spawns = _all_feet(l.crates)
 	door_spawns = _all_feet(l.doors)
 	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn
@@ -163,7 +169,7 @@ func _build_assembled() -> void:
 	for e in l.extracts:
 		var r: Rect2i = e.tiles
 		extracts.append({"name": e.name, "rect": Rect2(Vector2(r.position) * TILE, Vector2(r.size) * TILE),
-			"conditional": e.conditional})
+			"conditional": e.conditional, "kind": e.kind, "hidden": e.hidden})
 
 
 ## Feet position (bottom centre) of a standing tile.
@@ -282,10 +288,10 @@ func _build_fixed() -> void:
 
 	# Extracts: 3 fixed exits (one per storey) + 1 conditional lift.
 	extracts = [
-		{"name": "GROUND EAST", "rect": _zone(76, 66, 8), "conditional": false},
-		{"name": "MID WEST", "rect": _zone(3, 44, 4), "conditional": false},
-		{"name": "ROOF EAST", "rect": _zone(150, 22, 8), "conditional": false},
-		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true},
+		{"name": "GROUND EAST", "rect": _zone(76, 66, 8), "conditional": false, "kind": "open", "hidden": false},
+		{"name": "MID WEST", "rect": _zone(3, 44, 4), "conditional": false, "kind": "open", "hidden": false},
+		{"name": "ROOF EAST", "rect": _zone(150, 22, 8), "conditional": false, "kind": "open", "hidden": false},
+		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true, "kind": "conditional", "hidden": false},
 	]
 	power_switch_pos = Vector2(64 * TILE + 8, 22 * TILE) # top storey, powers the lift
 	emergency_lights = [
@@ -354,6 +360,43 @@ func _shaft_steps(floor_row: int, top_row: int) -> void:
 
 # --- tileset ----------------------------------------------------------------
 
+## Bits of a solid cell's open sides, for its lit-face alternative (#117).
+const OPEN_N := 1
+const OPEN_E := 2
+const OPEN_S := 4
+const OPEN_W := 8
+
+
+## The occluder of a solid tile whose `open_sides` face open air: the full tile, pulled in by FACE_DEPTH on each open
+## side. Sides against another solid tile stay flush, so a wall of tiles still has no gap for light to leak through.
+static func face_occluder(open_sides: int) -> PackedVector2Array:
+	var h := TILE / 2.0
+	var k := float(LightTuning.FACE_DEPTH)
+	var l := -h + (k if open_sides & OPEN_W != 0 else 0.0)
+	var r := h - (k if open_sides & OPEN_E != 0 else 0.0)
+	var t := -h + (k if open_sides & OPEN_N != 0 else 0.0)
+	var b := h - (k if open_sides & OPEN_S != 0 else 0.0)
+	return PackedVector2Array([Vector2(l, t), Vector2(r, t), Vector2(r, b), Vector2(l, b)])
+
+
+## Which sides of the cell at `c` face something that is not a solid tile. Off the map counts as solid.
+func open_sides_at(c: Vector2i) -> int:
+	var bits := 0
+	for side in [[Vector2i.UP, OPEN_N], [Vector2i.RIGHT, OPEN_E], [Vector2i.DOWN, OPEN_S], [Vector2i.LEFT, OPEN_W]]:
+		var n: Vector2i = c + side[0]
+		var inside := n.x >= 0 and n.y >= 0 and n.x < W and n.y < H
+		if inside and get_cell_atlas_coords(n) != T_SOLID:
+			bits |= side[1]
+	return bits
+
+
+## Gives every solid cell the alternative whose occluder leaves its open faces lit (#117).
+func _light_faces() -> void:
+	for c in get_used_cells():
+		if get_cell_atlas_coords(c) == T_SOLID:
+			set_cell(c, 0, T_SOLID, open_sides_at(c))
+
+
 func _build_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
@@ -386,6 +429,16 @@ func _build_tileset() -> TileSet:
 	var occ := OccluderPolygon2D.new()
 	occ.polygon = full
 	solid.set_occluder(0, occ)
+	# Lit faces (#117): alternatives 1..15 of T_SOLID are the same tile with its occluder pulled in by
+	# LightTuning.FACE_DEPTH on each side that faces open air (bit 1 N, 2 E, 4 S, 8 W). _light_faces picks one per cell.
+	for open_sides in range(1, 16):
+		var alt := src.create_alternative_tile(T_SOLID, open_sides)
+		var d := src.get_tile_data(T_SOLID, alt)
+		d.add_collision_polygon(0)
+		d.set_collision_polygon_points(0, 0, full)
+		var inset := OccluderPolygon2D.new()
+		inset.polygon = face_occluder(open_sides)
+		d.set_occluder(0, inset)
 
 	for c in [T_PLATFORM, T_LADDER_TOP]:
 		var d := src.get_tile_data(c, 0)

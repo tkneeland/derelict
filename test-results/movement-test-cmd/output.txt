@@ -9,102 +9,64 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (58 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | FogOfWar[39m[0m
-[   1% ] [90m[1mupdate_scripts_classes[22m | LineOfSight[39m[0m
-[   3% ] [90m[1mupdate_scripts_classes[22m | ArmorSet[39m[0m
-[   5% ] [90m[1mupdate_scripts_classes[22m | Inventory[39m[0m
-[   6% ] [90m[1mupdate_scripts_classes[22m | ItemDef[39m[0m
-[   8% ] [90m[1mupdate_scripts_classes[22m | ItemRegistry[39m[0m
-[  10% ] [90m[1mupdate_scripts_classes[22m | ItemStack[39m[0m
-[  11% ] [90m[1mupdate_scripts_classes[22m | Darkness[39m[0m
-[  13% ] [90m[1mupdate_scripts_classes[22m | Flashlight[39m[0m
-[  15% ] [90m[1mupdate_scripts_classes[22m | Headlamp[39m[0m
-[  16% ] [90m[1mupdate_scripts_classes[22m | LairLights[39m[0m
-[  18% ] [90m[1mupdate_scripts_classes[22m | Looting[39m[0m
-[  20% ] [90m[1mupdate_scripts_classes[22m | LootContainer[39m[0m
-[  22% ] [90m[1mupdate_scripts_classes[22m | LootTable[39m[0m
-[  23% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
-[  25% ] [90m[1mupdate_scripts_classes[22m | StashScreen[39m[0m
-[  27% ] [90m[1mupdate_scripts_classes[22m | AcidSpit[39m[0m
-[  28% ] [90m[1mupdate_scripts_classes[22m | Captain[39m[0m
-[  30% ] [90m[1mupdate_scripts_classes[22m | Crawler[39m[0m
-[  32% ] [90m[1mupdate_scripts_classes[22m | Mob[39m[0m
-[  33% ] [90m[1mupdate_scripts_classes[22m | Raid[39m[0m
-[  35% ] [90m[1mupdate_scripts_classes[22m | RoomChunk[39m[0m
-[  37% ] [90m[1mupdate_scripts_classes[22m | RoomHistory[39m[0m
-[  38% ] [90m[1mupdate_scripts_classes[22m | RoomLayout[39m[0m
-[  40% ] [90m[1mupdate_scripts_classes[22m | RoomLibrary[39m[0m
-[  42% ] [90m[1mupdate_scripts_classes[22m | Door[39m[0m
-[  44% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  45% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
-[  47% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
-[  49% ] [90m[1mupdate_scripts_classes[22m | Player[39m[0m
-[  50% ] [90m[1mupdate_scripts_classes[22m | Sfx[39m[0m
-[  52% ] [90m[1mupdate_scripts_classes[22m | VaultDoor[39m[0m
-[  54% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  55% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (56 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | HitchLog[39m[0m
+[   1% ] [90m[1mupdate_scripts_classes[22m | HitchLogger[39m[0m
+[   3% ] [90m[1mupdate_scripts_classes[22m | Ambience[39m[0m
+[   5% ] [90m[1mupdate_scripts_classes[22m | CombatFeedback[39m[0m
+[   7% ] [90m[1mupdate_scripts_classes[22m | Minimap[39m[0m
+[   8% ] [90m[1mupdate_scripts_classes[22m | WeaponBar[39m[0m
+[  10% ] [90m[1mupdate_scripts_classes[22m | ItemDef[39m[0m
+[  12% ] [90m[1mupdate_scripts_classes[22m | ItemIcons[39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | ItemRegistry[39m[0m
+[  15% ] [90m[1mupdate_scripts_classes[22m | ItemStack[39m[0m
+[  17% ] [90m[1mupdate_scripts_classes[22m | ItemTooltip[39m[0m
+[  19% ] [90m[1mupdate_scripts_classes[22m | Darkness[39m[0m
+[  21% ] [90m[1mupdate_scripts_classes[22m | Flashlight[39m[0m
+[  22% ] [90m[1mupdate_scripts_classes[22m | Headlamp[39m[0m
+[  24% ] [90m[1mupdate_scripts_classes[22m | LightTuning[39m[0m
+[  26% ] [90m[1mupdate_scripts_classes[22m | ShadowBudget[39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | Looting[39m[0m
+[  29% ] [90m[1mupdate_scripts_classes[22m | LootContainer[39m[0m
+[  31% ] [90m[1mupdate_scripts_classes[22m | LootPanel[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | LootTable[39m[0m
+[  35% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
+[  36% ] [90m[1mupdate_scripts_classes[22m | StashScreen[39m[0m
+[  38% ] [90m[1mupdate_scripts_classes[22m | Scavenger[39m[0m
+[  40% ] [90m[1mupdate_scripts_classes[22m | ExtractZone[39m[0m
+[  42% ] [90m[1mupdate_scripts_classes[22m | Raid[39m[0m
+[  43% ] [90m[1mupdate_scripts_classes[22m | RoomLayout[39m[0m
+[  45% ] [90m[1mupdate_scripts_classes[22m | Fx[39m[0m
+[  47% ] [90m[1mupdate_scripts_classes[22m | GameCamera[39m[0m
+[  49% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
+[  52% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
+[  54% ] [90m[1mupdate_scripts_classes[22m | Player[39m[0m
+[  56% ] [90m[1mupdate_scripts_classes[22m | Sfx[39m[0m
 [  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  59% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  61% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  62% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  63% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  67% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  69% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  68% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  70% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  72% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  74% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  76% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  73% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  75% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  77% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  79% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  81% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  83% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  80% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  82% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  84% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  86% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  88% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  85% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  87% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  89% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  91% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  93% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  92% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  94% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  96% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
-[0m
-[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (8 steps)[39m[0m
-[   0% ] [90m[1m_update_scan_actions[22m | boss_charge.wav[39m[0m
-[  11% ] [90m[1m_update_scan_actions[22m | boss_growl.wav[39m[0m
-[  22% ] [90m[1m_update_scan_actions[22m | boss_roar.wav[39m[0m
-[  33% ] [90m[1m_update_scan_actions[22m | boss_spit.wav[39m[0m
-[  44% ] [90m[1m_update_scan_actions[22m | boss_step.wav[39m[0m
-[  55% ] [90m[1m_update_scan_actions[22m | boss_swipe.wav[39m[0m
-[  66% ] [90m[1m_update_scan_actions[22m | door_close.wav[39m[0m
-[  77% ] [90m[1m_update_scan_actions[22m | door_open.wav[39m[0m
-[92m[ DONE ][39m [1m_update_scan_actions[22m
-[0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (8 steps)[39m[0m
-[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  11% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  22% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  33% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  44% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  55% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  66% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  77% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
-[   0% ] [90m[1mreimport[22m | boss_charge.wav[39m[0m
-[  11% ] [90m[1mreimport[22m | boss_growl.wav[39m[0m
-[  22% ] [90m[1mreimport[22m | boss_roar.wav[39m[0m
-[  33% ] [90m[1mreimport[22m | boss_spit.wav[39m[0m
-[  44% ] [90m[1mreimport[22m | boss_step.wav[39m[0m
-[  55% ] [90m[1mreimport[22m | boss_swipe.wav[39m[0m
-[  66% ] [90m[1mreimport[22m | door_close.wav[39m[0m
-[  77% ] [90m[1mreimport[22m | door_open.wav[39m[0m
-[  88% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
-[92m[ DONE ][39m [1mreimport[22m
-[0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (8 steps)[39m[0m
-[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
-[92m[ DONE ][39m [1mreimport[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
@@ -169,7 +131,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 696.0), S: (704.0, 424.0)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -201,9 +163,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=942 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 942 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (37)
+U12: frames=120 ticks=964 beyond_view=38 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 964 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (38)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -420,13 +382,15 @@ PASS: pressing reload plays reload start (got [&"reload_start"])
 PASS: a non-lethal hit plays player hurt
 PASS: a lethal hit plays player death only (got [&"player_death"])
 PASS: jumping plays the jump sound
+PASS: the jump sits at least 10 dB under gunfire (#125)
 PASS: landing after a jump plays the land sound
 PASS: each drop lands once (1, 1)
-PASS: a long fall lands louder (0.0 > -6.5 dB)
+PASS: a long fall lands louder (-12.0 > -18.5 dB)
 PASS: running for 1 s plays footsteps on a cadence (got 5)
 PASS: crouch-walk fixture is crouched
 PASS: crouch-walking for the same 1 s plays strictly fewer footsteps (2 < 5)
-PASS: crouched footsteps are quieter (-8.0 < 0.0 dB)
+PASS: crouched footsteps are quieter (-20.0 < -12.0 dB)
+PASS: footsteps sit at least 10 dB under gunfire (#125, got -12.0 dB)
 PASS: ladder fixture is climbing
 PASS: climbing plays ladder sounds (got 3)
 PASS: climbing plays no steps or jumps
@@ -491,8 +455,8 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (110)
-sfx tests: 90 checks, 0 failed
+PASS: voices were really started on the audio driver (115)
+sfx tests: 92 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: cursor starts captured
@@ -513,10 +477,6 @@ PASS: MIA: cursor captured during the raid
 PASS: MIA: OS cursor visible on the result screen
 PASS: OS cursor visible on the stash screen
 mouse capture tests: 17 checks, 0 failed
-WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2641)
-ERROR: 4 resources still in use at exit (run with --verbose for details).
-   at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: stash is 10x8
@@ -527,7 +487,7 @@ PASS: rotated rifle restored at its position
 PASS: ammo count restored
 PASS: loadout restored
 PASS: pouch restored
-PASS: file carries the current version (2)
+PASS: file carries the current version (3)
 PASS: loadout items land in the stash
 PASS: pouch items land in the stash
 PASS: loadout and pouch are emptied
@@ -555,7 +515,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:64)
+       [0] load_profile (res://scripts/meta/profile.gd:66)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -626,6 +586,14 @@ PASS: the crosshair marker still shows for an unseen hit
 PASS: fixture: the mob bullet hit the dummy
 PASS: a non-player bullet shows no marker
 PASS: a non-player bullet shows no number
+PASS: fixture: the bullet hit the dummy
+PASS: the damage number still spawns in a dark raid (got 1)
+PASS: the number is drawn outside the CanvasModulate's canvas
+PASS: the number is still registered with the fog (hidden out of sight)
+PASS: it still reads the damage in white
+PASS: it stays in world space over the target ((1184.544, 328.0222))
+PASS: a hit out of sight still shows no number in the dark
+PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
 PASS: the hit marker is gone after 0.15 s
 PASS: the kill marker is still up at 0.2 s
@@ -646,7 +614,7 @@ PASS: toggling turns shake off
 PASS: [video] screen_shake is saved as false
 PASS: load_settings restores shake off
 PASS: toggling back on persists too
-feedback tests: 33 checks, 0 failed
+feedback tests: 41 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: bandage is 1x1, +20 HP, 2 s
@@ -943,14 +911,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (131.9999, 271.924) stands on a walkable floor
-PASS: crawler at (131.9999, 271.924) is below the top floor
+PASS: crawler at (1492.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1492.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1748.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1748.0, 415.9253) is below the top floor
+PASS: crawler at (1156.075, 415.924) stands on a walkable floor
+PASS: crawler at (1156.075, 415.924) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1380.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1380.0, 559.9252) is below the top floor
+PASS: crawler at (1404.846, 559.9252) stands on a walkable floor
+PASS: crawler at (1404.846, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1009,6 +977,15 @@ PASS: the bag starts closed
 PASS: Tab opens the bag and shows the panel
 PASS: an open bag marks the player as busy
 PASS: Tab again closes it
+PASS: fixture: a button holds focus
+PASS: opening the bag leaves no focus on a button
+PASS: closing the bag leaves no focus on a button
+PASS: no stash screen button can take keyboard focus
+WARNING: This control can't grab focus. Use set_focus_mode() and set_focus_behavior_recursive() to allow a control to get focus.
+     at: grab_focus (scene/gui/control.cpp:2373)
+     GDScript backtrace (most recent call first):
+         [0] test_tab_never_leaves_focus_on_a_button (res://tests/test_bag.gd:142)
+PASS: closing the trader panel leaves no focus behind
 PASS: Esc closes the bag
 PASS: that Esc does not release the mouse
 PASS: the next Esc releases the mouse as usual (control)
@@ -1027,14 +1004,14 @@ PASS: the pile joins the fog
 PASS: E can pick the pile back up (nearest container)
 PASS: E closes the bag and opens the container in range
 PASS: the player stays busy while the container is open
-bag tests: 23 checks, 0 failed
+bag tests: 28 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the derelict level is dark
 PASS: the derelict has 4 to 6 emergency lights (got 6)
 PASS: every emergency light sits inside the level
 PASS: a dark level adds a CanvasModulate
-PASS: the tint is dark ((0.12, 0.12, 0.16, 1.0))
+PASS: the tint is the dark ambient ((0.22, 0.22, 0.27, 1.0))
 PASS: one light per emergency light position (6)
 PASS: emergency lights are dim red and placed at the level's positions
 PASS: a lit level gets no darkness
@@ -1081,14 +1058,30 @@ PASS: the flashlight cone, feet light and muzzle light have shadow_enabled (3)
 PASS: the headlamp has shadow_enabled
 PASS: every Light2D in the dark raid casts shadows (10)
 PASS: no emergency light starts inside a solid tile (0 of 6)
-PASS: no emergency light starts inside a solid tile (0 of 40)
-dark tests: 52 checks, 0 failed
+PASS: no emergency light starts inside a solid tile (0 of 48)
+PASS: Darkness reads its values from LightTuning
+PASS: Flashlight reads its values from LightTuning
+PASS: Headlamp reads its values from LightTuning
+PASS: the ambient is raised to 0.2-0.25 so silhouettes read, but stays dark ((0.22, 0.22, 0.27, 1.0))
+PASS: terrain faces are lit 6 px deep (3-6: visible, and a one-tile wall keeps a 4 px occluder)
+PASS: every raid light reaches the terrain layer's light mask (10 lights)
+PASS: every raid light is shadowed by the tile occluders
+PASS: a floor tile with air above uses the open-north occluder
+PASS: its occluder starts 6 px down, so its top face takes light ([P: (-8.0, -2.0), S: (16.0, 10.0)])
+PASS: every solid tile's occluder is pulled in by FACE_DEPTH exactly on its open sides (0 bad of 1933)
+PASS: sides against another solid tile stay flush, so walls have no light gaps (0 gaps)
+PASS: every occluder stays at least 4 px thick, so a one-tile wall still casts (0 thin)
+PASS: lit-face tiles keep the full-tile collision (0 bad)
+PASS: the default solid tile keeps a full-tile occluder
+PASS: the headlamp reads about 5-6 tiles (radius 112 px)
+PASS: the headlamp is brighter than #14's 0.45 (0.65)
+dark tests: 68 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-ambience tests: 35 checks, 0 failed
+ambience tests: 47 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: ammo has a value (2)
+PASS: ammo has a value (1)
 PASS: bandage has a value (40)
 PASS: medkit has a value (150)
 PASS: frag has a value (80)
@@ -1115,14 +1108,20 @@ PASS: stock item medkit exists
 PASS: stock item frag exists
 PASS: selling a rifle pays 420
 PASS: rifle gone, credits 500 -> 920
-PASS: a 60 round ammo stack pays 60
+PASS: a 60 round ammo stack pays 36
 PASS: bandage pays 24
 PASS: frag x3 pays 144, balance adds up
 PASS: pouch item can be sold
 PASS: loadout item is not sold
+PASS: a full ammo stack sells for 15-40 cr (36)
+PASS: a partial stack is priced as a whole (7 rounds -> 4)
+PASS: a single round is not worth a credit
+PASS: other stacks keep their price
+PASS: buying a stack costs more than selling one back
+PASS: the trader labels a stack with its total price
 PASS: buying a pistol costs 200
 PASS: pistol is in the stash
-PASS: buying ammo costs 120
+PASS: buying ammo costs 60
 PASS: ammo arrives as one 60 round stack
 PASS: an item not in stock cannot be bought
 PASS: buy with 199 credits for a 200 pistol fails
@@ -1135,9 +1134,9 @@ PASS: a new profile starts with 500 credits
 PASS: a missing file loads with 500 credits
 PASS: v1 profile migrates with 500 credits
 PASS: v1 stash is kept
-PASS: re-saved file is version 2
+PASS: re-saved file carries the current version
 PASS: credits survive save and load
-trader tests: 49 checks, 0 failed
+trader tests: 55 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a new profile is level 1 with 0 XP
@@ -1156,7 +1155,7 @@ PASS: a negative award never takes XP away
 PASS: an empty bag extracts for 50 XP
 PASS: bag value sums value x count (740)
 PASS: 50 + 10% of 740 = 124
-PASS: 10% rounds down (54 -> 5)
+PASS: 10% rounds down (47 -> 4)
 PASS: a gunner kill is 25 XP
 PASS: a crawler kill is 10 XP
 PASS: kills add up (10 + 25)
@@ -1197,11 +1196,13 @@ PASS: xp and level survive a save and load (430 XP, level 3)
 PASS: a v1 file loads at 0 XP, level 1
 PASS: a v2 file without xp loads at 0 XP and keeps credits
 PASS: an out-of-range saved xp is clamped to the cap
-xp tests: 57 checks, 0 failed
-WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2641)
-ERROR: 4 resources still in use at exit (run with --verbose for details).
-   at: clear (core/io/resource.cpp:810)
+PASS: an old save with a 1300 cr stash migrates to 130 XP, level 2 (130)
+PASS: the migrated file carries the current version, so XP is granted once (130)
+PASS: a reload never re-grants or lowers XP
+PASS: migration never lowers existing XP (400 stays above 130)
+PASS: a v1 save migrates the same way
+PASS: an empty-stash old save stays at 0 XP
+xp tests: 63 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: two starter pieces for head (2)
@@ -1317,10 +1318,6 @@ PASS: the stash screen shows head, chest, legs and boots slots
 PASS: clicking the vest in the stash wears it
 PASS: clicking the chest slot takes it off
 armor tests: 112 checks, 0 failed
-WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2641)
-ERROR: 4 resources still in use at exit (run with --verbose for details).
-   at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a closed door hides a point behind it from the fog's sight query
@@ -1357,11 +1354,15 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 8 of 8)
+PASS: main spawns the level's doors (got 13 of 13)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: room files load from res://data/rooms
+PASS: room 'bridge_aux_power' is 16x9 tiles
+PASS: room 'bridge_aux_power' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'bridge_aux_power' keeps its side sockets and ladder shaft clear
+PASS: room id 'bridge_aux_power' is unique
 PASS: room 'bridge_command' is 16x9 tiles
 PASS: room 'bridge_command' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_command' keeps its side sockets and ladder shaft clear
@@ -1374,6 +1375,14 @@ PASS: room 'bridge_lair' is 16x9 tiles
 PASS: room 'bridge_lair' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_lair' keeps its side sockets and ladder shaft clear
 PASS: room id 'bridge_lair' is unique
+PASS: room 'bridge_navigation' is 16x9 tiles
+PASS: room 'bridge_navigation' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'bridge_navigation' keeps its side sockets and ladder shaft clear
+PASS: room id 'bridge_navigation' is unique
+PASS: room 'bridge_observation' is 16x9 tiles
+PASS: room 'bridge_observation' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'bridge_observation' keeps its side sockets and ladder shaft clear
+PASS: room id 'bridge_observation' is unique
 PASS: room 'bridge_shuttle' is 16x9 tiles
 PASS: room 'bridge_shuttle' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'bridge_shuttle' keeps its side sockets and ladder shaft clear
@@ -1390,14 +1399,42 @@ PASS: room 'cargo_bulkhead' is 16x9 tiles
 PASS: room 'cargo_bulkhead' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_bulkhead' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_bulkhead' is unique
+PASS: room 'cargo_container_yard' is 16x9 tiles
+PASS: room 'cargo_container_yard' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_container_yard' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_container_yard' is unique
+PASS: room 'cargo_crane' is 16x9 tiles
+PASS: room 'cargo_crane' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_crane' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_crane' is unique
+PASS: room 'cargo_crate_rows' is 16x9 tiles
+PASS: room 'cargo_crate_rows' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_crate_rows' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_crate_rows' is unique
+PASS: room 'cargo_forklift' is 16x9 tiles
+PASS: room 'cargo_forklift' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_forklift' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_forklift' is unique
 PASS: room 'cargo_hatch' is 16x9 tiles
 PASS: room 'cargo_hatch' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_hatch' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_hatch' is unique
+PASS: room 'cargo_loading_dock' is 16x9 tiles
+PASS: room 'cargo_loading_dock' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_loading_dock' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_loading_dock' is unique
+PASS: room 'cargo_power_relay' is 16x9 tiles
+PASS: room 'cargo_power_relay' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'cargo_power_relay' keeps its side sockets and ladder shaft clear
+PASS: room id 'cargo_power_relay' is unique
 PASS: room 'cargo_stacks' is 16x9 tiles
 PASS: room 'cargo_stacks' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'cargo_stacks' keeps its side sockets and ladder shaft clear
 PASS: room id 'cargo_stacks' is unique
+PASS: room 'engine_boiler' is 16x9 tiles
+PASS: room 'engine_boiler' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_boiler' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_boiler' is unique
 PASS: room 'engine_breakers' is 16x9 tiles
 PASS: room 'engine_breakers' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_breakers' keeps its side sockets and ladder shaft clear
@@ -1406,10 +1443,22 @@ PASS: room 'engine_catwalk' is 16x9 tiles
 PASS: room 'engine_catwalk' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_catwalk' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_catwalk' is unique
+PASS: room 'engine_coolant' is 16x9 tiles
+PASS: room 'engine_coolant' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_coolant' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_coolant' is unique
 PASS: room 'engine_escape_pod' is 16x9 tiles
 PASS: room 'engine_escape_pod' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_escape_pod' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_escape_pod' is unique
+PASS: room 'engine_furnace' is 16x9 tiles
+PASS: room 'engine_furnace' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_furnace' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_furnace' is unique
+PASS: room 'engine_gantry' is 16x9 tiles
+PASS: room 'engine_gantry' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_gantry' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_gantry' is unique
 PASS: room 'engine_pipes' is 16x9 tiles
 PASS: room 'engine_pipes' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_pipes' keeps its side sockets and ladder shaft clear
@@ -1418,6 +1467,14 @@ PASS: room 'engine_reactor' is 16x9 tiles
 PASS: room 'engine_reactor' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_reactor' keeps its side sockets and ladder shaft clear
 PASS: room id 'engine_reactor' is unique
+PASS: room 'engine_service_hatch' is 16x9 tiles
+PASS: room 'engine_service_hatch' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_service_hatch' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_service_hatch' is unique
+PASS: room 'engine_turbine_pit' is 16x9 tiles
+PASS: room 'engine_turbine_pit' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'engine_turbine_pit' keeps its side sockets and ladder shaft clear
+PASS: room id 'engine_turbine_pit' is unique
 PASS: room 'engine_vent' is 16x9 tiles
 PASS: room 'engine_vent' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'engine_vent' keeps its side sockets and ladder shaft clear
@@ -1434,6 +1491,34 @@ PASS: room 'medbay_lab' is 16x9 tiles
 PASS: room 'medbay_lab' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'medbay_lab' keeps its side sockets and ladder shaft clear
 PASS: room id 'medbay_lab' is unique
+PASS: room 'medbay_morgue' is 16x9 tiles
+PASS: room 'medbay_morgue' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_morgue' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_morgue' is unique
+PASS: room 'medbay_pharmacy' is 16x9 tiles
+PASS: room 'medbay_pharmacy' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_pharmacy' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_pharmacy' is unique
+PASS: room 'medbay_quarantine' is 16x9 tiles
+PASS: room 'medbay_quarantine' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_quarantine' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_quarantine' is unique
+PASS: room 'medbay_surgery' is 16x9 tiles
+PASS: room 'medbay_surgery' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_surgery' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_surgery' is unique
+PASS: room 'medbay_triage' is 16x9 tiles
+PASS: room 'medbay_triage' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_triage' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_triage' is unique
+PASS: room 'medbay_ward' is 16x9 tiles
+PASS: room 'medbay_ward' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'medbay_ward' keeps its side sockets and ladder shaft clear
+PASS: room id 'medbay_ward' is unique
+PASS: room 'quarters_barracks' is 16x9 tiles
+PASS: room 'quarters_barracks' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'quarters_barracks' keeps its side sockets and ladder shaft clear
+PASS: room id 'quarters_barracks' is unique
 PASS: room 'quarters_bunks' is 16x9 tiles
 PASS: room 'quarters_bunks' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_bunks' keeps its side sockets and ladder shaft clear
@@ -1442,6 +1527,22 @@ PASS: room 'quarters_cryo' is 16x9 tiles
 PASS: room 'quarters_cryo' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_cryo' keeps its side sockets and ladder shaft clear
 PASS: room id 'quarters_cryo' is unique
+PASS: room 'quarters_dormitory' is 16x9 tiles
+PASS: room 'quarters_dormitory' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'quarters_dormitory' keeps its side sockets and ladder shaft clear
+PASS: room id 'quarters_dormitory' is unique
+PASS: room 'quarters_galley' is 16x9 tiles
+PASS: room 'quarters_galley' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'quarters_galley' keeps its side sockets and ladder shaft clear
+PASS: room id 'quarters_galley' is unique
+PASS: room 'quarters_hall' is 16x9 tiles
+PASS: room 'quarters_hall' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'quarters_hall' keeps its side sockets and ladder shaft clear
+PASS: room id 'quarters_hall' is unique
+PASS: room 'quarters_laundry' is 16x9 tiles
+PASS: room 'quarters_laundry' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
+PASS: room 'quarters_laundry' keeps its side sockets and ladder shaft clear
+PASS: room id 'quarters_laundry' is unique
 PASS: room 'quarters_lockers' is 16x9 tiles
 PASS: room 'quarters_lockers' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'quarters_lockers' keeps its side sockets and ladder shaft clear
@@ -1454,34 +1555,61 @@ PASS: room 'vault_strongroom' is 16x9 tiles
 PASS: room 'vault_strongroom' is valid: borders, door sockets at rows 5-7, ladder shaft at cols 7-8, markers
 PASS: room 'vault_strongroom' keeps its side sockets and ladder shaft clear
 PASS: room id 'vault_strongroom' is unique
-PASS: at least 16 distinct rooms (got 23)
-PASS: there are start, power and set-piece rooms ({ "set_piece": 2, "normal": 17, "boss": 1, "extract": 3, "start": 2, "power": 2, "vault": 1 })
-PASS: at least 3 extract rooms, so 3 extracts can be distinct (3)
-PASS: at least 10 normal rooms (17)
+PASS: at least 16 distinct rooms (got 49)
+PASS: there are start, power and set-piece rooms ({ "power": 4, "normal": 41, "set_piece": 4, "boss": 1, "extract": 5, "start": 4, "vault": 1 })
+PASS: at least 3 extract rooms, so 3 extracts can be distinct (5)
+PASS: at least 10 normal rooms (41)
 PASS: all five themes are used (["bridge", "cargo", "engine", "medbay", "quarters"])
+PASS: room bridge_aux_power has no 1-tile floor notch (got [])
 PASS: room bridge_command has no 1-tile floor notch (got [])
 PASS: room bridge_corridor has no 1-tile floor notch (got [])
 PASS: room bridge_lair has no 1-tile floor notch (got [])
+PASS: room bridge_navigation has no 1-tile floor notch (got [])
+PASS: room bridge_observation has no 1-tile floor notch (got [])
 PASS: room bridge_shuttle has no 1-tile floor notch (got [])
 PASS: room cargo_airlock has no 1-tile floor notch (got [])
 PASS: room cargo_bay has no 1-tile floor notch (got [])
 PASS: room cargo_bulkhead has no 1-tile floor notch (got [])
+PASS: room cargo_container_yard has no 1-tile floor notch (got [])
+PASS: room cargo_crane has no 1-tile floor notch (got [])
+PASS: room cargo_crate_rows has no 1-tile floor notch (got [])
+PASS: room cargo_forklift has no 1-tile floor notch (got [])
 PASS: room cargo_hatch has no 1-tile floor notch (got [])
+PASS: room cargo_loading_dock has no 1-tile floor notch (got [])
+PASS: room cargo_power_relay has no 1-tile floor notch (got [])
 PASS: room cargo_stacks has no 1-tile floor notch (got [])
+PASS: room engine_boiler has no 1-tile floor notch (got [])
 PASS: room engine_breakers has no 1-tile floor notch (got [])
 PASS: room engine_catwalk has no 1-tile floor notch (got [])
+PASS: room engine_coolant has no 1-tile floor notch (got [])
 PASS: room engine_escape_pod has no 1-tile floor notch (got [])
+PASS: room engine_furnace has no 1-tile floor notch (got [])
+PASS: room engine_gantry has no 1-tile floor notch (got [])
 PASS: room engine_pipes has no 1-tile floor notch (got [])
 PASS: room engine_reactor has no 1-tile floor notch (got [])
+PASS: room engine_service_hatch has no 1-tile floor notch (got [])
+PASS: room engine_turbine_pit has no 1-tile floor notch (got [])
 PASS: room engine_vent has no 1-tile floor notch (got [])
 PASS: room medbay_beds has no 1-tile floor notch (got [])
 PASS: room medbay_generator has no 1-tile floor notch (got [])
 PASS: room medbay_lab has no 1-tile floor notch (got [])
+PASS: room medbay_morgue has no 1-tile floor notch (got [])
+PASS: room medbay_pharmacy has no 1-tile floor notch (got [])
+PASS: room medbay_quarantine has no 1-tile floor notch (got [])
+PASS: room medbay_surgery has no 1-tile floor notch (got [])
+PASS: room medbay_triage has no 1-tile floor notch (got [])
+PASS: room medbay_ward has no 1-tile floor notch (got [])
+PASS: room quarters_barracks has no 1-tile floor notch (got [])
 PASS: room quarters_bunks has no 1-tile floor notch (got [])
 PASS: room quarters_cryo has no 1-tile floor notch (got [])
+PASS: room quarters_dormitory has no 1-tile floor notch (got [])
+PASS: room quarters_galley has no 1-tile floor notch (got [])
+PASS: room quarters_hall has no 1-tile floor notch (got [])
+PASS: room quarters_laundry has no 1-tile floor notch (got [])
 PASS: room quarters_lockers has no 1-tile floor notch (got [])
 PASS: room quarters_mess has no 1-tile floor notch (got [])
 PASS: room vault_strongroom has no 1-tile floor notch (got [])
+PASS: at least 45 room files (got 49)
 PASS: a room with a blocked shaft and a blocked door approach reports both (["door approach blocked at row 7 (columns 1 and 14 must be open)", "solid tile in the ladder shaft at 7,5"])
 PASS: a room with the wrong size is reported
 PASS: mirroring flips each row (row 3 '#..........----#')
@@ -1491,26 +1619,52 @@ PASS: the light marker moves from x 2 to x 13
 PASS: the copy knows it is mirrored, the original is untouched
 PASS: mirroring twice gives the original
 PASS: a mirrored room keeps its id, tags and theme
+PASS: mirrored room 'bridge_aux_power' is still valid
 PASS: mirrored room 'bridge_command' is still valid
 PASS: mirrored room 'bridge_corridor' is still valid
 PASS: mirrored room 'bridge_lair' is still valid
+PASS: mirrored room 'bridge_navigation' is still valid
+PASS: mirrored room 'bridge_observation' is still valid
 PASS: mirrored room 'bridge_shuttle' is still valid
 PASS: mirrored room 'cargo_airlock' is still valid
 PASS: mirrored room 'cargo_bay' is still valid
 PASS: mirrored room 'cargo_bulkhead' is still valid
+PASS: mirrored room 'cargo_container_yard' is still valid
+PASS: mirrored room 'cargo_crane' is still valid
+PASS: mirrored room 'cargo_crate_rows' is still valid
+PASS: mirrored room 'cargo_forklift' is still valid
 PASS: mirrored room 'cargo_hatch' is still valid
+PASS: mirrored room 'cargo_loading_dock' is still valid
+PASS: mirrored room 'cargo_power_relay' is still valid
 PASS: mirrored room 'cargo_stacks' is still valid
+PASS: mirrored room 'engine_boiler' is still valid
 PASS: mirrored room 'engine_breakers' is still valid
 PASS: mirrored room 'engine_catwalk' is still valid
+PASS: mirrored room 'engine_coolant' is still valid
 PASS: mirrored room 'engine_escape_pod' is still valid
+PASS: mirrored room 'engine_furnace' is still valid
+PASS: mirrored room 'engine_gantry' is still valid
 PASS: mirrored room 'engine_pipes' is still valid
 PASS: mirrored room 'engine_reactor' is still valid
+PASS: mirrored room 'engine_service_hatch' is still valid
+PASS: mirrored room 'engine_turbine_pit' is still valid
 PASS: mirrored room 'engine_vent' is still valid
 PASS: mirrored room 'medbay_beds' is still valid
 PASS: mirrored room 'medbay_generator' is still valid
 PASS: mirrored room 'medbay_lab' is still valid
+PASS: mirrored room 'medbay_morgue' is still valid
+PASS: mirrored room 'medbay_pharmacy' is still valid
+PASS: mirrored room 'medbay_quarantine' is still valid
+PASS: mirrored room 'medbay_surgery' is still valid
+PASS: mirrored room 'medbay_triage' is still valid
+PASS: mirrored room 'medbay_ward' is still valid
+PASS: mirrored room 'quarters_barracks' is still valid
 PASS: mirrored room 'quarters_bunks' is still valid
 PASS: mirrored room 'quarters_cryo' is still valid
+PASS: mirrored room 'quarters_dormitory' is still valid
+PASS: mirrored room 'quarters_galley' is still valid
+PASS: mirrored room 'quarters_hall' is still valid
+PASS: mirrored room 'quarters_laundry' is still valid
 PASS: mirrored room 'quarters_lockers' is still valid
 PASS: mirrored room 'quarters_mess' is still valid
 PASS: mirrored room 'vault_strongroom' is still valid
@@ -1520,13 +1674,13 @@ PASS: five seeds give five different maps (5 distinct)
 PASS: for 20 seeds every room cell is filled and reachable over open sockets
 PASS: each map is a spanning tree plus 2-6 loops
 PASS: used side sockets are 3-tile doorways and used vertical sockets are ladders; unused ones stay solid
-PASS: every map has 1 start, 2-3 extracts (exactly one powered), 1 power switch room and 1 set piece
+PASS: every map has 1 start, 3-4 extracts (exactly one powered, one smuggler), 1 power switch room and 1 set piece
 PASS: every room is tagged for the role it plays
 PASS: extracts are at least 4 rooms from the start, the power switch at least 3
 PASS: the spawn is in the start room, the switch in the power room, and no mob starts in the start room
-PASS: some rooms are placed mirrored, some not (19 of 32)
+PASS: some rooms are placed mirrored, some not (11 of 32)
 PASS: each room's terrain is painted in its placed orientation
-PASS: a raid avoids the rooms seen last raid while unseen rooms for the role remain (last ["bridge_command", "bridge_lair", "bridge_shuttle", "cargo_airlock", "cargo_hatch", "engine_breakers", "engine_escape_pod", "vault_strongroom"], now ["bridge_lair", "bridge_shuttle", "cargo_hatch", "cargo_stacks", "engine_reactor", "medbay_generator", "quarters_cryo", "vault_strongroom"])
+PASS: a raid avoids the rooms seen last raid while unseen rooms for the role remain (last ["bridge_aux_power", "bridge_lair", "bridge_shuttle", "cargo_hatch", "cargo_loading_dock", "engine_service_hatch", "quarters_dormitory", "vault_strongroom"], now ["bridge_lair", "bridge_shuttle", "cargo_airlock", "cargo_hatch", "engine_breakers", "engine_escape_pod", "medbay_quarantine", "vault_strongroom"])
 PASS: the next raid is not the same room set (4 of 8 repeat)
 PASS: with every room avoided the map still fills all 32 cells with every role
 PASS: an assembled level is 128x36 tiles (128x36)
@@ -1534,75 +1688,76 @@ PASS: the level paints the seed's tiles (ladder tops over ladders)
 PASS: player_spawn is the start room's P, at its feet
 PASS: the power switch is the power room's S
 PASS: extract rects are the X runs, 3 tiles tall
-PASS: mobs, crawlers, crates and lights come from the room markers (6, 3, 8, 35)
+PASS: mobs, crawlers, crates and lights come from the room markers (6, 3, 8, 53)
 PASS: a full map has 6 gunners over all 4 floors and 3 crawlers below the top floor
 PASS: a full map has 8 crates over all 4 floors
-PASS: every door (5) stands on a floor in a 3-tile gap under a wall
+PASS: every door (8) stands on a floor in a 3-tile gap under a wall
 PASS: an emergency light marks every extract and the power switch
-PASS: the level reports the rooms it used (22)
+PASS: the level reports the rooms it used (31)
 PASS: Level.fixed() builds the old hand-placed 160x68 map
 jump at weight 0.0: max rise 76.9 px (4.80 tiles), full-run gap 99.7 px (6.23 tiles)
 jump at weight 1.0: max rise 37.0 px (2.31 tiles), full-run gap 60.8 px (3.80 tiles)
 PASS: seed 1000: every surface is reachable with an empty bag
-PASS: seed 1000: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1000: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1000: an extract is reachable from every cell a full bag reaches
 PASS: seed 1001: every surface is reachable with an empty bag
-PASS: seed 1001: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1001: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1001: an extract is reachable from every cell a full bag reaches
 PASS: seed 1002: every surface is reachable with an empty bag
-PASS: seed 1002: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1002: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1002: an extract is reachable from every cell a full bag reaches
 PASS: seed 1003: every surface is reachable with an empty bag
-PASS: seed 1003: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1003: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1003: an extract is reachable from every cell a full bag reaches
 PASS: seed 1004: every surface is reachable with an empty bag
-PASS: seed 1004: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1004: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1004: an extract is reachable from every cell a full bag reaches
 PASS: seed 1005: every surface is reachable with an empty bag
-PASS: seed 1005: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1005: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1005: an extract is reachable from every cell a full bag reaches
 PASS: seed 1006: every surface is reachable with an empty bag
-PASS: seed 1006: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1006: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1006: an extract is reachable from every cell a full bag reaches
 PASS: seed 1007: every surface is reachable with an empty bag
-PASS: seed 1007: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1007: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1007: an extract is reachable from every cell a full bag reaches
 PASS: seed 1008: every surface is reachable with an empty bag
-PASS: seed 1008: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1008: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1008: an extract is reachable from every cell a full bag reaches
 PASS: seed 1009: every surface is reachable with an empty bag
-PASS: seed 1009: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1009: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1009: an extract is reachable from every cell a full bag reaches
 PASS: seed 1010: every surface is reachable with an empty bag
-PASS: seed 1010: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1010: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1010: an extract is reachable from every cell a full bag reaches
 PASS: seed 1011: every surface is reachable with an empty bag
-PASS: seed 1011: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1011: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1011: an extract is reachable from every cell a full bag reaches
 PASS: seed 1012: every surface is reachable with an empty bag
-PASS: seed 1012: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1012: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1012: an extract is reachable from every cell a full bag reaches
 PASS: seed 1013: every surface is reachable with an empty bag
-PASS: seed 1013: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1013: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1013: an extract is reachable from every cell a full bag reaches
 PASS: seed 1014: every surface is reachable with an empty bag
-PASS: seed 1014: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1014: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1014: an extract is reachable from every cell a full bag reaches
 PASS: seed 1015: every surface is reachable with an empty bag
-PASS: seed 1015: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1015: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1015: an extract is reachable from every cell a full bag reaches
 PASS: seed 1016: every surface is reachable with an empty bag
-PASS: seed 1016: 2 extracts and the power switch are reachable with a full bag
+PASS: seed 1016: 3 extracts and the power switch are reachable with a full bag
 PASS: seed 1016: an extract is reachable from every cell a full bag reaches
 PASS: seed 1017: every surface is reachable with an empty bag
-PASS: seed 1017: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1017: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1017: an extract is reachable from every cell a full bag reaches
 PASS: seed 1018: every surface is reachable with an empty bag
-PASS: seed 1018: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1018: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1018: an extract is reachable from every cell a full bag reaches
 PASS: seed 1019: every surface is reachable with an empty bag
-PASS: seed 1019: 3 extracts and the power switch are reachable with a full bag
+PASS: seed 1019: 4 extracts and the power switch are reachable with a full bag
 PASS: seed 1019: an extract is reachable from every cell a full bag reaches
+PASS: seeds 1000-1019 use at least 24 distinct rooms (got 49)
 PASS: with no profile and no file there is nothing to avoid
 PASS: without a profile the rooms are kept in user://
 PASS: with a profile the rooms go in the profile
@@ -1612,7 +1767,7 @@ PASS: RoomHistory reads them back from the profile
 PASS: main hands the level last raid's rooms to avoid
 PASS: main remembers this raid's rooms for the next one
 PASS: the raid map is the one its seed and avoid list give (a server can rebuild it)
-chunk tests: 249 checks, 0 failed
+chunk tests: 407 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the pool has one boss lair room (got 1)
@@ -1745,11 +1900,12 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (35)
-PASS: a light near the enraged captain fades (0.40 of 1.00)
+PASS: lights elsewhere on the map are untouched (45)
+PASS: there is a light away from the captain to move next to it
+PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
-boss tests: 132 checks, 0 failed
+boss tests: 133 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the pool has a vault room (got 1)
@@ -1786,3 +1942,347 @@ jump at weight 1.0: max rise 37.0 px (2.31 tiles), full-run gap 60.8 px (3.80 ti
 PASS: the vault entrance is reachable from the start on 20 seeds
 PASS: the vault crates are reachable once the door gap counts as open
 vault tests: 32 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: pistol starts at 600/600
+PASS: smg max durability is 800
+PASS: rifle max durability is 800
+PASS: the value lives on the item definition
+PASS: non-gear items have no durability
+PASS: full durability: spread x1
+PASS: exactly 30%: spread x1
+PASS: 15%: spread x1.25 (halfway up)
+PASS: 0: spread x1.5
+PASS: 0 durability is jammed
+PASS: 1 durability is not jammed
+PASS: half worn pistol: 0.5 x 40% x 200 = 40
+PASS: a tiny repair costs the 5 cr minimum (got 5)
+PASS: a broken rifle: 1.0 x 40% x 700 = 280
+PASS: armor repairs too: 0.5 x 40% x 450 = 90
+PASS: an undamaged item has nothing to repair
+PASS: repair charges 40
+PASS: max drops 5% of the original (30), gun restored to it
+PASS: next cost uses the current max: half of 570 missing is still 40
+PASS: second repair: max 540
+PASS: max never goes below half of the original (got 300.000000)
+PASS: too few credits: no change
+PASS: a full item is not repaired, no max lost
+PASS: only stash items are repaired
+PASS: an item without durability cannot be repaired
+PASS: full durability sells for 120
+PASS: half durability sells for 60
+PASS: a broken gun sells for 0
+PASS: scaled by durability over the ORIGINAL max: 420 x 0.5 = 210
+PASS: selling pays the scaled price
+PASS: gun durability and max survive save and load
+PASS: a save without durability fields loads full
+PASS: each shot wears 1 point (1 shots, durability 799.000000)
+PASS: fixture: fired a burst (13)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.075373)
+PASS: the last point of durability fires one shot
+PASS: at 0 the gun jams: no shot, no ammo spent
+PASS: a jam clicks
+PASS: the player reports the jam (HUD reads it)
+PASS: repaired, the jam clears
+PASS: a worn gun gets a Repair row showing its price (Pistol 50%  40 cr)
+PASS: with too few credits the button is disabled and still shows the price
+PASS: pressing it repairs and charges
+PASS: a repaired item leaves the list
+durability tests: 44 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: V1: next x3 from slot 0 goes 1, 2, 0 (got [1, 2, 0])
+PASS: V1b: previous from slot 0 wraps to slot 2
+PASS: V2: next from the last held gun wraps to 0, not the empty slot 2
+PASS: V2: previous from slot 0 lands on the last held gun, never slot 2
+PASS: V2b: one gun, the wheel does nothing
+PASS: V2b: no guns, the wheel does nothing
+PASS: V2c: a wheel step cancels a reload and starts the switch timer
+PASS: V4: bar text matches guns for 0 guns
+PASS: V4: bar text matches guns for 1 guns
+PASS: V4: bar text follows the magazine after firing
+PASS: V4: slot 1 shows 7 rounds
+PASS: V4: bar text matches guns for 2 guns
+PASS: V4: bar text follows the magazine after firing
+PASS: V4: slot 1 shows 7 rounds
+PASS: V4: bar text matches guns for 3 guns
+PASS: V4: bar text follows the magazine after firing
+PASS: V4: slot 1 shows 7 rounds
+PASS: V4: pistol cell reads '1 PST 12/12' (got '1 PST 12/12')
+PASS: V4: empty cell reads '3 -'
+PASS: V4c: pistol picked up, smg stays current
+PASS: V4c: rifle picked up, smg stays current
+PASS: V4b: 0 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 1 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 2 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 2 guns, slot 1: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 3 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 3 guns, slot 1: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 3 guns, slot 2: highlight on the gun in hand, empty slots dimmed
+PASS: V3b: two wheel events back to back make one step (slot 1)
+PASS: V3b: after the repeat window another step lands
+PASS: V3e: a 0.8 pan does not step yet
+PASS: V3e: pan reaching 1.2 steps once (slot 1)
+PASS: V3e: momentum right after a pan step is dropped (slot 1)
+PASS: V3e: an upward pan steps back (slot 0)
+PASS: V3e: a stale partial pan is forgotten (slot 0)
+PASS: V3: main starts with three guns, slot 0 (3 guns)
+PASS: V3: wheel down through the viewport selects slot 1 (slot 1)
+PASS: V3: wheel up selects slot 0 (slot 0)
+PASS: V3c: key 3 still selects slot 2 (slot 2)
+PASS: V3d: the bag panel opens
+PASS: V3d: wheel does nothing while the panel is open (slot 0)
+PASS: V3d: key 2 still switches while the panel is open (slot 1)
+PASS: V3d: the wheel works again once the panel closes (slot 2)
+PASS: V5: the HUD has exactly one WeaponBar
+PASS: V5: the bar ignores the mouse
+PASS: V5: the bar draws below the crosshair
+PASS: V5: the bar is horizontally centred
+PASS: V5: the bar sits at the bottom, inside the viewport
+PASS: V5: the bar clears the extract bar
+PASS: V6: the stash screen has the hint label
+PASS: V6: hint text is the specified sentence
+PASS: V6: the hint is visible and on screen ([P: (270.0, 326.0), S: (187.0, 12.0)])
+PASS: V6: the hint overlaps no button, grid, label or bar
+weapon bar tests: 53 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: 20 seeds: every map has exactly one smuggler extract and it is hidden
+PASS: every map keeps a visible always-open extract
+PASS: every extract has a known kind and one conditional per map
+PASS: one-shot extracts mix in on some seeds (6 of 20 maps)
+PASS: some always-open extracts are hidden, not all (1 of 26)
+PASS: Level.extracts mirror the layout's kind and hidden flags
+PASS: the fixed layout's extracts are open or conditional, all visible
+PASS: the smuggler zone starts closed
+PASS: standing in an unpaid smuggler zone never extracts
+PASS: nothing is charged for standing there
+PASS: interacting with too few credits pays nothing
+PASS: credits unchanged and the zone stays closed
+PASS: the too-poor label is the price and the balance (got 'SMUGGLER — 250 cr (you have 120)')
+PASS: interacting away from the smuggler zone does nothing
+PASS: interacting in the zone with enough credits pays
+PASS: 250 credits are deducted from the profile and the zone opens
+PASS: the payment is saved at once (quitting does not refund it)
+PASS: the fee is charged once per raid
+PASS: a paid smuggler extracts after 8 s
+PASS: extracting charges nothing more
+PASS: the result says how you left (got 'Exited via CARGO HATCH, the smuggler (paid 250 cr), with 24:52 left. You keep everything.')
+PASS: a seed with a one-shot extract exists
+PASS: a one-shot zone is open and labelled one-shot (got 'ONE-SHOT: CARGO HATCH')
+PASS: the one-shot extracts once
+PASS: afterwards it is sealed, closed and says SEALED (got 'SEALED')
+PASS: a hidden zone is not revealed or drawn before it is seen
+PASS: the extract list leaves it out
+PASS: line of sight to its tiles reveals it
+PASS: and the extract list shows it
+PASS: a revealed extract stays revealed
+extracts tests: 30 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a scavenger's gun is a pistol or an SMG (smg)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (pistol)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (pistol)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (smg)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (smg)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (smg)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (pistol)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (pistol)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (pistol)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (pistol)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (smg)
+PASS: it starts with a full magazine and spare rounds
+PASS: a scavenger's gun is a pistol or an SMG (smg)
+PASS: it starts with a full magazine and spare rounds
+PASS: a given gun id is the gun it carries (SMG, 30 rounds)
+PASS: a scavenger has 60 HP, like a gunner
+PASS: fixture: the scavenger starts in the player's sight
+PASS: cover is the nearest hidden spot under the overhang, tile 87 (got (1400.0, 1056.0))
+PASS: a solid tile is between the cover spot and the player
+PASS: no cover when the only hidden spot is past a hole it cannot cross (got (inf, inf))
+PASS: with the floor whole, the pillar's lee (tile 85) is its cover (got (1368.0, 1056.0))
+PASS: a hit makes the scavenger fight (state FIGHT)
+PASS: it moves into cover first (x 1398)
+PASS: it does not fire from cover
+PASS: it peeks out and fires
+PASS: it fires from a spot where it sees the player
+PASS: after a burst it ducks back into cover
+PASS: its bullets hurt the player (2 shots fired)
+PASS: it fires its last round (got 1 shots)
+PASS: an empty magazine sends it to reload (tactic RELOAD)
+PASS: it retreats away from the player to reload (1386 -> 1399)
+PASS: it reloads out of the player's sight
+PASS: it does not fire while reloading
+PASS: the reload fills the magazine (12)
+PASS: the rounds come out of its spare ammo
+PASS: at 33% HP it fights on (state FIGHT)
+PASS: below 25% HP it flees (state RETREAT)
+PASS: it runs away from the player (1417 -> 1507)
+PASS: it does not fire while fleeing
+PASS: with a wall at its back it fights instead of fleeing (state FIGHT)
+PASS: fixture: it has not noticed the hidden player
+PASS: a gunshot it hears alerts it (state ALERT)
+PASS: it turns toward the gunshot
+PASS: a scavenger out of earshot (1440 px) is not alerted
+PASS: in a dark raid it carries a lit flashlight
+PASS: the light is not hidden with the fogged body: you spot it by its light
+PASS: the light shines from its shoulder
+PASS: it points the way it faces
+PASS: a dead scavenger's light is off
+PASS: in a lit raid it carries no flashlight
+PASS: a dead scavenger leaves a lootable body
+PASS: the body holds the pistol it used ([&"pistol", &"ammo", &"bandage"])
+PASS: the body holds some ammo
+PASS: gun, ammo and one roll from the scavenger table (3 stacks)
+PASS: the dropped gun is worn (40%)
+PASS: a dead scavenger leaves a lootable body
+PASS: the body holds the smg it used ([&"smg", &"ammo", &"bandage"])
+PASS: the body holds some ammo
+PASS: gun, ammo and one roll from the scavenger table (3 stacks)
+PASS: the dropped gun is worn (40%)
+PASS: the same seed rolls the same scavenger body
+PASS: every one of 20 seeds places exactly 2 scavengers
+PASS: scavengers stand on `m` markers
+PASS: no scavenger is in the start room
+PASS: scavengers take spots no gunner uses, and not the same spot
+PASS: the map still places 6 gunners
+PASS: the same seed places the same scavengers
+PASS: main spawns 2 scavengers (got 2)
+PASS: scavenger at (1657.501, 271.9253) stands on a floor
+PASS: spawned scavenger hunts the player
+PASS: scavenger at (935.1662, 127.9253) stands on a floor
+PASS: spawned scavenger hunts the player
+scav tests: 82 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: player at the map top frames like mid-map (243.2 vs 243.2)
+PASS: player at the map bottom frames like mid-map (243.2 vs 243.2)
+PASS: player at the top stays well below the screen's top edge (y=243.2)
+PASS: left and right limits still match the map
+PASS: shake registers with loosened limits
+PASS: shake offset stays bounded
+camera tests: 6 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ammo has a dedicated icon
+PASS: ammo has a description
+PASS: ammo has a 2-3 letter short label (AMO)
+PASS: short label AMO is unique
+PASS: bandage has a dedicated icon
+PASS: bandage has a description
+PASS: bandage has a 2-3 letter short label (BND)
+PASS: short label BND is unique
+PASS: medkit has a dedicated icon
+PASS: medkit has a description
+PASS: medkit has a 2-3 letter short label (MED)
+PASS: short label MED is unique
+PASS: frag has a dedicated icon
+PASS: frag has a description
+PASS: frag has a 2-3 letter short label (FRG)
+PASS: short label FRG is unique
+PASS: pistol has a dedicated icon
+PASS: pistol has a description
+PASS: pistol has a 2-3 letter short label (PST)
+PASS: short label PST is unique
+PASS: smg has a dedicated icon
+PASS: smg has a description
+PASS: smg has a 2-3 letter short label (SMG)
+PASS: short label SMG is unique
+PASS: rifle has a dedicated icon
+PASS: rifle has a description
+PASS: rifle has a 2-3 letter short label (RFL)
+PASS: short label RFL is unique
+PASS: alien_alloy has a dedicated icon
+PASS: alien_alloy has a description
+PASS: alien_alloy has a 2-3 letter short label (ALY)
+PASS: short label ALY is unique
+PASS: scrap has a dedicated icon
+PASS: scrap has a description
+PASS: scrap has a 2-3 letter short label (SCR)
+PASS: short label SCR is unique
+PASS: captain_id has a dedicated icon
+PASS: captain_id has a description
+PASS: captain_id has a 2-3 letter short label (CID)
+PASS: short label CID is unique
+PASS: cap has a dedicated icon
+PASS: cap has a description
+PASS: cap has a 2-3 letter short label (CAP)
+PASS: short label CAP is unique
+PASS: helmet has a dedicated icon
+PASS: helmet has a description
+PASS: helmet has a 2-3 letter short label (HLM)
+PASS: short label HLM is unique
+PASS: vest has a dedicated icon
+PASS: vest has a description
+PASS: vest has a 2-3 letter short label (VST)
+PASS: short label VST is unique
+PASS: plate has a dedicated icon
+PASS: plate has a description
+PASS: plate has a 2-3 letter short label (PLT)
+PASS: short label PLT is unique
+PASS: pants has a dedicated icon
+PASS: pants has a description
+PASS: pants has a 2-3 letter short label (PNT)
+PASS: short label PNT is unique
+PASS: greaves has a dedicated icon
+PASS: greaves has a description
+PASS: greaves has a 2-3 letter short label (GRV)
+PASS: short label GRV is unique
+PASS: runners has a dedicated icon
+PASS: runners has a description
+PASS: runners has a 2-3 letter short label (RUN)
+PASS: short label RUN is unique
+PASS: combat_boots has a dedicated icon
+PASS: combat_boots has a description
+PASS: combat_boots has a 2-3 letter short label (BOT)
+PASS: short label BOT is unique
+PASS: gun tooltip starts with the full name
+PASS: gun tooltip has the description
+PASS: gun tooltip shows the value
+PASS: gun tooltip shows durability
+PASS: worn gun tooltip shows current/max
+PASS: ammo tooltip shows the full name and x60
+PASS: ammo tooltip shows per-unit and total value
+PASS: ammo tooltip has no durability line
+PASS: stack count text is x60
+PASS: med tooltip starts with the name
+PASS: med tooltip shows the heal
+PASS: med tooltip shows the value
+PASS: med tooltip has no durability line
+PASS: armor tooltip shows armor and durability
+PASS: no stack, no tooltip text
+PASS: a drawing probe exists per item
+PASS: no substr(0, 3) / left(3) naming in scripts ([])
+PASS: loot panel has no SHORT dict
+item tests: 90 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ring buffer keeps the last 8 events
+PASS: oldest events drop first
+PASS: normal frame ignored
+PASS: frame at threshold ignored
+PASS: no log file for normal frames
+PASS: long frame recorded
+PASS: second long frame recorded
+PASS: one line per hitch (appended)
+PASS: line carries frame ms
+PASS: line carries scene and events
+PASS: line carries the newest event
+hitch tests: 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: only 3 lights keep shadows
+PASS: the nearest 3 keep them
+PASS: shadows follow the player
+PASS: freed lights are skipped
+shadow budget tests: 0 failed

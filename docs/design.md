@@ -43,7 +43,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   blinking dot. Extracts and the power switch get markers once one of their tiles is seen; an extract glows only while
   open. Enemies are never shown. With no fog (or fog disabled) the whole level is shown. M hides or shows it.
 - **Dark raids and the flashlight** (#61): raids should feel like dread. A level with `Level.dark` (on for the
-  derelict) gets a `CanvasModulate` tint of about `Color(0.12, 0.12, 0.16)` over the world canvas (`Darkness`,
+  derelict) gets a `CanvasModulate` tint of `Color(0.22, 0.22, 0.27)` (#117; #61 shipped 0.12/0.12/0.16) over the world canvas (`Darkness`,
   `scripts/light/darkness.gd`); the HUD is on a CanvasLayer and stays unaffected. The fog of war is still the
   authority on what is visible; light only changes what you can make out. The player carries a `Flashlight`
   (`scripts/light/flashlight.gd`): a PointLight2D with a cone texture generated in code, shining from the shoulder
@@ -61,6 +61,23 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   shadow filter stays at the default `SHADOW_FILTER_NONE`, the cheapest on the Compatibility renderer. Emergency
   lights are placed in open air (a test checks no light starts in or on a solid tile), because a light inside an
   occluder goes dark. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades and a battery are a later ticket.
+- **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
+  full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
+  landed on terrain. Fix: **inset occluders on open faces.** Each solid cell gets one of 15 alternative tiles of
+  `T_SOLID` (`Level._light_faces`, bits N/E/S/W for the sides that face a non-solid cell; off the map counts as
+  solid) whose occluder is pulled in by `LightTuning.FACE_DEPTH` (6 px) on those sides only. Light lands on the first
+  6 px of every wall and floor face and stops past it; sides touching another solid tile stay flush, so a wall of
+  tiles has no gap to leak through, and a one-tile wall keeps a 4 px occluder. Collision is the full tile as before,
+  and alternative 0 (anything placed without the pass) keeps the full occluder. Rejected: shrinking every occluder
+  (gaps between neighbouring tiles leak light through walls); one-way `cull_mode` on the tile polygon (tried: each
+  tile's back edges shadow the next tile along a floor, so only the cells nearest a light lit up); a separate
+  terrain light mask or an unshadowed fill light (terrain behind a wall would light up, so walls stop reading as
+  walls); rim lighting (a shader, more cost on the Compatibility renderer for the same look). The ambient is raised
+  to 0.22/0.22/0.27 so terrain silhouettes always read faintly. **Every lighting number lives in
+  `scripts/light/light_tuning.gd` (`LightTuning`)** with comments; Darkness, Flashlight, Headlamp and Level read it.
+  Captures: `godot --path . -s tests/capture_lighting.gd` writes `test-results/lighting-before/` and
+  `test-results/lighting-after/`.
+  Perf (#121): every shadowed light costs a render pass, and a dozen of them took a raid from 60 fps to ~10 on a Mac GPU, so `ShadowBudget` (wired in `main.gd`) keeps `shadow_enabled` on only the 3 emergency lights nearest the player; the flashlight and headlamp always cast.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
   -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
@@ -68,7 +85,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   from a random direction 200-400 px from the player. About half of the existing emergency lights flicker
   (deterministic dips to 10-50% brightness, 12 steps per second); no second light set. Two of the flickering lights
   also throw an occasional `Fx.spark` with a `spark_crackle`. Schedule, picks, offsets and flicker are pure functions
-  of `level.loot_seed` (so a raid is reproducible per seed). **F9** (`toggle_ambience`) toggles the drone and the eerie
+  of `level.loot_seed` (so a raid is reproducible per seed). **Ambience bus (#100)**: the drone and the eerie one-shots play on an `Ambience` bus at -6 dB (in `default_bus_layout.tres`, created in code if missing) that feeds the SFX bus; `ambience_volume` (0..1, `[audio]` in settings.cfg) scales it further. **F9** (`toggle_ambience`) toggles the drone and the eerie
   sounds with a HUD toast, saved in `user://settings.cfg` (`[audio] ambience`); it is a player setting, not debug.
   Gunfire and other SFX are untouched; the crackle is not gated by F9.
 - **Doors** (#45, `scripts/door.gd`, `class_name Door extends StaticBody2D`): 1 tile wide and 3 tall (16×48), origin
@@ -95,20 +112,20 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
 - **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
   layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
-  being recycled: the pool grows towards 60+ rooms; the first pass ships 22 (21 plus the captain's lair, #34).
+  being recycled: the pool grows towards 60+ rooms; the pool ships 49 (47 rooms for the normal, start, extract, power and set-piece roles, 26 of them added in #101, plus the captain's lair, #34, and the vault, #93).
   - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
     with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `vault`, `normal`), a `theme` (`quarters`, `engine`,
     `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
   - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
     spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
     (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
-    solid wall. One start room anywhere; 2–3 extracts at least 4 rooms (over open sockets) from the start and far
-    from each other; the last extract placed is the conditional one, opened by the power switch, which sits at
+    solid wall. One start room anywhere; 2–3 extracts plus a paid smuggler extract (#98), all at least 4 rooms (over open sockets) from the start and far
+    from each other; the last of the 2–3 placed is the conditional one, opened by the power switch, which sits at
     least 3 rooms from the start; one boss lair per map (#34, the `boss` role: on the bottom floor, at least 2 rooms
     from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
-    3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    2 scavengers (on leftover `m` spots), 3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
     per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
   - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
     `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
@@ -120,7 +137,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner, `c` crawler, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -133,6 +150,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
   for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
+- **Extract kinds** (#98): each extract dict has a `kind` and a `hidden` flag. Assembled maps have 3-4 extracts:
+  - `open`: always open. The first one placed is always visible, so every raid has a known way out; any further
+    open extract is hidden about half the time.
+  - `conditional`: opened by the power switch (as before).
+  - `smuggler`: every map has one, in an extra extract room, always hidden. It stays closed until the player stands in
+    the zone and presses interact (E) with 250 credits: the Raid deducts them from `Profile.get_current()` and saves at
+    once (paid once per raid, charged on payment, not on extract). With too few credits the zone reads
+    "SMUGGLER — 250 cr (you have N)". Decided in the simulation (`Raid.try_interact`).
+  - `oneshot`: sometimes the second extract. It seals for good (`SEALED`) once someone has extracted through it; single
+    player, so it simply works once.
+  - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
+    seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
+  - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
 
 ## Movement and combat
 
@@ -170,7 +200,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Hit marker: 4 small diagonal ticks around the crosshair for 0.15 s. A kill shows a red X for 0.3 s.
   - Damage numbers: a pixel-font number floats up 12 px over 0.6 s and fades; white for a hit, yellow for a kill. It
     is shown only when the hit point is in sight (`FogOfWar.point_in_sight`), so an unseen hit gives the marker but no
-    number.
+    number. In a dark raid (#61) numbers are drawn on a world-space `CanvasLayer` that follows the camera
+    (`Darkness.TOP_GROUP`), outside the CanvasModulate, so they read at full brightness; fog hiding still applies.
   - Screen shake: firing 1.2, taking damage 4.0. F8 (`toggle_shake`) turns shake off or on with a HUD toast, saved in
     `user://settings.cfg` (`[video] screen_shake`).
   - Hurt vignette: a red edge vignette on the HUD layer, alpha 0.02 per damage point (0.4 at most), fading over 0.35 s.
@@ -218,6 +249,27 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
   drops creature loot, never a gun. A raid spawns 3 crawlers (`Level.crawler_spawns`), one per floor below the top
   floor first.
+- **Scavenger** (#106, `scripts/mob/scavenger.gd`, `class_name Scavenger extends Mob`): the second faction, armed
+  human raiders (the main faction on wrecked freighters later). Human-sized (the gunner's 12x30 body, 60 HP, tan
+  coveralls); it reuses the gunner's patrol, notice (`notice_range_for`, 0.35 s reaction) and death. It carries a
+  pistol (60) or SMG (40) from `GunRegistry`, rolled from its loot seed (`LootTable.scav_gun`): the gun's magazine and
+  2 spare magazines, the player's `Projectile` at 0.6x the gun's damage and speed, bursts of 2 (pistol) or 4 (SMG).
+  It hears gunfire within 480 px and non-crouched footsteps within 140 px (`Mob.hear`). All decisions are simulation.
+  - **Cover:** entering FIGHT it picks cover from the tile map (`cover_spot`): a short walk (10 tiles) along its
+    floor to the nearest air cell next to a solid tile where solid tiles block every line from its eye to you. It
+    waits there 0.7 s, then **peeks**: it steps out to the nearest spot within 4 tiles with sight (or closes in when
+    there is none), fires a burst, and ducks back. With no cover it fights from the open.
+  - **Reload:** an empty magazine sends it back away from you, to cover on the far side when there is one, while it
+    reloads (1.5x the gun's reload time); out of spare ammo it runs.
+  - **Flee:** below 25% HP it flees away from you for 5 s, once, if it has room to run; cornered it fights on.
+  - **Flashlight:** in a dark raid it carries a cone light (the player's cone texture) that points where it faces or
+    aims. The light is a separate node beside it, so the fog hiding its body still lets you spot it by its light.
+  - **Loot:** its body holds the gun it used (at 40% durability once guns have durability), 10-30 ammo and one roll
+    from `LootTable.SCAV` (bandage, scrap, medkit, frag, alien alloy, cap, vest); seed index 400 + its spawn index.
+    30 XP a kill.
+  - **Spawns:** 2 per map (`RoomLayout.scavs`, `Level.scav_spawns`), on the `m` spots the 6 gunners did not take
+    (never the start room): each leftover spot has a 30% roll in seeded order until 2 are placed, then the rest top
+    up to 2. They are picked after every other seeded pick, so gunners, crawlers and crates are unchanged.
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
@@ -250,7 +302,7 @@ Tab (the `inventory` action) opens your own bag in a raid: the raid grid plus th
 is no profile). Click moves an item between the two (Inventory `auto_place`); right-click drops it at your feet as
 a small 8x8 `LootContainer` pile (kind PILE, in the fog group like a body) that E can pick back up. Open, the bag
 blocks firing like the loot panel (`player.looting`); Tab or Esc closes it and that Esc does not release the mouse;
-E closes it and opens a container in range. `Looting` owns the state and the moves, `LootPanel` draws and forwards.
+E closes it and opens a container in range. Opening or closing the bag releases GUI focus, and the stash screen's buttons take no keyboard focus, so Space / Enter never press a hidden button (#100). `Looting` owns the state and the moves, `LootPanel` draws and forwards.
 
 ## Armor (#14)
 
@@ -264,7 +316,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   pieces with durability left (`Player.take_damage` → `ArmorSet.absorb`). The chest carries most of the armor.
 - **Durability**: each soaked hit wears one random worn piece, weighted by armor, by half the absorbed amount
   (clamped at 0). A piece at 0 durability soaks nothing. Each stack stores `durability` and `max_durability`; repair
-  (which lowers `max_durability` by 10% each time) is a later ticket.
+  repair is at the trader (see Gun durability and repairs, #99).
 - **Weight**: worn pieces count toward carried kg (`Player.carried_kg`), so they lower jump, climb and run speed
   through the existing weight system.
 - **Starter pieces** (`ItemRegistry`, `ItemDef.make_armor`):
@@ -287,7 +339,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **Perks**: at most one per piece, rolled when the loot is generated, from the same seeded RNG
   (`ArmorSet.roll_perk`: 50% none, else uniform from the slot's list), and stored on the `ItemStack` (`perk`). Only
   perks with a real hook can roll:
-  - Head, `headlamp`: a second soft light (`Headlamp`, a 64 px radial PointLight2D, energy 0.45) around the player
+  - Head, `headlamp`: a second soft light (`Headlamp`, a 112 px radial PointLight2D, energy 0.65, so about 5-6
+    tiles read; #117 raised it from 64 px / 0.45) around the player
     in a dark level, next to the flashlight. Presentation only; mobs' notice rule is unchanged.
   - Head, `ears`: positional world sounds are heard 1.5x as far (`Sfx.audible_range`, 900 → 1350 px; Main sets it
     per raid from `Player.audible_range`).
@@ -346,6 +399,27 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - AI mobs patrol everywhere (prototype rules under Movement and combat). Bosses sit in fixed lairs; their fights are **loud** and audible across the map, which
   pulls in third parties.
 
+## Gun durability and repairs (#99)
+
+The first economy sink (#74). Guns and armor share one model: each `ItemStack` stores `durability` and
+`max_durability`, saved per item. Any `ItemDef` with a `max_durability` > 0 wears (`ItemDef.has_durability`).
+
+- **Tuning** (on the item definition): pistol 600, SMG 800, rifle 800.
+- **Wear**: each shot costs the gun in hand 1 point (`Player._fire`). A debug gun that is not carried has no stack
+  and does not wear.
+- **Worn spread**: under 30% of max the spread grows linearly from x1 at 30% to x1.5 at 0 (`ItemStack.spread_mult`).
+- **Jam**: at 0 the gun will not fire until repaired. The trigger plays the existing `empty_click` and no ammo is
+  spent. The HUD reads `DUR n%` after the ammo, `JAMMED` at 0. Stash cells draw a durability bar.
+- **Repair** (trader tab, a Repair section under the stock; stash items only): `Profile.repair(stack)` restores the
+  item to its current max. Cost = `missing / current max x 40% of value`, rounded up, minimum 5 cr
+  (`Profile.repair_cost`). Each repair then lowers max durability by 5% of the original max, floor 50% of the
+  original, so gear can be repaired forever but never back to new. The button shows the price and is disabled while
+  credits fall short. Applies to armor too.
+- **Sell value**: worn gear sells for `floor(60% of value x durability / original max)` per item
+  (`Profile.sell_price`); a broken gun pays 0.
+- **Saving**: guns write `dur` and `max_dur` in their grid rows like armor. Older saves have none and load at full
+  durability, so the profile version is unchanged.
+
 ## Risk and progression
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
@@ -353,19 +427,20 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued.
+  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
+  screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
 - **Game flow (#40)**: the project main scene is `scenes/boot.tscn` (`Boot`). It loads the profile; a raid still marked
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen is ignored. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
-- **Trader (#44)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
+- **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
-  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * 60%)` per
-  unit. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
+  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * count * 60%)`
+  (rounded once per stack, #100); while the trader is open each stash and pouch cell shows its stack's total price. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
   one stack of 60 rounds (price = 60 x unit value); everything else is a single item. A buy fails with no change when
-  credits are short or the stash has no room, and the UI toasts why. Values: ammo 2, bandage 40, medkit 150, frag 80,
+  credits are short or the stash has no room, and the UI toasts why. Values: ammo 1 (a full 60 round stack sells for 36 and costs 60), bandage 40, medkit 150, frag 80,
   pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30.
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at room crate markers spread over the
@@ -378,7 +453,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
   the simulation (`Looting`), never by the UI.
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
-  side by side with short item names; a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
+  side by side with item icons (#115); a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
   doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
   closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
   right away (#47): the raid inventory's `changed` re-syncs the gun slots (`Player.sync_guns`), which stay in pistol,
@@ -386,6 +461,13 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
   reload carries on), and with no guns left you are unarmed and the HUD reads `NO GUN`. Debug builds with no gun in the
   bag keep all three guns.
+- **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
+  `1 PST 12/12`; short names are `ItemDef.short`: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
+  are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
+  two-finger scroll does the same, one step per 250 ms so a flick's momentum does not keep stepping), wrapping, at most one step per 80 ms, with the same rules as keys 1-3 (0.3 s switch,
+  no firing meanwhile, cancels a reload); it does nothing with fewer than two guns. The wheel does not switch while the
+  loot or bag panel is open (the player ignores it while looting); keys 1-3 still do. The bar only reads the player; switching stays in
+  the `Player` simulation.
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
@@ -479,7 +561,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Credits everywhere; lawless towns also take barter.
 - Prices drift by planet and by supply.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
-- **Durability:** light durability on guns and armor (armor layer: #14). Repairs slowly lower max durability.
+- **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
 - **Credit sinks:** repairs, fuel, insurance, docking fees and bribes.
 
 ### Reputation (witness-based, no morality meter)
@@ -516,7 +598,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
     kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
     give the kill XP only.
   - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
-    Saved in the profile as `xp` (missing = 0, so v1 and older v2 saves migrate with no version bump).
+    Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
   - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage. Level 2: SMG, frag. Level 3:
     medkit. Level 4: rifle. Levels 5-10 only show progress for now. `Profile.buy` refuses a locked item; the stash screen
     shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
@@ -544,6 +626,15 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Keyboard and mouse first. Controller support is strongly wanted, so build the input layer ready for it.
 - Ship on Steam (PC, Mac, Linux), plus Steam Deck once the controller is in.
+
+### Dev tools
+
+- **Hitch logger (#121)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
+  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> events=[...]`. The events are the last 8
+  tags from `HitchLog.note("...")` (profile/settings saves, level build, mob spawns, power/raid end, scene changes); add a
+  note at any new heavy point. Freezes with an empty events list and a quiet log usually mean CPU contention (background
+  Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted raid profile (not in TEST_CMD); evidence
+  lives in `test-results/hitch-profile/`.
 
 ### Onboarding
 
@@ -575,3 +666,13 @@ One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end t
 loop is fun. Movement and shooting feel come first.
 
 - Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.
+
+## Item icons and tooltips (#115)
+
+Every item is drawn as a code-made pixel icon on a 16x16 grid (`ItemIcons.draw(canvas_item, def, rect)`), scaled into
+its cell; guns turn to lie along a tall footprint. The stash, the bag and loot panel, the armor slots and the trader
+stock rows all use that one helper. A stack count prints in the cell corner as `x60`; durability bars and trader sell
+prices stay on the stash cells. `ItemDef.short` (3 letters) and `ItemDef.description` live in `ItemRegistry.META`, the
+single source for any remaining text (the weapon bar). Hovering a cell shows `ItemTooltip`: full name (with count),
+description, heal or armor facts, value (per unit and total for stacks) and durability for gear.
+`ItemTooltip.tooltip_for(stack)` builds the text, so a pad cursor can reuse it through `StashScreen.show_tip`.
