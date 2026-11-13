@@ -18,6 +18,7 @@ static func profile_path_for(display_server: String) -> String:
 
 
 func _ready() -> void:
+	MouseCapture.release() # non-raid screen: show the OS cursor; the raid HUD recaptures (#55)
 	Profile.save_path = profile_path_for(DisplayServer.get_name())
 	var existed := FileAccess.file_exists(Profile.save_path)
 	var profile := Profile.get_current()
