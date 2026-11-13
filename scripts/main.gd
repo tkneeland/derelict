@@ -92,6 +92,10 @@ func _ready() -> void:
 		ambience.name = "Ambience"
 		ambience.setup(level, player, tint.get_meta("lights"))
 		add_child(ambience)
+		var events := ($Raid as Raid).events
+		if events != null:
+			events.lights = tint.get_meta("lights")
+			events.blackout_changed.connect(func(on: bool) -> void: ambience.blackout = on)
 		if captain != null: # #34: the lair's lights die in the captain's phase 3
 			var lair_lights := LairLights.new()
 			lair_lights.setup(captain, tint.get_meta("lights"), level.lair_rect)
@@ -103,6 +107,8 @@ func _ready() -> void:
 		add_child(dread)
 	# Minimap (#23) in the HUD, under the crosshair.
 	($Raid as Raid).ended.connect(_on_raid_ended)
+	if ($Raid as Raid).events != null:
+		($Raid as Raid).events.surge_spawned.connect(_spawn_surge)
 	var hud := $HUD
 	var mm := Minimap.new()
 	mm.setup(level, player, fog, $Raid as Raid)
@@ -179,6 +185,16 @@ func _spawn_mobs() -> void:
 		add_child(stalker)
 		stalker.global_position = stalker_at
 		stalker.target = player
+
+
+## Infestation surge (#107): the extra crawlers the simulation placed.
+func _spawn_surge(positions: Array) -> void:
+	for i in positions.size():
+		var c: Crawler = CRAWLER_SCENE.instantiate()
+		c.loot_seed = LootTable.seed_for(level.loot_seed, 500 + i)
+		add_child(c)
+		c.global_position = positions[i]
+		c.target = player
 
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).

@@ -17,6 +17,8 @@ var sealed := false
 ## The player's credits, kept current by the Raid so the smuggler label can show them.
 var credits_have := 0
 var is_open := true
+## Hull breach (#107): closed for the whole raid; the power switch cannot reopen it.
+var breached := false
 var progress := 0.0: # 0..1, set by the Raid for drawing
 	set(value):
 		if value == progress:
@@ -57,6 +59,7 @@ func _on_body(body: Node2D, entered: bool) -> void:
 
 func open() -> void:
 	if sealed:
+	if breached:
 		return
 	is_open = true
 	queue_redraw()
@@ -72,6 +75,13 @@ func seal() -> void:
 func reveal() -> void:
 	revealed = true
 	visible = true
+
+
+func breach() -> void:
+	breached = true
+	is_open = false
+	progress = 0.0
+	queue_redraw()
 
 
 func has_player() -> bool:
@@ -114,3 +124,5 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, size.x * progress, 2), Color(1, 1, 1, 0.9))
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, -3), label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))
+	var label := "EXTRACT: " + zone_name if is_open else zone_name + (" (BREACHED)" if breached else " (NO POWER)")
+	draw_string(font, Vector2(0, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))
