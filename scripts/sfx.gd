@@ -53,6 +53,7 @@ const SOUNDS := {
 	&"crawler_skitter": [4, 0.1],
 	&"crawler_screech": [2, 0.06],
 	&"flashlight_click": [2, 0.0],
+	&"melee_slash": [2, 0.06],
 	&"ambient_drone": [1, 0.0], # looped by Ambience on its own player, not through the voice pool
 	&"eerie_groan": [1, 0.04],
 	&"eerie_creak": [1, 0.04],
