@@ -11,7 +11,8 @@ const DUMMY_RESPAWN_DELAY := 2.5
 
 
 func _ready() -> void:
-	player.inventory = Inventory.new() # carried kg drives player.weight
+	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
+	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
 	Sfx.watch_inventory(player.inventory)
 	if Player.debug_enabled:
 		player.equip(GunRegistry.all()) # debug builds start with all three guns
@@ -30,6 +31,7 @@ func _ready() -> void:
 	fog.setup(level, player, camera)
 	add_child(fog)
 	# Minimap (#23) in the HUD, under the crosshair.
+	($Raid as Raid).ended.connect(_on_raid_ended)
 	var hud := $HUD
 	var mm := Minimap.new()
 	mm.setup(level, player, fog, $Raid as Raid)
@@ -47,3 +49,12 @@ func _spawn_dummy() -> void:
 func _on_dummy_died(_d: Dummy) -> void:
 	await get_tree().create_timer(DUMMY_RESPAWN_DELAY, false).timeout
 	_spawn_dummy()
+
+
+## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).
+func _on_raid_ended(outcome: Raid.Outcome) -> void:
+	var profile := Profile.get_current()
+	if outcome == Raid.Outcome.EXTRACTED:
+		profile.apply_extract(player.inventory)
+	else:
+		profile.apply_death(player.inventory)
