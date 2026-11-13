@@ -4,10 +4,12 @@ extends Control
 ## loadout, shift-click moves it to the pouch. Start Raid / Enter begins the next raid with the loadout.
 
 const CELL := 20
+const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 
 var profile: Profile
 var _notice: Label
+var _hint: Label
 
 
 func _ready() -> void:
@@ -36,6 +38,8 @@ func _ready() -> void:
 	btn.size = Vector2(100, 24)
 	btn.pressed.connect(start_raid)
 	add_child(btn)
+	_hint = _label(LOADOUT_HINT, Vector2(124, 326))
+	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
