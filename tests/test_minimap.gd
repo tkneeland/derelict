@@ -16,6 +16,8 @@ func _initialize() -> void:
 	await test_unseen_tile_transparent_until_seen()
 	await test_whole_level_without_live_fog()
 	await test_only_changed_rows_rewritten()
+	await test_markers_appear_once_seen()
+	await test_extract_marker_open_only_when_powered()
 	print("minimap tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -36,7 +38,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 
 
 ## Level + real Player + optional FogOfWar + Minimap under a fresh root.
-func make_world(player_at: Vector2, with_fog := true) -> Dictionary:
+func make_world(player_at: Vector2, with_fog := true, with_raid := false) -> Dictionary:
 	var root_node := Node2D.new()
 	var level := Level.new()
 	level.name = "Level"
@@ -52,13 +54,19 @@ func make_world(player_at: Vector2, with_fog := true) -> Dictionary:
 		fog = FogOfWar.new()
 		fog.setup(level, player, null)
 		root_node.add_child(fog)
+	var raid: Raid = null
+	if with_raid:
+		raid = Raid.new()
+		raid.level_path = NodePath("../Level")
+		raid.player_path = NodePath("../Player")
+		root_node.add_child(raid)
 	var hud := CanvasLayer.new()
 	root_node.add_child(hud)
 	var mm := Minimap.new()
-	mm.setup(level, player, fog)
+	mm.setup(level, player, fog, raid)
 	hud.add_child(mm)
 	await step()
-	return {"root": root_node, "level": level, "player": player, "fog": fog, "minimap": mm}
+	return {"root": root_node, "level": level, "player": player, "fog": fog, "raid": raid, "minimap": mm}
 
 
 func teardown(w: Dictionary) -> void:
@@ -145,4 +153,56 @@ func test_only_changed_rows_rewritten() -> void:
 	for n in probe.rows:
 		max_n = maxi(max_n, n)
 	check(max_n > 0 and max_n < Level.H, "M3: a move rewrites some rows, not all (max %d of %d)" % [max_n, Level.H])
+	teardown(w)
+
+
+## Names of the minimap's markers of a kind ("extract" or "switch").
+func marker_names(mm: Minimap, kind: String) -> Array[String]:
+	var out: Array[String] = []
+	for m in mm.markers():
+		if m.kind == kind:
+			out.append(m.name)
+	return out
+
+
+func marker(mm: Minimap, marker_name: String) -> Dictionary:
+	for m in mm.markers():
+		if m.name == marker_name:
+			return m
+	return {}
+
+
+func test_markers_appear_once_seen() -> void:
+	var w := await make_world(feet_on(6, 66))
+	var mm: Minimap = w.minimap
+	var ex := marker_names(mm, "extract")
+	check(not ex.has("MID WEST"), "M4: MID WEST extract (middle storey) has no marker before it is seen (%s)" % [ex])
+	check(not ex.has("ROOF EAST"), "M4: ROOF EAST extract has no marker before it is seen")
+	check(marker_names(mm, "switch").is_empty(), "M4: power switch has no marker before it is seen")
+	w.player.global_position = feet_on(10, 44)
+	await step()
+	ex = marker_names(mm, "extract")
+	check(ex.has("MID WEST"), "M4: MID WEST marker appears once its tiles are seen (%s)" % [ex])
+	check(not ex.has("ROOF EAST"), "M4: ROOF EAST still has no marker")
+	w.player.global_position = feet_on(60, 22)
+	await step()
+	check(marker_names(mm, "switch").size() == 1, "M4: power switch marker appears once its tile is seen")
+	check(marker_names(mm, "extract").has("MID WEST"), "M4: a seen extract keeps its marker after the player leaves")
+	for m in mm.markers():
+		check(m.kind in ["extract", "switch"], "M4: marker %s is an extract or the switch (enemies never shown)" % m.name)
+	teardown(w)
+
+
+func test_extract_marker_open_only_when_powered() -> void:
+	var w := await make_world(feet_on(6, 66), false, true) # no fog: every marker shown
+	var mm: Minimap = w.minimap
+	check(marker(mm, "GROUND EAST").get("open") == true, "M5: a fixed extract's marker is open (glows)")
+	check(marker(mm, "SERVICE LIFT").get("open") == false, "M5: the unpowered lift's marker is closed (no glow)")
+	var raid: Raid = w.raid
+	w.player.global_position = w.level.power_switch_pos
+	await step()
+	await step()
+	check(raid.power_switch.try_flip(), "M5: the power switch flips")
+	await step()
+	check(marker(mm, "SERVICE LIFT").get("open") == true, "M5: once powered, the lift's marker is open")
 	teardown(w)
