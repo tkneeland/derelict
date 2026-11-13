@@ -9,8 +9,6 @@ signal died
 
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
-const MASK_WORLD := 1
-const MASK_PLATFORMS := 2
 const MAX_SLOTS := 3
 ## Mouse wheel / trackpad switching (#59): at most one step per this many ms; a pan gesture steps once its accumulated
 ## vertical delta reaches PAN_STEP.
@@ -20,9 +18,6 @@ const PAN_STEP := 1.0
 const PAN_RESET_MSEC := 300
 ## After a pan step, pan deltas are dropped for this long, so macOS momentum after a flick does not keep stepping.
 const PAN_REPEAT_MSEC := 250
-
-## Gate for debug-only inputs and HUD hints. Static so tests can flip it; defaults to the build flavour.
-static var debug_enabled := OS.is_debug_build()
 
 @export var level_path: NodePath
 
@@ -97,6 +92,9 @@ var ammo: int:
 	set(value):
 		if slot < _mags.size():
 			_mags[slot] = value
+			var st := _gun_stack(guns[slot].id)
+			if st != null:
+				st.mag = value # the gun item remembers its magazine (#11)
 var gun: GunDef:
 	get:
 		return guns[slot] if slot < guns.size() else null
@@ -135,6 +133,8 @@ var _collider: CollisionShape2D
 
 
 func _ready() -> void:
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.WORLD | Layers.PLATFORM
 	_level = get_node_or_null(level_path) as Level
 	hp = max_hp
 	add_to_group(&"damageable")
@@ -176,7 +176,10 @@ func damage_center() -> Vector2:
 
 
 func _sync_weight() -> void:
-	weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0) if max_carry_kg > 0.0 else 0.0
+	if max_carry_kg > 0.0:
+		weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0)
+	else:
+		weight = 0.0 if inventory.items().is_empty() else 1.0
 
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
@@ -240,7 +243,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("weapon_%d" % (i + 1)):
 			select_slot(i)
 			return
-	if not debug_enabled:
+	if not DebugGate.on():
 		return
 	if event.is_action_pressed("weight_up"):
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
@@ -282,7 +285,7 @@ func _tick_timers(delta: float) -> void:
 	if _drop_timer > 0.0:
 		_drop_timer -= delta
 		if _drop_timer <= 0.0 and not on_ladder:
-			set_collision_mask_value(2, true)
+			_collide_platforms(true)
 
 
 func _update_aim() -> void:
@@ -316,7 +319,7 @@ func _normal_physics(delta: float) -> void:
 			return
 		if Input.is_action_pressed("move_down") and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
-				and not Input.is_action_pressed("jump") and _can_grab_ladder():
+				and not Input.is_action_pressed("jump") and _can_grab_ladder(true):
 			_grab_ladder()
 			return
 
@@ -330,7 +333,7 @@ func _normal_physics(delta: float) -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_drop_timer = drop_through_time
-		set_collision_mask_value(2, false)
+		_collide_platforms(false)
 		position.y += 1.0
 
 	# Crouch (grounded only); stay crouched if there is no headroom.
@@ -375,24 +378,34 @@ func _normal_physics(delta: float) -> void:
 
 
 ## Grabbing stands the player up, so a crouched player needs headroom to do it.
-func _can_grab_ladder() -> bool:
-	return not crouching or _can_stand()
+## Going down from a ladder top, the stand-up happens one crouch-height lower.
+func _can_grab_ladder(down := false) -> bool:
+	if not crouching or _can_stand():
+		return true
+	return down and _can_stand(_stand_drop())
+
+
+func _stand_drop() -> Vector2:
+	return Vector2(0, STAND_SIZE.y - CROUCH_SIZE.y)
 
 
 func _grab_ladder() -> void:
+	var x_ref := global_position + Vector2(0, -2) if _ladder_here() else global_position + Vector2(0, 4)
 	if crouching:
+		if not _can_stand():
+			position += _stand_drop()
 		_set_crouch(false)
 	on_ladder = true
 	_jumping = false
-	_ladder_x = _level.column_center_x(global_position + Vector2(0, -2) if _ladder_here() else global_position + Vector2(0, 4))
+	_ladder_x = _level.column_center_x(x_ref)
 	velocity = Vector2.ZERO
-	set_collision_mask_value(2, false) # climb through ladder tops
+	_collide_platforms(false) # climb through ladder tops
 
 
 func _release_ladder() -> void:
 	on_ladder = false
 	if _drop_timer <= 0.0:
-		set_collision_mask_value(2, true)
+		_collide_platforms(true)
 
 
 func _ladder_physics(delta: float) -> void:
@@ -422,15 +435,19 @@ func _ladder_physics(delta: float) -> void:
 		_release_ladder() # reached the bottom, or walked off
 
 
-func _can_stand() -> bool:
+func _can_stand(offset := Vector2.ZERO) -> bool:
 	var q := PhysicsShapeQueryParameters2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = STAND_SIZE - Vector2(2, 2)
 	q.shape = rect
-	q.transform = Transform2D(0.0, global_position + Vector2(0, -STAND_SIZE.y / 2.0 - 1.0))
-	q.collision_mask = MASK_WORLD
+	q.transform = Transform2D(0.0, global_position + offset + Vector2(0, -STAND_SIZE.y / 2.0 - 1.0))
+	q.collision_mask = Layers.WORLD
 	q.exclude = [get_rid()]
 	return get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func _collide_platforms(on: bool) -> void:
+	collision_mask = (collision_mask | Layers.PLATFORM) if on else (collision_mask & ~Layers.PLATFORM)
 
 
 func _set_crouch(on: bool) -> void:
@@ -442,14 +459,14 @@ func _set_crouch(on: bool) -> void:
 
 # --- gun ------------------------------------------------------------------
 
-## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry), all magazines full.
+## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry); each magazine starts from its item's remembered count (full if never fired).
 func equip(defs: Array) -> void:
 	guns.clear()
 	_mags.clear()
 	for d in defs.slice(0, MAX_SLOTS):
 		var g := (d as GunDef).duplicate() as GunDef
 		guns.append(g)
-		_mags.append(g.magazine_size)
+		_mags.append(_carried_mag(g))
 	slot = 0
 	reloading = false
 	reload_progress = 0.0
@@ -457,7 +474,7 @@ func equip(defs: Array) -> void:
 
 
 ## Mid-raid re-equip (#47): `defs` is the full gun list now carried, in slot order. Guns still held (by id) keep their
-## magazine, new guns start full, and the gun in hand stays selected if still carried, else slot 0. A reload is
+## magazine, new guns start from their item's remembered magazine (full if never fired), and the gun in hand stays selected if still carried, else slot 0. A reload is
 ## cancelled only when the gun in hand changes.
 func sync_guns(defs: Array) -> void:
 	var old_id: StringName = gun.id if gun != null else &""
@@ -474,7 +491,7 @@ func sync_guns(defs: Array) -> void:
 		else:
 			var g := def.duplicate() as GunDef
 			new_guns.append(g)
-			new_mags.append(g.magazine_size)
+			new_mags.append(_carried_mag(g))
 	guns = new_guns
 	_mags = new_mags
 	slot = 0
@@ -500,6 +517,22 @@ func cycle_slot(dir: int) -> void:
 	if guns.size() < 2 or dir == 0:
 		return
 	select_slot(posmod(slot + signi(dir), guns.size()))
+
+
+## The inventory item for a gun id, or null (no inventory, or a debug gun that is not carried).
+func _gun_stack(id: StringName) -> ItemStack:
+	if inventory == null:
+		return null
+	for s in inventory.items():
+		if s.def.id == id:
+			return s
+	return null
+
+
+## Starting magazine for a newly equipped gun: what its item remembers, else full.
+func _carried_mag(g: GunDef) -> int:
+	var st := _gun_stack(g.id)
+	return clampi(st.mag, 0, g.magazine_size) if st != null and st.mag >= 0 else g.magazine_size
 
 
 ## Switch to a slot: takes switch_time, blocks firing, cancels a reload. No-op for the current or a missing slot.
@@ -539,13 +572,13 @@ func _take_reserve(n: int) -> void:
 	
 
 func _can_reload() -> bool:
-	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or debug_enabled)
+	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
 
 
 func _finish_reload() -> void:
 	var missing := gun.magazine_size - ammo
 	var have := reserve_ammo()
-	if have <= 0 and debug_enabled:
+	if have <= 0 and DebugGate.on():
 		ammo += missing # debug builds keep the infinite reserve
 	else:
 		var n := mini(missing, have)

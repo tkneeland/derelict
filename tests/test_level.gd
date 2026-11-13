@@ -76,7 +76,7 @@ func measure_jump(weight: float) -> Dictionary:
 func _jump_arc(weight: float, run: bool) -> Array[Vector2]:
 	var world := Node2D.new()
 	var floor_body := StaticBody2D.new()
-	floor_body.collision_layer = Level.LAYER_WORLD
+	floor_body.collision_layer = Layers.WORLD
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(20000, 64)

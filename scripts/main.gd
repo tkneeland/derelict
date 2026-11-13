@@ -79,7 +79,7 @@ static func carried_guns(inv: Inventory) -> Array:
 ## Guns to fight with for this bag: the carried ones; debug builds with no gun in the bag keep all three.
 static func raid_guns(inv: Inventory) -> Array:
 	var carried := carried_guns(inv)
-	if carried.is_empty() and Player.debug_enabled:
+	if carried.is_empty() and DebugGate.on():
 		return GunRegistry.all()
 	return carried
 

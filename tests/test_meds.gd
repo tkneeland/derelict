@@ -63,7 +63,7 @@ func teardown(w: Dictionary) -> void:
 	for a in ["fire", "jump", "use_med", "move_right"]:
 		Input.action_release(a)
 	Sfx.sink = null
-	Player.debug_enabled = OS.is_debug_build()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build()
 	w.root.queue_free()
 
 
@@ -184,7 +184,7 @@ func test_cannot_use() -> void:
 	await press_h()
 	check(not p.med_using, "full HP: nothing happens")
 	p.hp = 50.0
-	Player.debug_enabled = true
+	root.get_node("/root/Debug").enabled = true
 	p.ammo = 1
 	Input.action_press("reload")
 	await frames(2)
@@ -199,7 +199,7 @@ func test_cannot_use() -> void:
 	await frames(2)
 	await press_h()
 	check(not p.med_using, "no meds: nothing happens")
-	Player.debug_enabled = true
+	root.get_node("/root/Debug").enabled = true
 	await press_h()
 	check(not p.med_using, "debug builds get no free meds")
 	teardown(w)

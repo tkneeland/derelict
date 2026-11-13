@@ -70,14 +70,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_over():
 		if event.is_action_pressed("restart"):
 			get_viewport().set_input_as_handled()
-			if Player.debug_enabled and event is InputEventKey and event.shift_pressed:
+			if DebugGate.on() and event is InputEventKey and event.shift_pressed:
 				restart() # debug: straight back into a raid
 			else:
 				to_stash()
 		return
 	if event.is_action_pressed("interact"):
 		power_switch.try_flip()
-	elif not Player.debug_enabled:
+	elif not DebugGate.on():
 		return
 	elif event.is_action_pressed("debug_damage"):
 		_player.take_damage(debug_damage)

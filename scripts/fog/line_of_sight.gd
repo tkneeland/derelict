@@ -5,7 +5,7 @@ extends RefCounted
 ## space, so a headless server can reuse it for interest management.
 
 const EPS := 0.0005 # radians either side of a corner / border crossing
-const MASK := Level.LAYER_WORLD
+const MASK := Layers.WORLD
 
 var _origin := Vector2.ZERO # level's global position
 var _corners := PackedVector2Array() # convex solid-tile vertices, global px

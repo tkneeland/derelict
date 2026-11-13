@@ -50,7 +50,7 @@ func frames(n: int) -> void:
 func make_world() -> Node2D:
 	var r := Node2D.new()
 	root.add_child(r)
-	add_box(r, Rect2(-400, 0, 800, 20), Level.LAYER_WORLD)
+	add_box(r, Rect2(-400, 0, 800, 20), Layers.WORLD)
 	return r
 
 
@@ -93,7 +93,7 @@ func teardown(w: Node) -> void:
 	for a in ["throw_grenade", "use_med", "reload"]:
 		Input.action_release(a)
 	Sfx.sink = null
-	Player.debug_enabled = OS.is_debug_build()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build()
 	w.queue_free()
 	await frames(2)
 
@@ -167,7 +167,7 @@ func test_bounce() -> void:
 	g.queue_free()
 	var g2 := spawn_grenade(w, Vector2(-100, -20), Vector2(150, 0))
 	g2.gravity = 0.0
-	add_box(w, Rect2(0, -100, 20, 100), Level.LAYER_WORLD) # a wall at x 0..20
+	add_box(w, Rect2(0, -100, 20, 100), Layers.WORLD) # a wall at x 0..20
 	await frames(2)
 	for i in 45:
 		g2.step(DT)
@@ -178,7 +178,7 @@ func test_bounce() -> void:
 
 func test_platforms_are_ignored() -> void:
 	var w := make_world()
-	add_box(w, Rect2(-50, -60, 100, 4), Level.LAYER_PLATFORM)
+	add_box(w, Rect2(-50, -60, 100, 4), Layers.PLATFORM)
 	await frames(2)
 	var g := spawn_grenade(w, Vector2(0, -120), Vector2(0, 0))
 	for i in 30: # 0.5 s: falls about 75 px, past the platform's top (60 px down)
@@ -232,7 +232,7 @@ func test_cover_blocks() -> void:
 	var w := make_world()
 	var m := spawn_mob(w, Vector2(30, 0))
 	var m2 := spawn_mob(w, Vector2(-30, 0))
-	add_box(w, Rect2(-20, -40, 4, 40), Level.LAYER_WORLD) # a solid wall between the blast and the left mob
+	add_box(w, Rect2(-20, -40, 4, 40), Layers.WORLD) # a solid wall between the blast and the left mob
 	await frames(2)
 	m.hp = 60.0
 	m2.hp = 60.0
@@ -263,7 +263,7 @@ func test_mob_alert() -> void:
 	var far := spawn_mob(w, Vector2(260, 0))
 	var wall := spawn_mob(w, Vector2(-150, 0)) # heard through a wall: sound ignores cover
 	var dead := spawn_mob(w, Vector2(100, 0))
-	add_box(w, Rect2(-110, -80, 4, 80), Level.LAYER_WORLD)
+	add_box(w, Rect2(-110, -80, 4, 80), Layers.WORLD)
 	await frames(2)
 	dead.take_damage(1000.0)
 	Grenade.explode(w, Vector2(0, -15))
@@ -305,7 +305,7 @@ func test_throw_consumes_one_and_is_gated() -> void:
 	await press_g()
 	check(count_frag(p.inventory) == 2, "no throw while using a med")
 	p.cancel_med()
-	Player.debug_enabled = true
+	root.get_node("/root/Debug").enabled = true
 	p.ammo = 1
 	Input.action_press("reload")
 	await frames(2)
