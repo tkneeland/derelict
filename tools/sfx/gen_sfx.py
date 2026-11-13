@@ -226,6 +226,12 @@ SOUNDS = {
         (0.0, voice("saw", 700, 1900, attack=0.02, sustain=0.12, decay=0.16, vib_depth=0.12, vib_freq=34, lpf=0.7, seed=241)),
         (0.0, voice("noise", 3000, 5000, attack=0.02, sustain=0.08, decay=0.12, vol=0.35, seed=242)),
     ], 0.7),
+    # --- flashlight (#61) ---
+    # Click: a tight plastic switch snap.
+    "flashlight_click": lambda: mix([
+        (0.0, voice("noise", 4200, 2600, sustain=0.003, decay=0.02, punch=0.4, seed=251)),
+        (0.0, voice("square", 1400, 900, sustain=0.004, decay=0.02, duty=0.2, vol=0.5, seed=252)),
+    ], 0.5),
 }
 
 

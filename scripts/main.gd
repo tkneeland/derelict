@@ -45,6 +45,9 @@ func _ready() -> void:
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
 	add_child(fog)
+	# Dark raid (#61): world tint + emergency lights, and the player's flashlight. Fog still decides visibility.
+	if Darkness.apply(self, level) != null:
+		player.add_child(Flashlight.new())
 	# Minimap (#23) in the HUD, under the crosshair.
 	($Raid as Raid).ended.connect(_on_raid_ended)
 	var hud := $HUD

@@ -198,6 +198,16 @@ func _notification(what: int) -> void:
 		MouseCapture.release()
 
 
+## Flashlight (#61): on at the start of a raid; V toggles it. Mobs notice a lit player from further away
+## (Mob.notice_range_for). The light itself is the Flashlight node Main adds in a dark raid.
+var flashlight_on := true
+
+
+func toggle_flashlight() -> void:
+	flashlight_on = not flashlight_on
+	Sfx.play(&"flashlight_click")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_DOWN or mb.button_index == MOUSE_BUTTON_WHEEL_UP):
@@ -215,6 +225,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_wheel_step(1 if _pan_accum > 0.0 else -1)
 			_pan_accum = 0.0
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("flashlight"):
+		toggle_flashlight()
 		return
 	for i in MAX_SLOTS:
 		if event.is_action_pressed("weapon_%d" % (i + 1)):

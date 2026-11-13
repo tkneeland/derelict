@@ -120,10 +120,10 @@ func test_crawler_stats() -> void:
 
 # --- patrol ---------------------------------------------------------------------
 
-## Top-storey platform (50, 16, 11): x 800..976, top y 256, open air below it.
+## Top-storey platform (50, 19, 11): x 800..976, top y 304, open air below it.
 func test_patrol_turns_at_a_ledge() -> void:
 	var w := make_world(null)
-	var c := spawn_crawler(w, Vector2(55 * TILE + 8, 16 * TILE), null)
+	var c := spawn_crawler(w, Vector2(55 * TILE + 8, 19 * TILE), null)
 	c.facing = 1.0
 	var max_x := c.global_position.x
 	var max_y := c.global_position.y
@@ -133,7 +133,7 @@ func test_patrol_turns_at_a_ledge() -> void:
 		max_y = maxf(max_y, c.global_position.y)
 	check(max_x > 940.0, "patrolling crawler walks toward the platform's east edge (reached x %.0f)" % max_x)
 	check(max_x + 8.0 <= 976.0, "patrolling crawler never steps past the ledge (max x %.0f)" % max_x)
-	check(max_y <= 256.5, "patrolling crawler never drops off the platform (max feet y %.1f)" % max_y)
+	check(max_y <= 304.5, "patrolling crawler never drops off the platform (max feet y %.1f)" % max_y)
 	check(c.facing < 0.0 and c.global_position.x < max_x - 20.0, "patrolling crawler turns at the ledge and walks back")
 	check(c.state == Mob.State.PATROL, "crawler with no one to see keeps patrolling")
 	await teardown(w)
