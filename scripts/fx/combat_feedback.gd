@@ -99,6 +99,7 @@ static func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path) # keep any other sections
 	cfg.set_value("video", "screen_shake", shake_enabled)
+	HitchLog.note("settings save")
 	cfg.save(settings_path)
 
 

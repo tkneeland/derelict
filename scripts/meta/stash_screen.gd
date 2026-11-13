@@ -81,6 +81,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func start_raid() -> void:
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
+	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 

@@ -1,0 +1,29 @@
+Variants, windowed 1280x720, 20s each, AMD Radeon Pro 5300M (ANGLE/Metal), other Godot processes running (CPU noise)
+== base
+frames=200 avg=100.24ms p50=95.36 p99=219.41 p99.9=415.37 max=415.37ms reloads=0
+frames over 100ms: 76; over 50ms: 200
+== noshadow
+frames=1183 avg=16.92ms p50=16.65 p99=19.52 p99.9=35.80 max=316.00ms reloads=0
+frames over 100ms: 1; over 50ms: 1
+== nolights
+frames=1161 avg=17.23ms p50=16.67 p99=21.65 p99.9=156.33 max=342.67ms reloads=0
+frames over 100ms: 2; over 50ms: 5
+== coneonly
+frames=1150 avg=17.40ms p50=16.67 p99=34.52 p99.9=130.57 max=336.88ms reloads=0
+frames over 100ms: 2; over 50ms: 2
+== flashonly
+frames=892 avg=22.44ms p50=19.34 p99=40.92 p99.9=321.46 max=321.46ms reloads=0
+frames over 100ms: 2; over 50ms: 2
+== noflash
+frames=380 avg=52.72ms p50=50.35 p99=100.58 p99.9=373.19 max=373.19ms reloads=0
+frames over 100ms: 4; over 50ms: 213
+== budget (nearest-N emergency shadows, 30s runs)
+N=3
+frames=1157 avg=25.95ms p50=26.01 p99=39.72 p99.9=76.11 max=305.17ms reloads=0
+frames over 100ms: 1; over 50ms: 5
+N=2
+frames=1061 avg=28.31ms p50=26.32 p99=47.11 p99.9=81.63 max=310.89ms reloads=0
+frames over 100ms: 1; over 50ms: 4
+N=1
+frames=1219 avg=24.62ms p50=23.98 p99=39.69 p99.9=81.07 max=314.34ms reloads=0
+frames over 100ms: 1; over 50ms: 3
