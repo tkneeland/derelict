@@ -21,7 +21,10 @@ func _initialize() -> void:
 	test_atomic_when_output_does_not_fit()
 	test_alloy_makes_three_medkits()
 	test_ammo_merges_into_partial_stack()
+	test_mid_output_failure_rolls_back()
+	test_dry_run_copy_keeps_stack_state()
 	test_panel()
+	await test_panel_layout()
 	_cleanup()
 	print("workbench tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -205,6 +208,81 @@ func test_panel() -> void:
 	check(count(p, &"ammo") == 60 and count(p, &"scrap") == 0, "pressing the row crafts")
 	check(panel.row(0).disabled and "scrap 0/2" in panel.row(0).text, "row disables and updates after")
 	panel.free()
+
+
+func test_mid_output_failure_rolls_back() -> void:
+	var p := profile_at_level(3)
+	add(p, &"alien_alloy", 1)
+	p.stash.auto_place(stack(&"ammo", 30))
+	var gun := stack(&"rifle")
+	gun.durability = 12.0
+	gun.max_durability = 20.0
+	p.stash.auto_place(gun)
+	var snap := _snapshot(p)
+	var rows := p.stash.items().size()
+	Workbench.fail_output_at = 2 # the third of the three medkits fails after two were already placed
+	var res := Workbench.craft(p, Workbench.RECIPES[4])
+	Workbench.fail_output_at = -1
+	check(res == Workbench.FULL, "forced failure reports FULL")
+	check(_snapshot(p) == snap and p.stash.items().size() == rows, "stash exactly as before: alloy back, no medkits left behind")
+	check(count(p, &"medkit") == 0 and count(p, &"alien_alloy") == 1, "no half-crafted output")
+	check(gun.durability == 12.0 and gun.owner_inventory == p.stash, "unrelated stack state kept")
+	check(Workbench.craft(p, Workbench.RECIPES[4]) == Workbench.OK and count(p, &"medkit") == 3, "crafting works again afterwards")
+	# merged ammo is restored too
+	var q := Profile.new()
+	q.stash.auto_place(stack(&"ammo", 30))
+	add(q, &"scrap", 2)
+	Workbench.fail_output_at = 0
+	Workbench.craft(q, Workbench.RECIPES[0])
+	Workbench.fail_output_at = -1
+	check(count(q, &"ammo") == 30 and count(q, &"scrap") == 2, "ammo stack count and scrap restored")
+
+
+func test_dry_run_copy_keeps_stack_state() -> void:
+	var p := Profile.new()
+	var gun := stack(&"rifle")
+	gun.durability = 7.0
+	gun.max_durability = 18.0
+	gun.mag = 3
+	p.stash.auto_place(gun)
+	var c := Workbench._copy(p.stash)
+	var d: ItemStack = c.items()[0]
+	check(d.durability == 7.0 and d.max_durability == 18.0 and d.mag == 3 and d.pos == gun.pos, "dry-run copy keeps durability, mag and place")
+
+
+func test_panel_layout() -> void:
+	var s: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	Profile.current = Profile.new()
+	await process_frame # the tree is not up inside _initialize
+	root.add_child(s)
+	var bench: Button
+	var trader: Button
+	for b in s.find_children("*", "Button", true, false):
+		if b.text == "Workbench":
+			bench = b
+		elif b.text == "Trader":
+			trader = b
+	var panel: WorkbenchPanel
+	for c in s.get_children():
+		if c is WorkbenchPanel:
+			panel = c
+	check(not panel.visible, "panel starts closed")
+	bench.button_pressed = true
+	check(panel.visible, "Workbench button opens the panel")
+	var pr := Rect2(panel.global_position, panel.size)
+	var n := 0
+	for c in s.find_children("*", "Control", true, false):
+		if c is StashScreen.GridView or c is StashScreen.ArmorSlotView:
+			n += 1
+			check(not pr.intersects(Rect2(c.global_position, c.size)), "panel overlaps no grid or armor slot (%s)" % c.get_class())
+	check(n >= 7, "found stash, loadout, pouch and 4 armor rects (%d)" % n)
+	check(Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(pr), "panel is on screen")
+	trader.button_pressed = true
+	check(not panel.visible and not bench.button_pressed, "opening Trader closes the Workbench")
+	bench.button_pressed = true
+	check(panel.visible and not trader.button_pressed, "opening Workbench closes the Trader")
+	s.free()
+	Profile.current = null
 
 
 func _snapshot(p: Profile) -> Array:

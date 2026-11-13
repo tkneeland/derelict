@@ -51,18 +51,23 @@ static func status(profile: Profile, recipe: Dictionary) -> StringName:
 	return OK
 
 
+## Test seam: when >= 0, placing the output stack with this index fails (forces a mid-output failure).
+static var fail_output_at := -1
+
+
 ## Crafts a recipe: removes exactly its inputs from the stash, adds the output and saves the profile. Atomic: returns
 ## OK on success, otherwise the reason (see status) with the stash exactly as it was.
 static func craft(profile: Profile, recipe: Dictionary) -> StringName:
 	var st := status(profile, recipe)
 	if st != OK:
 		return st
-	var undo: Array = []
+	var snap := _snapshot(profile.stash)
 	for pair in recipe.inputs:
-		undo.append_array(_take(profile.stash, pair[0], pair[1]))
-	for s in _output_stacks(recipe):
-		if not profile.stash.auto_place(s): # not expected after the dry run; put the inputs back anyway
-			_restore(profile.stash, undo)
+		_take(profile.stash, pair[0], pair[1])
+	var outs := _output_stacks(recipe)
+	for i in outs.size():
+		if i == fail_output_at or not profile.stash.auto_place(outs[i]):
+			_restore(profile.stash, snap) # not expected after the dry run; undo inputs, placed outputs and merges
 			return FULL
 	profile.save()
 	return OK
@@ -80,36 +85,46 @@ static func _output_stacks(recipe: Dictionary) -> Array[ItemStack]:
 	return out
 
 
-## Takes `n` units of an item out of `inv`. Returns undo records for _restore.
-static func _take(inv: Inventory, id: StringName, n: int) -> Array:
-	var undo: Array = []
+## Takes `n` units of an item out of `inv`.
+static func _take(inv: Inventory, id: StringName, n: int) -> void:
 	for s in inv.items():
 		if n <= 0:
 			break
 		if s.def.id != id:
 			continue
 		var k := mini(s.count, n)
-		undo.append({"stack": s, "take": k, "pos": s.pos, "rotated": s.rotated, "removed": k == s.count})
 		n -= k
 		if k == s.count:
 			inv.remove(s)
 		else:
 			s.count -= k
-	return undo
 
 
-static func _restore(inv: Inventory, undo: Array) -> void:
-	for u in undo:
-		if u.removed:
-			inv.place(u.stack, u.pos, u.rotated)
-		else:
-			u.stack.count += u.take
+## Every stack in `inv` with its count and place, for _restore.
+static func _snapshot(inv: Inventory) -> Array:
+	var snap: Array = []
+	for s in inv.items():
+		snap.append({"stack": s, "count": s.count, "pos": s.pos, "rotated": s.rotated})
+	return snap
 
 
-## A signal-free copy of a grid (same stacks at the same cells), for dry runs.
+## Puts `inv` back exactly as _snapshot saw it: anything added since (output stacks) goes, merged counts reset.
+static func _restore(inv: Inventory, snap: Array) -> void:
+	for s in inv.items():
+		inv.remove(s)
+	for u in snap:
+		u.stack.count = u.count
+		inv.place(u.stack, u.pos, u.rotated)
+
+
+## A signal-free copy of a grid (same stacks, with their state, at the same cells), for dry runs.
 static func _copy(inv: Inventory) -> Inventory:
 	var c := Inventory.new(inv.width, inv.height)
 	for s in inv.items():
 		var d := ItemStack.new(s.def, s.count)
+		d.mag = s.mag
+		d.perk = s.perk
+		d.durability = s.durability
+		d.max_durability = s.max_durability
 		c.place(d, s.pos, s.rotated)
 	return c

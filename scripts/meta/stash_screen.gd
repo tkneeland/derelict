@@ -81,11 +81,17 @@ func _ready() -> void:
 	bench.focus_mode = Control.FOCUS_NONE
 	add_child(bench)
 	_workbench = WorkbenchPanel.new()
-	_workbench.position = Vector2(296, 190)
+	_workbench.position = Vector2(470, 44) # the trader column; the two toggles are mutually exclusive
 	_workbench.visible = false
 	add_child(_workbench)
 	_workbench.setup(profile)
-	bench.toggled.connect(func(on: bool) -> void: _workbench.visible = on)
+	bench.toggled.connect(func(on: bool) -> void:
+		_workbench.visible = on
+		if on:
+			tab.button_pressed = false)
+	tab.toggled.connect(func(on: bool) -> void:
+		if on:
+			bench.button_pressed = false)
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()

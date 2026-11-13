@@ -13,7 +13,7 @@ var _rows := {} # recipe index -> Button
 
 func setup(p_profile: Profile) -> void:
 	profile = p_profile
-	size = Vector2(172, 12 + Workbench.RECIPES.size() * ROW_H + 12)
+	size = Vector2(168, 12 + Workbench.RECIPES.size() * ROW_H + 12)
 	var bg := ColorRect.new()
 	bg.color = Color(0.06, 0.07, 0.09)
 	bg.size = size
@@ -39,6 +39,7 @@ func setup(p_profile: Profile) -> void:
 	_status.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	add_child(_status)
 	profile.stash.changed.connect(refresh)
+	visibility_changed.connect(refresh) # the level may have changed since it was last open
 	refresh()
 
 

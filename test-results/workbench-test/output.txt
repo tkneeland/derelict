@@ -54,10 +54,30 @@ PASS: 3 bandage + 1 scrap crafts
 PASS: inputs gone, 4 medkits
 PASS: ammo crafts next to a partial stack
 PASS: 30 + 60 = 90 rounds, none lost
+PASS: forced failure reports FULL
+PASS: stash exactly as before: alloy back, no medkits left behind
+PASS: no half-crafted output
+PASS: unrelated stack state kept
+PASS: crafting works again afterwards
+PASS: ammo stack count and scrap restored
+PASS: dry-run copy keeps durability, mag and place
 PASS: row shows have/need: 5.56 Ammo x60: scrap 2/2
 PASS: ammo row enabled with the inputs
 PASS: frag row locked, shows Lvl 2: Lvl 2  Frag Grenade: scrap 2/3
 PASS: medkit row disabled: Lvl 3  Medkit: bandage 0/3, scrap 2/1
 PASS: pressing the row crafts
 PASS: row disables and updates after
-workbench tests: 60 checks, 0 failed
+PASS: panel starts closed
+PASS: Workbench button opens the panel
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: panel overlaps no grid or armor slot (Control)
+PASS: found stash, loadout, pouch and 4 armor rects (7)
+PASS: panel is on screen
+PASS: opening Trader closes the Workbench
+PASS: opening Workbench closes the Trader
+workbench tests: 80 checks, 0 failed
