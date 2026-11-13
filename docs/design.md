@@ -35,6 +35,12 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
     spark is judged 3 px in front of the wall. Extract zones, their labels and the power switch are world features: they
     are dimmed and remembered with the terrain. The fog is client-side presentation only and decides no damage, loot or
     extraction.
+- **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
+  128×64 px window of the map at 1 px per tile that follows the player (clamped to the level). It reveals only
+  explored terrain: its source is the fog's seen memory, so a tile appears once it has been seen (solid tiles light,
+  platforms and ladders amber, open explored air dark-tinted, never-seen tiles transparent). The player is a bright
+  blinking dot. Extracts and the power switch get markers once one of their tiles is seen; an extract glows only while
+  open. Enemies are never shown. With no fog (or fog disabled) the whole level is shown. M hides or shows it.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, ~35 min raids (the prototype raid is 25 min). First playable: ~10×6 screens, 6–10 players.

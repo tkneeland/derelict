@@ -2,6 +2,8 @@ extends SceneTree
 ## Windowed fog capture (V5 screenshots, V6 frame times). Needs a display:
 ##   godot --path . -s tests/capture_fog.gd
 ## Screenshots only (skip V6): godot --path . -s tests/capture_fog.gd -- --v5-only
+## Minimap screenshot only (#23): godot --path . -s tests/capture_fog.gd -- --minimap
+##   saves test-results/minimap/screenshot.png mid-exploration.
 ## Instantiates main.tscn. Camera look-ahead is set to 0 in every phase so the
 ## real cursor position cannot skew screenshots or the frame-time runs.
 ## V5: saves test-results/fog-{behind-cover,in-los,memory,spawn-edge}/screenshot.png.
@@ -41,6 +43,11 @@ func _initialize() -> void:
 		return
 	_camera.look_ahead = 0.0
 	print("window size=%s viewport=%s" % [DisplayServer.window_get_size(), root.get_visible_rect().size])
+	if OS.get_cmdline_user_args().has("--minimap"):
+		await capture_minimap()
+		print("capture_fog: %d failed" % _failures)
+		quit(1 if _failures > 0 else 0)
+		return
 	await capture_screens()
 	if not OS.get_cmdline_user_args().has("--v5-only"):
 		await frame_time_runs()
@@ -194,6 +201,37 @@ func capture_screens() -> void:
 	check(d != null and d.visible, "V5 spawn-edge: open-air dummy at x=600 drawn")
 	check(_fog.view_rect().encloses(Rect2(0, 728, 640, 360)), "V5 spawn-edge: view rect covers the clamped screen")
 	await screenshot("fog-spawn-edge")
+
+
+# --- minimap (#23) ------------------------------------------------------------
+
+## Explores the ground storey and climbs to the middle storey, then shoots the
+## HUD with the minimap partly revealed.
+func capture_minimap() -> void:
+	var mm: Minimap = null
+	for c in _main.get_node("HUD").get_children():
+		if c is Minimap:
+			mm = c
+	check(mm != null and mm.visible, "minimap: main.tscn HUD shows a Minimap")
+	if mm == null:
+		return
+	reset_memory()
+	var path: Array[Vector2] = [
+		_level.player_spawn, feet_on(30, 66), feet_on(50, 66), feet_on(80, 66), feet_on(96, 66),
+		feet_on(96, 44), feet_on(80, 44), feet_on(60, 44),
+	]
+	for p in path:
+		place(p, _level.enemy_spawn)
+		await frames(20)
+	await frames(10)
+	var names: Array[String] = []
+	for m in mm.markers():
+		names.append(m.name)
+	print("minimap markers: %s" % [names])
+	check(mm.pixel(Vector2i(1, 10)).a == 0.0, "minimap: the unexplored top storey is not drawn")
+	check(mm.pixel(Vector2i(40, 66)).a > 0.0, "minimap: the explored ground floor is drawn")
+	check(names.has("GROUND EAST"), "minimap: the seen GROUND EAST extract has a marker")
+	await screenshot("minimap")
 
 
 # --- V6 ----------------------------------------------------------------------
