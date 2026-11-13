@@ -630,7 +630,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Crafting
 
 - Scrap and alien alloy become ammo, meds and parts, at the hub workbench or a ship crafting module.
-- **Open:** needs fleshing out (recipes, parts, what each station can make).
+- **Decided (slice 1, #126):** five recipes, below. Parts and ship crafting modules are still **Open**.
+  - 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
+  - **Open:** parts, and what a ship crafting module can make.
 
 ### Progression
 
@@ -729,3 +731,20 @@ prices stay on the stash cells. `ItemDef.short` (3 letters) and `ItemDef.descrip
 single source for any remaining text (the weapon bar). Hovering a cell shows `ItemTooltip`: full name (with count),
 description, heal or armor facts, value (per unit and total for stacks) and durability for gear.
 `ItemTooltip.tooltip_for(stack)` builds the text, so a pad cursor can reuse it through `StashScreen.show_tip`.
+
+## Workbench (slice 1) (#126)
+
+The stash screen has a **Workbench** button that opens a panel of fixed recipes (`Workbench.RECIPES`, a data table in
+`scripts/meta/workbench.gd`; `WorkbenchPanel` draws it). Crafting turns stash salvage into ammo and meds. It is decided by
+the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid or by a raid client.
+
+- **Recipes:** 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
+- **Balance rule** (asserted for every recipe in `tests/test_workbench.gd`): `0.6 x input value < output value <= input value`.
+  A recipe never creates credits (selling the result can't beat selling the inputs at 60%), yet beats selling the inputs and
+  buying the output.
+- **Unlock level:** a recipe follows its output's trader unlock level (frag Lvl 2, medkit Lvl 3), so crafting can't skip
+  progression. Below it the button is disabled and shows "Lvl N".
+- **Inputs come from the stash only**, not the loadout or pouch (same as repair). Each row shows have/need per input ("scrap 2/3").
+- **Atomic:** the fit check runs after the inputs are taken out, so freed cells count. If the output still doesn't fit, nothing
+  is consumed and the button is disabled. A successful craft saves the profile.
+- Not in slice 1: crafting in a raid, ship modules, crafting timers.
