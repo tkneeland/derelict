@@ -107,14 +107,12 @@ func show_tip(stack: ItemStack, at: Vector2) -> void:
 func hide_tip() -> void:
 	if _tip != null:
 		_tip.hide_tip()
+
+
 ## "Replay tutorial" (#103): the next raid is the guided one, started now.
 func replay_tutorial() -> void:
 	profile.replay_tutorial()
 	start_raid()
-
-
-func short_name(stack: ItemStack) -> String:
-	return stack.def.name.substr(0, 3).to_upper() + ("" if stack.count == 1 else "x%d" % stack.count)
 
 
 func _label(text: String, pos: Vector2) -> Label:
