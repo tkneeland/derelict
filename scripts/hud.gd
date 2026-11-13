@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 	if DebugGate.on():
 		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
 			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",
+			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable",
 		]
 	_label.text = text
 	_crosshair.visible = MouseCapture.captured
