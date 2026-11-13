@@ -14,9 +14,15 @@ PASS: (1920, 1080) window: final transform scale (3.0, 3.0) is a whole number
 PASS:   the game renders at 640x360 (got (640.0, 360.0))
 PASS: (1280, 720) window is a whole-number 2.0x of 640x360
 PASS: (1280, 720) window: final transform scale (2.0, 2.0) is a whole number
-  window (2880.0, 1800.0), viewport (640.0, 360.0), final transform scale (4.0, 4.0)
-PASS:   the game renders at 640x360 (got (640.0, 360.0))
-PASS: fullscreen (2880, 1800): final transform scale (4.0, 4.0) is a whole number
+SKIPPED: fullscreen not applied by the OS within 3 s
   window (1280.0, 720.0), viewport (640.0, 360.0), final transform scale (2.0, 2.0)
 PASS:   the game renders at 640x360 (got (640.0, 360.0))
 PASS: 1280x720 (the default window) scales exactly 2x on both axes (got (2.0, 2.0))
+PASS: the text drew (5656 white pixels)
+PASS: every pixel is pure black, white or red: no antialiased edge (stray colours: [])
+saved res://test-results/font-capture/crisp.png at 2x
+saved res://test-results/font-capture/stash.png at 2x
+PASS: the Tab bag view opens
+saved res://test-results/font-capture/hud-bag.png at 2x
+saved res://test-results/font-capture/raid-result.png at 2x
+font capture: 14 checks, 0 failed

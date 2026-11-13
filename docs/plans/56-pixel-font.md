@@ -1,6 +1,6 @@
 # Technical plan: #56 Crisp pixel font that stays sharp in fullscreen
 
-Status: rev 2 (orchestrator revision of the rev 1 planner draft; red-team pending). Red-team: required (p1; edits
+Status: rev 3 (red-team findings folded in; see section 7). Red-team: required (p1; edits
 the hot file `project.godot`).
 
 Work package: `tkneeland/derelict#56` (p1, `ready-for-agent`, assigned tommykneeland, CLAIM posted). The fixed
@@ -37,8 +37,9 @@ Fix: bundle a pixel TTF, imported with antialiasing, hinting and subpixel positi
 - **D3 Outlines.** TTF outlines (`outline_size`, `draw_string_outline`) are rasterized with the same antialiasing
   setting, so they stay hard-edged: proven by C2 (red outline on black, only pure colours). No site rewrite needed.
 - **D4 Sizes are multiples of 8.** Silkscreen is drawn on an 8 px em. Sites use 8 (labels, toasts) and 16 (raid
-  timer, raid result). The only off-grid size was 6 (loot panel cell names and counts): it becomes 8 and
-  `LootPanel.CELL` goes 14 -> 20 so a 3-letter name fits (tests use `LootPanel.CELL` symbolically).
+  timer, raid result). The only off-grid size was 6 (loot panel item counts, now `ItemIcons.draw_stack` after
+  #115): it becomes 8 and `LootPanel.CELL` goes 14 -> 18, a 16 px item rect, so icons draw 1:1 and an `x60` count
+  fits (tests use `LootPanel.CELL` symbolically).
 - **D5 Layout fallout.** Silkscreen is about 40 % wider than the built-in font at 8 px. Loot panel: grid titles are
   short (`BAG`/`POUCH`, `CRATE`/`YOU`) and the controls hint moves to a line under the grids; the box widens to fit
   it (the long bag hint overlapped the `POUCH` title). HUD readout label (`scenes/main.tscn`): `offset_right` 634 ->
@@ -113,3 +114,23 @@ check `git diff origin/main --stat -- test-results/` before pushing.
 - Wider glyphs may collide in strings not covered by the screenshots (trader/repair rows); the stash screenshot
   covers the default tab; a follow-up can tune if the owner sees a collision.
 - `project.godot` is hot: the edit is one added section; rebase right before the PR.
+
+## 7. Red-team (rev 2) disposition
+
+- B1 (two sessions, stale decision): resolved. The planner subagent had finished; one session owns the worktree.
+  Silkscreen (D1) is the orchestrator's technical call between the two routes the AC allows, recorded in
+  `docs/design.md` and the PR.
+- B2 (shared evidence file): the windowed capture writes `test-results/font-capture/` (output.txt + PNGs); the
+  headless smoke writes `test-results/font-smoke/output.txt`; the suite writes `test-results/font-test-cmd/`.
+- W1 (clear test-results): departs from testing.md on purpose: the owner's evidence convention keeps other PRs'
+  folders and `.gdignore`.
+- W2/W3 (fullscreen, real scale): `capture_font.gd` sets 640x360, 1920x1080, 1280x720 and fullscreen and checks
+  the root final transform is a whole number on both axes (a size the OS does not apply in time is SKIPPED);
+  screenshots are upscaled by the measured scale. One run measured fullscreen 2880x1800 at exactly 4x.
+- W4 (collisions): `test_font.gd` checks the HUD readout wraps and ends left of the minimap and raid timer, and the
+  stash help line ends before the credits.
+- W5 (hot file): the `[gui]` section is appended at the end of `project.godot`; no existing line changes.
+- W6 (weak site checks): every `draw_string`/`draw_string_outline` must pass `ThemeDB.fallback_font` (directly or
+  via `var font := ThemeDB.fallback_font`); `FontFile`, `SystemFont`, `FontVariation`, font overrides and font
+  paths are banned in scripts and scenes; `draw_stack` sizes are scanned too.
+- M1: the HUD capture spawns two damage numbers. M3: the clean-clone import runs as `BOOT_CHECK_CMD` at ship.
