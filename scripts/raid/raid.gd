@@ -122,6 +122,7 @@ func _timer_sounds(before: float, after: float) -> void:
 
 
 func restart() -> void:
+	Sfx.stop_all() # the sting must not carry into the new raid
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

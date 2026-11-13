@@ -135,6 +135,7 @@ func auto_place(stack: ItemStack) -> bool:
 		if merged:
 			changed.emit()
 		if stack.count == 0:
+			placed.emit(stack) # merged away entirely: still a placement
 			return true
 	var fit := find_fit(stack)
 	if fit.is_empty():

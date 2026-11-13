@@ -313,8 +313,9 @@ func _ladder_physics(delta: float) -> void:
 		move_and_slide()
 		return
 
+	var climb_from := global_position.y
 	move_and_slide()
-	_sfx_climb(absf(v) * climb_velocity() * delta)
+	_sfx_climb(absf(global_position.y - climb_from)) # actual movement: silent against a ceiling
 
 	var still_on := _ladder_here() or _level.is_ladder_at(global_position + Vector2(0, 4))
 	if not still_on:
@@ -344,6 +345,10 @@ func _set_crouch(on: bool) -> void:
 # --- gun ------------------------------------------------------------------
 
 func _update_gun(delta: float) -> void:
+	var trigger := Input.is_action_pressed("fire")
+	if reloading and ammo <= 0 and trigger and not _sfx_trigger_down:
+		Sfx.play(&"empty_click") # trigger pulled on an empty, reloading gun
+	_sfx_trigger_down = trigger
 	if reloading:
 		_reload_timer -= delta
 		reload_progress = 1.0 - _reload_timer / reload_time
@@ -401,6 +406,7 @@ const SFX_CROUCH_STEP_DB := -8.0
 
 var _sfx_step := 0.0
 var _sfx_climb_acc := 0.0
+var _sfx_trigger_down := false # fire held last tick (a pull is an up -> down edge)
 
 
 ## Land (louder the faster the fall) or footsteps on a distance cadence.

@@ -1,6 +1,9 @@
 extends CanvasLayer
 ## Debug HUD: HP / ammo / weight readout and a code-drawn crosshair
 ## (the OS cursor is hidden), plus the raid timer and extract progress bar.
+## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
+
+const SFX_TOAST_TIME := 1.5
 
 @export var player_path: NodePath
 @export var raid_path: NodePath
@@ -8,6 +11,9 @@ extends CanvasLayer
 var _player: Player
 var _raid: Raid
 var _raid_panel: Control
+## Brief "SFX -6 dB" readout after a volume key.
+var sfx_toast: Label
+var _toast_left := 0.0
 @onready var _label: Label = $Label
 @onready var _crosshair: Control = $Crosshair
 
@@ -23,9 +29,39 @@ func _ready() -> void:
 	add_child(_raid_panel)
 	move_child(_raid_panel, _crosshair.get_index())
 	_raid_panel.draw.connect(_draw_raid)
+	sfx_toast = Label.new()
+	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sfx_toast.position.y = 40.0
+	sfx_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sfx_toast.add_theme_font_size_override("font_size", 8)
+	sfx_toast.add_theme_color_override("font_outline_color", Color.BLACK)
+	sfx_toast.add_theme_constant_override("outline_size", 2)
+	sfx_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sfx_toast.visible = false
+	add_child(sfx_toast)
 
 
-func _process(_delta: float) -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	var steps := 0
+	if event.is_action_pressed("sfx_volume_down"):
+		steps = -1
+	elif event.is_action_pressed("sfx_volume_up"):
+		steps = 1
+	if steps == 0:
+		return
+	Sfx.step_volume(steps)
+	sfx_toast.text = Sfx.volume_label()
+	sfx_toast.visible = true
+	_toast_left = SFX_TOAST_TIME
+	get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if _toast_left <= 0.0:
+			sfx_toast.visible = false
 	if _player == null:
 		return
 	var p := _player

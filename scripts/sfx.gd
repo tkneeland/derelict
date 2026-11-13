@@ -7,11 +7,15 @@ extends Node
 ## World sounds: play_at() (AudioStreamPlayer2D). Out of the player's line of
 ## sight while an enabled fog is live they still play, quieter and low-passed
 ## (the muffled bus). Player, UI and raid sounds: play().
+## Buses come from res://default_bus_layout.tres. The SFX volume (the - / = keys,
+## 3 dB steps from 0 dB down to mute) persists in settings_path.
 
 const BUS := &"SFX"
 const MUFFLED_BUS := &"SFX Muffled"
 const MUFFLED_DB := -9.0
-const MUFFLED_CUTOFF_HZ := 900.0
+const VOLUME_STEP_DB := 3.0
+const MIN_VOLUME_DB := -30.0 # one step below this is mute
+const MUTE_DB := -80.0 # saved / returned for mute
 const MAX_DISTANCE := 900.0
 const DIR := "res://assets/sfx/"
 
@@ -47,6 +51,8 @@ static var sink: Variant = null
 ## playback is alive when they quit. test_sfx.gd turns this on to exercise the
 ## real playback path on the Dummy audio driver.
 static var play_headless := false
+## Where the SFX volume is saved (tests point this elsewhere).
+static var settings_path := "user://settings.cfg"
 
 static var _node: Sfx
 static var _rng := RandomNumberGenerator.new()
@@ -73,15 +79,76 @@ static func play_at(sound: StringName, pos: Vector2, volume_db := 0.0) -> void:
 	_emit(sound, true, pos, muffled, volume_db + (MUFFLED_DB if muffled else 0.0))
 
 
-## SFX bus volume (the player-facing setting).
+## SFX bus volume (the player-facing setting), clamped to MIN_VOLUME_DB..0; unmutes.
 static func set_volume_db(db: float) -> void:
-	_ensure_buses()
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS), db)
+	var i := AudioServer.get_bus_index(BUS)
+	if i == -1:
+		return
+	AudioServer.set_bus_mute(i, false)
+	AudioServer.set_bus_volume_db(i, clampf(db, MIN_VOLUME_DB, 0.0))
 
 
+## Current SFX volume in dB, or MUTE_DB when muted.
 static func volume_db() -> float:
-	_ensure_buses()
-	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(BUS))
+	var i := AudioServer.get_bus_index(BUS)
+	if i == -1:
+		return 0.0
+	return MUTE_DB if AudioServer.is_bus_mute(i) else AudioServer.get_bus_volume_db(i)
+
+
+static func is_muted() -> bool:
+	var i := AudioServer.get_bus_index(BUS)
+	return i != -1 and AudioServer.is_bus_mute(i)
+
+
+## Moves the volume `steps` 3 dB steps (negative = quieter, past MIN_VOLUME_DB is
+## mute), saves it and returns the new volume_db().
+static func step_volume(steps: int) -> float:
+	var levels := int(-MIN_VOLUME_DB / VOLUME_STEP_DB) # 10 audible steps below 0 dB
+	var level := levels + 1 if is_muted() else int(round(-volume_db() / VOLUME_STEP_DB))
+	level = clampi(level - steps, 0, levels + 1)
+	if level > levels:
+		set_volume_db(MIN_VOLUME_DB)
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), true)
+	else:
+		set_volume_db(-VOLUME_STEP_DB * level)
+	save_settings()
+	return volume_db()
+
+
+## HUD text for the current volume, e.g. "SFX -6 dB" or "SFX MUTE".
+static func volume_label() -> String:
+	return "SFX MUTE" if is_muted() else "SFX %d dB" % int(round(volume_db()))
+
+
+static func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path) # keep any other sections
+	cfg.set_value("audio", "sfx_volume_db", volume_db())
+	cfg.save(settings_path)
+
+
+## Applies the saved SFX volume, if any (called at start by main.gd).
+static func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK:
+		return
+	var db := float(cfg.get_value("audio", "sfx_volume_db", 0.0))
+	if db <= MUTE_DB:
+		set_volume_db(MIN_VOLUME_DB)
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), true)
+	else:
+		set_volume_db(db)
+
+
+## Voices currently playing (a probe for tests).
+static func voices_playing() -> int:
+	var n := 0
+	if is_instance_valid(_node):
+		for p in _node.get_children():
+			if p.get("playing"):
+				n += 1
+	return n
 
 
 ## Voices started since load (a playback-path probe for tests).
@@ -136,28 +203,11 @@ static func _instance() -> Sfx:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
 		return null
-	_ensure_buses()
 	_node = Sfx.new()
 	_node.name = "Sfx"
 	_node.process_mode = Node.PROCESS_MODE_ALWAYS
 	tree.root.add_child.call_deferred(_node) # the root may be busy building the main scene
 	return _node
-
-
-static func _ensure_buses() -> void:
-	if AudioServer.get_bus_index(BUS) == -1:
-		AudioServer.add_bus()
-		var i := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(i, BUS)
-		AudioServer.set_bus_send(i, &"Master")
-	if AudioServer.get_bus_index(MUFFLED_BUS) == -1:
-		AudioServer.add_bus()
-		var j := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(j, MUFFLED_BUS)
-		AudioServer.set_bus_send(j, BUS)
-		var lp := AudioEffectLowPassFilter.new()
-		lp.cutoff_hz = MUFFLED_CUTOFF_HZ
-		AudioServer.add_bus_effect(j, lp)
 
 
 func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, volume_db: float) -> void:
