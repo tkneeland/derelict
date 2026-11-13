@@ -12,6 +12,9 @@ const CROUCH_SIZE := Vector2(10, 14)
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
 
+## Gate for debug-only inputs and HUD hints. Static so tests can flip it; defaults to the build flavour.
+static var debug_enabled := OS.is_debug_build()
+
 @export var level_path: NodePath
 
 @export_group("Run")
@@ -108,7 +111,8 @@ func _ready() -> void:
 	hp = max_hp
 	ammo = magazine_size
 	_collider = $CollisionShape2D
-	_shape = _collider.shape as RectangleShape2D
+	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance
+	_collider.shape = _shape
 	_set_crouch(false)
 
 
@@ -151,6 +155,8 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 # --- loop -----------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not debug_enabled:
+		return
 	if event.is_action_pressed("weight_up"):
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
 	elif event.is_action_pressed("weight_down"):
@@ -206,12 +212,12 @@ func _normal_physics(delta: float) -> void:
 
 	# Ladder grab: W while overlapping a ladder, or S while standing on a ladder top.
 	if _level != null:
-		if Input.is_action_pressed("move_up") and _ladder_here():
+		if Input.is_action_pressed("move_up") and _ladder_here() and _can_grab_ladder():
 			_grab_ladder()
 			return
 		if Input.is_action_pressed("move_down") and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
-				and not Input.is_action_pressed("jump"):
+				and not Input.is_action_pressed("jump") and _can_grab_ladder():
 			_grab_ladder()
 			return
 
@@ -266,6 +272,11 @@ func _normal_physics(delta: float) -> void:
 	move_and_slide()
 
 
+## Grabbing stands the player up, so a crouched player needs headroom to do it.
+func _can_grab_ladder() -> bool:
+	return not crouching or _can_stand()
+
+
 func _grab_ladder() -> void:
 	if crouching:
 		_set_crouch(false)
@@ -286,7 +297,9 @@ func _ladder_physics(delta: float) -> void:
 	var v := Input.get_axis("move_up", "move_down")
 	var dir := Input.get_axis("move_left", "move_right")
 	velocity = Vector2(0.0, v * climb_velocity())
-	global_position.x = move_toward(global_position.x, _ladder_x, ladder_snap_speed * delta)
+	var snap_dx := move_toward(global_position.x, _ladder_x, ladder_snap_speed * delta) - global_position.x
+	if snap_dx != 0.0:
+		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
 	if Input.is_action_just_pressed("jump"):
 		_release_ladder()
@@ -351,6 +364,8 @@ func _start_reload() -> void:
 
 func _fire() -> void:
 	ammo -= 1
+	if ammo <= 0:
+		_start_reload() # empty after this shot: reload now, not on the next trigger pull
 	_fire_cd = 1.0 / fire_rate
 	var spread := spread_deg
 	if not is_on_floor() and not on_ladder:
