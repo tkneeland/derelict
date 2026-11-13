@@ -79,7 +79,7 @@ func test_every_window_size_scales_by_a_whole_number() -> void:
 	# Fullscreen: integer stretch letterboxes to the largest whole-number scale that fits the screen.
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	var applied := false
-	for i in 180:
+	for i in 900:
 		await process_frame
 		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN and DisplayServer.window_get_size() != Vector2i(1280, 720):
 			applied = true
@@ -88,9 +88,11 @@ func test_every_window_size_scales_by_a_whole_number() -> void:
 		for j in 10:
 			await process_frame
 		var s := _measure()
+		_scale = int(s.x)
+		await _capture_fullscreen_stash()
 		check(s.x == s.y and s.x == floorf(s.x) and s.x >= 1.0, "fullscreen %s: final transform scale %s is a whole number" % [DisplayServer.window_get_size(), s])
 	else:
-		print("SKIPPED: fullscreen not applied by the OS within 3 s")
+		print("SKIPPED: fullscreen not applied by the OS within 15 s")
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(Vector2i(1280, 720))
 	if not await _wait_for_size(Vector2i(1280, 720)):
@@ -146,12 +148,29 @@ func test_text_renders_with_no_in_between_colours() -> void:
 	host.free()
 
 
+## Fullscreen proof (#56 review): the stash screen with the trader tab open, captured while the window is
+## fullscreen, upscaled by the measured whole-number scale.
+func _capture_fullscreen_stash() -> void:
+	var screen: Node = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	screen.set_trader_open(true)
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	_save(root.get_texture().get_image(), "fullscreen-trader.png")
+	screen.free()
+	await process_frame
+
+
 func capture_stash_screen() -> void:
 	var screen: Node = load("res://scenes/stash_screen.tscn").instantiate()
 	root.add_child(screen)
 	for i in 4:
 		await RenderingServer.frame_post_draw
 	_save(root.get_texture().get_image(), "stash.png")
+	screen.set_trader_open(true)
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	_save(root.get_texture().get_image(), "stash-trader.png")
 	screen.free()
 	await process_frame
 

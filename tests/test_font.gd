@@ -24,6 +24,9 @@ func _initialize() -> void:
 	test_the_license_is_bundled_next_to_the_font()
 	test_the_font_needs_no_import_step()
 	test_stack_counts_fit_inside_the_item_rect()
+	await test_trader_tab_text_fits_the_viewport()
+	await test_pause_menu_pages_fit_the_viewport()
+	test_tutorial_prompts_fit_the_viewport()
 	print("font tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -231,6 +234,86 @@ func test_text_does_not_run_into_the_minimap_timer_or_credits() -> void:
 	screen.free()
 	Profile.current = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
+
+
+## Widest line of `text` at `size`, in px.
+func _text_width(text: String, size: int) -> float:
+	var w := 0.0
+	for line in text.split("
+"):
+		w = maxf(w, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	return w
+
+
+## Every visible Label/Button/CheckBox under `node`: the text (and its box) must stay inside the 640x360 viewport.
+func _check_text_inside_viewport(tag: String, node: Node) -> void:
+	var stack: Array[Node] = [node]
+	var seen := 0
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if not (n is Control and n.is_visible_in_tree()) or not (n is Label or n is Button):
+			continue
+		seen += 1
+		var r: Rect2 = n.get_global_rect()
+		var fs: int = n.get_theme_font_size("font_size")
+		var text_end := r.position.x + _text_width(n.text, fs)
+		check(text_end <= 640.0 and r.end.x <= 640.0 and r.end.y <= 360.0,
+				"%s '%s' ends at x %d (box x %d, bottom %d), inside 640x360" % [tag, n.text.replace("
+", " / "), text_end, r.end.x, r.end.y])
+	check(seen > 0, tag + " has visible text to check")
+
+
+## The trader tab (#56 review finding): the hint at x=470 once ran past the viewport edge in the pixel font, and a
+## stock button once grew wider than its 150 px row because its minimum size was computed at the 16 px default.
+func test_trader_tab_text_fits_the_viewport() -> void:
+	Profile.save_path = "user://test_font_tmp.json"
+	Profile.current = Profile.new()
+	var screen: Control = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	screen.set_trader_open(true)
+	await process_frame
+	await process_frame
+	_check_text_inside_viewport("trader tab", screen)
+	var panel: Control = screen._trader_panel
+	for c in panel.get_children():
+		if c is Button:
+			check(c.size.x <= 150.0 and c.size.y <= 20.0, "trader row '%s' keeps its 150x16 row (is %dx%d)" % [c.text, c.size.x, c.size.y])
+			if c.get_child_count() > 0: # a stock row: text is left-aligned and must clear the icon at x=134
+				var left: float = c.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+				var end: float = left + _text_width(c.text, 8)
+				check(end <= c.get_child(0).position.x, "trader row '%s' text ends at x %d, left of its icon at x %d" % [c.text, end, c.get_child(0).position.x])
+	screen.free()
+	Profile.current = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
+
+
+## The Esc menu (#108) pages are centred panels; none may run off the viewport in the wider font.
+func test_pause_menu_pages_fit_the_viewport() -> void:
+	var menu := PauseMenu.new()
+	root.add_child(menu)
+	await process_frame
+	menu.open()
+	for page in ["main", "settings", "controls"]:
+		menu._show(page)
+		await process_frame
+		await process_frame
+		var r: Rect2 = menu._panel.get_global_rect()
+		check(r.position.x >= 0.0 and r.position.y >= 0.0 and r.end.x <= 640.0 and r.end.y <= 360.0,
+				"the pause menu %s page panel %s is inside 640x360" % [page, r])
+		_check_text_inside_viewport("pause menu " + page, menu)
+	menu.free()
+
+
+## The guided-raid prompts (#103) are centred at the top; the widest, plus the debug skip line, must fit.
+func test_tutorial_prompts_fit_the_viewport() -> void:
+	for id in TutorialPrompts.PROMPTS:
+		var text: String = TutorialPrompts.PROMPTS[id][0]
+		var w := _text_width(text + "
+debug: F8 skip tutorial", 8) + 6.0 # 3 px outline each side
+		check(w <= 640.0, "tutorial prompt '%s' is %d px wide (with outline), inside 640" % [id, w])
 
 
 func test_the_license_is_bundled_next_to_the_font() -> void:

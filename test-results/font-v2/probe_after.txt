@@ -1,0 +1,80 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+TRADER | Label | x=16 textw=29 right=45 boxw=29 y=28 bottom=39 | STASH
+TRADER | Label | x=250 textw=40 right=290 boxw=40 y=28 bottom=39 | LOADOUT
+TRADER | Label | x=250 textw=113 right=363 boxw=113 y=178 bottom=189 | POUCH (kept on death)
+TRADER | Label | x=16 textw=114 right=130 boxw=114 y=216 bottom=227 | ARMOR (lost on death)
+TRADER | Label | x=16 textw=408 right=424 boxw=408 y=8 bottom=19 | Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid
+TRADER | Label | x=250 textw=75 right=325 boxw=75 y=250 bottom=261 | Free kit issued
+TRADER | Button | x=16 textw=53 right=69 boxw=114 y=320 bottom=349 | Start Raid
+TRADER | Label | x=270 textw=258 right=528 boxw=258 y=326 bottom=337 | Guns in your loadout are the guns you raid with.
+TRADER | Button | x=16 textw=81 right=97 boxw=170 y=296 bottom=325 | Replay tutorial
+TRADER | Label | x=470 textw=62 right=532 boxw=62 y=8 bottom=19 | Credits: 500
+TRADER | Button | x=470 textw=34 right=504 boxw=76 y=22 bottom=51 | Trader
+TRADER | Label | x=470 textw=109 right=579 boxw=109 y=44 bottom=69 | Click item: sell (60%)/Click below: buy
+TRADER | Label | x=470 textw=109 right=579 boxw=109 y=216 bottom=227 | Repair: nothing worn
+TRADER | Button | x=470 textw=57 right=527 boxw=150 y=72 bottom=91 | Pistol  200
+TRADER | Button | x=470 textw=80 right=550 boxw=150 y=92 bottom=111 | SMG  450  Lvl 2
+TRADER | Button | x=470 textw=85 right=555 boxw=150 y=112 bottom=131 | Rifle  700  Lvl 4
+TRADER | Button | x=470 textw=94 right=564 boxw=150 y=132 bottom=151 | 5.56 Ammo x60  60
+TRADER | Button | x=470 textw=62 right=532 boxw=150 y=152 bottom=171 | Bandage  40
+TRADER | Button | x=470 textw=92 right=562 boxw=150 y=172 bottom=191 | Medkit  150  Lvl 3
+TRADER | Button | x=470 textw=123 right=593 boxw=150 y=192 bottom=211 | Frag Grenade  80  Lvl 2
+TRADER | Label | x=130 textw=89 right=219 boxw=89 y=320 bottom=331 | Level 1  0/100 XP
+PAUSE-main | Label | x=276 textw=25 right=301 boxw=87 y=128 bottom=139 | Menu
+PAUSE-main | Button | x=276 textw=35 right=311 boxw=87 y=143 bottom=162 | Resume
+PAUSE-main | Button | x=276 textw=43 right=319 boxw=87 y=166 bottom=185 | Settings
+PAUSE-main | Button | x=276 textw=47 right=323 boxw=87 y=189 bottom=208 | Controls
+PAUSE-main | Button | x=276 textw=79 right=355 boxw=87 y=212 bottom=231 | Quit to desktop
+PANEL settings rect [P: (223.0, 81.0), S: (194.0, 198.0)]
+PAUSE-settings | Label | x=223 textw=43 right=266 boxw=194 y=81 bottom=92 | Settings
+PAUSE-settings | Label | x=223 textw=75 right=298 boxw=90 y=98 bottom=109 | Master volume
+PAUSE-settings | Label | x=223 textw=58 right=281 boxw=90 y=118 bottom=129 | SFX volume
+PAUSE-settings | Label | x=223 textw=85 right=308 boxw=90 y=138 bottom=149 | Ambience volume
+PAUSE-settings | Label | x=223 textw=68 right=291 boxw=90 y=158 bottom=169 | Screen shake
+PAUSE-settings | CheckBox | x=223 textw=56 right=279 boxw=194 y=176 bottom=200 | Fullscreen
+PAUSE-settings | CheckBox | x=223 textw=96 right=319 boxw=194 y=204 bottom=228 | Integer scale lock
+PAUSE-settings | CheckBox | x=223 textw=112 right=335 boxw=194 y=232 bottom=256 | Show damage numbers
+PAUSE-settings | Button | x=223 textw=24 right=247 boxw=194 y=260 bottom=279 | Back
+PANEL controls rect [P: (216.5, 20.5), S: (207.0, 319.0)]
+PAUSE-controls | Label | x=216 textw=47 right=263 boxw=207 y=20 bottom=31 | Controls
+PAUSE-controls | Label | x=216 textw=110 right=326 boxw=110 y=35 bottom=46 | Menu / release mouse
+PAUSE-controls | Label | x=330 textw=17 right=347 boxw=17 y=35 bottom=46 | Esc
+PAUSE-controls | Label | x=216 textw=49 right=265 boxw=110 y=50 bottom=61 | Move left
+PAUSE-controls | Label | x=330 textw=64 right=394 boxw=64 y=50 bottom=61 | A - Physical
+PAUSE-controls | Label | x=216 textw=55 right=271 boxw=110 y=65 bottom=76 | Move right
+PAUSE-controls | Label | x=330 textw=64 right=394 boxw=64 y=65 bottom=76 | D - Physical
+PAUSE-controls | Label | x=216 textw=87 right=303 boxw=110 y=80 bottom=91 | Move up (ladder)
+PAUSE-controls | Label | x=330 textw=65 right=395 boxw=65 y=80 bottom=91 | W - Physical
+PAUSE-controls | Label | x=216 textw=101 right=317 boxw=110 y=95 bottom=106 | Move down (ladder)
+PAUSE-controls | Label | x=330 textw=64 right=394 boxw=64 y=95 bottom=106 | S - Physical
+PAUSE-controls | Label | x=216 textw=25 right=241 boxw=110 y=110 bottom=121 | Jump
+PAUSE-controls | Label | x=330 textw=87 right=417 boxw=87 y=110 bottom=121 | Space - Physical
+PAUSE-controls | Label | x=216 textw=19 right=235 boxw=110 y=125 bottom=136 | Fire
+PAUSE-controls | Label | x=330 textw=93 right=423 boxw=93 y=125 bottom=136 | Left Mouse Button
+PAUSE-controls | Label | x=216 textw=34 right=250 boxw=110 y=140 bottom=151 | Reload
+PAUSE-controls | Label | x=330 textw=64 right=394 boxw=64 y=140 bottom=151 | R - Physical
+PAUSE-controls | Label | x=216 textw=39 right=255 boxw=110 y=155 bottom=166 | Use med
+PAUSE-controls | Label | x=330 textw=63 right=393 boxw=63 y=155 bottom=166 | F - Physical
+PAUSE-controls | Label | x=216 textw=75 right=291 boxw=110 y=170 bottom=181 | Throw grenade
+PAUSE-controls | Label | x=330 textw=64 right=394 boxw=64 y=170 bottom=181 | Q - Physical
+PAUSE-controls | Label | x=216 textw=78 right=294 boxw=110 y=185 bottom=196 | Interact / loot
+PAUSE-controls | Label | x=330 textw=63 right=393 boxw=63 y=185 bottom=196 | E - Physical
+PAUSE-controls | Label | x=216 textw=53 right=269 boxw=110 y=200 bottom=211 | Inventory
+PAUSE-controls | Label | x=330 textw=17 right=347 boxw=17 y=200 bottom=211 | Tab
+PAUSE-controls | Label | x=216 textw=53 right=269 boxw=110 y=215 bottom=226 | Flashlight
+PAUSE-controls | Label | x=330 textw=65 right=395 boxw=65 y=215 bottom=226 | V - Physical
+PAUSE-controls | Label | x=216 textw=39 right=255 boxw=110 y=230 bottom=241 | Minimap
+PAUSE-controls | Label | x=330 textw=65 right=395 boxw=65 y=230 bottom=241 | M - Physical
+PAUSE-controls | Label | x=216 textw=68 right=284 boxw=110 y=245 bottom=256 | Screen shake
+PAUSE-controls | Label | x=330 textw=11 right=341 boxw=11 y=245 bottom=256 | F8
+PAUSE-controls | Label | x=216 textw=45 right=261 boxw=110 y=260 bottom=271 | Ambience
+PAUSE-controls | Label | x=330 textw=11 right=341 boxw=11 y=260 bottom=271 | F9
+PAUSE-controls | Label | x=216 textw=88 right=304 boxw=110 y=275 bottom=286 | SFX volume down
+PAUSE-controls | Label | x=330 textw=87 right=417 boxw=87 y=275 bottom=286 | Minus - Physical
+PAUSE-controls | Label | x=216 textw=74 right=290 boxw=110 y=290 bottom=301 | SFX volume up
+PAUSE-controls | Label | x=330 textw=86 right=416 boxw=86 y=290 bottom=301 | Equal - Physical
+PAUSE-controls | Label | x=216 textw=84 right=300 boxw=110 y=305 bottom=316 | Restart (result)
+PAUSE-controls | Label | x=330 textw=64 right=394 boxw=64 y=305 bottom=316 | R - Physical
+PAUSE-controls | Button | x=216 textw=24 right=240 boxw=207 y=320 bottom=339 | Back
+FRAG min=(8.0, 19.0) pos=(0.0, 148.0) size=(150.0, 19.0) fs=8 clip=true icon=<Object#null>

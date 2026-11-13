@@ -195,7 +195,7 @@ func _build_trader_panel() -> void:
 	_trader_panel.position = Vector2(470, 44)
 	add_child(_trader_panel)
 	var hint := Label.new()
-	hint.text = "Click stash/pouch item: sell (60%)\nClick below: buy"
+	hint.text = "Click item: sell (60%)\nClick below: buy"
 	hint.add_theme_font_size_override("font_size", 8)
 	_trader_panel.add_child(hint)
 	_repair_box = Control.new()
@@ -210,11 +210,13 @@ func _build_trader_panel() -> void:
 			b.text += "  Lvl %d" % Profile.unlock_level(id)
 			b.modulate = Color(0.5, 0.5, 0.5) # greyed out; the click still toasts why (Profile refuses the buy)
 		b.add_theme_font_size_override("font_size", 8)
+		b.clip_text = true # a long label must not widen the row past 150 px (and off the 640 px viewport)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT # keeps the text clear of the item icon at the right end
 		b.position = Vector2(0, y)
-		b.size = Vector2(150, 16)
 		b.pressed.connect(buy_item.bind(id))
 		b.focus_mode = Control.FOCUS_NONE
 		_trader_panel.add_child(b)
+		b.size = Vector2(150, 16) # after add_child: the minimum size now reflects the 8 px override, not the 16 px default
 		var icon := IconView.new() # the item's icon at the right end of its stock row (#115)
 		icon.def = def
 		icon.position = Vector2(134, 1)
@@ -268,10 +270,11 @@ func refresh_repairs() -> void:
 		b.text = "%s %d%%  %d cr" % [s.def.name, roundi(s.durability / s.max_durability * 100.0), cost]
 		b.disabled = profile.credits < cost
 		b.add_theme_font_size_override("font_size", 8)
+		b.clip_text = true # a long label must not widen the row past 150 px (and off the 640 px viewport)
 		b.position = Vector2(0, y)
-		b.size = Vector2(150, 16)
 		b.pressed.connect(repair_item.bind(s))
 		_repair_box.add_child(b)
+		b.size = Vector2(150, 16)
 		_repair_buttons[s] = b
 		y += 18
 

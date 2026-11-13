@@ -31,7 +31,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   the integer stretch, so it stays crisp at 1× to 4× and in fullscreen. Silkscreen is caps-only (lowercase draws as
   caps). Its wider glyphs moved the loot panel to 18 px cells (from 14: a 16 px item rect, so icons draw 1:1 and
   the 8 px count fits; it was 6 px) and its controls hint under the grids, and the HUD readout wraps left of
-  the minimap.
+  the minimap. The trader tab (x=470, 170 px to the edge) uses a short hint and clipped 150 px stock rows; `tests/test_font.gd`
+  measures every stash trader, pause menu and tutorial prompt string against the 640×360 viewport.
 - **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
   where they are.
   - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so
