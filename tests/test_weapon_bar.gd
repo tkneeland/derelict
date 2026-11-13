@@ -48,7 +48,7 @@ func gun(id: StringName) -> GunDef:
 
 func make_player(loadout: Array) -> Player:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.level_path = NodePath("../Level")
