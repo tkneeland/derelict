@@ -79,16 +79,18 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   marker in a room. The fixed debug layout keeps its 4. A door's gap tiles are air, so the reachability test treats doors as open.
 - **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
   layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
-  being recycled: the pool grows towards 60+ rooms; the first pass ships 21.
+  being recycled: the pool grows towards 60+ rooms; the first pass ships 22 (21 plus the captain's lair, #34).
   - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
-    with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `normal`), a `theme` (`quarters`, `engine`,
+    with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `normal`), a `theme` (`quarters`, `engine`,
     `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
   - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
     spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
     (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
     solid wall. One start room anywhere; 2–3 extracts at least 4 rooms (over open sockets) from the start and far
     from each other; the last extract placed is the conditional one, opened by the power switch, which sits at
-    least 3 rooms from the start; one set-piece room per map; the rest normal rooms.
+    least 3 rooms from the start; one boss lair per map (#34, the `boss` role: on the bottom floor, at least 2 rooms
+    from the start when the layout allows; the map is one connected graph, so it is always reachable); one set-piece
+    room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
     3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
     per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
@@ -104,7 +106,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
   `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner, `c` crawler, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
-  exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile).
+  exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
+  the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
   Rules: the outer ring is solid; rows 5–7 next to each side wall stay open (side sockets); columns 7–8 have no
   solid tile and no marker except lights in rows 1–7 (ladder shaft), and no platform on row 7 there; markers that
   stand need a floor under them. Keep it fun and reachable (#58): at most 3 tiles up and 3 across between surfaces,
@@ -194,6 +197,31 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
   drops creature loot, never a gun. A raid spawns 3 crawlers (`Level.crawler_spawns`), one per floor below the top
   floor first.
+- **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
+  payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
+  marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
+  day comes later). It never leaves the lair (`home_rect`; it turns and stops at the lair's inner columns) and never
+  opens doors or retreats. 600 HP (10x a gunner), a 20x38 body, the gunner's sight notice (0.5 s reaction, 320 px fight
+  range). Server-side simulation; phases are one-way (`phase_for`, `phase_changed`), so healing never undoes one.
+  - **Phase 1, stalk (over 66% HP):** creeps the dark bridge at 28 px/s with no light of its own; its steps
+    (`boss_step`, every 0.55 s while it moves) and growls (`boss_growl`, every 4-8 s) give it away before you see it.
+    Its only attack is a swipe within 30 px: a 0.3 s wind-up, then 22 damage if you are still in reach (1 s cooldown).
+  - **Phase 2, charge and spit (66% to 33%):** a roar (`boss_roar`) and attacks by range (`choose_attack`): swipe
+    within 30 px, spit within 120 px, charge beyond. The spit is a slow acid glob (`AcidSpit`, a Projectile with
+    gravity 400, about 150 px/s across, 18 damage, 1.8 s cooldown) lobbed to land on you. The charge is telegraphed:
+    it stops, flashes and snarls (`boss_charge`) for 0.6 s, then dashes at 380 px/s for up to 0.6 s, hitting once for
+    40 (2.5 s cooldown); it stops at walls and the lair's edge. It walks at 50 px/s. The lair's vents open: a wave of
+    2 crawlers at the `V` markers right away and every 9 s, never more than 4 vent crawlers alive.
+  - **Phase 3, enrage (under 33%):** another roar; 1.35x speed (dash too), cooldowns and vent waves at 0.6x, growls
+    more often. The bridge's lights die (`LairLights`, presentation only, following `phase_changed`): every emergency
+    light in the lair goes off, and any emergency light within 128 px of the living captain fades toward black.
+  - **Sound:** every captain sound (hits, death, steps, growls, roars, swipe, wind-up, spit, the vent hiss) is played
+    map-wide (`Sfx.play_at(..., map_wide = true)`): positional and fog-muffled like any world sound, but never culled by
+    the player's hearing range, so the fight is a cue across the map. No boss music.
+  - **Drop:** its body (`LootContainer.captain_body`) always holds the **captain's ID card** (`captain_id`: 1x1,
+    0.05 kg, value 400, a plain valuable the trader buys but never sells, found nowhere else), one guaranteed
+    high-tier roll (`LootTable.CAPTAIN_HIGH`: rifle, medkit, alien alloy, riot helmet or plate carrier) and ammo. The
+    card does nothing yet: the vault room it opens is #93, a future quest hook. 250 XP.
 
 ## Bag (#57)
 
@@ -270,6 +298,9 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   -30 dB, then mute. The HUD shows it briefly (e.g. `SFX -6 dB`, about 1.5 s). It is saved in `user://settings.cfg`
   (`[audio] sfx_volume_db`) and loaded at start.
 - World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots, crawler skitter and screech, doors) are 2D-positional. Player, UI and raid sounds are not.
+- **Map-wide sounds** (#34): the boss fight's sounds pass `map_wide` to `Sfx.play_at`. They stay positional and
+  follow the fog rule, but their max distance is `Sfx.MAP_WIDE_DISTANCE` (100000 px) instead of the player's hearing
+  range, so range never culls them.
 - **Fog rule**: a world sound from outside the player's line of sight still plays, because sound is information in an
   extraction shooter, but it is 9 dB quieter and low-passed (the `SFX Muffled` bus). A wall impact is judged where its
   spark is, 3 px in front of the wall; a dummy or mob is judged at its centre, a mob gunshot at its muzzle.
@@ -277,7 +308,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
   pick-up and place, loot container open and close (one lid sound, played lower for closing), raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
-  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion, door open and close.
+  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion, door open and close,
+  and the captain's step, growl, roar, swipe, charge wind-up and spit.
 - The gun auto-reloads on its last round: the reload-start sound plays once per reload, and every trigger pull at 0
   ammo plays the empty click.
 - Inventory pick-up and place hook the inventory's `placed` / `removed` signals (a merge-only quick-move counts as a
