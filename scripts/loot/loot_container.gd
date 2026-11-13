@@ -40,6 +40,14 @@ static func mob_body(seed: int) -> LootContainer:
 	return c
 
 
+## The infested captain's body (#34): its ID card, a high-tier roll and ammo (LootTable.fill_captain).
+static func captain_body(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.MOB_BODY
+	LootTable.fill_captain(c.inventory, seed)
+	return c
+
+
 ## A dead crawler's body (#43): creature loot from LootTable.CRAWLER, no gun. The crawler draws the body.
 static func crawler_body(seed: int) -> LootContainer:
 	var c := LootContainer.new()

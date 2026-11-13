@@ -54,6 +54,14 @@ const CRAWLER := [
 	{"id": &"scrap", "weight": 70, "min": 1, "max": 1},
 	{"id": &"alien_alloy", "weight": 30, "min": 1, "max": 1},
 ]
+## The infested captain's body (#34): always the captain's ID card, one guaranteed roll from this high tier, and ammo.
+const CAPTAIN_HIGH := [
+	{"id": &"rifle", "weight": 3, "min": 1, "max": 1},
+	{"id": &"medkit", "weight": 3, "min": 1, "max": 1},
+	{"id": &"alien_alloy", "weight": 2, "min": 1, "max": 1},
+	{"id": &"helmet", "weight": 1, "min": 1, "max": 1},
+	{"id": &"plate", "weight": 1, "min": 1, "max": 1},
+]
 const CRAWLER_ROLLS_MIN := 1
 const CRAWLER_ROLLS_MAX := 2
 
@@ -84,6 +92,14 @@ static func fill_crawler(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(CRAWLER_ROLLS_MIN, CRAWLER_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRAWLER)))
+
+
+## Fills `inv` with the captain's ID card (placed first, so it always fits), one CAPTAIN_HIGH roll and ammo.
+static func fill_captain(inv: Inventory, seed: int) -> void:
+	var rng := _rng(seed)
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"captain_id"), 1))
+	inv.auto_place(_stack(rng, _pick(rng, CAPTAIN_HIGH)))
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
 
 
 static func _rng(seed: int) -> RandomNumberGenerator:
