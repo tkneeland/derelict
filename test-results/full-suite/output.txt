@@ -9,6 +9,11 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (2 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Player[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
@@ -18,7 +23,7 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 inventory tests: 148 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2641)
+   at: cleanup (core/object/object.cpp:2641)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -104,9 +109,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 960 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (37)
+U12: frames=120 ticks=782 beyond_view=34 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 782 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (34)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -284,7 +289,7 @@ PASS: picked-up pistol is equipped again
 PASS: picking the gun back up does not refill the magazine (got 3 of 12)
 player tests: 41 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2641)
+   at: cleanup (core/object/object.cpp:2641)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -307,16 +312,28 @@ PASS: pressing reload plays reload start (got [&"reload_start"])
 PASS: a non-lethal hit plays player hurt
 PASS: a lethal hit plays player death only (got [&"player_death"])
 PASS: jumping plays the jump sound
+PASS: a jump plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
 PASS: landing after a jump plays the land sound
 PASS: each drop lands once (1, 1)
-PASS: a long fall lands louder (0.0 > -6.5 dB)
+PASS: a long fall lands louder (-12.0 > -18.5 dB)
+PASS: landings keep their fall-speed scale under the movement trim (-18.5..-12.0 dB)
+PASS: even a long fall lands 10+ dB under gunfire (-12.0 dB)
 PASS: running for 1 s plays footsteps on a cadence (got 5)
 PASS: crouch-walk fixture is crouched
 PASS: crouch-walking for the same 1 s plays strictly fewer footsteps (2 < 5)
-PASS: crouched footsteps are quieter (-8.0 < 0.0 dB)
+PASS: crouched footsteps are quieter (-20.0 < -12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a footstep plays at the movement trim, 10+ dB under gunfire (-12.0 dB)
+PASS: a crouched footstep keeps its offset under the movement trim (-20.0 dB)
+PASS: a crouched footstep keeps its offset under the movement trim (-20.0 dB)
 PASS: ladder fixture is climbing
 PASS: climbing plays ladder sounds (got 3)
 PASS: climbing plays no steps or jumps
+PASS: jumping off the ladder plays one jump (got 1)
+PASS: a ladder jump plays at the movement trim (-12.0 dB)
 PASS: fixture: the last round auto-reloads
 PASS: last round plays the shot and one reload start (got [&"reload_start", &"shot"])
 PASS: each trigger pull at 0 ammo clicks (got 2)
@@ -378,8 +395,8 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (109)
-sfx tests: 90 checks, 0 failed
+PASS: voices were really started on the audio driver (111)
+sfx tests: 102 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: cursor starts captured
@@ -514,7 +531,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1183.65, 328.0003))
+PASS: it stays in world space over the target ((1182.637, 327.9833))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -743,8 +760,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -759,7 +775,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -835,14 +851,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (484.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (484.0005, 271.9253) is below the top floor
+PASS: crawler at (1660.857, 271.924) stands on a walkable floor
+PASS: crawler at (1660.857, 271.924) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1636.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1636.0, 415.9253) is below the top floor
+PASS: crawler at (1948.874, 415.9253) stands on a walkable floor
+PASS: crawler at (1948.874, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1252.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1252.0, 559.9252) is below the top floor
+PASS: crawler at (980.0005, 559.9252) stands on a walkable floor
+PASS: crawler at (980.0005, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -906,9 +922,9 @@ PASS: opening the bag leaves no focus on a button
 PASS: closing the bag leaves no focus on a button
 PASS: no stash screen button can take keyboard focus
 WARNING: This control can't grab focus. Use set_focus_mode() and set_focus_behavior_recursive() to allow a control to get focus.
-     at: grab_focus (scene/gui/control.cpp:2373)
-     GDScript backtrace (most recent call first):
-         [0] test_tab_never_leaves_focus_on_a_button (res://tests/test_bag.gd:142)
+   at: grab_focus (scene/gui/control.cpp:2373)
+   GDScript backtrace (most recent call first):
+       [0] test_tab_never_leaves_focus_on_a_button (res://tests/test_bag.gd:142)
 PASS: closing the trader panel leaves no focus behind
 PASS: Esc closes the bag
 PASS: that Esc does not release the mouse
@@ -1278,7 +1294,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 14 of 14)
+PASS: main spawns the level's doors (got 5 of 5)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1824,7 +1840,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (46)
+PASS: lights elsewhere on the map are untouched (49)
 PASS: a light near the enraged captain fades (0.42 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
@@ -1901,7 +1917,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.114060)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.866732)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2081,9 +2097,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (601.4993, 271.9253) stands on a floor
+PASS: scavenger at (697.4995, 559.9252) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1657.501, 415.9253) stands on a floor
+PASS: scavenger at (1000.333, 271.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
