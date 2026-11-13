@@ -1,6 +1,8 @@
 class_name Mob
 extends CharacterBody2D
 ## Patrolling AI mob (#6). PATROL -> ALERT -> FIGHT -> RETREAT -> DEAD.
+## This is the gunner and the shared base: patrol, notice, death and the helpers live here;
+## a subclass (Crawler, #43) sets body_size / eye_offset and overrides _fight and _make_body.
 ## Simulation only (a headless server runs it); the fog and Sfx just present it.
 ## Collision: layer 4 (enemies) so player bullets hit it; mask world + platforms,
 ## the player's one-way rules. It never drops through or walks off a ledge.
@@ -60,6 +62,9 @@ var target: Player
 ## Seed for its body's loot (#5), set by whoever spawns it (level loot seed + index).
 var loot_seed := 0
 var state := State.PATROL
+## Collision box (feet at the origin) and eye, for the ledge/wall probes and sight. Subclasses set them in _init.
+var body_size := SIZE
+var eye_offset := EYE
 var hp := 60.0
 var facing := 1.0
 
@@ -87,7 +92,12 @@ func fog_sample_points() -> PackedVector2Array:
 
 
 func eye_global() -> Vector2:
-	return global_position + EYE
+	return global_position + eye_offset
+
+
+## Centre of the body, where hits and deaths are heard.
+func centre_global() -> Vector2:
+	return global_position + Vector2(0, -body_size.y / 2.0)
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
@@ -99,7 +109,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	if hp <= 0.0:
 		_die()
 		return
-	Sfx.play_at(&"hit_dummy", global_position + Vector2(0, -15))
+	Sfx.play_at(&"hit_dummy", centre_global())
 	if dir.x != 0.0 and state != State.RETREAT:
 		facing = -signf(dir.x) # turn toward the shot
 	if hp < max_hp * retreat_hp_fraction and not _retreated:
@@ -208,10 +218,15 @@ func _die() -> void:
 	hp = 0.0
 	state = State.DEAD
 	collision_layer = 0 # bullets pass the body; it stays as a lootable body (#5)
-	add_child(LootContainer.mob_body(loot_seed)) # loot rolled in the simulation, at death
-	Sfx.play_at(&"dummy_death", global_position + Vector2(0, -15))
+	add_child(_make_body()) # loot rolled in the simulation, at death
+	Sfx.play_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
+
+
+## The lootable body this mob leaves (#5): the gunner's holds a gun and ammo.
+func _make_body() -> LootContainer:
+	return LootContainer.mob_body(loot_seed)
 
 
 # --- senses and helpers -------------------------------------------------------
@@ -252,15 +267,21 @@ func _face_target() -> void:
 ## True when the mob standing at x cannot step further in dir: a wall ahead,
 ## or no floor under the next step (a ledge).
 func _blocked(x: float, dir: float) -> bool:
-	var space := get_world_2d().direct_space_state
-	var y := global_position.y
-	var reach := x + dir * (SIZE.x / 2.0 + 2.0)
-	for h in [4.0, 15.0, 26.0]:
-		var wall := PhysicsRayQueryParameters2D.create(Vector2(x, y - h), Vector2(reach, y - h), MASK_WORLD, [get_rid()])
-		if not space.intersect_ray(wall).is_empty():
+	for h in [4.0, body_size.y / 2.0, body_size.y - 4.0]:
+		if _wall_ahead(x, dir, h):
 			return true
+	var reach := x + dir * (body_size.x / 2.0 + 2.0)
+	var y := global_position.y
 	var floor_q := PhysicsRayQueryParameters2D.create(Vector2(reach, y - 2.0), Vector2(reach, y + 8.0), MASK_FLOOR, [get_rid()])
-	return space.intersect_ray(floor_q).is_empty()
+	return get_world_2d().direct_space_state.intersect_ray(floor_q).is_empty()
+
+
+## True when a solid tile is just ahead (in dir) of the mob standing at x, h px above its feet.
+func _wall_ahead(x: float, dir: float, h: float) -> bool:
+	var y := global_position.y
+	var reach := x + dir * (body_size.x / 2.0 + 2.0)
+	var wall := PhysicsRayQueryParameters2D.create(Vector2(x, y - h), Vector2(reach, y - h), MASK_WORLD, [get_rid()])
+	return not get_world_2d().direct_space_state.intersect_ray(wall).is_empty()
 
 
 ## Nearest x along the floor in dir from which the target is out of sight, or NAN.
@@ -274,7 +295,7 @@ func _find_cover(dir: float) -> float:
 			return NAN
 		x += dir * COVER_STEP
 		travelled += COVER_STEP
-		if not _sees_from(Vector2(x, global_position.y) + EYE, INF):
+		if not _sees_from(Vector2(x, global_position.y) + eye_offset, INF):
 			return x
 	return NAN
 
