@@ -31,6 +31,10 @@ func _initialize() -> void:
 	await test_the_vault_door_occludes_while_locked()
 	await test_every_raid_light_casts_shadows()
 	await test_no_emergency_light_sits_inside_a_wall()
+	test_lighting_values_live_in_light_tuning()
+	await test_terrain_receives_light_and_occluders_cast()
+	await test_open_faces_are_lit_and_walls_stay_sealed()
+	await test_the_headlamp_reaches_five_to_six_tiles()
 	print("dark tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -129,7 +133,8 @@ func test_dark_level_gets_a_dark_tint_and_emergency_lights() -> void:
 	var tint := Darkness.apply(host, level)
 	check(tint != null and tint is CanvasModulate and tint.get_parent() == host, "a dark level adds a CanvasModulate")
 	if tint != null:
-		check(tint.color.r < 0.2 and tint.color.g < 0.2 and tint.color.b < 0.2, "the tint is dark (%s)" % tint.color)
+		check(tint.color == LightTuning.AMBIENT and tint.color.r < 0.3 and tint.color.g < 0.3 and tint.color.b < 0.3,
+			"the tint is the dark ambient (%s)" % tint.color)
 	var lights := children_of(host, PointLight2D)
 	check(lights.size() == level.emergency_lights.size(), "one light per emergency light position (%d)" % lights.size())
 	var dim_red := true
@@ -371,3 +376,112 @@ func test_no_emergency_light_sits_inside_a_wall() -> void:
 		check(bad == 0, "no emergency light starts inside a solid tile (%d of %d)" % [bad, lv.emergency_lights.size()])
 		lv.free()
 	await frames(1)
+
+
+# --- lit terrain (#117) -----------------------------------------------------------
+
+func test_lighting_values_live_in_light_tuning() -> void:
+	check(Darkness.TINT == LightTuning.AMBIENT and Darkness.EMERGENCY_COLOR == LightTuning.EMERGENCY_COLOR
+		and Darkness.EMERGENCY_ENERGY == LightTuning.EMERGENCY_ENERGY, "Darkness reads its values from LightTuning")
+	check(Flashlight.RANGE == LightTuning.FLASHLIGHT_RANGE and Flashlight.HALF_ANGLE_DEG == LightTuning.FLASHLIGHT_HALF_ANGLE_DEG,
+		"Flashlight reads its values from LightTuning")
+	check(Headlamp.RADIUS == LightTuning.HEADLAMP_RADIUS and Headlamp.ENERGY == LightTuning.HEADLAMP_ENERGY,
+		"Headlamp reads its values from LightTuning")
+	var a := LightTuning.AMBIENT
+	check(a.r >= 0.2 and a.r <= 0.25 and a.g >= 0.2 and a.g <= 0.25 and a.b <= 0.3,
+		"the ambient is raised to 0.2-0.25 so silhouettes read, but stays dark (%s)" % a)
+	check(LightTuning.FACE_DEPTH >= 3 and LightTuning.FACE_DEPTH <= 6,
+		"terrain faces are lit %d px deep (3-6: visible, and a one-tile wall keeps a 4 px occluder)" % LightTuning.FACE_DEPTH)
+
+
+func test_terrain_receives_light_and_occluders_cast() -> void:
+	var w := make_world(feet_on(40, GROUND))
+	var level: Level = w.level
+	var player: Player = w.player
+	Darkness.apply(w.root, level)
+	player.add_child(Flashlight.new())
+	player.armor = ArmorSet.new()
+	var helmet := ItemStack.new(ItemRegistry.get_def(&"helmet"))
+	helmet.perk = &"headlamp"
+	player.armor.wear(helmet)
+	Headlamp.attach(player, level)
+	var lights: Array = w.root.find_children("*", "Light2D", true, false)
+	var occ_mask := level.tile_set.get_occlusion_layer_light_mask(0)
+	var lights_terrain := lights.all(func(l: Light2D) -> bool: return l.range_item_cull_mask & level.light_mask != 0)
+	var casts := lights.all(func(l: Light2D) -> bool: return l.shadow_enabled and l.shadow_item_cull_mask & occ_mask != 0)
+	check(lights.size() >= 10 and lights_terrain, "every raid light reaches the terrain layer's light mask (%d lights)" % lights.size())
+	check(lights.size() >= 10 and casts, "every raid light is shadowed by the tile occluders")
+	await teardown(w)
+
+
+func test_open_faces_are_lit_and_walls_stay_sealed() -> void:
+	var level := Level.fixed()
+	root.add_child(level)
+	var src := level.tile_set.get_source(0) as TileSetAtlasSource
+	var h := TILE / 2.0
+	var k := float(LightTuning.FACE_DEPTH)
+	# The floor under the spawn: air above, solid below.
+	var floor_cell := Vector2i(20, GROUND)
+	var top := level.get_cell_tile_data(floor_cell).get_occluder(0)
+	var tb := bounds(top.polygon)
+	check(level.get_cell_alternative_tile(floor_cell) == Level.OPEN_N, "a floor tile with air above uses the open-north occluder")
+	check(is_equal_approx(tb.position.y, -h + k) and is_equal_approx(tb.end.y, h),
+		"its occluder starts %d px down, so its top face takes light (%s)" % [LightTuning.FACE_DEPTH, tb])
+	# Every solid cell: open sides inset, solid sides flush (no gap between two wall tiles), collision unchanged.
+	var bad_inset := 0
+	var gaps := 0
+	var thin := 0
+	var bad_collision := 0
+	var solids := 0
+	for c in level.get_used_cells():
+		if level.get_cell_atlas_coords(c) != Level.T_SOLID:
+			continue
+		solids += 1
+		var data := level.get_cell_tile_data(c)
+		var b := bounds(data.get_occluder(0).polygon)
+		var open := level.open_sides_at(c)
+		if level.get_cell_alternative_tile(c) != open:
+			bad_inset += 1
+		var edges := {Level.OPEN_N: [b.position.y, -h], Level.OPEN_E: [b.end.x, h], Level.OPEN_S: [b.end.y, h], Level.OPEN_W: [b.position.x, -h]}
+		for side: int in edges:
+			var at: float = edges[side][0]
+			var flush: float = edges[side][1]
+			if open & side == 0 and not is_equal_approx(at, flush):
+				gaps += 1
+			if open & side != 0 and not is_equal_approx(absf(at - flush), k):
+				bad_inset += 1
+		if b.size.x < 4.0 or b.size.y < 4.0:
+			thin += 1
+		if data.get_collision_polygons_count(0) != 1 or bounds(data.get_collision_polygon_points(0, 0)).size != Vector2(TILE, TILE):
+			bad_collision += 1
+	check(solids > 100 and bad_inset == 0, "every solid tile's occluder is pulled in by FACE_DEPTH exactly on its open sides (%d bad of %d)" % [bad_inset, solids])
+	check(gaps == 0, "sides against another solid tile stay flush, so walls have no light gaps (%d gaps)" % gaps)
+	check(thin == 0, "every occluder stays at least 4 px thick, so a one-tile wall still casts (%d thin)" % thin)
+	check(bad_collision == 0, "lit-face tiles keep the full-tile collision (%d bad)" % bad_collision)
+	# Alternative 0 (and so any cell set without one) is still the full-tile occluder.
+	check(bounds(src.get_tile_data(Level.T_SOLID, 0).get_occluder(0).polygon).size == Vector2(TILE, TILE),
+		"the default solid tile keeps a full-tile occluder")
+	level.free()
+	await frames(1)
+
+
+func test_the_headlamp_reaches_five_to_six_tiles() -> void:
+	var w := make_world(feet_on(40, GROUND))
+	var player: Player = w.player
+	player.armor = ArmorSet.new()
+	var helmet := ItemStack.new(ItemRegistry.get_def(&"helmet"))
+	helmet.perk = &"headlamp"
+	player.armor.wear(helmet)
+	var lamp := Headlamp.attach(player, w.level)
+	var radius := lamp.texture.get_width() * lamp.texture_scale / 2.0 if lamp != null else 0.0
+	# The radial texture fades linearly to 0 at its edge; about 80% of the radius is readable.
+	check(radius * 0.8 >= 5 * TILE and radius * 0.8 <= 6 * TILE + 8, "the headlamp reads about 5-6 tiles (radius %.0f px)" % radius)
+	check(lamp != null and lamp.energy > 0.45, "the headlamp is brighter than #14's 0.45 (%.2f)" % lamp.energy)
+	await teardown(w)
+
+
+func bounds(poly: PackedVector2Array) -> Rect2:
+	var b := Rect2(poly[0], Vector2.ZERO)
+	for pt in poly:
+		b = b.expand(pt)
+	return b

@@ -75,6 +75,7 @@ static func fixed() -> Level:
 func _ready() -> void:
 	tile_set = _build_tileset()
 	_build_map()
+	_light_faces()
 	update_internals()
 	is_built = true
 	map_built.emit()
@@ -357,6 +358,43 @@ func _shaft_steps(floor_row: int, top_row: int) -> void:
 
 # --- tileset ----------------------------------------------------------------
 
+## Bits of a solid cell's open sides, for its lit-face alternative (#117).
+const OPEN_N := 1
+const OPEN_E := 2
+const OPEN_S := 4
+const OPEN_W := 8
+
+
+## The occluder of a solid tile whose `open_sides` face open air: the full tile, pulled in by FACE_DEPTH on each open
+## side. Sides against another solid tile stay flush, so a wall of tiles still has no gap for light to leak through.
+static func face_occluder(open_sides: int) -> PackedVector2Array:
+	var h := TILE / 2.0
+	var k := float(LightTuning.FACE_DEPTH)
+	var l := -h + (k if open_sides & OPEN_W != 0 else 0.0)
+	var r := h - (k if open_sides & OPEN_E != 0 else 0.0)
+	var t := -h + (k if open_sides & OPEN_N != 0 else 0.0)
+	var b := h - (k if open_sides & OPEN_S != 0 else 0.0)
+	return PackedVector2Array([Vector2(l, t), Vector2(r, t), Vector2(r, b), Vector2(l, b)])
+
+
+## Which sides of the cell at `c` face something that is not a solid tile. Off the map counts as solid.
+func open_sides_at(c: Vector2i) -> int:
+	var bits := 0
+	for side in [[Vector2i.UP, OPEN_N], [Vector2i.RIGHT, OPEN_E], [Vector2i.DOWN, OPEN_S], [Vector2i.LEFT, OPEN_W]]:
+		var n: Vector2i = c + side[0]
+		var inside := n.x >= 0 and n.y >= 0 and n.x < W and n.y < H
+		if inside and get_cell_atlas_coords(n) != T_SOLID:
+			bits |= side[1]
+	return bits
+
+
+## Gives every solid cell the alternative whose occluder leaves its open faces lit (#117).
+func _light_faces() -> void:
+	for c in get_used_cells():
+		if get_cell_atlas_coords(c) == T_SOLID:
+			set_cell(c, 0, T_SOLID, open_sides_at(c))
+
+
 func _build_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
@@ -389,6 +427,16 @@ func _build_tileset() -> TileSet:
 	var occ := OccluderPolygon2D.new()
 	occ.polygon = full
 	solid.set_occluder(0, occ)
+	# Lit faces (#117): alternatives 1..15 of T_SOLID are the same tile with its occluder pulled in by
+	# LightTuning.FACE_DEPTH on each side that faces open air (bit 1 N, 2 E, 4 S, 8 W). _light_faces picks one per cell.
+	for open_sides in range(1, 16):
+		var alt := src.create_alternative_tile(T_SOLID, open_sides)
+		var d := src.get_tile_data(T_SOLID, alt)
+		d.add_collision_polygon(0)
+		d.set_collision_polygon_points(0, 0, full)
+		var inset := OccluderPolygon2D.new()
+		inset.polygon = face_occluder(open_sides)
+		d.set_occluder(0, inset)
 
 	for c in [T_PLATFORM, T_LADDER_TOP]:
 		var d := src.get_tile_data(c, 0)
