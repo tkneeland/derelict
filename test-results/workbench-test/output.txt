@@ -1,0 +1,63 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: input scrap exists
+PASS: output ammo exists
+PASS: [[&"scrap", 2]] -> 60 ammo: output 60 <= input 60 (no credits created)
+PASS: [[&"scrap", 2]] -> 60 ammo: output 60 > 60% of input 60
+PASS: input scrap exists
+PASS: output bandage exists
+PASS: [[&"scrap", 2]] -> 1 bandage: output 40 <= input 60 (no credits created)
+PASS: [[&"scrap", 2]] -> 1 bandage: output 40 > 60% of input 60
+PASS: input bandage exists
+PASS: input scrap exists
+PASS: output medkit exists
+PASS: [[&"bandage", 3], [&"scrap", 1]] -> 1 medkit: output 150 <= input 150 (no credits created)
+PASS: [[&"bandage", 3], [&"scrap", 1]] -> 1 medkit: output 150 > 60% of input 150
+PASS: input scrap exists
+PASS: output frag exists
+PASS: [[&"scrap", 3]] -> 1 frag: output 80 <= input 90 (no credits created)
+PASS: [[&"scrap", 3]] -> 1 frag: output 80 > 60% of input 90
+PASS: input alien_alloy exists
+PASS: output medkit exists
+PASS: [[&"alien_alloy", 1]] -> 3 medkit: output 450 <= input 600 (no credits created)
+PASS: [[&"alien_alloy", 1]] -> 3 medkit: output 450 > 60% of input 600
+PASS: bandage recipe available with 3 scrap
+PASS: craft succeeds
+PASS: exactly 2 scrap removed (1 left)
+PASS: 1 bandage added
+PASS: unrelated item untouched
+PASS: result survives save and load
+PASS: 1 scrap: missing
+PASS: craft refused
+PASS: nothing changed
+PASS: 2 of 3 bandage: missing
+PASS: frag Lvl 2, medkit Lvl 3
+PASS: frag locked at level 1
+PASS: locked craft changes nothing
+PASS: frag unlocked at level 2
+PASS: ammo recipe is level 1
+PASS: scrap in loadout/pouch is not counted
+PASS: inputs outside the stash do not count
+PASS: stash is full
+PASS: 3 medkits do not fit in one freed 2x2: FULL
+PASS: craft refused
+PASS: full stash: nothing changed
+PASS: 2 scrap fill the gap
+PASS: ammo fits in the freed cells
+PASS: with one free 2x2 plus the freed alloy cells, 3 medkits fit
+PASS: alloy 20 -> 18 (one removed by hand, one consumed), 3 medkits
+PASS: refused when the output does not fit
+PASS: inputs not consumed, positions unchanged
+PASS: alloy crafts
+PASS: 1 alloy -> 3 medkits
+PASS: 3 bandage + 1 scrap crafts
+PASS: inputs gone, 4 medkits
+PASS: ammo crafts next to a partial stack
+PASS: 30 + 60 = 90 rounds, none lost
+PASS: row shows have/need: 5.56 Ammo x60: scrap 2/2
+PASS: ammo row enabled with the inputs
+PASS: frag row locked, shows Lvl 2: Lvl 2  Frag Grenade: scrap 2/3
+PASS: medkit row disabled: Lvl 3  Medkit: bandage 0/3, scrap 2/1
+PASS: pressing the row crafts
+PASS: row disables and updates after
+workbench tests: 60 checks, 0 failed
