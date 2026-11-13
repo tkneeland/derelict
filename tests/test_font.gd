@@ -58,6 +58,21 @@ func test_the_font_is_imported_with_antialiasing_hinting_and_subpixel_off() -> v
 			missing += char(c)
 	check(missing == "", "every printable ASCII glyph is in the font (missing: '%s')" % missing)
 	check(f.has_char(0x2014), "the em dash used by the vault door label is in the font")
+	# Every character in a string literal in the game scripts (comments skipped) has a glyph.
+	var lit_re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var absent := {}
+	for path in _gd_files("res://scripts"):
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.split("#")[0] if not line.contains("\"") else line
+			if code.strip_edges().begins_with("#"):
+				continue
+			for m in lit_re.search_all(code):
+				var lit := m.get_string(1)
+				for i in lit.length():
+					var c := lit.unicode_at(i)
+					if c >= 32 and not f.has_char(c):
+						absent[char(c)] = path
+	check(absent.is_empty(), "every character in the scripts' string literals has a glyph (missing: %s)" % [absent])
 
 
 ## Rasterizes the printable ASCII range at each UI size and counts glyph-atlas pixels whose alpha is neither 0 nor 1.
