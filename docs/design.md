@@ -95,7 +95,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
 - **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
   layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
-  being recycled: the pool grows towards 60+ rooms; the first pass ships 22 (21 plus the captain's lair, #34).
+  being recycled: the pool grows towards 60+ rooms; the pool ships 49 (47 rooms for the normal, start, extract, power and set-piece roles, 26 of them added in #101, plus the captain's lair, #34, and the vault, #93).
   - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
     with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `vault`, `normal`), a `theme` (`quarters`, `engine`,
     `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
