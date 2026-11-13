@@ -77,7 +77,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   `scripts/light/light_tuning.gd` (`LightTuning`)** with comments; Darkness, Flashlight, Headlamp and Level read it.
   Captures: `godot --path . -s tests/capture_lighting.gd` writes `test-results/lighting-before/` and
   `test-results/lighting-after/`.
-  occluder goes dark. Perf (#121): every shadowed light costs a render pass, and a dozen of them took a raid from 60 fps to ~10 on a Mac GPU, so `ShadowBudget` (wired in `main.gd`) keeps `shadow_enabled` on only the 3 emergency lights nearest the player; the flashlight and headlamp always cast. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades and a battery are a later ticket.
+  Perf (#121): every shadowed light costs a render pass, and a dozen of them took a raid from 60 fps to ~10 on a Mac GPU, so `ShadowBudget` (wired in `main.gd`) keeps `shadow_enabled` on only the 3 emergency lights nearest the player; the flashlight and headlamp always cast.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
   -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
