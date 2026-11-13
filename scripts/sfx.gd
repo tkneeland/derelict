@@ -57,6 +57,8 @@ const SOUNDS := {
 	&"eerie_hiss": [1, 0.04],
 	&"eerie_clank": [1, 0.04],
 	&"spark_crackle": [2, 0.06],
+	&"door_open": [2, 0.0],
+	&"door_close": [2, 0.0],
 }
 
 ## Test sink: when an Array, every call appends

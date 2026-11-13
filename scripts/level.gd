@@ -33,6 +33,9 @@ var crate_spawns: Array[Vector2] = []
 var loot_seed := 0
 ## Dark raid (#61): Main tints the world (Darkness) and gives the player a flashlight. The derelict is dark.
 var dark := true
+## Door spots (#45): feet positions, each in a 1x3-tile gap in a wall at a room boundary on the middle or ground
+## storey. The tiles of a door's gap are air, so the reachability test treats doors as open. Main spawns a Door at each.
+var door_spawns: Array[Vector2] = []
 ## Dim red emergency light positions (#61), marking the exits, the shaft and the power switch.
 var emergency_lights: Array[Vector2] = []
 
@@ -137,6 +140,20 @@ func _build_map() -> void:
 	_platform(130, 63, 9)
 	_platform(142, 60, 9)
 	_solid(150, 62, 8, 4)
+
+	# Doors (#45) at room boundaries: each wall stops 3 tiles above its floor, leaving a 1-tile-wide door gap.
+	_vline_solid(48, 46, 62) # ground storey: splits the spawn rooms from the steps
+	for x in [116, 117]:
+		_vline_solid(x, 59, 62) # ground storey: the shaft's west doorway narrowed to 3 tiles
+	_vline_solid(70, 38, 40) # middle storey: the hanging wall becomes a room wall
+	for x in [124, 125]:
+		_vline_solid(x, 37, 40) # middle storey: the shaft's east doorway narrowed to 3 tiles
+	door_spawns = [
+		Vector2(48 * TILE + 8, 66 * TILE),
+		Vector2(116 * TILE + 8, 66 * TILE),
+		Vector2(70 * TILE + 8, 44 * TILE),
+		Vector2(125 * TILE + 8, 44 * TILE),
+	]
 
 	player_spawn = Vector2(6 * TILE + 8, 66 * TILE)
 	enemy_spawn = Vector2(32 * TILE + 8, 66 * TILE)

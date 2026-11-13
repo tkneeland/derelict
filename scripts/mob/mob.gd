@@ -47,6 +47,8 @@ const DARK_NOTICE_MULT := 0.6
 @export var fight_range := 300.0
 ## Gives up and patrols again after this long without sight of the player.
 @export var lose_sight_time := 4.0
+## Opens a closed door that blocks its patrol (#45). Crawlers can't.
+@export var can_open_doors := true
 
 @export_group("Gun")
 @export var burst_count := 3
@@ -184,6 +186,9 @@ func _physics_process(delta: float) -> void:
 
 func _patrol() -> void:
 	if is_on_floor() and _blocked(global_position.x, facing):
+		if _open_door_ahead(facing):
+			velocity.x = 0.0 # waits for the slide, then walks on
+			return
 		facing = -facing
 	velocity.x = 0.0 if is_on_floor() and _blocked(global_position.x, facing) else facing * patrol_speed
 
@@ -339,6 +344,20 @@ func _wall_ahead(x: float, dir: float, h: float) -> bool:
 	var reach := x + dir * (body_size.x / 2.0 + 2.0)
 	var wall := PhysicsRayQueryParameters2D.create(Vector2(x, y - h), Vector2(reach, y - h), MASK_WORLD, [get_rid()])
 	return not get_world_2d().direct_space_state.intersect_ray(wall).is_empty()
+
+
+## When a closed door is what blocks it in dir and it can open doors, opens it (#45) and returns true.
+func _open_door_ahead(dir: float) -> bool:
+	if not can_open_doors:
+		return false
+	var y := global_position.y - body_size.y / 2.0
+	var reach := global_position.x + dir * (body_size.x / 2.0 + 2.0)
+	var q := PhysicsRayQueryParameters2D.create(Vector2(global_position.x, y), Vector2(reach, y), MASK_WORLD, [get_rid()])
+	var door := get_world_2d().direct_space_state.intersect_ray(q).get("collider") as Door
+	if door == null:
+		return false
+	door.open(self)
+	return true
 
 
 ## Nearest x along the floor in dir from which the target is out of sight, or NAN.

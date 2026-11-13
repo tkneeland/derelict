@@ -278,6 +278,20 @@ SOUNDS = {
         (0.04, voice("noise", 4200, 2500, sustain=0.003, decay=0.015, vol=0.7, seed=312)),
         (0.075, voice("noise", 5600, 3500, sustain=0.002, decay=0.025, vol=0.5, seed=313)),
     ], 0.5),
+    # --- doors (#45) ---
+    # Open: a pneumatic hiss over a rising servo whine, then a clunk as it locks open.
+    "door_open": lambda: mix([
+        (0.0, voice("noise", 2400, 900, attack=0.01, sustain=0.12, decay=0.1, lpf=0.6, vol=0.5, seed=261)),
+        (0.0, voice("saw", 90, 180, attack=0.02, sustain=0.16, decay=0.06, lpf=0.35, vol=0.8, seed=262)),
+        (0.24, voice("square", 120, 70, sustain=0.01, decay=0.07, duty=0.5, vol=0.7, seed=263)),
+    ], 0.6),
+    # Close: the servo falling, then a heavy thud as it seals.
+    "door_close": lambda: mix([
+        (0.0, voice("saw", 180, 90, attack=0.02, sustain=0.16, decay=0.06, lpf=0.35, vol=0.8, seed=271)),
+        (0.0, voice("noise", 1600, 700, attack=0.01, sustain=0.1, decay=0.08, lpf=0.5, vol=0.4, seed=272)),
+        (0.24, voice("noise", 900, 200, sustain=0.01, decay=0.1, punch=0.5, lpf=0.5, seed=273)),
+        (0.24, voice("square", 80, 45, sustain=0.02, decay=0.12, duty=0.5, vol=0.8, seed=274)),
+    ], 0.65),
 }
 
 

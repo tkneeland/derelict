@@ -38,9 +38,11 @@ static func screen_rect(camera: Camera2D, viewport_size: Vector2) -> Rect2:
 ## or on view. Rays target (a) convex corners in view at angle and +-EPS,
 ## (b) the view corners, (c) every solid/air crossing on the view border at +-EPS.
 ## Every ray is clipped to the view border. eye must lie inside view.
-func polygon(space: PhysicsDirectSpaceState2D, eye: Vector2, view: Rect2) -> PackedVector2Array:
+## extra_corners: corners of occluders that are not tiles (closed doors, #45), treated like (a).
+func polygon(space: PhysicsDirectSpaceState2D, eye: Vector2, view: Rect2,
+		extra_corners := PackedVector2Array()) -> PackedVector2Array:
 	var angles := PackedFloat32Array()
-	for c in _corners:
+	for c in _corners + extra_corners:
 		if view.has_point(c) or _on_border(c, view):
 			var a := (c - eye).angle()
 			angles.append(a - EPS)
