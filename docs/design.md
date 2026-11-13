@@ -176,6 +176,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   platforms rise at most 3 tiles (48 px) above the floor or platform below and sit at most 3 columns across, so an
   empty-bag player always has spare height; mandatory routes rise at most 2 tiles. The level test checks, with a
   2 px margin, that every standable surface is reachable from spawn with an empty bag and every extract with a full bag.
+- **Jump input** (#13): a jump buffered before landing (0.12 s) is always a full jump, even if the key was released
+  before landing; Space pressed up to 0.12 s before grabbing a ladder jumps off it at once; one press feeds one
+  jump; S onto a ladder top always grabs it. A ladder jump with W still held is cut when W is released, as before.
+  A bullet fired from inside a body hits that body, for player and mob shots alike (a player standing in a mob
+  shoots it, and is shot by it).
 - **Guns** (`GunDef` resources, built in `GunRegistry`; ids match the inventory items). Every gun uses the `ammo` item.
 
   | Gun | Fire | Rate | Mag | Reload | Damage | Bullet speed | Spread | Shot pitch |
