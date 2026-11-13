@@ -24,16 +24,16 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
   where they are.
   - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so
-    crouching behind cover lowers your view. Only solid tiles block sight; one-way platforms and ladders do not (the
-    same rule as bullets). Terrain fog is classified per 16 px tile but drawn soft (#19): one fog-alpha pixel per tile,
+    crouching behind cover lowers your view. Only solid tiles and closed doors block sight; one-way platforms and
+    ladders do not (the same rule as bullets). Terrain fog is classified per 16 px tile but drawn soft (#19): one fog-alpha pixel per tile,
     scaled up with linear filtering, so fog edges blend over a tile instead of showing hard squares. Tiles in sight
     are clear, terrain you have seen stays dimly visible under 0.55 fog (explored memory), and never-seen terrain is
     near-black fog. Fog fades instead of popping: a tile clears in about 0.1 s and fogs over in about 0.3 s. Open
     air (the clear colour, 0.13/0.13/0.18) is kept clearly lighter than fog (0.02/0.02/0.035) so fog reads as fog.
     The fade is cosmetic only: enemies are still shown and hidden instantly by exact line of sight. Enemies, bullets and
     hit effects are shown only while one of their sample points is exactly in sight, and are never remembered; a wall
-    spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch and loot crates are world
-    features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
+    spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch, loot crates and doors are
+    world features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
@@ -64,6 +64,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   of `level.loot_seed` (so a raid is reproducible per seed). **F9** (`toggle_ambience`) toggles the drone and the eerie
   sounds with a HUD toast, saved in `user://settings.cfg` (`[audio] ambience`); it is a player setting, not debug.
   Gunfire and other SFX are untouched; the crackle is not gated by F9.
+- **Doors** (#45, `scripts/door.gd`, `class_name Door extends StaticBody2D`): 1 tile wide and 3 tall (16×48), origin
+  at the feet. Closed, a door is on the solid world layer, so it blocks movement, bullets (they stop and spark on it as
+  on a wall), grenade blasts, mob sight and the fog's sight rays; the fog also casts rays at a closed door's four
+  corners (`LineOfSight.polygon` extra corners), so its edges are as exact as a tile's. E within 24 px of the door's
+  feet toggles it, but a container in range always takes E first (`Looting.interact` tries a door only when no
+  container is in range). The panel slides up over 0.25 s and the collision changes only when the slide finishes; a
+  door that finishes closing on a body in the doorway slides back open. A patrolling mob blocked by a closed door
+  opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back. Gunners don't chase
+  (they fight standing), so patrol is their only door path. Opening or closing plays a positional `door_open` /
+  `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. The level places 4 doors
+  (`Level.door_spawns`, spawned by Main) in 3-tile wall gaps at room boundaries: a new wall at column 48 on the ground
+  storey, the shaft's west ground doorway, the hanging wall on the middle storey, and the shaft's east middle
+  doorway. A door's gap tiles are air, so the reachability test treats doors as open.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
@@ -224,7 +237,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **SFX volume** is a real player setting, not debug: `-` and `=` step the `SFX` bus in 3 dB steps from 0 dB down to
   -30 dB, then mute. The HUD shows it briefly (e.g. `SFX -6 dB`, about 1.5 s). It is saved in `user://settings.cfg`
   (`[audio] sfx_volume_db`) and loaded at start.
-- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots, crawler skitter and screech) are 2D-positional. Player, UI and raid sounds are not.
+- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots, crawler skitter and screech, doors) are 2D-positional. Player, UI and raid sounds are not.
 - **Fog rule**: a world sound from outside the player's line of sight still plays, because sound is information in an
   extraction shooter, but it is 9 dB quieter and low-passed (the `SFX Muffled` bus). A wall impact is judged where its
   spark is, 3 px in front of the wall; a dummy or mob is judged at its centre, a mob gunshot at its muzzle.
@@ -232,7 +245,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
   pick-up and place, loot container open and close (one lid sound, played lower for closing), raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
-  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion.
+  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion, door open and close.
 - The gun auto-reloads on its last round: the reload-start sound plays once per reload, and every trigger pull at 0
   ammo plays the empty click.
 - Inventory pick-up and place hook the inventory's `placed` / `removed` signals (a merge-only quick-move counts as a

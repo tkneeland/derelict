@@ -45,6 +45,7 @@ func _ready() -> void:
 	looting.pouch = Profile.current.pouch if Profile.current != null else null # no profile: no pouch section
 	add_child(looting)
 	looting.spawn_crates(level)
+	Door.spawn_all(level) # #45: doors at room boundaries; E toggles them through Looting
 	# Line-of-sight fog, built in code so main.tscn is untouched.
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
