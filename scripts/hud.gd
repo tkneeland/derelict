@@ -176,9 +176,9 @@ func _draw_raid() -> void:
 	# Raid timer, compact, top right. Turns red in the last minute.
 	var t := Raid.format_time(_raid.time_left)
 	var tcol := Color(1, 0.35, 0.3) if _raid.time_left <= 60.0 else Color(0.9, 0.95, 1)
-	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 16), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 2, Color.BLACK)
-	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 16), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)
+	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
 	# Extract progress bar, lower centre, while standing in an open zone.
 	if _raid.current_zone != null and not _raid.is_over():
 		var w := 160.0
