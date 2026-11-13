@@ -104,10 +104,10 @@ func shots(sink: Array) -> Array:
 
 # --- patrol -------------------------------------------------------------------
 
-## Top-storey platform (50, 16, 11): x 800..976, top y 256, open air below it.
+## Top-storey platform (50, 19, 11): x 800..976, top y 304, open air below it.
 func test_patrol_turns_at_a_ledge() -> void:
 	var w := make_world(null)
-	var m := spawn_mob(w, Vector2(55 * TILE + 8, 16 * TILE), null)
+	var m := spawn_mob(w, Vector2(55 * TILE + 8, 19 * TILE), null)
 	m.facing = 1.0
 	var max_x := m.global_position.x
 	var max_y := m.global_position.y
@@ -117,7 +117,7 @@ func test_patrol_turns_at_a_ledge() -> void:
 		max_y = maxf(max_y, m.global_position.y)
 	check(max_x > 940.0, "patrolling mob walks toward the platform's east edge (reached x %.0f)" % max_x)
 	check(max_x + 6.0 <= 976.0, "patrolling mob never steps past the ledge (max x %.0f)" % max_x)
-	check(max_y <= 256.5, "patrolling mob never drops off the platform (max feet y %.1f)" % max_y)
+	check(max_y <= 304.5, "patrolling mob never drops off the platform (max feet y %.1f)" % max_y)
 	check(m.facing < 0.0 and m.global_position.x < max_x - 20.0, "patrolling mob turns at the ledge and walks back")
 	check(m.state == Mob.State.PATROL, "mob with no one to see keeps patrolling")
 	await teardown(w)
