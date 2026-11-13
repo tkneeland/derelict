@@ -68,7 +68,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   from a random direction 200-400 px from the player. About half of the existing emergency lights flicker
   (deterministic dips to 10-50% brightness, 12 steps per second); no second light set. Two of the flickering lights
   also throw an occasional `Fx.spark` with a `spark_crackle`. Schedule, picks, offsets and flicker are pure functions
-  of `level.loot_seed` (so a raid is reproducible per seed). **F9** (`toggle_ambience`) toggles the drone and the eerie
+  of `level.loot_seed` (so a raid is reproducible per seed). **Ambience bus (#100)**: the drone and the eerie one-shots play on an `Ambience` bus at -6 dB (in `default_bus_layout.tres`, created in code if missing) that feeds the SFX bus; `ambience_volume` (0..1, `[audio]` in settings.cfg) scales it further. **F9** (`toggle_ambience`) toggles the drone and the eerie
   sounds with a HUD toast, saved in `user://settings.cfg` (`[audio] ambience`); it is a player setting, not debug.
   Gunfire and other SFX are untouched; the crackle is not gated by F9.
 - **Doors** (#45, `scripts/door.gd`, `class_name Door extends StaticBody2D`): 1 tile wide and 3 tall (16Ã—48), origin
@@ -178,7 +178,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - Hit marker: 4 small diagonal ticks around the crosshair for 0.15 s. A kill shows a red X for 0.3 s.
   - Damage numbers: a pixel-font number floats up 12 px over 0.6 s and fades; white for a hit, yellow for a kill. It
     is shown only when the hit point is in sight (`FogOfWar.point_in_sight`), so an unseen hit gives the marker but no
-    number.
+    number. In a dark raid (#61) numbers are drawn on a world-space `CanvasLayer` that follows the camera
+    (`Darkness.TOP_GROUP`), outside the CanvasModulate, so they read at full brightness; fog hiding still applies.
   - Screen shake: firing 1.2, taking damage 4.0. F8 (`toggle_shake`) turns shake off or on with a HUD toast, saved in
     `user://settings.cfg` (`[video] screen_shake`).
   - Hurt vignette: a red edge vignette on the HUD layer, alpha 0.02 per damage point (0.4 at most), fading over 0.35 s.
@@ -258,7 +259,7 @@ Tab (the `inventory` action) opens your own bag in a raid: the raid grid plus th
 is no profile). Click moves an item between the two (Inventory `auto_place`); right-click drops it at your feet as
 a small 8x8 `LootContainer` pile (kind PILE, in the fog group like a body) that E can pick back up. Open, the bag
 blocks firing like the loot panel (`player.looting`); Tab or Esc closes it and that Esc does not release the mouse;
-E closes it and opens a container in range. `Looting` owns the state and the moves, `LootPanel` draws and forwards.
+E closes it and opens a container in range. Opening or closing the bag releases GUI focus, and the stash screen's buttons take no keyboard focus, so Space / Enter never press a hidden button (#100). `Looting` owns the state and the moves, `LootPanel` draws and forwards.
 
 ## Armor (#14)
 
@@ -392,10 +393,10 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
-  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * 60%)` per
-  unit. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
+  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * count * 60%)`
+  (rounded once per stack, #100); while the trader is open each stash and pouch cell shows its stack's total price. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
   one stack of 60 rounds (price = 60 x unit value); everything else is a single item. A buy fails with no change when
-  credits are short or the stash has no room, and the UI toasts why. Values: ammo 2, bandage 40, medkit 150, frag 80,
+  credits are short or the stash has no room, and the UI toasts why. Values: ammo 1 (a full 60 round stack sells for 36 and costs 60), bandage 40, medkit 150, frag 80,
   pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30.
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at room crate markers spread over the
@@ -553,7 +554,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
     kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
     give the kill XP only.
   - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
-    Saved in the profile as `xp` (missing = 0, so v1 and older v2 saves migrate with no version bump).
+    Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
   - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage. Level 2: SMG, frag. Level 3:
     medkit. Level 4: rifle. Levels 5-10 only show progress for now. `Profile.buy` refuses a locked item; the stash screen
     shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.

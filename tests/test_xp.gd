@@ -32,6 +32,7 @@ func _initialize() -> void:
 	test_buy_allowed_when_unlocked()
 	test_round_trip()
 	test_v1_and_old_v2_migration()
+	test_old_save_xp_migration()
 	test_stash_screen_shows_level_and_locks()
 	_cleanup()
 	print("xp tests: %d checks, %d failed" % [_checks, _failures])
@@ -151,8 +152,8 @@ func test_extract_xp_formula() -> void:
 	check(Profile.extract_xp(inv) == 50 + 74, "50 + 10% of 740 = 124")
 	var odd := Inventory.new()
 	odd.auto_place(stack(&"bandage")) # 40 -> 4
-	odd.auto_place(stack(&"ammo", 7)) # 14 -> total 54 -> 5
-	check(Profile.extract_xp(odd) == 55, "10% rounds down (54 -> 5)")
+	odd.auto_place(stack(&"ammo", 7)) # 7 -> total 47 -> 4
+	check(Profile.extract_xp(odd) == 54, "10% rounds down (47 -> 4)")
 
 
 func test_gunner_kill_xp() -> void:
@@ -276,6 +277,25 @@ func test_v1_and_old_v2_migration() -> void:
 	check(b.xp == 0 and b.level() == 1 and b.credits == 77, "a v2 file without xp loads at 0 XP and keeps credits")
 	write_json({"version": 2, "stash": [], "loadout": [], "pouch": [], "credits": 1, "xp": 99999})
 	check(Profile.load_profile().xp == 4500, "an out-of-range saved xp is clamped to the cap")
+	_cleanup()
+
+
+func test_old_save_xp_migration() -> void:
+	var rifles := [{"id": "rifle", "count": 1, "x": 0, "y": 0, "rot": false}, {"id": "alien_alloy", "count": 1, "x": 3, "y": 0, "rot": false}]
+	write_json({"version": 2, "stash": rifles, "loadout": [], "pouch": [], "credits": 5}) # stash worth 1300
+	var a := Profile.load_profile()
+	check(a.xp == 130 and a.level() == 2, "an old save with a 1300 cr stash migrates to 130 XP, level 2 (%d)" % a.xp)
+	var again := Profile.load_profile()
+	check(again.xp == 130, "the migrated file carries the current version, so XP is granted once (%d)" % again.xp)
+	again.stash.remove(again.stash.items()[0]) # sell the rifle: the stash is worth less now
+	again.save()
+	check(Profile.load_profile().xp == 130, "a reload never re-grants or lowers XP")
+	write_json({"version": 2, "stash": rifles, "loadout": [], "pouch": [], "xp": 400})
+	check(Profile.load_profile().xp == 400, "migration never lowers existing XP (400 stays above 130)")
+	write_json({"version": 1, "stash": rifles, "loadout": [], "pouch": []})
+	check(Profile.load_profile().xp == 130, "a v1 save migrates the same way")
+	write_json({"version": 2, "stash": [], "loadout": [], "pouch": []})
+	check(Profile.load_profile().xp == 0, "an empty-stash old save stays at 0 XP")
 	_cleanup()
 
 
