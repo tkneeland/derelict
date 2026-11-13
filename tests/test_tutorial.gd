@@ -1,0 +1,331 @@
+extends SceneTree
+## Headless guided-first-raid tests (#103): a new profile gets the guided raid on a fixed 3x2 map with 2 weak mobs
+## and the lights on, a finished (or migrated) profile does not, the contextual prompts show one at a time and once
+## each (saved in the profile), the guided raid ends into the normal flow, the stash screen can replay it and debug
+## builds can skip it. Run: godot --headless --path . -s tests/test_tutorial.gd. Exits 1 on any failed check.
+
+const TMP := "user://test_tutorial_tmp.json"
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+## The hand-picked rooms of the guided map, sorted (GuidedRaid.ROOMS).
+const GUIDED_ROOMS := ["bridge_shuttle", "cargo_airlock", "cargo_hatch", "cargo_stacks", "medbay_generator", "medbay_lab"]
+## A normal raid's mob, for comparing the guided raid's weak ones (scenes/mob.tscn defaults).
+const NORMAL_MOB_HP := 60.0
+const NORMAL_MOB_DAMAGE := 8.0
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	await process_frame
+	Profile.save_path = TMP
+	_cleanup()
+	test_a_new_profile_has_the_tutorial_pending()
+	test_an_old_save_migrates_as_tutorial_done()
+	test_tutorial_state_round_trips()
+	test_replay_resets_the_tutorial()
+	test_guided_raid_is_wanted_only_while_pending()
+	await test_the_guided_map_is_fixed_3x2()
+	await test_a_new_profile_gets_the_guided_raid()
+	await test_a_finished_profile_gets_a_normal_raid()
+	await test_prompts_show_one_at_a_time_and_once()
+	await test_situations_trigger_their_prompts_once()
+	await test_the_guided_raid_ends_into_normal_flow()
+	await test_debug_skip_is_gated()
+	await test_stash_screen_replays_the_tutorial()
+	_cleanup()
+	Profile.current = null
+	print("tutorial tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _cleanup() -> void:
+	if FileAccess.file_exists(TMP):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+
+
+func _write(text: String) -> void:
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func action(name: StringName) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = name
+	e.pressed = true
+	return e
+
+
+## A profile with the tutorial still to do, as a first launch gets it.
+func new_player_profile() -> Profile:
+	_cleanup()
+	return Profile.load_profile()
+
+
+func start_main(profile: Profile) -> Node:
+	Profile.current = profile
+	var main: Node = MAIN_SCENE.instantiate()
+	root.add_child(main)
+	await frames(3)
+	return main
+
+
+func stop_main(main: Node) -> void:
+	paused = false
+	main.queue_free()
+	await frames(2)
+
+
+# --- profile ----------------------------------------------------------------------
+
+func test_a_new_profile_has_the_tutorial_pending() -> void:
+	var p := new_player_profile()
+	check(not p.tutorial_done and p.tutorial_seen.is_empty(), "a new profile (no save yet) has the tutorial to do and no prompts seen")
+
+
+func test_an_old_save_migrates_as_tutorial_done() -> void:
+	_write('{"version":2,"stash":[],"loadout":[],"pouch":[],"credits":500}')
+	check(Profile.load_profile().tutorial_done, "a save from before the tutorial loads as done (existing players skip it)")
+	_write('{"version":1,"stash":[],"loadout":[],"pouch":[]}')
+	check(Profile.load_profile().tutorial_done, "a v1 save loads as done too")
+
+
+func test_tutorial_state_round_trips() -> void:
+	var p := new_player_profile()
+	p.mark_prompt_seen(&"move")
+	var q := Profile.load_profile()
+	check(not q.tutorial_done and q.has_seen_prompt(&"move") and not q.has_seen_prompt(&"ladder"),
+		"a seen prompt is saved; the tutorial stays pending")
+	q.finish_tutorial()
+	check(Profile.load_profile().tutorial_done, "finishing the tutorial is saved")
+
+
+func test_replay_resets_the_tutorial() -> void:
+	var p := new_player_profile()
+	p.mark_prompt_seen(&"crate")
+	p.finish_tutorial()
+	p.replay_tutorial()
+	var q := Profile.load_profile()
+	check(not q.tutorial_done and not q.has_seen_prompt(&"crate"), "replay sets the tutorial pending again with every prompt unseen")
+
+
+func test_guided_raid_is_wanted_only_while_pending() -> void:
+	var p := new_player_profile()
+	check(GuidedRaid.wanted(p), "a new profile wants the guided raid")
+	p.finish_tutorial()
+	check(not GuidedRaid.wanted(p), "a finished profile does not")
+	check(not GuidedRaid.wanted(null), "no profile (main.tscn launched directly) gets a normal raid")
+
+
+# --- the guided map ------------------------------------------------------------------
+
+func test_the_guided_map_is_fixed_3x2() -> void:
+	var sigs := []
+	for i in 2:
+		var lv := Level.new()
+		GuidedRaid.configure(lv)
+		root.add_child(lv)
+		check(Level.W == 3 * RoomChunk.W and Level.H == 2 * RoomChunk.H, "the guided map is 3x2 rooms (%dx%d tiles)" % [Level.W, Level.H])
+		check(Array(lv.room_ids) == GUIDED_ROOMS, "it uses the hand-picked rooms (%s)" % [lv.room_ids])
+		check(not lv.dark, "the guided map is lit")
+		var open := lv.extracts.filter(func(e: Dictionary) -> bool: return not e.conditional)
+		check(not open.is_empty() and not lv.crate_spawns.is_empty(), "it has an open extract and crates")
+		sigs.append(lv.room_layout.signature())
+		lv.free()
+	check(sigs[0] == sigs[1], "the guided map is the same every time")
+
+
+func test_a_new_profile_gets_the_guided_raid() -> void:
+	var main := await start_main(new_player_profile())
+	var lv: Level = main.get_node("Level")
+	var mobs := main.get_children().filter(func(n: Node) -> bool: return n is Mob)
+	check(Array(lv.room_ids) == GUIDED_ROOMS, "a new profile's first raid is on the guided map")
+	check(mobs.size() == 2 and mobs.all(func(m: Mob) -> bool: return not (m is Crawler) and not (m is Captain)),
+		"the guided raid has 2 gunners, no crawlers and no boss (%d mobs)" % mobs.size())
+	check(mobs.all(func(m: Mob) -> bool: return m.max_hp < NORMAL_MOB_HP and m.bullet_damage < NORMAL_MOB_DAMAGE),
+		"its mobs are weak")
+	check(not main.get_children().any(func(n: Node) -> bool: return n is CanvasModulate), "the guided raid is lit (no darkness tint)")
+	check(main.get_node_or_null("TutorialPrompts") is TutorialPrompts, "the guided raid shows tutorial prompts")
+	await stop_main(main)
+
+
+func test_a_finished_profile_gets_a_normal_raid() -> void:
+	var p := new_player_profile()
+	p.finish_tutorial()
+	var main := await start_main(p)
+	var lv: Level = main.get_node("Level")
+	check(Level.W == RoomLayout.DEFAULT_CELLS.x * RoomChunk.W and lv.dark, "a finished profile gets a full, dark raid")
+	check(main.get_node_or_null("TutorialPrompts") == null, "and no tutorial prompts")
+	await stop_main(main)
+
+
+# --- prompts ---------------------------------------------------------------------
+
+func test_prompts_show_one_at_a_time_and_once() -> void:
+	var p := new_player_profile()
+	var tp := TutorialPrompts.new()
+	tp.setup(p)
+	root.add_child(tp)
+	check(tp.current == &"move" and p.has_seen_prompt(&"move"), "the move and jump prompt shows at the start and is saved as seen")
+	check(tp.trigger(&"crate") and tp.current == &"move", "a second prompt waits while one shows")
+	check(not tp.handle_event(action(&"interact")) and tp.current == &"move", "another prompt's action does not dismiss it")
+	check(tp.handle_event(action(&"jump")) and tp.current == &"crate", "one of its actions dismisses it and the next one shows")
+	check(tp.handle_event(action(&"inventory")) and tp.current == &"", "the crate prompt is dismissed with Tab")
+	check(not tp.trigger(&"move") and not tp.trigger(&"crate") and tp.current == &"", "a seen prompt never shows again")
+	tp.free()
+	var again := TutorialPrompts.new()
+	again.setup(Profile.load_profile())
+	root.add_child(again)
+	check(again.current == &"" and not again.trigger(&"crate"), "seen prompts stay seen across sessions")
+	check(again.trigger(&"ladder") and again.current == &"ladder", "an unseen prompt still shows")
+	again.free()
+
+
+func _dismiss_all(tp: TutorialPrompts) -> void:
+	while tp.current != &"":
+		tp.dismiss()
+
+
+func _ladder_point(lv: Level) -> Vector2:
+	for y in Level.H:
+		for x in Level.W:
+			if lv.get_cell_atlas_coords(Vector2i(x, y)) == Level.T_LADDER and lv.get_cell_atlas_coords(Vector2i(x, y + 1)) != Level.T_LADDER:
+				return Vector2(x * Level.TILE + Level.TILE / 2.0, (y + 1) * Level.TILE)
+	return Vector2(-1, -1)
+
+
+func _visit(main: Node, at: Vector2, n := 6) -> void:
+	var player: Player = main.get_node("Player")
+	player.global_position = at
+	player.velocity = Vector2.ZERO
+	await frames(n)
+
+
+func test_situations_trigger_their_prompts_once() -> void:
+	var p := new_player_profile()
+	var main := await start_main(p)
+	var tp: TutorialPrompts = main.get_node("TutorialPrompts")
+	var lv: Level = main.get_node("Level")
+	var player: Player = main.get_node("Player")
+	var raid: Raid = main.get_node("Raid")
+	var counts := {}
+	tp.shown.connect(func(id: StringName) -> void: counts[id] = counts.get(id, 0) + 1)
+	_dismiss_all(tp)
+	var calm := lv.player_spawn
+	var ladder := _ladder_point(lv)
+	check(ladder.x >= 0, "the guided map has a ladder")
+	await _visit(main, ladder)
+	check(tp.current == &"ladder", "standing by a ladder shows the ladder prompt")
+	_dismiss_all(tp)
+	await _visit(main, lv.crate_spawns[0])
+	check(tp.current == &"crate", "standing at a crate shows the crate prompt")
+	_dismiss_all(tp)
+	var open: Dictionary = lv.extracts.filter(func(e: Dictionary) -> bool: return not e.conditional)[0]
+	await _visit(main, open.rect.get_center() + Vector2(0, open.rect.size.y / 2.0 - 1.0))
+	check(raid.current_zone != null and tp.current == &"extract", "standing in an open extract shows the extract prompt")
+	_dismiss_all(tp)
+	var mob: Mob = main.get_children().filter(func(n: Node) -> bool: return n is Mob)[0]
+	await _visit(main, mob.global_position + Vector2(-48, -2), 4)
+	# A gunner may already have come into sight on an earlier stop; either way the prompt has shown by now.
+	check(tp.current == &"enemy" or counts.get(&"enemy", 0) == 1, "seeing an enemy shows the shoot and reload prompt")
+	_dismiss_all(tp)
+	await _visit(main, calm, 2)
+	player.hp = player.max_hp * 0.3
+	await frames(2)
+	check(tp.current == &"low_hp", "low HP shows the meds prompt")
+	_dismiss_all(tp)
+	# Every situation again: nothing shows twice.
+	for at in [ladder, lv.crate_spawns[0], calm]:
+		await _visit(main, at, 3)
+	check(tp.current == &"" and tp.pending.is_empty(), "a situation seen before shows nothing the second time")
+	var once := true
+	for id in [&"move", &"ladder", &"crate", &"extract", &"enemy", &"low_hp"]:
+		once = once and counts.get(id, 0) == (0 if id == &"move" else 1) and p.has_seen_prompt(id)
+	check(once, "each prompt fired once and is saved as seen (%s)" % [counts])
+	await stop_main(main)
+
+
+# --- flow ----------------------------------------------------------------------------
+
+func test_the_guided_raid_ends_into_normal_flow() -> void:
+	var p := new_player_profile()
+	var main := await start_main(p)
+	var player: Player = main.get_node("Player")
+	player.take_damage(10000.0)
+	await process_frame
+	check((main.get_node("Raid") as Raid).is_over() and p.tutorial_done, "dying in the guided raid finishes the tutorial")
+	check(Profile.load_profile().tutorial_done, "and that is saved")
+	await stop_main(main)
+	var next := await start_main(Profile.load_profile())
+	var lv: Level = next.get_node("Level")
+	check(Array(lv.room_ids) != GUIDED_ROOMS and Level.W == RoomLayout.DEFAULT_CELLS.x * RoomChunk.W,
+		"the next raid is a normal one")
+	await stop_main(next)
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	return e
+
+
+func test_debug_skip_is_gated() -> void:
+	var debug := root.get_node_or_null(^"Debug")
+	var was: bool = debug.enabled if debug != null else true
+	var p := new_player_profile()
+	var tp := TutorialPrompts.new()
+	tp.setup(p)
+	root.add_child(tp)
+	var skips := [0]
+	tp.skipped.connect(func() -> void: skips[0] += 1)
+	if debug != null:
+		debug.enabled = false
+		check(not tp.handle_event(_key(TutorialPrompts.SKIP_KEY)) and not p.tutorial_done and skips[0] == 0,
+			"release builds cannot skip the tutorial")
+		debug.enabled = true
+	tp.handle_event(_key(TutorialPrompts.SKIP_KEY))
+	check(p.tutorial_done and Profile.load_profile().tutorial_done and skips[0] == 1 and tp.current == &"",
+		"debug builds skip it: the tutorial is finished and the raid restarts as a normal one")
+	if debug != null:
+		debug.enabled = was
+	tp.free()
+
+
+func test_stash_screen_replays_the_tutorial() -> void:
+	var p := new_player_profile()
+	p.mark_prompt_seen(&"move")
+	p.finish_tutorial()
+	Profile.current = p
+	var screen: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var buttons := screen.get_children().filter(func(n: Node) -> bool: return n is Button and n.text == "Replay tutorial")
+	check(buttons.size() == 1, "the stash screen has a Replay tutorial button")
+	if buttons.size() == 1:
+		(buttons[0] as Button).pressed.emit()
+		check(not p.tutorial_done and not p.has_seen_prompt(&"move") and GuidedRaid.wanted(p),
+			"Replay tutorial sets the next raid to the guided one")
+		await frames(3)
+		var raid := current_scene
+		check(raid != null and raid.scene_file_path == "res://scenes/main.tscn"
+			and Array((raid.get_node("Level") as Level).room_ids) == GUIDED_ROOMS, "and starts it")
+		if raid != null:
+			raid.queue_free()
+	screen.queue_free()
+	await frames(2)

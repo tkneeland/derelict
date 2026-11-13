@@ -25,6 +25,7 @@ var _tip: ItemTooltip
 func _ready() -> void:
 	MouseCapture.release() # menu screen: show the OS cursor (#55)
 	get_tree().paused = false
+	add_child(PauseMenu.new()) # Esc menu (#108)
 	profile = Profile.get_current()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -52,6 +53,14 @@ func _ready() -> void:
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
+	var replay := Button.new()
+	replay.text = "Replay tutorial"
+	replay.add_theme_font_size_override("font_size", 8)
+	replay.position = Vector2(16, 296)
+	replay.size = Vector2(100, 18)
+	replay.focus_mode = Control.FOCUS_NONE # matches the other stash buttons (#100)
+	replay.pressed.connect(replay_tutorial)
+	add_child(replay)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -70,9 +79,6 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled() # Esc does nothing here
-		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
@@ -99,6 +105,12 @@ func show_tip(stack: ItemStack, at: Vector2) -> void:
 func hide_tip() -> void:
 	if _tip != null:
 		_tip.hide_tip()
+
+
+## "Replay tutorial" (#103): the next raid is the guided one, started now.
+func replay_tutorial() -> void:
+	profile.replay_tutorial()
+	start_raid()
 
 
 func _label(text: String, pos: Vector2) -> Label:

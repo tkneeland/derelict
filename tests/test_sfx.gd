@@ -7,6 +7,8 @@ const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const DUMMY_SCENE := preload("res://scenes/dummy.tscn")
 const TILE := 16
 const TEST_SETTINGS := "user://test_sfx_settings.cfg"
+## Movement sounds (step, jump, land) play at least 10 dB below 0 dB, where gunfire plays (#125).
+const MOVE_HEADROOM_DB := -10.0
 
 var _failures := 0
 var _checks := 0
@@ -148,7 +150,7 @@ func test_every_sound_has_a_stream() -> void:
 	for s: StringName in Sfx.SOUNDS:
 		if Sfx.stream(s) == null:
 			missing.append(s)
-	check(Sfx.SOUNDS.size() == 44 and missing.is_empty(), "all 44 sounds load a stream (missing %s)" % [missing])
+	check(Sfx.SOUNDS.size() == 45 and missing.is_empty(), "all 45 sounds load a stream (missing %s)" % [missing])
 
 
 ## Fog rule: sound from something you can't see still plays, quieter and muffled.
@@ -231,7 +233,10 @@ func test_jump_and_land_scaled_by_fall_speed() -> void:
 	await frames(2)
 	check(names(sink).has(&"jump"), "jumping plays the jump sound")
 	var jumps := only(sink, &"jump")
-	check(not jumps.is_empty() and jumps[0].volume_db <= -10.0, "the jump sits at least 10 dB under gunfire (#125)")
+	check(not jumps.is_empty(), "the jump is recorded")
+	for e in jumps:
+		check(is_equal_approx(e.volume_db, Player.SFX_MOVE_DB) and e.volume_db <= MOVE_HEADROOM_DB,
+				"a jump plays at the movement trim, 10+ dB under gunfire (%.1f dB)" % e.volume_db)
 	await frames(40)
 	Input.action_release(&"jump")
 	await frames(40)
@@ -249,6 +254,9 @@ func test_jump_and_land_scaled_by_fall_speed() -> void:
 	check(small.size() == 1 and big.size() == 1, "each drop lands once (%d, %d)" % [small.size(), big.size()])
 	if small.size() == 1 and big.size() == 1:
 		check(big[0].volume_db > small[0].volume_db, "a long fall lands louder (%.1f > %.1f dB)" % [big[0].volume_db, small[0].volume_db])
+		check(big[0].volume_db <= Player.SFX_MOVE_DB and small[0].volume_db >= Player.SFX_MOVE_DB - 14.0,
+				"landings keep their fall-speed scale under the movement trim (%.1f..%.1f dB)" % [small[0].volume_db, big[0].volume_db])
+		check(big[0].volume_db <= MOVE_HEADROOM_DB, "even a long fall lands 10+ dB under gunfire (%.1f dB)" % big[0].volume_db)
 	teardown(w)
 
 
@@ -275,8 +283,12 @@ func test_footsteps_quieter_when_crouched() -> void:
 	check(sneak.size() >= 1 and sneak.size() < walk.size(), "crouch-walking for the same 1 s plays strictly fewer footsteps (%d < %d)" % [sneak.size(), walk.size()])
 	if walk.size() > 0 and sneak.size() > 0:
 		check(sneak[0].volume_db < walk[0].volume_db, "crouched footsteps are quieter (%.1f < %.1f dB)" % [sneak[0].volume_db, walk[0].volume_db])
-	if walk.size() > 0:
-		check(walk[0].volume_db <= -10.0, "footsteps sit at least 10 dB under gunfire (#125, got %.1f dB)" % walk[0].volume_db)
+	for e in walk:
+		check(is_equal_approx(e.volume_db, Player.SFX_MOVE_DB) and e.volume_db <= MOVE_HEADROOM_DB,
+				"a footstep plays at the movement trim, 10+ dB under gunfire (%.1f dB)" % e.volume_db)
+	for e in sneak:
+		check(is_equal_approx(e.volume_db, Player.SFX_MOVE_DB + Player.SFX_CROUCH_STEP_DB),
+				"a crouched footstep keeps its offset under the movement trim (%.1f dB)" % e.volume_db)
 	teardown(w)
 
 
@@ -290,6 +302,15 @@ func test_ladder_climb() -> void:
 	check(p.on_ladder, "ladder fixture is climbing")
 	check(only(sink, &"ladder").size() >= 2, "climbing plays ladder sounds (got %d)" % only(sink, &"ladder").size())
 	check(only(sink, &"step").is_empty() and only(sink, &"jump").is_empty(), "climbing plays no steps or jumps")
+	sink.clear()
+	await press(&"jump")
+	await frames(2)
+	var jumps := only(sink, &"jump")
+	check(jumps.size() == 1 and not p.on_ladder, "jumping off the ladder plays one jump (got %d)" % jumps.size())
+	if jumps.size() == 1:
+		check(is_equal_approx(jumps[0].volume_db, Player.SFX_MOVE_DB),
+				"a ladder jump plays at the movement trim (%.1f dB)" % jumps[0].volume_db)
+	release_all()
 	teardown(w)
 
 

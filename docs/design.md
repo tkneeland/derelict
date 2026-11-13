@@ -239,6 +239,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   Damage and the alert are simulation-side. Presentation: `explosion` sound, a particle burst, a 6.0 camera shake
   through `CombatFeedback.shake` (the F8 toggle applies), and a ring ping (`Fx.ping`) that is not fog-hidden, so the
   blast shows through the fog like a sound cue. The grenade itself is a fog entity, hidden when unseen.
+- **Melee** (#136, `Player.melee` / `melee_strike`): **C** (the `melee` action; V stays the flashlight) is a quick
+  knife slash along the aim with any gun out or none; it uses no ammo. A press starts a 0.08 s wind-up and a small
+  lunge (150 px/s along the aim's side, which ground friction eats within a few px), then strikes once. Cooldown 0.45 s
+  from the press; holding C swings once, mashing swings at most once per 0.45 s. It is refused while dead or looting,
+  and it cancels a reload (the magazine stays as it was) or a med use. The strike hits the **nearest** damageable whose
+  body centre is within **28 px of the shoulder** (about one tile of reach past touching a human-sized mob), inside a
+  60° half-angle cone around the aim, with no solid tile between: **35 damage**, **70 (backstab, 2x)** on a mob still on
+  PATROL, which has not noticed you (ALERT, FIGHT and RETREAT take the normal 35). It is quiet: only mobs within 48 px
+  of the shoulder hear it (`Mob.hear`), where a gunshot carries 480 px to a scavenger, so a melee kill does not give
+  you away. The damage is decided in the player simulation; the input only starts the swing. Presentation: the
+  `melee_slash` swish at -12 dB (the movement-sound level, #125), a pale arc sweeping the cone at reach for 0.12 s,
+  the target's usual hit flash, a white spark, and the gun's hit marker and damage number (`CombatFeedback.on_hit`).
+  Crouch-walking up to a patrolling mob and knifing it is the stealth payoff (see Fear: sound runs both ways).
 - **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
   RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way
   platforms (same gravity and one-way rules as the player). They notice the player by line of sight from the eye
@@ -265,7 +278,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   coveralls); it reuses the gunner's patrol, notice (`notice_range_for`, 0.35 s reaction) and death. It carries a
   pistol (60) or SMG (40) from `GunRegistry`, rolled from its loot seed (`LootTable.scav_gun`): the gun's magazine and
   2 spare magazines, the player's `Projectile` at 0.6x the gun's damage and speed, bursts of 2 (pistol) or 4 (SMG).
-  It hears gunfire within 480 px and non-crouched footsteps within 140 px (`Mob.hear`). All decisions are simulation.
+  It hears gunfire within 480 px; footsteps use the shared rule for every mob (see **Footstep noise**). All decisions
+  are simulation.
   - **Cover:** entering FIGHT it picks cover from the tile map (`cover_spot`): a short walk (10 tiles) along its
     floor to the nearest air cell next to a solid tile where solid tiles block every line from its eye to you. It
     waits there 0.7 s, then **peeks**: it steps out to the nearest spot within 4 tiles with sight (or closes in when
@@ -359,9 +373,12 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
     holds loot.
   - Legs, `carry`: +20% carry capacity (`Player.carry_capacity`, 40 → 48 kg) before the slowdown.
   - Boots, `spring`: +10% jump velocity.
+  - Legs, `quiet` (#131): halves the crouch-walk footstep radius mobs hear (40 → 20 px; `ArmorSet.QUIET_MULT`).
+    Running noise is unchanged.
+  - Boots, `silent` (#131): footsteps never alert mobs (`Player.footstep_radius` is 0). Gunfire, melee noise and doors
+    still do.
   - **Pending hook** (not in the roll lists; no new systems were built for them): head `night vision` (skipped by the
-    owner for now); legs `quiet` (halve crouch noise: mobs do not hear footsteps yet, `Mob.hear` is grenades only);
-    boots `silent` (footsteps do not alert mobs yet); boots `soft` (there is no fall damage).
+    owner for now); boots `soft` (there is no fall damage).
 - **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
   pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
   durability with no perk, so the profile version is unchanged.
@@ -377,6 +394,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   assets and no licence questions. Change a sound by editing the script and rerunning it.
 - Playback goes through one static `Sfx` helper (`scripts/sfx.gd`) with a small voice pool per sound. Repeated sounds
   (shots, steps, impacts, hits, ladder) get a slight random pitch (about ±5–8%).
+- **Movement trim** (#125): player steps, jumps and landings carry `SFX_MOVE_DB` (-12 dB, `scripts/player.gd`) so they
+  sit well below gunfire; crouch steps (-8 dB) and the fall-speed landing scale stay as offsets on top.
 - Buses live in the committed `default_bus_layout.tres`: `SFX` (sends to Master) and `SFX Muffled` (a low-pass that
   sends to `SFX`).
 - **SFX volume** is a real player setting, not debug: `-` and `=` step the `SFX` bus in 3 dB steps from 0 dB down to
@@ -443,7 +462,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Game flow (#40)**: the project main scene is `scenes/boot.tscn` (`Boot`). It loads the profile; a raid still marked
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
-  profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen is ignored. There is
+  profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
@@ -557,6 +576,12 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - **Lighting:** many raids are dark, so the flashlight cone is your vision and also gives you away (#61 is the
   prototype). Some raids are lit by setting: planet surfaces, powered stations. Flashlights are an upgrade path.
 - **Sound runs both ways:** you hear threats; mobs hear your running, gunfire and doors. Crouch-walking is quiet.
+- **Footstep noise** (#131): one rule in `Mob`, for every mob (gunner, scavenger, crawler, captain). A patrolling mob
+  within `Player.footstep_radius()` of the player hears it through `Mob.hear` (turns toward it and goes ALERT).
+  The radius is 140 px running or walking upright (`Player.FOOTSTEP_RADIUS`), 40 px crouch-walking
+  (`FOOTSTEP_CROUCH_RADIUS`), and 0 when standing still or airborne. Legs `quiet` halves the crouch radius; boots
+  `silent` makes it 0 (gunfire, melee and doors still carry). It runs in the simulation, never on a client. Mobs
+  already fighting or retreating are unaffected, as for any heard sound.
 - **Stalker:** an unkillable hunter, much rarer than 1 in 5. It may live on one specific raid planet.
 - **Style:** mostly dread, with only a few cheap ambushes.
 
@@ -650,6 +675,17 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Onboarding
 
 - The first 10 minutes: a guided first raid, then the game opens up.
+- **Guided first raid (#103, first slice of #84):** a new profile (no save yet) has `Profile.tutorial_done` false, so
+  its first raid is the guided one; saves from before #103 load as done, so existing players never get it. The map
+  is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 10 and six hand-picked rooms (airlock start top middle,
+  the generator beside it, ladders down to the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
+  (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, no boss and no vault.
+  `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
+  ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
+  (meds, jumps the queue) and the extract (stay in the zone). A prompt goes when you press one of its actions or
+  after 8 s, and is saved in the profile (`tutorial_seen`) the moment it shows, so it never shows twice. Extracting
+  or dying ends the tutorial (normal raids from then on). The stash screen's "Replay tutorial" button resets it and
+  starts the guided raid again. Debug builds can skip it with F8 (the raid restarts as a normal one).
 
 ### Wipes
 
@@ -676,6 +712,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end to end. Placeholder or asset-pack art until the
 loop is fun. Movement and shooting feel come first.
 
+- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the keyboard bindings.
 - Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.
 
 ## Item icons and tooltips (#115)

@@ -13,17 +13,25 @@ const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 @onready var camera: GameCamera = $GameCamera
 ## The infested captain in its lair (#34); null on a map with no lair.
 var captain: Captain
+## True when this is the profile's guided first raid (#103): a fixed lit 3x2 map, 2 weak gunners and tutorial prompts.
+var guided := false
 
 
-## Runs before the children are ready: the level is assembled (#35) from a fresh seed, avoiding last raid's rooms.
+## Runs before the children are ready: the level is assembled (#35) from a fresh seed, avoiding last raid's rooms,
+## or, while the profile's tutorial is pending, as the fixed guided map (#103).
 func _enter_tree() -> void:
 	var lv := get_node("Level") as Level
+	guided = GuidedRaid.wanted(Profile.current)
+	if guided:
+		GuidedRaid.configure(lv)
+		return
 	lv.layout_seed = randi()
 	lv.avoid_rooms = RoomHistory.last()
 
 
 func _ready() -> void:
-	RoomHistory.remember(level.room_ids) # saved with the profile by mark_raid_started below
+	if not guided: # the guided map never counts as last raid's rooms
+		RoomHistory.remember(level.room_ids) # saved with the profile by mark_raid_started below
 	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
 	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
 	if Profile.current != null:
@@ -47,6 +55,8 @@ func _ready() -> void:
 	player.shot_fired.connect(func(_dir: Vector2) -> void: CombatFeedback.shake(camera, 1.2))
 	CombatFeedback.watch_player(player, camera)
 	level.loot_seed = randi() # a fresh roll of crate and body loot every raid
+	if guided:
+		GuidedRaid.trim(level)
 	_spawn_mobs()
 	HitchLog.note("spawn crates/doors")
 	# Loot (#5): crates, E to open the nearest container, the loot panel in the HUD.
@@ -88,10 +98,19 @@ func _ready() -> void:
 	mm.setup(level, player, fog, $Raid as Raid)
 	hud.add_child(mm)
 	hud.move_child(mm, hud.get_node("Crosshair").get_index())
+	var pause_menu := PauseMenu.new() # Esc menu (#108); the raid keeps running under it
+	pause_menu.raid = $Raid as Raid
+	add_child(pause_menu)
 	var loot_panel := LootPanel.new()
 	loot_panel.setup(looting, player)
 	hud.add_child(loot_panel)
 	hud.move_child(loot_panel, hud.get_node("Crosshair").get_index())
+	if guided:
+		var prompts := TutorialPrompts.new()
+		prompts.name = "TutorialPrompts"
+		prompts.setup(Profile.current, player, level, $Raid as Raid, looting)
+		prompts.skipped.connect(($Raid as Raid).restart) # debug skip: straight into a normal raid
+		add_child(prompts)
 
 
 ## Gun defs for the gun items in an inventory, in registry slot order (pistol, smg, rifle), one per type.
@@ -115,6 +134,8 @@ func _spawn_mobs() -> void:
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()
+		if guided:
+			GuidedRaid.weaken(m)
 		m.loot_seed = LootTable.seed_for(level.loot_seed, 100 + i) # bodies use indices after the crates'
 		add_child(m)
 		m.global_position = at
@@ -149,4 +170,6 @@ func _on_raid_ended(outcome: Raid.Outcome) -> void:
 		profile.apply_extract(player.inventory)
 	else:
 		profile.apply_death(player.inventory)
+	if guided:
+		profile.finish_tutorial() # extract or death: back to normal raids
 	profile.award_xp(($Raid as Raid).xp_earned) # decided by the Raid; the profile only banks it (#53)

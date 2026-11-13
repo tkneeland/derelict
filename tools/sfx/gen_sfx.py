@@ -247,6 +247,12 @@ SOUNDS = {
         (0.0, voice("noise", 4200, 2600, sustain=0.003, decay=0.02, punch=0.4, seed=251)),
         (0.0, voice("square", 1400, 900, sustain=0.004, decay=0.02, duty=0.2, vol=0.5, seed=252)),
     ], 0.5),
+    # --- melee (#136) ---
+    # Slash: a short, soft knife swish (played quietly, at the movement-sound level).
+    "melee_slash": lambda: mix([
+        (0.0, voice("noise", 2400, 6200, attack=0.015, sustain=0.03, decay=0.07, lpf=0.45, seed=381)),
+        (0.05, voice("noise", 1200, 600, sustain=0.008, decay=0.04, punch=0.3, lpf=0.5, vol=0.4, seed=382)),
+    ], 0.5),
     # --- raid ambience (#54) ---
     # Drone: a 4 s seamless loop (every partial has a whole number of cycles in the loop, so no click at the seam).
     "ambient_drone": lambda: drone_loop(),
