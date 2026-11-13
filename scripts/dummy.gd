@@ -36,7 +36,6 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	_flash = 0.07
 	_shake = 2.0
 	velocity.x += signf(dir.x) * knockback
-	Fx.number(get_parent(), (at if at != Vector2.ZERO else global_position) + Vector2(0, -8), amount)
 	if hp <= 0.0:
 		_die()
 	else:

@@ -13,6 +13,8 @@ var damage := 10.0
 var max_life := 1.0
 var tracer_length := 22.0
 var color := Color(1.0, 0.92, 0.55)
+## Who fired it; combat feedback only reacts to the player's own bullets.
+var shooter: Node = null
 
 var _life := 0.0
 var _last := Vector2.ZERO # where the previous ray step ended
@@ -49,6 +51,8 @@ func _physics_process(delta: float) -> void:
 		var collider: Object = hit.collider
 		if collider != null and collider.has_method("take_damage"):
 			collider.call("take_damage", damage, velocity.normalized(), at)
+			var killed := collider.is_queued_for_deletion() or (collider.get("hp") != null and float(collider.get("hp")) <= 0.0)
+			CombatFeedback.on_hit(collider, at, damage, killed, shooter)
 			Fx.spark(get_parent(), at, normal, Color(1, 0.4, 0.3))
 		else:
 			Fx.spark(get_parent(), at, normal)
