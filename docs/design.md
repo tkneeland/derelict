@@ -629,6 +629,13 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   `silent` makes it 0 (gunfire, melee and doors still carry). It runs in the simulation, never on a client. Mobs
   already fighting or retreating are unaffected, as for any heard sound.
 - **Stalker:** an unkillable hunter, much rarer than 1 in 5. It may live on one specific raid planet.
+  Slice 1 (#141): about 1 raid in 8 (seeded from the layout seed), at most one, never in the start room; a debug flag
+  (`Debug.force_stalker` or `-- --stalker`) forces it. Hits only stagger it (knockback, flinch): no HP, no bar, no death.
+  It hunts by sound only (gunfire, doors, grenades; footsteps with #131), never by sight: it walks to the last heard
+  spot, searches a few seconds, drifts off and vents to another room (it also vents to reach a noise on another storey,
+  only while the player can't see it). On reaching the player it lands one heavy hit (60% of max HP, never a one-shot
+  from full), then retreats out of sight and ignores sounds for 25 s. Dread cue: a low drone and breathing that grows
+  as it nears, heard through walls, and emergency lights near it flicker.
 - **Style:** mostly dread, with only a few cheap ambushes.
 
 ### Towns (streets, buildings, cantina/speakeasy, lawless rules)

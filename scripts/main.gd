@@ -7,6 +7,7 @@ const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
+const STALKER_SCENE := preload("res://scenes/stalker.tscn")
 
 @onready var level: Level = $Level
 @onready var player: Player = $Player
@@ -15,6 +16,8 @@ const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 var captain: Captain
 ## True when this is the profile's guided first raid (#103): a fixed lit 3x2 map, 2 weak gunners and tutorial prompts.
 var guided := false
+## The raid's stalker (#141); null in most raids.
+var stalker: Stalker
 
 
 ## Runs before the children are ready: the level is assembled (#35) from a fresh seed, avoiding last raid's rooms,
@@ -93,6 +96,11 @@ func _ready() -> void:
 			var lair_lights := LairLights.new()
 			lair_lights.setup(captain, tint.get_meta("lights"), level.lair_rect)
 			add_child(lair_lights)
+	if stalker != null: # #141: its drone grows as it nears, and lights near it flicker
+		var dread := StalkerDread.new()
+		dread.name = "StalkerDread"
+		dread.setup(stalker, player, tint.get_meta("lights") if tint != null else [], level.lair_rect)
+		add_child(dread)
 	# Minimap (#23) in the HUD, under the crosshair.
 	($Raid as Raid).ended.connect(_on_raid_ended)
 	var hud := $HUD
@@ -163,6 +171,14 @@ func _spawn_mobs() -> void:
 		add_child(captain)
 		captain.global_position = level.boss_spawn
 		captain.target = player
+	var stalker_at: Variant = Stalker.spawn_for(level, Stalker.forced()) # #141: about 1 raid in 8, at most one
+	if stalker_at != null:
+		stalker = STALKER_SCENE.instantiate()
+		stalker.seed_value = level.layout_seed
+		stalker.spots = Stalker.roam_spots(level)
+		add_child(stalker)
+		stalker.global_position = stalker_at
+		stalker.target = player
 
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).

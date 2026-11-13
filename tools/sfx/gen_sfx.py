@@ -119,6 +119,29 @@ def drone_loop():
     return [v * 0.6 / m for v in out]
 
 
+def stalker_breath_loop():
+    """4 s seamless loop for the stalker's dread cue (#141): a sub-bass drone (every partial a whole number of
+    cycles per loop) under two slow, wet breaths (low-passed noise swelling with sin^2, zero at the seam)."""
+    dur = 4
+    n = RATE * dur
+    parts = [(36.75, 1.0), (41.25, 0.6), (73.5, 0.3), (18.5, 0.5)]
+    rng = random.Random(381)
+    lp = 0.0
+    lp2 = 0.0
+    out = []
+    for i in range(n):
+        t = i / RATE
+        drone = sum(a * math.sin(2.0 * math.pi * f * t) for f, a in parts)
+        drone *= 0.8 + 0.2 * math.sin(2.0 * math.pi * 0.5 * t)
+        breath_env = math.sin(math.pi * t / 2.0) ** 2  # two breaths per loop, silent at 0, 2 and 4 s
+        inhale = (t % 2.0) < 0.9  # the in-breath is brighter than the out-breath
+        lp += (0.05 if inhale else 0.02) * (rng.uniform(-1.0, 1.0) - lp)
+        lp2 += 0.3 * (lp - lp2)
+        out.append(drone * 0.55 + lp2 * breath_env * 9.0)
+    m = max(abs(v) for v in out)
+    return [v * 0.7 / m for v in out]
+
+
 SOUNDS = {
     # --- player gun ---
     "shot": lambda: mix([
@@ -330,6 +353,9 @@ SOUNDS = {
         (0.0, voice("noise", 2600, 900, sustain=0.03, decay=0.08, lpf=0.5, vol=0.8, seed=371)),
         (0.03, voice("sine", 300, 700, sustain=0.05, decay=0.1, vib_depth=0.2, vib_freq=40, vol=0.6, seed=372)),
     ], 0.6),
+    # --- stalker (#141) ---
+    # Breath: a 4 s loop, a low drone and slow breathing; StalkerDread raises it as the stalker gets near.
+    "stalker_breath": lambda: stalker_breath_loop(),
 }
 
 
