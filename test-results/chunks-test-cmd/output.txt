@@ -9,6 +9,50 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (41 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | ArmorSet[39m[0m
+[   2% ] [90m[1mupdate_scripts_classes[22m | Inventory[39m[0m
+[   4% ] [90m[1mupdate_scripts_classes[22m | ItemDef[39m[0m
+[   7% ] [90m[1mupdate_scripts_classes[22m | ItemRegistry[39m[0m
+[   9% ] [90m[1mupdate_scripts_classes[22m | ItemStack[39m[0m
+[  11% ] [90m[1mupdate_scripts_classes[22m | Headlamp[39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | LootTable[39m[0m
+[  16% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
+[  19% ] [90m[1mupdate_scripts_classes[22m | StashScreen[39m[0m
+[  21% ] [90m[1mupdate_scripts_classes[22m | Raid[39m[0m
+[  23% ] [90m[1mupdate_scripts_classes[22m | RoomChunk[39m[0m
+[  26% ] [90m[1mupdate_scripts_classes[22m | RoomHistory[39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | RoomLayout[39m[0m
+[  30% ] [90m[1mupdate_scripts_classes[22m | RoomLibrary[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  35% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
+[  38% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
+[  40% ] [90m[1mupdate_scripts_classes[22m | Player[39m[0m
+[  42% ] [90m[1mupdate_scripts_classes[22m | Sfx[39m[0m
+[  45% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  47% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  52% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  54% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  59% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  61% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  69% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  73% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  76% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  80% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  83% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  85% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  88% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  90% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  92% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  95% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
@@ -16,7 +60,7 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [0m
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-inventory tests: 139 checks, 0 failed
+inventory tests: 147 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2641)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
@@ -104,9 +148,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=960 beyond_view=36 below=0 jumps=0 away=0 late=0
+U12: frames=120 ticks=960 beyond_view=37 below=0 jumps=0 away=0 late=0
 PASS: U12: 120 real frames and 960 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (36)
+PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -378,7 +422,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (103)
+PASS: voices were really started on the audio driver (102)
 sfx tests: 90 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -400,6 +444,10 @@ PASS: MIA: cursor captured during the raid
 PASS: MIA: OS cursor visible on the result screen
 PASS: OS cursor visible on the stash screen
 mouse capture tests: 17 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: stash is 10x8
@@ -438,7 +486,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:62)
+       [0] load_profile (res://scripts/meta/profile.gd:64)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -690,10 +738,10 @@ meds tests: 154 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crate has a 4x3 grid
-PASS: a crate is filled at creation (["rifle x1 @ (0, 0) r", "scrap x1 @ (0, 1)"])
+PASS: a crate is filled at creation (["frag x1 @ (1, 0)", "scrap x1 @ (0, 0)"])
 PASS: the same seed gives the same contents
 PASS: other container indices give other contents
-PASS: crates only hold ammo, medkits, bandages, scrap, alien alloy, frags and guns
+PASS: crates only hold ammo, medkits, bandages, scrap, alien alloy, frags, guns and armor
 PASS: E does nothing with the only container 30 px away
 PASS: E opens the nearest container within 24 px
 PASS: only the nearest one opens
@@ -730,6 +778,7 @@ PASS: E next to the body opens it
 PASS: the player's death drops one player body
 PASS: the body holds the raid inventory
 PASS: the secure pouch is not on the body
+PASS: worn armor comes off into the body (#14)
 PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
@@ -747,7 +796,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 58 checks, 0 failed
+loot tests: 59 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -823,14 +872,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (152.0, 271.9253) stands on a walkable floor
-PASS: crawler at (152.0, 271.9253) is below the top floor
+PASS: crawler at (68.00003, 271.9253) stands on a walkable floor
+PASS: crawler at (68.00003, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (984.0, 415.9253) stands on a walkable floor
-PASS: crawler at (984.0, 415.9253) is below the top floor
+PASS: crawler at (1524.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1524.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1092.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1092.0, 559.9252) is below the top floor
+PASS: crawler at (1268.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1268.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -957,6 +1006,14 @@ PASS: smg has a value (450)
 PASS: rifle has a value (700)
 PASS: alien_alloy has a value (600)
 PASS: scrap has a value (30)
+PASS: cap has a value (120)
+PASS: helmet has a value (400)
+PASS: vest has a value (450)
+PASS: plate has a value (1200)
+PASS: pants has a value (100)
+PASS: greaves has a value (380)
+PASS: runners has a value (60)
+PASS: combat_boots has a value (220)
 PASS: stock item pistol exists
 PASS: stock item smg exists
 PASS: stock item rifle exists
@@ -988,7 +1045,7 @@ PASS: v1 profile migrates with 500 credits
 PASS: v1 stash is kept
 PASS: re-saved file is version 2
 PASS: credits survive save and load
-trader tests: 40 checks, 0 failed
+trader tests: 48 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a new profile is level 1 with 0 XP
@@ -1049,6 +1106,129 @@ PASS: a v1 file loads at 0 XP, level 1
 PASS: a v2 file without xp loads at 0 XP and keeps credits
 PASS: an out-of-range saved xp is clamped to the cap
 xp tests: 57 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: two starter pieces for head (2)
+PASS: cap has armor, weight, durability and a value
+PASS: helmet has armor, weight, durability and a value
+PASS: two starter pieces for chest (2)
+PASS: vest has armor, weight, durability and a value
+PASS: plate has armor, weight, durability and a value
+PASS: two starter pieces for legs (2)
+PASS: pants has armor, weight, durability and a value
+PASS: greaves has armor, weight, durability and a value
+PASS: two starter pieces for boots (2)
+PASS: runners has armor, weight, durability and a value
+PASS: combat_boots has armor, weight, durability and a value
+PASS: ammo is not armor
+PASS: the best chest out-armors the best head
+PASS: the best chest out-armors the best legs
+PASS: the best chest out-armors the best boots
+PASS: nothing worn soaks nothing
+PASS: vest 15 + cap 4 soaks 19% (0.19)
+PASS: the heavy set (65 armor) is capped at 60% (0.6)
+PASS: a new plate is at full durability
+PASS: a 50 hit through 35% soak deals 32.5 (32.5)
+PASS: the plate loses half the absorbed 17.5 (111.25)
+PASS: a broken plate soaks nothing
+PASS: a hit goes straight through a broken plate
+PASS: durability never goes below 0
+PASS: wear clamps at 0 (0.0)
+PASS: every hit wears exactly one piece by half the absorbed damage (0 bad)
+PASS: every hit wore a piece (94 + 6)
+PASS: the plate takes most of the wear (94 of 100)
+PASS: a chest piece will not go on the head
+PASS: nothing was worn
+PASS: a chest piece goes on the chest
+PASS: it sits in the chest slot
+PASS: ammo cannot be worn
+PASS: a second chest piece replaces the first
+PASS: take_off empties the slot
+PASS: the worn cap left the bag
+PASS: a click on stash armor wears it
+PASS: the helmet is on the head, not in a grid
+PASS: loadout armor is worn too
+PASS: shift-click still sends armor to the pouch
+PASS: the plate goes on over the vest
+PASS: the vest is back in the stash
+PASS: taking the pants off puts them in the stash
+PASS: an empty slot has nothing to take off
+PASS: the raid bag starts 6 rows tall
+PASS: a pockets vest makes it 10x7 (10x7)
+PASS: the new row holds loot
+PASS: taking it off shrinks the bag back to 6 rows
+PASS: a chest piece without pockets adds no row
+PASS: the pockets vest stays on while its row holds loot
+PASS: nothing moved
+PASS: the profile saves
+PASS: the worn helmet keeps its ears perk
+PASS: and its durability
+PASS: the pockets vest still adds its row
+PASS: loot in the pocket row is still there
+PASS: stashed armor keeps its perk and durability
+PASS: an older save loads with nothing worn
+PASS: its armor has no perk and full durability
+PASS: extracting keeps the vest on
+PASS: dying loses worn armor
+PASS: and the pocket row with it
+PASS: a 50 hit through a plate leaves 67.5 HP (67.5)
+PASS: and wears the plate (111.25)
+PASS: nothing carried weighs nothing
+PASS: a worn 8 kg plate is weight 0.2 (0.2)
+PASS: and it lowers the jump
+PASS: 23 kg of 40 is weight 0.575 (0.575)
+PASS: carry raises capacity to 48 kg (48.0)
+PASS: the same 23 kg is weight 0.479 (0.47916666666667)
+PASS: spring boots jump 10% faster (1.1)
+PASS: the audible range is 900 px
+PASS: ears raise it 1.5x to 1350 px (1350.0)
+PASS: Sfx uses it for world sounds
+PASS: no headlamp perk: no light
+PASS: a headlamp adds a light on the player in a dark level
+PASS: the light is on
+PASS: a lit level gets no headlamp light
+PASS: the raid player wears the profile's armor
+PASS: and its headlamp lights the dark raid
+PASS: the same seed rolls the same perks
+PASS: another seed rolls differently
+PASS: a crate seed always gives the same armor and perks (["bandage::(0, 0)", "vest:pockets:(1, 0)"])
+PASS: head rolls only its own perks ([&"", &"headlamp", &"ears"])
+PASS: head rolls every perk and sometimes none
+PASS: chest rolls only its own perks ([&"", &"pockets"])
+PASS: chest rolls every perk and sometimes none
+PASS: legs rolls only its own perks ([&"", &"carry"])
+PASS: legs rolls every perk and sometimes none
+PASS: boots rolls only its own perks ([&"", &"spring"])
+PASS: boots rolls every perk and sometimes none
+PASS: the implemented perks are in their slot lists
+PASS: cap is a low-weight crate roll (2)
+PASS: helmet is a low-weight crate roll (1)
+PASS: vest is a low-weight crate roll (2)
+PASS: plate is a low-weight crate roll (1)
+PASS: pants is a low-weight crate roll (2)
+PASS: greaves is a low-weight crate roll (1)
+PASS: runners is a low-weight crate roll (2)
+PASS: combat_boots is a low-weight crate roll (1)
+PASS: all 8 armor pieces can come out of a crate (8)
+PASS: armor is under 15% of crate rolls (12 of 130)
+PASS: a mob body sometimes wears armor
+PASS: crates drop armor (278 pieces in 1000 crates)
+PASS: some dropped pieces have a perk, some none (155 of 278)
+PASS: every dropped perk is valid for its slot
+PASS: dropped armor is at full durability
+PASS: some mob bodies carry a piece of armor (69 of 400)
+PASS: the stash screen shows head, chest, legs and boots slots
+PASS: clicking the vest in the stash wears it
+PASS: clicking the chest slot takes it off
+armor tests: 112 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a closed door hides a point behind it from the fog's sight query

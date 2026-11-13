@@ -310,7 +310,7 @@ func test_death_loses_worn_armor_and_extract_keeps_it() -> void:
 ## Real Level + Player (physics off) with an empty 10x6 bag and nothing worn.
 func make_world(dark := true) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	level.dark = dark
 	root_node.add_child(level)
