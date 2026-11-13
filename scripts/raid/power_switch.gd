@@ -39,6 +39,7 @@ func try_flip() -> bool:
 	if is_on or not _player_near:
 		return false
 	is_on = true
+	Sfx.play(&"power_switch")
 	flipped.emit()
 	queue_redraw()
 	return true

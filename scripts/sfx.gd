@@ -1,0 +1,247 @@
+class_name Sfx
+extends Node
+## Sound effects (#20). Presentation only: decides nothing, so a headless server
+## can ignore it. Static API; the first call adds one Sfx node to the tree root
+## (kept across scene reloads, and it processes while paused so end-of-raid
+## stings play). Each sound has a small round-robin voice pool.
+## World sounds: play_at() (AudioStreamPlayer2D). Out of the player's line of
+## sight while an enabled fog is live they still play, quieter and low-passed
+## (the muffled bus). Player, UI and raid sounds: play().
+## Buses come from res://default_bus_layout.tres. The SFX volume (the - / = keys,
+## 3 dB steps from 0 dB down to mute) persists in settings_path.
+
+const BUS := &"SFX"
+const MUFFLED_BUS := &"SFX Muffled"
+const MUFFLED_DB := -9.0
+const VOLUME_STEP_DB := 3.0
+const MIN_VOLUME_DB := -30.0 # one step below this is mute
+const MUTE_DB := -80.0 # saved / returned for mute
+const MAX_DISTANCE := 900.0
+const DIR := "res://assets/sfx/"
+
+## name -> [voices, pitch jitter (+/- fraction)]
+const SOUNDS := {
+	&"shot": [6, 0.07],
+	&"empty_click": [2, 0.0],
+	&"reload_start": [1, 0.0],
+	&"reload_finish": [1, 0.0],
+	&"impact_wall": [6, 0.08],
+	&"hit_dummy": [4, 0.06],
+	&"dummy_death": [2, 0.0],
+	&"player_hurt": [2, 0.05],
+	&"player_death": [1, 0.0],
+	&"jump": [2, 0.05],
+	&"land": [2, 0.05],
+	&"step": [3, 0.08],
+	&"ladder": [2, 0.08],
+	&"inv_pickup": [2, 0.0],
+	&"inv_place": [2, 0.0],
+	&"timer_warning": [1, 0.0],
+	&"timer_tick": [2, 0.0],
+	&"extract_tick": [2, 0.0],
+	&"extract_success": [1, 0.0],
+	&"sting": [1, 0.0],
+	&"power_switch": [1, 0.0],
+}
+
+## Test sink: when an Array, every call appends
+## {name, positional, pos, muffled, bus, volume_db}. Playback still happens.
+static var sink: Variant = null
+## Headless runs (tests, a dedicated server) record but play nothing, so no
+## playback is alive when they quit. test_sfx.gd turns this on to exercise the
+## real playback path on the Dummy audio driver.
+static var play_headless := false
+## Where the SFX volume is saved (tests point this elsewhere).
+static var settings_path := "user://settings.cfg"
+
+static var _node: Sfx
+static var _rng := RandomNumberGenerator.new()
+static var _started := 0
+
+var _pools := {} # "name:2d" / "name" -> {players: Array, next: int}
+
+
+## The imported stream for a sound, or null. Not cached here: a static cache would
+## outlive the tree (ResourceCache already shares loaded streams).
+static func stream(sound: StringName) -> AudioStream:
+	var path := DIR + String(sound) + ".wav"
+	return load(path) if SOUNDS.has(sound) and ResourceLoader.exists(path) else null
+
+
+## Non-positional sound (player, UI, raid).
+static func play(sound: StringName, volume_db := 0.0) -> void:
+	_emit(sound, false, Vector2.ZERO, false, volume_db)
+
+
+## Positional world sound at pos; muffled when out of the player's sight.
+static func play_at(sound: StringName, pos: Vector2, volume_db := 0.0) -> void:
+	var muffled := not FogOfWar.point_in_sight(pos)
+	_emit(sound, true, pos, muffled, volume_db + (MUFFLED_DB if muffled else 0.0))
+
+
+## SFX bus volume (the player-facing setting), clamped to MIN_VOLUME_DB..0; unmutes.
+static func set_volume_db(db: float) -> void:
+	var i := AudioServer.get_bus_index(BUS)
+	if i == -1:
+		return
+	AudioServer.set_bus_mute(i, false)
+	AudioServer.set_bus_volume_db(i, clampf(db, MIN_VOLUME_DB, 0.0))
+
+
+## Current SFX volume in dB, or MUTE_DB when muted.
+static func volume_db() -> float:
+	var i := AudioServer.get_bus_index(BUS)
+	if i == -1:
+		return 0.0
+	return MUTE_DB if AudioServer.is_bus_mute(i) else AudioServer.get_bus_volume_db(i)
+
+
+static func is_muted() -> bool:
+	var i := AudioServer.get_bus_index(BUS)
+	return i != -1 and AudioServer.is_bus_mute(i)
+
+
+## Moves the volume `steps` 3 dB steps (negative = quieter, past MIN_VOLUME_DB is
+## mute), saves it and returns the new volume_db().
+static func step_volume(steps: int) -> float:
+	var levels := int(-MIN_VOLUME_DB / VOLUME_STEP_DB) # 10 audible steps below 0 dB
+	var level := levels + 1 if is_muted() else int(round(-volume_db() / VOLUME_STEP_DB))
+	level = clampi(level - steps, 0, levels + 1)
+	if level > levels:
+		set_volume_db(MIN_VOLUME_DB)
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), true)
+	else:
+		set_volume_db(-VOLUME_STEP_DB * level)
+	save_settings()
+	return volume_db()
+
+
+## HUD text for the current volume, e.g. "SFX -6 dB" or "SFX MUTE".
+static func volume_label() -> String:
+	return "SFX MUTE" if is_muted() else "SFX %d dB" % int(round(volume_db()))
+
+
+static func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path) # keep any other sections
+	cfg.set_value("audio", "sfx_volume_db", volume_db())
+	cfg.save(settings_path)
+
+
+## Applies the saved SFX volume, if any (called at start by main.gd).
+static func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK:
+		return
+	var db := float(cfg.get_value("audio", "sfx_volume_db", 0.0))
+	if db <= MUTE_DB:
+		set_volume_db(MIN_VOLUME_DB)
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), true)
+	else:
+		set_volume_db(db)
+
+
+## Voices currently playing (a probe for tests).
+static func voices_playing() -> int:
+	var n := 0
+	if is_instance_valid(_node):
+		for p in _node.get_children():
+			if p.get("playing"):
+				n += 1
+	return n
+
+
+## Voices started since load (a playback-path probe for tests).
+static func voices_started() -> int:
+	return _started
+
+
+## Stops every voice (e.g. before quitting, so no playback outlives the tree).
+static func stop_all() -> void:
+	if is_instance_valid(_node):
+		for p in _node.get_children():
+			p.call("stop")
+
+
+## Pick-up / place sounds for an inventory's grid moves.
+static func watch_inventory(inv: Inventory) -> void:
+	if not inv.placed.is_connected(_on_placed):
+		inv.placed.connect(_on_placed)
+		inv.removed.connect(_on_removed)
+
+
+static func _on_placed(_stack: ItemStack) -> void:
+	play(&"inv_place")
+
+
+static func _on_removed(_stack: ItemStack) -> void:
+	play(&"inv_pickup")
+
+
+static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bool, volume_db: float) -> void:
+	var bus := MUFFLED_BUS if muffled else BUS
+	if sink is Array:
+		(sink as Array).append({"name": sound, "positional": positional, "pos": pos, "muffled": muffled,
+			"bus": bus, "volume_db": volume_db})
+	if not SOUNDS.has(sound):
+		push_warning("Sfx: unknown sound %s" % sound)
+		return
+	if DisplayServer.get_name() == "headless" and not play_headless:
+		return
+	var n := _instance()
+	if n == null:
+		return
+	if n.is_inside_tree():
+		n._play(sound, positional, pos, bus, volume_db)
+	else:
+		n._play.call_deferred(sound, positional, pos, bus, volume_db)
+
+
+static func _instance() -> Sfx:
+	if is_instance_valid(_node):
+		return _node
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	_node = Sfx.new()
+	_node.name = "Sfx"
+	_node.process_mode = Node.PROCESS_MODE_ALWAYS
+	tree.root.add_child.call_deferred(_node) # the root may be busy building the main scene
+	return _node
+
+
+func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, volume_db: float) -> void:
+	var s := stream(sound)
+	if s == null:
+		return
+	var p: Node = _voice(sound, positional)
+	var jitter: float = SOUNDS[sound][1]
+	p.set("stream", s)
+	p.set("bus", bus)
+	p.set("volume_db", volume_db)
+	p.set("pitch_scale", _rng.randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0)
+	if positional:
+		(p as AudioStreamPlayer2D).global_position = pos
+	p.call("play")
+	_started += 1
+
+
+func _voice(sound: StringName, positional: bool) -> Node:
+	var key := String(sound) + (":2d" if positional else "")
+	if not _pools.has(key):
+		var players: Array[Node] = []
+		for i in int(SOUNDS[sound][0]):
+			var p: Node
+			if positional:
+				var p2 := AudioStreamPlayer2D.new()
+				p2.max_distance = MAX_DISTANCE
+				p = p2
+			else:
+				p = AudioStreamPlayer.new()
+			add_child(p)
+			players.append(p)
+		_pools[key] = {"players": players, "next": 0}
+	var pool: Dictionary = _pools[key]
+	var player: Node = pool.players[pool.next]
+	pool.next = (pool.next + 1) % pool.players.size()
+	return player

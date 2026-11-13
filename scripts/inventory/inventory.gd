@@ -6,6 +6,10 @@ extends RefCounted
 
 ## Emitted after any successful place, remove or stack merge.
 signal changed
+## Emitted after a stack is placed (or moved) in this grid.
+signal placed(stack: ItemStack)
+## Emitted after a stack is taken out of this grid.
+signal removed(stack: ItemStack)
 
 var width: int
 var height: int
@@ -75,6 +79,7 @@ func place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
 	stack.rotated = rotated
 	_fill(stack, stack)
 	changed.emit()
+	placed.emit(stack)
 	return true
 
 
@@ -88,6 +93,7 @@ func remove(stack: ItemStack) -> bool:
 	stack.pos = Vector2i(-1, -1)
 	stack.rotated = false
 	changed.emit()
+	removed.emit(stack)
 	return true
 
 
@@ -129,6 +135,7 @@ func auto_place(stack: ItemStack) -> bool:
 		if merged:
 			changed.emit()
 		if stack.count == 0:
+			placed.emit(stack) # merged away entirely: still a placement
 			return true
 	var fit := find_fit(stack)
 	if fit.is_empty():

@@ -49,6 +49,7 @@ func _physics_process(delta: float) -> void:
 			Fx.spark(get_parent(), at, normal, Color(1, 0.4, 0.3))
 		else:
 			Fx.spark(get_parent(), at, normal)
+			Sfx.play_at(&"impact_wall", at + normal * 3.0) # judged where the spark is (W3)
 		queue_free()
 		return
 	_travelled += global_position.distance_to(to)

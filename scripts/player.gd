@@ -147,6 +147,7 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 	if amount <= 0.0 or hp <= 0.0:
 		return
 	hp = maxf(hp - amount, 0.0)
+	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")
 	damaged.emit(amount)
 	if hp <= 0.0:
 		died.emit()
@@ -258,6 +259,7 @@ func _normal_physics(delta: float) -> void:
 			_jump_buffer = 0.0
 			_coyote = 0.0
 			_jumping = true
+			Sfx.play(&"jump")
 
 	# Variable jump height: cut upward speed once when the key is released.
 	if _jumping:
@@ -269,7 +271,9 @@ func _normal_physics(delta: float) -> void:
 
 	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+	var fall_speed := velocity.y
 	move_and_slide()
+	_sfx_after_move(grounded, fall_speed, delta)
 
 
 ## Grabbing stands the player up, so a crouched player needs headroom to do it.
@@ -305,10 +309,13 @@ func _ladder_physics(delta: float) -> void:
 		_release_ladder()
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
 		_jumping = true
+		Sfx.play(&"jump")
 		move_and_slide()
 		return
 
+	var climb_from := global_position.y
 	move_and_slide()
+	_sfx_climb(absf(global_position.y - climb_from)) # actual movement: silent against a ceiling
 
 	var still_on := _ladder_here() or _level.is_ladder_at(global_position + Vector2(0, 4))
 	if not still_on:
@@ -338,6 +345,10 @@ func _set_crouch(on: bool) -> void:
 # --- gun ------------------------------------------------------------------
 
 func _update_gun(delta: float) -> void:
+	var trigger := Input.is_action_pressed("fire")
+	if reloading and ammo <= 0 and trigger and not _sfx_trigger_down:
+		Sfx.play(&"empty_click") # trigger pulled on an empty, reloading gun
+	_sfx_trigger_down = trigger
 	if reloading:
 		_reload_timer -= delta
 		reload_progress = 1.0 - _reload_timer / reload_time
@@ -345,6 +356,7 @@ func _update_gun(delta: float) -> void:
 			reloading = false
 			reload_progress = 0.0
 			ammo = magazine_size
+			Sfx.play(&"reload_finish")
 		return
 	if Input.is_action_just_pressed("reload") and ammo < magazine_size:
 		_start_reload()
@@ -353,10 +365,12 @@ func _update_gun(delta: float) -> void:
 		if ammo > 0:
 			_fire()
 		else:
+			Sfx.play(&"empty_click")
 			_start_reload()
 
 
 func _start_reload() -> void:
+	Sfx.play(&"reload_start")
 	reloading = true
 	_reload_timer = reload_time
 	reload_progress = 0.0
@@ -379,7 +393,45 @@ func _fire() -> void:
 	get_parent().add_child(b)
 	_recoil = recoil_kick
 	_flash = 0.04
+	Sfx.play(&"shot")
 	shot_fired.emit(dir)
+
+
+# --- sound (#20) ----------------------------------------------------------
+
+const SFX_STEP_DISTANCE := 24.0 # px of ground travel per footstep
+const SFX_CLIMB_STEP := 14.0 # px of climbing per ladder rung sound
+const SFX_LAND_MIN_SPEED := 120.0 # slower touchdowns are silent
+const SFX_CROUCH_STEP_DB := -8.0
+
+var _sfx_step := 0.0
+var _sfx_climb_acc := 0.0
+var _sfx_trigger_down := false # fire held last tick (a pull is an up -> down edge)
+
+
+## Land (louder the faster the fall) or footsteps on a distance cadence.
+func _sfx_after_move(was_grounded: bool, fall_speed: float, delta: float) -> void:
+	if not is_on_floor():
+		return
+	if not was_grounded:
+		if fall_speed >= SFX_LAND_MIN_SPEED:
+			var k := clampf((fall_speed - SFX_LAND_MIN_SPEED) / maxf(max_fall_speed - SFX_LAND_MIN_SPEED, 1.0), 0.0, 1.0)
+			Sfx.play(&"land", lerpf(-14.0, 0.0, k))
+		_sfx_step = 0.0
+		return
+	if absf(velocity.x) < 10.0:
+		return
+	_sfx_step += absf(velocity.x) * delta
+	if _sfx_step >= SFX_STEP_DISTANCE:
+		_sfx_step -= SFX_STEP_DISTANCE
+		Sfx.play(&"step", SFX_CROUCH_STEP_DB if crouching else 0.0)
+
+
+func _sfx_climb(distance: float) -> void:
+	_sfx_climb_acc += distance
+	if _sfx_climb_acc >= SFX_CLIMB_STEP:
+		_sfx_climb_acc -= SFX_CLIMB_STEP
+		Sfx.play(&"ladder")
 
 
 # --- placeholder art ------------------------------------------------------

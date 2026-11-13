@@ -90,7 +90,9 @@ func _physics_process(delta: float) -> void:
 		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
 		_end(Outcome.MIA)
 		return
+	var before := time_left
 	time_left = maxf(time_left - delta, 0.0)
+	_timer_sounds(before, time_left)
 	if time_left <= 0.0:
 		return
 
@@ -99,14 +101,28 @@ func _physics_process(delta: float) -> void:
 		_reset_progress()
 		current_zone = zone
 	if current_zone != null:
+		var was := extract_progress
 		extract_progress += delta
+		if floorf(extract_progress) > floorf(was) and extract_progress < extract_time:
+			Sfx.play(&"extract_tick")
 		current_zone.progress = extract_fraction()
 		if extract_progress >= extract_time:
 			extracted_at = current_zone.zone_name
 			_end(Outcome.EXTRACTED)
 
 
+## Warning on entering the last minute, then one tick per second for the last 10 s.
+func _timer_sounds(before: float, after: float) -> void:
+	if before > 60.0 and after <= 60.0:
+		Sfx.play(&"timer_warning")
+	for k in range(10, 0, -1):
+		if before > k and after <= k:
+			Sfx.play(&"timer_tick")
+			return
+
+
 func restart() -> void:
+	Sfx.stop_all() # the sting must not carry into the new raid
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -144,6 +160,7 @@ func _end(o: Outcome) -> void:
 	if is_over():
 		return
 	outcome = o
+	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
 	_show_result()
 	ended.emit(o)
