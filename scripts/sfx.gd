@@ -6,7 +6,8 @@ extends Node
 ## stings play). Each sound has a small round-robin voice pool.
 ## World sounds: play_at() (AudioStreamPlayer2D). Out of the player's line of
 ## sight while an enabled fog is live they still play, quieter and low-passed
-## (the muffled bus). Player, UI and raid sounds: play().
+## (the muffled bus). Player, UI and raid sounds: play(). Boss fight sounds (#34) pass map_wide: still positional
+## and fog-muffled, but never culled by the player's hearing range.
 ## Buses come from res://default_bus_layout.tres. The SFX volume (the - / = keys,
 ## 3 dB steps from 0 dB down to mute) persists in settings_path.
 
@@ -17,6 +18,8 @@ const VOLUME_STEP_DB := 3.0
 const MIN_VOLUME_DB := -30.0 # one step below this is mute
 const MUTE_DB := -80.0 # saved / returned for mute
 const MAX_DISTANCE := 900.0
+## Max distance of a map-wide (boss fight) sound: far past any map, so range never culls it.
+const MAP_WIDE_DISTANCE := 100000.0
 const DIR := "res://assets/sfx/"
 
 ## name -> [voices, pitch jitter (+/- fraction)]
@@ -59,10 +62,16 @@ const SOUNDS := {
 	&"spark_crackle": [2, 0.06],
 	&"door_open": [2, 0.0],
 	&"door_close": [2, 0.0],
+	&"boss_step": [3, 0.08],
+	&"boss_growl": [2, 0.06],
+	&"boss_roar": [1, 0.0],
+	&"boss_swipe": [2, 0.05],
+	&"boss_charge": [1, 0.0],
+	&"boss_spit": [2, 0.06],
 }
 
 ## Test sink: when an Array, every call appends
-## {name, positional, pos, muffled, bus, volume_db}. Playback still happens.
+## {name, positional, pos, muffled, bus, volume_db, pitch, map_wide, max_distance}. Playback still happens.
 static var sink: Variant = null
 ## Headless runs (tests, a dedicated server) record but play nothing, so no
 ## playback is alive when they quit. test_sfx.gd turns this on to exercise the
@@ -93,10 +102,11 @@ static func play(sound: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 	_emit(sound, false, Vector2.ZERO, false, volume_db, pitch)
 
 
-## Positional world sound at pos; muffled when out of the player's sight.
-static func play_at(sound: StringName, pos: Vector2, volume_db := 0.0) -> void:
+## Positional world sound at pos; muffled when out of the player's sight. map_wide (#34, boss fights) ignores the
+## player's hearing range (audible_range), so it is heard across the whole map, still panned and fog-muffled.
+static func play_at(sound: StringName, pos: Vector2, volume_db := 0.0, map_wide := false) -> void:
 	var muffled := not FogOfWar.point_in_sight(pos)
-	_emit(sound, true, pos, muffled, volume_db + (MUFFLED_DB if muffled else 0.0))
+	_emit(sound, true, pos, muffled, volume_db + (MUFFLED_DB if muffled else 0.0), 1.0, map_wide)
 
 
 ## SFX bus volume (the player-facing setting), clamped to MIN_VOLUME_DB..0; unmutes.
@@ -198,11 +208,13 @@ static func _on_removed(_stack: ItemStack) -> void:
 	play(&"inv_pickup")
 
 
-static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bool, volume_db: float, pitch := 1.0) -> void:
+static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bool, volume_db: float, pitch := 1.0,
+		map_wide := false) -> void:
 	var bus := MUFFLED_BUS if muffled else BUS
+	var max_distance := MAP_WIDE_DISTANCE if map_wide else audible_range
 	if sink is Array:
 		(sink as Array).append({"name": sound, "positional": positional, "pos": pos, "muffled": muffled,
-			"bus": bus, "volume_db": volume_db, "pitch": pitch})
+			"bus": bus, "volume_db": volume_db, "pitch": pitch, "map_wide": map_wide, "max_distance": max_distance})
 	if not SOUNDS.has(sound):
 		push_warning("Sfx: unknown sound %s" % sound)
 		return
@@ -212,9 +224,9 @@ static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bo
 	if n == null:
 		return
 	if n.is_inside_tree():
-		n._play(sound, positional, pos, bus, volume_db, pitch)
+		n._play(sound, positional, pos, bus, volume_db, pitch, max_distance)
 	else:
-		n._play.call_deferred(sound, positional, pos, bus, volume_db, pitch)
+		n._play.call_deferred(sound, positional, pos, bus, volume_db, pitch, max_distance)
 
 
 static func _instance() -> Sfx:
@@ -230,7 +242,8 @@ static func _instance() -> Sfx:
 	return _node
 
 
-func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, volume_db: float, pitch := 1.0) -> void:
+func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, volume_db: float, pitch := 1.0,
+		max_distance := MAX_DISTANCE) -> void:
 	var s := stream(sound)
 	if s == null:
 		return
@@ -242,7 +255,7 @@ func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, v
 	p.set("pitch_scale", pitch * (_rng.randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0))
 	if positional:
 		(p as AudioStreamPlayer2D).global_position = pos
-		(p as AudioStreamPlayer2D).max_distance = audible_range
+		(p as AudioStreamPlayer2D).max_distance = max_distance
 	p.call("play")
 	_started += 1
 

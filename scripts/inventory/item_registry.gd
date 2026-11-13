@@ -28,6 +28,8 @@ static func _ensure() -> void:
 		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1, 700),
 		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1, 600),
 		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1, 30),
+		# The infested captain's ID card (#34): a light, rare valuable only the captain drops. A future vault key.
+		ItemDef.make(&"captain_id", "Captain's ID Card", Vector2i(1, 1), 0.05, 1, 400),
 	]:
 		_defs[d.id] = d
 	# Armor (#14), two starter pieces per slot, light and heavy (docs/design.md, Armor).
