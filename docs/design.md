@@ -359,7 +359,16 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Progression
 
-- Gear first, with a light capped XP layer (#53).
+- Gear first, with a light capped XP layer (#53). Account XP unlocks horizontal things only and never raw HP or damage.
+  - **XP sources** (decided in the simulation: `Mob.xp_reward` tallied by `Raid`, banked by `Profile.award_xp`): a gunner
+    kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
+    give the kill XP only.
+  - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
+    Saved in the profile as `xp` (missing = 0, so v1 and older v2 saves migrate with no version bump).
+  - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage. Level 2: SMG, frag. Level 3:
+    medkit. Level 4: rifle. Levels 5-10 only show progress for now. `Profile.buy` refuses a locked item; the stash screen
+    shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
+  - The raid result screen shows the XP earned and a level-up banner.
 
 ### Multiplayer and PvP
 

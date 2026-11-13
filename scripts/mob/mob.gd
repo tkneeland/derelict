@@ -254,6 +254,12 @@ func _die() -> void:
 	Sfx.play_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
+	get_tree().call_group(&"raid", &"register_kill", xp_reward()) # the raid tallies kill XP (#53)
+
+
+## XP a kill is worth (#53): the gunner's. Subclasses override.
+func xp_reward() -> int:
+	return 25
 
 
 ## The lootable body this mob leaves (#5): the gunner's holds a gun and ammo.

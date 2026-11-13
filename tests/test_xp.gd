@@ -1,0 +1,299 @@
+extends SceneTree
+## Headless XP and level tests (#53). Run: godot --headless --path . -s tests/test_xp.gd
+## Saves to its own temp path, never the real profile. Exits 1 on any failed check.
+
+const TMP := "user://test_xp_tmp.json"
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const MOB_SCENE := preload("res://scenes/mob.tscn")
+const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	Profile.save_path = TMP
+	_cleanup()
+	await process_frame
+	test_thresholds()
+	test_award_multi_level()
+	test_level_cap()
+	test_negative_award_ignored()
+	test_extract_xp_formula()
+	test_gunner_kill_xp()
+	test_crawler_kill_xp()
+	test_extract_xp_in_raid()
+	test_empty_bag_extract_xp()
+	test_death_gives_kill_xp_only()
+	test_mia_gives_kill_xp_only()
+	test_level_up_banner_data()
+	test_unlock_levels()
+	test_buy_refused_when_locked()
+	test_buy_allowed_when_unlocked()
+	test_round_trip()
+	test_v1_and_old_v2_migration()
+	test_stash_screen_shows_level_and_locks()
+	_cleanup()
+	print("xp tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func _cleanup() -> void:
+	if FileAccess.file_exists(TMP):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+
+
+func stack(id: StringName, n := 1) -> ItemStack:
+	return ItemStack.new(ItemRegistry.get_def(id), n)
+
+
+func write_json(data: Dictionary) -> void:
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+
+
+func make_world() -> Dictionary:
+	Profile.current = Profile.new() # fresh, saves to TMP
+	var root_node := Node2D.new()
+	var level := Level.new()
+	level.name = "Level"
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	player.inventory = Inventory.new()
+	var raid := Raid.new()
+	raid.name = "Raid"
+	raid.level_path = NodePath("../Level")
+	raid.player_path = NodePath("../Player")
+	root_node.add_child(level)
+	root_node.add_child(player)
+	root_node.add_child(raid)
+	root.add_child(root_node)
+	return {"root": root_node, "level": level, "player": player, "raid": raid}
+
+
+func teardown(w: Dictionary) -> void:
+	paused = false
+	w.root.queue_free()
+
+
+func kill(w: Dictionary, scene: PackedScene) -> void:
+	var m: Mob = scene.instantiate()
+	w.root.add_child(m)
+	m.global_position = Vector2(400, 100)
+	m.take_damage(1000.0)
+
+
+func extract(w: Dictionary) -> void:
+	var zone: ExtractZone = null
+	for z in w.raid.zones:
+		if z.zone_name == "GROUND EAST":
+			zone = z
+	zone.body_entered.emit(w.player)
+	for i in 20:
+		w.raid._physics_process(0.5)
+
+
+# --- levels ---------------------------------------------------------------------
+
+func test_thresholds() -> void:
+	var p := Profile.new()
+	check(p.xp == 0 and p.level() == 1, "a new profile is level 1 with 0 XP")
+	# Worked example: level N needs 100*N to reach N+1, so 100 -> L2, 300 -> L3, 600 -> L4, 1000 -> L5.
+	check(Profile.level_for_xp(99) == 1 and Profile.level_for_xp(100) == 2, "100 XP reaches level 2")
+	check(Profile.level_for_xp(299) == 2 and Profile.level_for_xp(300) == 3, "300 XP reaches level 3")
+	check(Profile.level_for_xp(599) == 3 and Profile.level_for_xp(600) == 4, "600 XP reaches level 4")
+	check(Profile.level_for_xp(1000) == 5, "1000 XP reaches level 5")
+	check(Profile.xp_for_level(10) == 4500, "level 10 needs 4500 XP in total")
+	p.xp = 150
+	check(p.level_progress() == Vector2i(50, 200), "150 XP is 50/200 into level 2")
+
+
+func test_award_multi_level() -> void:
+	var p := Profile.new()
+	var gained := p.award_xp(650)
+	check(gained == 3 and p.level() == 4 and p.xp == 650, "650 XP in one award gains 3 levels (1 -> 4)")
+	check(p.level_progress() == Vector2i(50, 400), "50/400 into level 4")
+
+
+func test_level_cap() -> void:
+	var p := Profile.new()
+	p.award_xp(1_000_000)
+	check(p.level() == Profile.MAX_LEVEL and p.xp == 4500, "XP stops at the level 10 threshold (4500)")
+	check(p.award_xp(500) == 0 and p.level() == 10 and p.xp == 4500, "more XP at the cap changes nothing")
+	check(p.level_progress() == Vector2i(0, 0), "no progress to show at the cap")
+
+
+func test_negative_award_ignored() -> void:
+	var p := Profile.new()
+	p.award_xp(120)
+	p.award_xp(-500)
+	check(p.xp == 120, "a negative award never takes XP away")
+
+
+# --- sources --------------------------------------------------------------------
+
+func test_extract_xp_formula() -> void:
+	var inv := Inventory.new()
+	check(Profile.extract_xp(inv) == 50, "an empty bag extracts for 50 XP")
+	inv.auto_place(stack(&"rifle")) # 700
+	inv.auto_place(stack(&"bandage", 1)) # 40
+	check(Profile.bag_value(inv) == 740, "bag value sums value x count (740)")
+	check(Profile.extract_xp(inv) == 50 + 74, "50 + 10% of 740 = 124")
+	var odd := Inventory.new()
+	odd.auto_place(stack(&"bandage")) # 40 -> 4
+	odd.auto_place(stack(&"ammo", 7)) # 14 -> total 54 -> 5
+	check(Profile.extract_xp(odd) == 55, "10% rounds down (54 -> 5)")
+
+
+func test_gunner_kill_xp() -> void:
+	var w := make_world()
+	kill(w, MOB_SCENE)
+	check(w.raid.kill_xp == 25 and w.raid.kills == 1, "a gunner kill is 25 XP")
+	teardown(w)
+
+
+func test_crawler_kill_xp() -> void:
+	var w := make_world()
+	kill(w, CRAWLER_SCENE)
+	check(w.raid.kill_xp == 10 and w.raid.kills == 1, "a crawler kill is 10 XP")
+	kill(w, MOB_SCENE)
+	check(w.raid.kill_xp == 35, "kills add up (10 + 25)")
+	teardown(w)
+
+
+func test_extract_xp_in_raid() -> void:
+	var w := make_world()
+	w.player.inventory.auto_place(stack(&"rifle")) # 700 -> +70
+	kill(w, MOB_SCENE)
+	extract(w)
+	check(w.raid.outcome == Raid.Outcome.EXTRACTED, "raid extracted")
+	check(w.raid.xp_earned == 25 + 50 + 70, "extract = kill 25 + 50 + 10%% of 700 = 145 (got %d)" % w.raid.xp_earned)
+	teardown(w)
+
+
+func test_empty_bag_extract_xp() -> void:
+	var w := make_world()
+	extract(w)
+	check(w.raid.xp_earned == 50, "extracting with nothing earns 50 XP")
+	teardown(w)
+
+
+func test_death_gives_kill_xp_only() -> void:
+	var w := make_world()
+	w.player.inventory.auto_place(stack(&"rifle"))
+	kill(w, MOB_SCENE)
+	kill(w, CRAWLER_SCENE)
+	w.player.take_damage(w.player.max_hp + 50.0)
+	check(w.raid.outcome == Raid.Outcome.KIA, "player died")
+	check(w.raid.xp_earned == 35, "death gives the 35 kill XP and no extract XP (got %d)" % w.raid.xp_earned)
+	teardown(w)
+
+
+func test_mia_gives_kill_xp_only() -> void:
+	var w := make_world()
+	kill(w, MOB_SCENE)
+	w.raid.time_left = 0.0
+	w.raid._physics_process(0.1)
+	check(w.raid.outcome == Raid.Outcome.MIA, "timed out")
+	check(w.raid.xp_earned == 25, "MIA gives kill XP only")
+	teardown(w)
+
+
+func test_level_up_banner_data() -> void:
+	var w := make_world()
+	Profile.current.xp = 80 # 20 short of level 2
+	extract(w)
+	check(w.raid.levels_gained == 1 and w.raid.level_after == 2, "50 XP on 80 XP is a level up to 2")
+	check(w.raid.xp_text().contains("LEVEL UP") and w.raid.xp_text().contains("+50 XP"), "result text shows XP and the banner")
+	check(Profile.current.xp == 80, "the Raid only decides; the profile is not changed until Main banks it")
+	teardown(w)
+	var w2 := make_world()
+	extract(w2)
+	check(w2.raid.levels_gained == 0 and not w2.raid.xp_text().contains("LEVEL UP"), "no banner without a level up")
+	teardown(w2)
+
+
+# --- trader unlocks ---------------------------------------------------------------
+
+func test_unlock_levels() -> void:
+	var want := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
+	for id in want:
+		check(Profile.unlock_level(id) == want[id], "%s unlocks at level %d" % [id, want[id]])
+	for id in Profile.TRADER_STOCK:
+		check(want.has(id), "every stock item has an unlock level (%s)" % id)
+
+
+func test_buy_refused_when_locked() -> void:
+	var p := Profile.new()
+	p.credits = 5000
+	check(not p.buy(&"smg") and not p.buy(&"frag"), "level 1 cannot buy SMG or frag")
+	p.xp = 100
+	check(not p.buy(&"medkit"), "level 2 cannot buy a medkit")
+	p.xp = 300
+	check(not p.buy(&"rifle"), "level 3 cannot buy a rifle")
+	check(p.credits == 5000 and p.stash.items().is_empty(), "refused buys change nothing")
+
+
+func test_buy_allowed_when_unlocked() -> void:
+	var p := Profile.new()
+	p.credits = 5000
+	check(p.buy(&"pistol"), "level 1 buys a pistol")
+	p.xp = 100
+	check(p.buy(&"smg"), "level 2 buys an SMG")
+	p.xp = 300
+	check(p.buy(&"medkit"), "level 3 buys a medkit")
+	p.xp = 600
+	check(p.buy(&"rifle"), "level 4 buys a rifle")
+
+
+# --- persistence ------------------------------------------------------------------
+
+func test_round_trip() -> void:
+	_cleanup()
+	var p := Profile.new()
+	p.award_xp(430) # saves
+	var q := Profile.load_profile()
+	check(q.xp == 430 and q.level() == 3, "xp and level survive a save and load (430 XP, level 3)")
+	_cleanup()
+
+
+func test_v1_and_old_v2_migration() -> void:
+	write_json({"version": 1, "stash": [], "loadout": [], "pouch": []})
+	var a := Profile.load_profile()
+	check(a.xp == 0 and a.level() == 1, "a v1 file loads at 0 XP, level 1")
+	write_json({"version": 2, "stash": [], "loadout": [], "pouch": [], "credits": 77})
+	var b := Profile.load_profile()
+	check(b.xp == 0 and b.level() == 1 and b.credits == 77, "a v2 file without xp loads at 0 XP and keeps credits")
+	write_json({"version": 2, "stash": [], "loadout": [], "pouch": [], "credits": 1, "xp": 99999})
+	check(Profile.load_profile().xp == 4500, "an out-of-range saved xp is clamped to the cap")
+	_cleanup()
+
+
+# --- stash screen (reads only) ------------------------------------------------------
+
+func test_stash_screen_shows_level_and_locks() -> void:
+	_cleanup()
+	Profile.current = Profile.new()
+	Profile.current.xp = 150
+	var s := StashScreen.new()
+	root.add_child(s)
+	await process_frame
+	var labels := s.find_children("*", "Label", true, false).map(func(n: Node) -> String: return (n as Label).text)
+	check(labels.any(func(t: String) -> bool: return t.begins_with("Level 2")), "the stash screen shows the level")
+	check(s.find_children("*", "ProgressBar", true, false).size() == 1, "the stash screen has an XP bar")
+	var buttons := s.find_children("*", "Button", true, false).map(func(n: Node) -> String: return (n as Button).text)
+	check(buttons.any(func(t: String) -> bool: return t.begins_with("Rifle") and t.contains("Lvl 4")), "locked rifle shows Lvl 4")
+	check(buttons.any(func(t: String) -> bool: return t.begins_with("Pistol") and not t.contains("Lvl")), "unlocked pistol has no lock label")
+	s.queue_free()
+	Profile.current = null
+	_cleanup()
