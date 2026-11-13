@@ -1,0 +1,56 @@
+class_name MouseCapture
+extends RefCounted
+## Whether the game owns the mouse. Esc / focus-out release it (OS cursor visible, no firing);
+## a left click recaptures it and that click does not fire.
+
+static var captured := true
+static var _swallow_fire := false
+
+
+static func reset() -> void:
+	captured = true
+	_swallow_fire = false
+	_apply()
+
+
+static func release() -> void:
+	captured = false
+	_apply()
+
+
+static func recapture() -> void:
+	captured = true
+	_swallow_fire = true # the click that recaptured must not fire, even while held
+	_apply()
+
+
+## Feed every input event here (Player._input does).
+static func handle_event(event: InputEvent) -> void:
+	if _swallow_fire and event is InputEventMouseButton and not event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		_swallow_fire = false # recapture click released; later clicks fire
+	if captured:
+		if event.is_action_pressed("ui_cancel"):
+			release()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		recapture()
+
+
+## True when a held fire button counts as a trigger pull (no side effects; used for the empty-click sound).
+static func trigger_live() -> bool:
+	return captured and not _swallow_fire
+
+
+## True when the player may fire this frame (caller still checks the fire action itself).
+static func can_fire() -> bool:
+	if not captured:
+		return false
+	if _swallow_fire:
+		if Input.is_action_pressed("fire"):
+			return false
+		_swallow_fire = false
+	return true
+
+
+static func _apply() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if captured else Input.MOUSE_MODE_VISIBLE
