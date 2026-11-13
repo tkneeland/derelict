@@ -536,6 +536,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   debug gate are both on. The raid timer is compact (10 px) top-right above the minimap. Ammo (`AMMO n`, `DUR`, `JAMMED`,
   `RELOADING`, `NO GUN`) is a line centred just above the weapon bar. Tests: `tests/test_hud.gd`; captures:
   `tests/capture_hud.gd` -> `test-results/hud-*`.
+- **Debug gate off by default (#119)**: the `Debug` autoload starts disabled even in debug builds, so a playtest run with `godot --path .` shows the real HUD and rules (no controls text, no infinite reserve). Start with `godot --path . -- --dev` or press F3 (debug builds only) to toggle it. Headless `-s` tests have no autoload and still fall back to the build flavour.
 - **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
   `1 PST 12/12`; short names are `ItemDef.short`: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
   are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
