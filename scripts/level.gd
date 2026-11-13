@@ -29,6 +29,8 @@ var avoid_rooms := PackedStringArray()
 ## Rooms to assemble from (empty = the whole RoomLibrary) and the room grid. The guided raid (#103) narrows both.
 var room_pool: Array[RoomChunk] = []
 var cells := RoomLayout.DEFAULT_CELLS
+## False: no paid smuggler extract on this map (the guided raid, #103).
+var smuggler := true
 ## Distinct room ids this map uses (empty for the fixed layout).
 var room_ids := PackedStringArray()
 ## The assembly behind this map (null for the fixed layout).
@@ -129,7 +131,7 @@ func _build_map() -> void:
 
 func _build_assembled() -> void:
 	var pool := room_pool if not room_pool.is_empty() else RoomLibrary.all()
-	var l := RoomLayout.assemble(layout_seed, pool, cells, avoid_rooms)
+	var l := RoomLayout.assemble(layout_seed, pool, cells, avoid_rooms, smuggler)
 	room_layout = l
 	room_ids = l.room_ids()
 	W = l.w

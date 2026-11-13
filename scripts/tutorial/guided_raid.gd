@@ -36,6 +36,7 @@ static func configure(level: Level) -> void:
 	level.avoid_rooms = PackedStringArray()
 	level.room_pool = pool()
 	level.cells = CELLS
+	level.smuggler = false
 	level.dark = false
 
 
