@@ -201,6 +201,13 @@ SOUNDS = {
         (0.0, voice("square", 300, 180, sustain=0.01, decay=0.04, duty=0.3, vol=0.6, seed=212)),
         (0.06, voice("saw", 55, 110, attack=0.05, sustain=0.15, decay=0.2, lpf=0.3, vol=0.8, seed=213)),
     ], 0.7),
+    # --- loot ---
+    # Container lid: a short creak and a thunk. Played lower-pitched for closing.
+    "loot_open": lambda: mix([
+        (0.0, voice("square", 220, 330, sustain=0.03, decay=0.06, duty=0.25, lpf=0.5, vol=0.6, seed=221)),
+        (0.05, voice("noise", 1800, 600, sustain=0.008, decay=0.05, punch=0.3, seed=222)),
+        (0.05, voice("square", 140, 90, sustain=0.01, decay=0.06, duty=0.5, vol=0.7, seed=223)),
+    ], 0.55),
 }
 
 
