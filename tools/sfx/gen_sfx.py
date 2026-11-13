@@ -123,6 +123,19 @@ SOUNDS = {
         (0.08, voice("noise", 4200, 2500, sustain=0.006, decay=0.035, seed=42)),
         (0.08, voice("square", 900, 700, sustain=0.005, decay=0.03, duty=0.2, vol=0.5, seed=43)),
     ], 0.65),
+    # --- meds (#32) ---
+    "med_start": lambda: mix([
+        (0.0, voice("noise", 2500, 1200, sustain=0.01, decay=0.05, vol=0.6, seed=141)),
+        (0.05, voice("sine", 330, 440, sustain=0.03, decay=0.07, vol=0.7, seed=142)),
+    ], 0.55),
+    "med_done": lambda: mix([
+        (0.0, voice("sine", 523, 523, sustain=0.05, decay=0.08, vol=0.8, seed=151)),
+        (0.09, voice("sine", 659, 659, sustain=0.05, decay=0.08, vol=0.8, seed=152)),
+        (0.18, voice("sine", 784, 784, sustain=0.06, decay=0.14, vol=0.8, seed=153)),
+    ], 0.6),
+    "med_cancel": lambda: mix([
+        (0.0, voice("square", 400, 180, sustain=0.02, decay=0.1, duty=0.3, vol=0.6, seed=161)),
+    ], 0.5),
     # --- world impacts ---
     "impact_wall": lambda: mix([
         (0.0, voice("noise", 4500, 1200, sustain=0.006, decay=0.07, punch=0.4, seed=51)),

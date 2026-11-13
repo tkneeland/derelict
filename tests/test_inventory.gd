@@ -94,14 +94,14 @@ func test_auto_place_fill_order() -> void:
 	var alloy := item(&"alien_alloy")
 	var pistol := item(&"pistol")
 	var rifle := item(&"rifle")
-	var a1 := item(&"medkit")
-	var a2 := item(&"medkit")
+	var a1 := item(&"bandage")
+	var a2 := item(&"bandage")
 	check(inv.auto_place(alloy), "alloy auto-placed")
 	check(alloy.pos == Vector2i(0, 0), "alloy at top-left")
 	check(inv.auto_place(pistol), "pistol auto-placed")
 	check(pistol.pos == Vector2i(2, 0) and not pistol.rotated, "pistol fills next free column (2,0)")
-	check(inv.auto_place(a1) and a1.pos == Vector2i(3, 0), "medkit at (3,0)")
-	check(inv.auto_place(a2) and a2.pos == Vector2i(3, 1), "second medkit at (3,1)")
+	check(inv.auto_place(a1) and a1.pos == Vector2i(3, 0), "bandage at (3,0)")
+	check(inv.auto_place(a2) and a2.pos == Vector2i(3, 1), "second bandage at (3,1)")
 	# Rows 2-3 are empty; an upright rifle no longer fits, so it lies down on row 2.
 	check(inv.auto_place(rifle), "rifle auto-placed")
 	check(rifle.rotated and rifle.pos == Vector2i(0, 2), "rifle rotated to (0,2)")
@@ -126,8 +126,8 @@ func test_stacking() -> void:
 	var c := item(&"ammo", 10)
 	check(inv.auto_place(c) and b.count == 30, "fully merged stack needs no cell")
 	check(inv.items().size() == 2, "merged stack not added as an item")
-	var m1 := item(&"medkit")
-	check(inv.auto_place(m1) and inv.items().size() == 3, "non-stackable medkit gets its own cell")
+	var m1 := item(&"bandage")
+	check(inv.auto_place(m1) and inv.items().size() == 3, "non-stackable bandage gets its own cell")
 
 
 func test_remove() -> void:
