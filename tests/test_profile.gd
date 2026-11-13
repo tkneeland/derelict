@@ -20,6 +20,7 @@ func _initialize() -> void:
 	test_no_free_kit_with_gun()
 	test_quick_move()
 	test_bad_files_give_fresh_profile()
+	test_carried_guns_are_equipped()
 	_cleanup()
 	print("profile tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -171,3 +172,13 @@ func test_bad_files_give_fresh_profile() -> void:
 	check(Profile.load_profile().stash.items().is_empty(), "version mismatch gives a fresh profile")
 	write_raw('{"version": 1, "stash": "oops", "loadout": [], "pouch": []}')
 	check(Profile.load_profile().stash.items().is_empty(), "malformed grid gives a fresh profile")
+
+
+func test_carried_guns_are_equipped() -> void:
+	var inv := Inventory.new()
+	inv.auto_place(stack(&"rifle"))
+	inv.auto_place(stack(&"ammo", 30))
+	inv.auto_place(stack(&"pistol"))
+	var ids := Main.carried_guns(inv).map(func(g: GunDef) -> StringName: return g.id)
+	check(ids == [&"pistol", &"rifle"], "carried guns equip in slot order, pistol then rifle (got %s)" % [ids])
+	check(Main.carried_guns(Inventory.new()).is_empty(), "an empty bag carries no guns")

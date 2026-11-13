@@ -1,3 +1,4 @@
+class_name Main
 extends Node2D
 ## Test level wiring: places player + dummy at the level's spawns, sets camera
 ## limits, hooks shot shake, and respawns the dummy after it dies.
@@ -14,8 +15,11 @@ func _ready() -> void:
 	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
 	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
 	Sfx.watch_inventory(player.inventory)
-	if Player.debug_enabled:
-		player.equip(GunRegistry.all()) # debug builds start with all three guns
+	var carried := carried_guns(player.inventory)
+	if not carried.is_empty():
+		player.equip(carried) # guns brought from the stash are the ones you fight with
+	elif Player.debug_enabled:
+		player.equip(GunRegistry.all()) # debug builds with an empty bag start with all three guns
 	Sfx.load_settings()
 	player.global_position = level.player_spawn
 	var r := level.world_rect()
@@ -37,6 +41,14 @@ func _ready() -> void:
 	mm.setup(level, player, fog, $Raid as Raid)
 	hud.add_child(mm)
 	hud.move_child(mm, hud.get_node("Crosshair").get_index())
+
+
+## Gun defs for the gun items in an inventory, in registry slot order (pistol, smg, rifle), one per type.
+static func carried_guns(inv: Inventory) -> Array:
+	var ids := {}
+	for s in inv.items():
+		ids[s.def.id] = true
+	return GunRegistry.all().filter(func(g: GunDef) -> bool: return ids.has(g.id))
 
 
 func _spawn_dummy() -> void:
