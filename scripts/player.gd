@@ -280,9 +280,14 @@ func _sync_weight() -> void:
 		weight = 0.0 if empty else 1.0
 
 
-func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
+## Whatever dealt the last hit (a mob, a grenade...), kept for the raid summary's killer (#139). Null = unknown.
+var last_damage_source: Node = null
+
+
+func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if amount <= 0.0 or hp <= 0.0:
 		return
+	last_damage_source = source
 	if armor != null:
 		amount = armor.absorb(amount) # worn armor soaks part of the hit and wears (#14)
 	hp = maxf(hp - amount, 0.0)

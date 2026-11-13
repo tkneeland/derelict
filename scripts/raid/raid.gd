@@ -47,9 +47,12 @@ var xp_earned := 0
 var levels_gained := 0
 var level_after := 1
 
+## What the raid was worth (#139), filled here and shown by RaidSummary.
+var stats := RaidStats.new()
+var summary: RaidSummary
+
 var _level: Level
 var _player: Player
-var _result_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -92,10 +95,11 @@ func _build_extracts() -> void:
 
 
 ## A mob died: tally its XP (called by Mob through the "raid" group).
-func register_kill(xp: int) -> void:
+func register_kill(xp: int, mob: Node = null) -> void:
 	if is_over():
 		return
 	kills += 1
+	stats.record_kill(mob)
 	kill_xp += xp
 
 
@@ -190,6 +194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if is_over():
 		return
+	stats.tick(delta)
 	if time_left <= 0.0:
 		# Timed out last tick and nothing killed the player since: MIA. Resolving one tick
 		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
@@ -264,15 +269,37 @@ func _reset_progress() -> void:
 		current_zone.progress = 0.0
 
 
-func _on_player_damaged(_amount: float) -> void:
+func _on_player_damaged(amount: float) -> void:
+	stats.record_damage(amount)
 	if current_zone != null and extract_progress > 0.0:
 		_reset_progress()
 
 
 ## Death wins over a same-frame timer expiry; _end resolves the outcome once.
 func _on_player_died() -> void:
+	if is_over():
+		return
+	var src := _player.last_damage_source
+	stats.record_death(src if is_instance_valid(src) else null)
+	stats.record_items(_lost_stacks()) # read before the body strips it
 	_drop_body()
 	_end(Outcome.KIA)
+
+
+## The stacks in the raid inventory (empty with none).
+func _bag_stacks() -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	if _player.inventory != null:
+		out.append_array(_player.inventory.items())
+	return out
+
+
+## What death or MIA costs: the raid inventory plus worn armor (the pouch is kept).
+func _lost_stacks() -> Array[ItemStack]:
+	var out := _bag_stacks()
+	if _player.armor != null:
+		out.append_array(_player.armor.pieces())
+	return out
 
 
 ## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
@@ -312,6 +339,11 @@ func _end(o: Outcome) -> void:
 	outcome = o
 	HitchLog.note("raid end %d" % o)
 	_settle_xp()
+	if o == Outcome.EXTRACTED:
+		stats.record_items(_bag_stacks())
+	elif o == Outcome.MIA:
+		stats.record_items(_lost_stacks())
+	stats.finish(o, xp_earned, levels_gained, level_after)
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
 	MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
@@ -338,49 +370,10 @@ func xp_text() -> String:
 
 
 func _show_result() -> void:
-	_result_layer = CanvasLayer.new()
-	_result_layer.layer = 10
-	add_child(_result_layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.75)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_layer.add_child(bg)
-
-	var title: String
-	var detail: String
-	var col: Color
-	match outcome:
-		Outcome.EXTRACTED:
-			title = "EXTRACTED"
-			detail = result_detail()
-			col = Color(0.3, 1.0, 0.5)
-		Outcome.MIA:
-			title = "MISSING IN ACTION"
-			detail = "The raid timer ran out. Everything is lost."
-			col = Color(1.0, 0.7, 0.25)
-		_:
-			title = "KILLED IN ACTION"
-			detail = "You died. Everything is lost."
-			col = Color(1.0, 0.3, 0.25)
-
-	var label := Label.new()
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = RESULT_MARGIN # side margins plus word wrap keep long lines on the 640x360 screen (#185)
-	label.offset_right = -RESULT_MARGIN
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", col)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 3)
-	var event_line := events.result_text() if events != null else ""
-	if event_line != "":
-		detail += "\n" + event_line
-	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
-	label.name = "ResultLabel"
-	_result_layer.add_child(label)
+	summary = RaidSummary.new()
+	add_child(summary)
+	summary.setup(stats)
+	summary.continued.connect(to_stash)
 
 
 ## How you left, for the result screen.

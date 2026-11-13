@@ -145,7 +145,7 @@ func _fight(delta: float) -> void:
 		_lunge_left -= delta
 		if not _lunge_hit and _target_alive() and _overlaps_target():
 			_lunge_hit = true # once per lunge
-			target.take_damage(lunge_damage, Vector2(facing, 0.0), centre_global())
+			target.take_damage(lunge_damage, Vector2(facing, 0.0), centre_global(), self)
 		return # the hop carries it
 	if not _target_alive():
 		velocity.x = 0.0

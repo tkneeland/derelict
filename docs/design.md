@@ -592,6 +592,19 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
+- **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
+  overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
+  `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type (Gunner, Crawler, Scavenger, Captain (boss)), the items brought
+  out with their total trader value (`Profile.sell_price`), XP gained and "Level up! → Lvl N". **KIA**: KILLED IN ACTION,
+  "Killed by: <label>", raid time, kills and the value of what was lost (bag plus worn armor, read before the body
+  strips it). **Killer attribution**: every `take_damage` takes an optional 4th `source` (a projectile passes its
+  `shooter`, a grenade itself, a crawler lunge or captain swipe/dash `self`); the Player keeps `last_damage_source`
+  and the killer label comes from it. The debug damage key reads "Unknown". **MIA** uses the KIA layout, titled
+  MISSING IN ACTION, cause "the raid timer". **Quit mid-raid**: no screen can show at quit time, so `Boot` shows the KIA
+  summary at the next launch (cause "You quit mid-raid (counts as death, #40)", the lost loadout's value, raid time and
+  kills "unknown"; `Profile.abandoned_loss` is captured before the death wipes it). One **Continue** button (also
+  Enter, Space, Esc, and R as before) goes to the stash screen; the cursor is visible (#55). Tests: `tests/test_raid_summary.gd`.
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or

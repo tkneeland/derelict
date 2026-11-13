@@ -47,7 +47,22 @@ func _ready() -> void:
 	Profile.save_path = profile_path_for(DisplayServer.get_name())
 	var existed := FileAccess.file_exists(Profile.save_path)
 	var profile := Profile.get_current()
-	profile.resolve_abandoned_raid()
+	if profile.resolve_abandoned_raid():
+		_show_abandoned_summary(RaidStats.for_abandoned(profile.abandoned_loss), existed)
+		return
+	_go(existed)
+
+
+func _go(existed: bool) -> void:
+	var profile := Profile.get_current()
 	if not existed:
 		profile.begin_raid() # first raid: free kit, since the stash screen is skipped
 	get_tree().change_scene_to_file.call_deferred(route(existed, profile.tutorial_done))
+
+
+## A raid quit mid-way counts as a death (#40): show it as KIA, then route on as usual (#139).
+func _show_abandoned_summary(stats: RaidStats, existed: bool) -> void:
+	var summary := RaidSummary.new()
+	add_child(summary)
+	summary.setup(stats)
+	summary.continued.connect(_go.bind(existed))

@@ -63,13 +63,14 @@ func step(delta: float) -> void:
 			velocity -= (1.0 + RESTITUTION) * vn * n # the normal part flips and shrinks to 0.4; the slide is kept
 	if age >= FUSE:
 		exploded = true
-		explode(get_parent(), global_position)
+		explode(get_parent(), global_position, null, self)
 		queue_free()
 
 
 ## Blast at `at` in `world_node`'s world: sound, burst, shake and ping, then damage and alert.
 ## `camera` defaults to the viewport's current camera (a GameCamera), for the shake.
-static func explode(world_node: Node, at: Vector2, camera: GameCamera = null) -> void:
+## source: the grenade itself, so the killed player's summary can say what did it (#139).
+static func explode(world_node: Node, at: Vector2, camera: GameCamera = null, source: Node = null) -> void:
 	Sfx.play_at(&"explosion", at)
 	Fx.burst(world_node, at, Color(1.0, 0.65, 0.2), 40)
 	Fx.ping(world_node, at, RADIUS)
@@ -92,7 +93,7 @@ static func explode(world_node: Node, at: Vector2, camera: GameCamera = null) ->
 		if not space.intersect_ray(q).is_empty():
 			continue # full tile cover
 		var dmg := lerpf(DAMAGE_CENTRE, DAMAGE_EDGE, d / RADIUS)
-		t.call("take_blast_damage" if t.has_method("take_blast_damage") else "take_damage", dmg, (c - at).normalized(), at) # armored mobs soak blasts less (#189)
+		t.call("take_blast_damage" if t.has_method("take_blast_damage") else "take_damage", dmg, (c - at).normalized(), at, source) # armored mobs soak blasts less (#189)
 
 
 func _draw() -> void:
