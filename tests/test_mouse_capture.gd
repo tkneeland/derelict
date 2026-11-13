@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await test_recapture_click_does_not_fire()
 	await test_later_click_fires()
 	await test_focus_out_releases()
+	test_trigger_live()
 	print("mouse capture tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -141,3 +142,13 @@ func test_focus_out_releases() -> void:
 	check(not MouseCapture.captured, "focus-out releases the cursor")
 	teardown(w)
 	await frames(1)
+
+
+func test_trigger_live() -> void:
+	MouseCapture.reset()
+	check(MouseCapture.trigger_live(), "trigger is live while captured")
+	MouseCapture.release()
+	check(not MouseCapture.trigger_live(), "trigger is dead while released (no empty click)")
+	MouseCapture.recapture()
+	check(not MouseCapture.trigger_live(), "the recapture click is not a trigger pull (no empty click)")
+	MouseCapture.reset()

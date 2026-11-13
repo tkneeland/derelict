@@ -1,0 +1,276 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+inventory tests: 98 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: not extracted at 7.5s
+PASS: extracted after 8s in zone
+PASS: extraction records the zone name
+PASS: leaving the zone resets progress
+PASS: progress accrues in zone
+PASS: damage > 0 resets extract progress
+PASS: damage <= 0 does not reset extract progress
+PASS: damage <= 0 does not change hp
+PASS: timer reaching 0 is MIA
+PASS: died emits once on the first hp <= 0
+PASS: died signal ends raid as KIA
+PASS: death in the frame the timer expires is KIA
+PASS: lethal hit after the raid's expiry tick is still KIA
+PASS: conditional lift does not extract while locked
+PASS: conditional lift starts closed
+PASS: player next to switch can flip it
+PASS: flipping the switch opens the lift
+PASS: lift extracts once powered
+PASS: extraction via the lift
+PASS: raid ordered before level still gets all 4 zones
+PASS: raid ordered before level still gets the switch
+raid tests: 21 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: U1: dummy centre east of the cover block is not in sight
+PASS: U1: open-air point on the same storey, west of the eye, is in sight
+PASS: U1: every polygon vertex lies inside or on the view rect
+PASS: U2: point just above floor B is not in sight from the ground storey
+PASS: U2: point just below floor B is in sight
+PASS: U3: eye below the one-way platform sees above it
+PASS: U3: eye on the ladder sees through the ladder hole in floor A
+PASS: U3: a ladder column does not occlude sight across it
+U9 oracle: eyes=69 truly_visible=2782 false_shown=0 false_hidden=1
+PASS: U9: 69 open-air eyes (got 69)
+PASS: U9: no point outside line of sight is shown (got 0)
+PASS: U9: false-hidden <= 0.2% of truly visible (1 / 2782)
+PASS: U4: tile in view is LIT
+PASS: U4: far tile never in view is UNSEEN
+PASS: U4: tile is REMEMBERED after moving away
+PASS: U4: far tile is still UNSEEN
+PASS: U4: with start_explored no tile is UNSEEN (got 0)
+PASS: U5: west-face tile of the stair in front of the cover block is LIT
+PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
+PASS: U5: floor tile under the player is LIT
+PASS: U5: +12 px grow of the sight polygon is a single polygon
+PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
+PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect contains the eye
+PASS: U10: open-air point at x=600 on the ground storey is visible
+PASS: U10: tile in LOS near the top screen edge is LIT
+PASS: U10: open-air dummy at x=600 in LOS is visible
+PASS: U6: dummy behind the cover block is hidden
+PASS: U6: dummy is visible once in line of sight
+PASS: U6: dummy is hidden again behind the cover block
+PASS: U6: floor-B dummy is inside the view rect (not hidden by range)
+PASS: U6: dummy on floor B is hidden from the ground storey
+PASS: U6: dummy on floor B is visible from the middle storey
+PASS: U6: dummy on floor B is hidden again from the ground storey
+PASS: U7: projectile behind the cover block is hidden
+PASS: U7: projectile in line of sight is visible
+PASS: U8: dummy stands on a REMEMBERED tile
+PASS: U8: dummy on remembered terrain is hidden
+PASS: U8: spark on the far (east) face is hidden in the frame it spawns
+PASS: U8: spark on the far (east) face stays hidden
+PASS: U8: spark on the lit west face of the stair is visible
+PASS: U11a: dummy spawned from a timer is hidden before any fog pass
+PASS: U11a: and still hidden after a frame
+PASS: U11b: no live fog means hiding is inactive
+PASS: U11b: new dummy is visible without a fog
+PASS: U11b: and stays visible
+PASS: U11c: dummy behind cover hidden while enabled
+PASS: U11c: disabled fog does not make hiding active
+PASS: U11c: disabling the fog reveals hidden entities
+PASS: U11c: new projectile, spark and dummy are visible on spawn
+PASS: U11c: and stay visible
+PASS: U11d: the first world is gone
+PASS: U11d: hiding is still active for the second world's fog
+PASS: U11d: hiding is inactive once every fog has left the tree
+U12: frames=120 ticks=948 beyond_view=35 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 948 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (35)
+PASS: U12: clear, remembered and opaque fog were all drawn
+PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
+PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
+PASS: U12: no tile's alpha moves away from its target (got 0)
+PASS: U12: every tile reaches its target within the fade time + one frame (got 0)
+PASS: U13: tile never seen is drawn opaque (1.000)
+PASS: U13 reveal: tile is LIT from the first tick
+PASS: U13 reveal unseen: first tick moves one step 1.000 -> 0.833 (got 0.835)
+PASS: U13 reveal unseen: drawn alpha moves monotonically toward 0.00
+PASS: U13 reveal unseen: no jump larger than one tick's step 0.167 (max 0.165)
+PASS: U13 reveal unseen: reaches 0.00 within 7 ticks (tick 6)
+PASS: U13 reveal unseen: and stays at 0.00 (last 0.000)
+PASS: U13 re-fog: tile behind the cover block is REMEMBERED from the first tick
+PASS: U13 re-fog: the tile stays inside the view rect (on screen)
+PASS: U13 re-fog remembered: first tick moves one step 0.000 -> 0.056 (got 0.055)
+PASS: U13 re-fog remembered: drawn alpha moves monotonically toward 0.55
+PASS: U13 re-fog remembered: no jump larger than one tick's step 0.056 (max 0.055)
+PASS: U13 re-fog remembered: reaches 0.55 within 19 ticks (tick 9)
+PASS: U13 re-fog remembered: and stays at 0.55 (last 0.549)
+PASS: U13 reveal remembered: first tick moves one step 0.550 -> 0.383 (got 0.384)
+PASS: U13 reveal remembered: drawn alpha moves monotonically toward 0.00
+PASS: U13 reveal remembered: no jump larger than one tick's step 0.167 (max 0.166)
+PASS: U13 reveal remembered: reaches 0.00 within 7 ticks (tick 3)
+PASS: U13 reveal remembered: and stays at 0.00 (last 0.000)
+fog tests: 79 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+max-weight jump height 39.2px -> rise limit 2 tiles
+reachable cells: 538
+PASS: spawn cell is a standing cell
+PASS: extract 'GROUND EAST' reachable at max weight
+PASS: extract 'MID WEST' reachable at max weight
+PASS: extract 'ROOF EAST' reachable at max weight
+PASS: extract 'SERVICE LIFT' reachable at max weight
+PASS: power switch reachable at max weight
+PASS: an extract is reachable from every reachable cell
+PASS: spawn is reachable from every ground-storey cell west of the shaft
+level tests: 8 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: weight_up is inert when the debug gate is off
+PASS: weight_up works when the debug gate is on
+PASS: weight_down is inert when the debug gate is off
+PASS: debug hurt key is inert when the gate is off
+PASS: debug short-timer key is inert when the gate is off
+PASS: debug hurt key works when the gate is on
+PASS: HUD keeps HP and ammo with the gate off
+PASS: HUD hides the controls hint with the gate off
+PASS: HUD keeps the plain WEIGHT readout with the gate off
+PASS: HUD hides the jump/climb multipliers with the gate off
+PASS: HUD hides the debug key hint with the gate off
+PASS: HUD shows hints and weight readout with the gate on
+PASS: resizing one player's shape leaves another's untouched
+PASS: grounded player crouches
+PASS: airborne player does not crouch
+PASS: crouching one player does not shrink another's collider
+PASS: control: crouched player with headroom grabs the ladder
+PASS: crouched player under a ceiling stays crouched
+PASS: no ladder grab into a ceiling
+PASS: player is not embedded in the ceiling
+PASS: player grabbed the ladder
+PASS: ladder snap stops at the wall instead of crossing it
+PASS: ladder snap does not embed the player in the wall
+PASS: last round was fired
+PASS: magazine starts reloading as soon as it empties, without another trigger pull
+PASS: reload completes and refills the magazine
+player tests: 26 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: all 21 sounds load a stream (missing [])
+PASS: two positional calls recorded
+PASS: out-of-sight sound is muffled while an enabled fog is live
+PASS: muffled sound goes to the low-pass bus
+PASS: muffled sound is quieter (-9.0 < 0.0 dB)
+PASS: in-sight sound plays clear on the SFX bus
+PASS: a disabled fog muffles nothing
+PASS: with no fog live, positional sound is clear
+PASS: UI/raid sounds are non-positional on the SFX bus
+PASS: firing plays the gunshot
+PASS: firing an empty gun plays the empty click
+PASS: the empty gun starts reloading with the reload-start sound
+PASS: reload finish waits for the reload
+PASS: reload finish plays when the magazine is full
+PASS: pressing reload plays reload start (got [&"reload_start"])
+PASS: a non-lethal hit plays player hurt
+PASS: a lethal hit plays player death only (got [&"player_death"])
+PASS: jumping plays the jump sound
+PASS: landing after a jump plays the land sound
+PASS: each drop lands once (1, 1)
+PASS: a long fall lands louder (0.0 > -6.5 dB)
+PASS: running for 1 s plays footsteps on a cadence (got 5)
+PASS: crouch-walk fixture is crouched
+PASS: crouch-walking for the same 1 s plays strictly fewer footsteps (2 < 5)
+PASS: crouched footsteps are quieter (-8.0 < 0.0 dB)
+PASS: ladder fixture is climbing
+PASS: climbing plays ladder sounds (got 3)
+PASS: climbing plays no steps or jumps
+PASS: fixture: the last round auto-reloads
+PASS: last round plays the shot and one reload start (got [&"reload_start", &"shot"])
+PASS: each trigger pull at 0 ammo clicks (got 2)
+PASS: reload start plays once per reload (got 1)
+PASS: the reload finishes once
+PASS: standing still on the ground for 1 s is silent (got [])
+PASS: fixture: on the ladder
+PASS: idling on a ladder for 1 s plays no ladder sound
+PASS: fixture: holding up grabbed the ladder under the ceiling
+PASS: holding up against a ceiling plays no ladder sound (got 0)
+PASS: default_bus_layout.tres is committed
+PASS: the layout defines the SFX and SFX Muffled buses
+PASS: SFX sends to Master, SFX Muffled sends to SFX
+PASS: SFX Muffled has a low-pass filter
+PASS: volume up at 0 dB stays at 0 dB
+PASS: volume down is a 3 dB step
+PASS: stepping down far enough mutes the SFX bus
+PASS: one step up from mute is -30 dB, unmuted
+PASS: steps back up in 3 dB
+PASS: the setting persists in the settings file and loads at start
+PASS: saved as [audio] sfx_volume_db
+PASS: mute persists too
+PASS: volume actions are in the input map
+PASS: two presses of - lower SFX to -6 dB (got -6.0)
+PASS: the HUD shows 'SFX -6 dB' (got SFX -6 dB)
+PASS: = raises SFX by 3 dB
+PASS: the toast hides after about 1.5 s
+PASS: fixture: the sting is playing
+PASS: restarting the raid stops every sound
+PASS: fixture: the stack merged into the existing one
+PASS: a merge-only auto_place plays the place sound (got [&"inv_place"])
+PASS: a bullet hitting a wall plays one impact (got 1)
+PASS: impact on a wall face in sight is clear
+PASS: impact on a wall face out of sight is muffled
+PASS: fixture: the bullet hit the dummy
+PASS: a bullet hitting the dummy plays the hit, not a wall impact (got [&"hit_dummy"])
+PASS: hit on a dummy in sight is clear
+PASS: a lethal hit plays the dummy death only (got [&"dummy_death"])
+PASS: hit on a dummy out of sight is muffled
+PASS: death of a dummy out of sight is muffled
+PASS: no warning above 60 s
+PASS: the raid timer warns once on entering the last 60 s
+PASS: no more warnings or ticks before the last 10 s
+PASS: raid sounds are non-positional
+PASS: no tick above 10 s
+PASS: one tick per second in the last 10 s (got 10)
+PASS: fixture: the raid ended MIA
+PASS: MIA plays the sting once
+PASS: extract countdown ticks once per second (got 3)
+PASS: fixture: extracted
+PASS: seven countdown ticks before the 8 s extract (got 7)
+PASS: extraction plays the success jingle, not the sting
+PASS: fixture: KIA
+PASS: KIA plays the player death then the sting (got [&"player_death", &"sting"])
+PASS: a switch out of reach makes no sound
+PASS: flipping the power switch plays its sound
+PASS: a flipped switch stays silent
+PASS: placing an item plays the place sound
+PASS: taking an item out plays the pick-up sound
+PASS: a rejected place is silent
+PASS: the main-scene player inventory plays inventory sounds
+PASS: voices were really started on the audio driver (68)
+sfx tests: 90 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: cursor starts captured
+PASS: Esc releases the cursor
+PASS: no shot while the cursor is released
+PASS: left click recaptures the cursor
+PASS: the recapture click does not fire, even held
+PASS: a later click fires
+PASS: focus-out releases the cursor
+PASS: trigger is live while captured
+PASS: trigger is dead while released (no empty click)
+PASS: the recapture click is not a trigger pull (no empty click)
+mouse capture tests: 10 checks, 0 failed
+TEST_CMD exit=0

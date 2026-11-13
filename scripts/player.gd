@@ -354,7 +354,7 @@ func _set_crouch(on: bool) -> void:
 # --- gun ------------------------------------------------------------------
 
 func _update_gun(delta: float) -> void:
-	var trigger := Input.is_action_pressed("fire")
+	var trigger := Input.is_action_pressed("fire") and MouseCapture.trigger_live()
 	if reloading and ammo <= 0 and trigger and not _sfx_trigger_down:
 		Sfx.play(&"empty_click") # trigger pulled on an empty, reloading gun
 	_sfx_trigger_down = trigger

@@ -36,6 +36,11 @@ static func handle_event(event: InputEvent) -> void:
 		recapture()
 
 
+## True when a held fire button counts as a trigger pull (no side effects; used for the empty-click sound).
+static func trigger_live() -> bool:
+	return captured and not _swallow_fire
+
+
 ## True when the player may fire this frame (caller still checks the fire action itself).
 static func can_fire() -> bool:
 	if not captured:
