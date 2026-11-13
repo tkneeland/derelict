@@ -55,6 +55,14 @@ static func captain_body(seed: int) -> LootContainer:
 	return c
 
 
+## A dead scavenger's body (#106): the gun it used, ammo and one roll (LootTable.fill_scav).
+static func scav_body(seed: int, gun_id: StringName) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.MOB_BODY
+	LootTable.fill_scav(c.inventory, seed, gun_id)
+	return c
+
+
 ## A dead crawler's body (#43): creature loot from LootTable.CRAWLER, no gun. The crawler draws the body.
 static func crawler_body(seed: int) -> LootContainer:
 	var c := LootContainer.new()

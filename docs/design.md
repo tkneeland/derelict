@@ -108,7 +108,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
-    3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    2 scavengers (on leftover `m` spots), 3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
     per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
   - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
     `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
@@ -120,7 +120,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner, `c` crawler, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -227,6 +227,27 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
   drops creature loot, never a gun. A raid spawns 3 crawlers (`Level.crawler_spawns`), one per floor below the top
   floor first.
+- **Scavenger** (#106, `scripts/mob/scavenger.gd`, `class_name Scavenger extends Mob`): the second faction, armed
+  human raiders (the main faction on wrecked freighters later). Human-sized (the gunner's 12x30 body, 60 HP, tan
+  coveralls); it reuses the gunner's patrol, notice (`notice_range_for`, 0.35 s reaction) and death. It carries a
+  pistol (60) or SMG (40) from `GunRegistry`, rolled from its loot seed (`LootTable.scav_gun`): the gun's magazine and
+  2 spare magazines, the player's `Projectile` at 0.6x the gun's damage and speed, bursts of 2 (pistol) or 4 (SMG).
+  It hears gunfire within 480 px and non-crouched footsteps within 140 px (`Mob.hear`). All decisions are simulation.
+  - **Cover:** entering FIGHT it picks cover from the tile map (`cover_spot`): a short walk (10 tiles) along its
+    floor to the nearest air cell next to a solid tile where solid tiles block every line from its eye to you. It
+    waits there 0.7 s, then **peeks**: it steps out to the nearest spot within 4 tiles with sight (or closes in when
+    there is none), fires a burst, and ducks back. With no cover it fights from the open.
+  - **Reload:** an empty magazine sends it back away from you, to cover on the far side when there is one, while it
+    reloads (1.5x the gun's reload time); out of spare ammo it runs.
+  - **Flee:** below 25% HP it flees away from you for 5 s, once, if it has room to run; cornered it fights on.
+  - **Flashlight:** in a dark raid it carries a cone light (the player's cone texture) that points where it faces or
+    aims. The light is a separate node beside it, so the fog hiding its body still lets you spot it by its light.
+  - **Loot:** its body holds the gun it used (at 40% durability once guns have durability), 10-30 ammo and one roll
+    from `LootTable.SCAV` (bandage, scrap, medkit, frag, alien alloy, cap, vest); seed index 400 + its spawn index.
+    30 XP a kill.
+  - **Spawns:** 2 per map (`RoomLayout.scavs`, `Level.scav_spawns`), on the `m` spots the 6 gunners did not take
+    (never the start room): each leftover spot has a 30% roll in seeded order until 2 are placed, then the rest top
+    up to 2. They are picked after every other seeded pick, so gunners, crawlers and crates are unchanged.
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
