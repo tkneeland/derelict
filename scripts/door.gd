@@ -19,6 +19,7 @@ var is_open := false
 var target_open := false
 
 var _t := 0.0 # panel slide, 0 closed .. 1 open
+var _occluder: LightOccluder2D # blocks light while the door is closed (#96)
 
 
 func _init() -> void:
@@ -30,6 +31,12 @@ func _init() -> void:
 	shape.shape = box
 	shape.position = Vector2(0, -SIZE.y / 2.0)
 	add_child(shape)
+	_occluder = LightOccluder2D.new()
+	var poly := OccluderPolygon2D.new()
+	poly.polygon = PackedVector2Array([Vector2(-SIZE.x / 2.0, -SIZE.y), Vector2(SIZE.x / 2.0, -SIZE.y),
+		Vector2(SIZE.x / 2.0, 0), Vector2(-SIZE.x / 2.0, 0)])
+	_occluder.occluder = poly
+	add_child(_occluder)
 	add_to_group(GROUP)
 
 
@@ -88,12 +95,14 @@ func _finish_slide() -> void:
 	if target_open:
 		is_open = true
 		collision_layer = 0
+		_occluder.visible = false
 		return
 	if _overlapping():
 		target_open = true # something stands in the doorway: slide back open
 		return
 	is_open = false
 	collision_layer = Layers.WORLD
+	_occluder.visible = true
 
 
 ## True when a player or mob body stands in the doorway.

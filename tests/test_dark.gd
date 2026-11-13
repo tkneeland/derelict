@@ -26,6 +26,11 @@ func _initialize() -> void:
 	await test_a_mob_far_down_the_beam_notices_you()
 	await test_a_mob_far_behind_the_beam_does_not()
 	await test_with_the_light_off_a_mob_in_normal_range_misses_you()
+	await test_solid_tiles_occlude_and_platforms_do_not()
+	await test_a_door_occludes_only_while_closed()
+	await test_the_vault_door_occludes_while_locked()
+	await test_every_raid_light_casts_shadows()
+	await test_no_emergency_light_sits_inside_a_wall()
 	print("dark tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -261,3 +266,108 @@ func test_with_the_light_off_a_mob_in_normal_range_misses_you() -> void:
 	await frames(10)
 	check(m.state != Mob.State.PATROL, "with the light back on (aimed away) it notices you at 160 px")
 	await teardown(w)
+
+
+# --- shadow occluders (#96) -----------------------------------------------------
+
+func occluder_of(door: Door) -> LightOccluder2D:
+	var found := children_of(door, LightOccluder2D)
+	return found[0] if not found.is_empty() else null
+
+
+func test_solid_tiles_occlude_and_platforms_do_not() -> void:
+	var level := Level.fixed()
+	root.add_child(level)
+	var ts := level.tile_set
+	check(ts.get_occlusion_layers_count() >= 1, "the tileset has an occlusion layer")
+	var src := ts.get_source(0) as TileSetAtlasSource
+	var solid := src.get_tile_data(Level.T_SOLID, 0).get_occluder(0)
+	check(solid != null and solid.polygon.size() == 4, "a solid tile has a 4-point occluder")
+	var area := 0.0
+	if solid != null:
+		var p := solid.polygon
+		area = absf((p[1] - p[0]).cross(p[3] - p[0]))
+	check(is_equal_approx(area, TILE * TILE), "the solid occluder covers the whole tile (area %s)" % area)
+	check(src.get_tile_data(Level.T_PLATFORM, 0).get_occluder(0) == null, "a one-way platform has no occluder")
+	check(src.get_tile_data(Level.T_LADDER, 0).get_occluder(0) == null, "a ladder has no occluder")
+	check(src.get_tile_data(Level.T_LADDER_TOP, 0).get_occluder(0) == null, "a ladder top has no occluder")
+	level.free()
+	await frames(1)
+
+
+func test_a_door_occludes_only_while_closed() -> void:
+	var w := make_world(feet_on(40, GROUND))
+	var d := Door.new()
+	w.root.add_child(d)
+	d.global_position = feet_on(30, GROUND)
+	var occ := occluder_of(d)
+	check(occ != null, "a door has a LightOccluder2D")
+	check(occ != null and occ.visible and occ.occluder != null, "a closed door's occluder is on")
+	var b := Rect2(occ.occluder.polygon[0], Vector2.ZERO) if occ != null and occ.occluder != null else Rect2()
+	if occ != null and occ.occluder != null:
+		for pt in occ.occluder.polygon:
+			b = b.expand(pt)
+	check(is_equal_approx(b.size.x, Door.SIZE.x) and is_equal_approx(b.size.y, Door.SIZE.y), "it is as big as the door (%s)" % b.size)
+	check(is_equal_approx(b.end.y, 0.0), "and stands on the door's feet")
+	d.open()
+	await frames(24)
+	check(d.is_open and occ != null and not occ.visible, "an open door's occluder is off")
+	d.toggle()
+	await frames(24)
+	check(not d.is_open and occ != null and occ.visible, "a closed-again door's occluder is back on")
+	await teardown(w)
+
+
+func test_the_vault_door_occludes_while_locked() -> void:
+	var w := make_world(feet_on(40, GROUND))
+	var v := VaultDoor.new()
+	w.root.add_child(v)
+	v.global_position = feet_on(30, GROUND)
+	var occ := occluder_of(v)
+	check(occ != null and occ.visible, "a locked vault door's occluder is on")
+	var bag := Inventory.new(10, 6)
+	bag.auto_place(ItemStack.new(ItemRegistry.get_def(VaultDoor.KEY_ID)))
+	v.interact(w.player, [bag])
+	await frames(24)
+	check(occ != null and not occ.visible, "an opened vault door's occluder is off")
+	await teardown(w)
+
+
+func test_every_raid_light_casts_shadows() -> void:
+	var w := make_world(feet_on(40, GROUND))
+	var level: Level = w.level
+	var player: Player = w.player
+	var tint := Darkness.apply(w.root, level)
+	var emergency: Array = tint.get_meta("lights")
+	check(not emergency.is_empty() and emergency.all(func(l: PointLight2D) -> bool: return l.shadow_enabled),
+		"every emergency light has shadow_enabled (%d)" % emergency.size())
+	var fl := Flashlight.new()
+	player.add_child(fl)
+	var own := children_of(fl, PointLight2D)
+	check(own.size() == 3 and own.all(func(l: PointLight2D) -> bool: return l.shadow_enabled),
+		"the flashlight cone, feet light and muzzle light have shadow_enabled (%d)" % own.size())
+	player.armor = ArmorSet.new()
+	var helmet := ItemStack.new(ItemRegistry.get_def(&"helmet"))
+	helmet.perk = &"headlamp"
+	player.armor.wear(helmet)
+	var lamp := Headlamp.attach(player, level)
+	check(lamp != null and lamp.shadow_enabled, "the headlamp has shadow_enabled")
+	var every: Array = w.root.find_children("*", "Light2D", true, false)
+	check(every.size() >= 10 and every.all(func(l: Light2D) -> bool: return l.shadow_enabled),
+		"every Light2D in the dark raid casts shadows (%d)" % every.size())
+	await teardown(w)
+
+
+func test_no_emergency_light_sits_inside_a_wall() -> void:
+	for lv in [Level.fixed(), Level.new()]:
+		root.add_child(lv)
+		var bad := 0
+		for at in lv.emergency_lights:
+			for off in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: # a light on a tile corner touches 4 cells
+				var c: Vector2i = lv.local_to_map(lv.to_local(at + off))
+				if lv.get_cell_atlas_coords(c) == Level.T_SOLID:
+					bad += 1
+					break
+		check(bad == 0, "no emergency light starts inside a solid tile (%d of %d)" % [bad, lv.emergency_lights.size()])
+		lv.free()
+	await frames(1)
