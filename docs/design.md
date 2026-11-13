@@ -704,8 +704,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - The first 10 minutes: a guided first raid, then the game opens up.
 - **Guided first raid (#103, first slice of #84):** a new profile (no save yet) has `Profile.tutorial_done` false, so
   its first raid is the guided one; saves from before #103 load as done, so existing players never get it. The map
-  is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 10 and six hand-picked rooms (airlock start top middle,
-  the generator beside it, ladders down to the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
+  is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 11 (10 until #118 changed the room picks) and six hand-picked rooms
+  (airlock start, the generator, the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
   (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, no boss and no vault.
   `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
   ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
