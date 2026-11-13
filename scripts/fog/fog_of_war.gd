@@ -176,6 +176,12 @@ func drawn_alpha(cell: Vector2i) -> float:
 	return _bytes[(cell.y * Level.W + cell.x) * 2 + 1] / 255.0
 
 
+## Terrain memory, one byte per tile (1 = seen at least once), row-major
+## Level.W x Level.H. Shared by reference: read it, never write it (#23).
+func seen_memory() -> PackedByteArray:
+	return _seen
+
+
 # --- compute -------------------------------------------------------------------
 
 ## Timed tick: classification, fade step and texture upload.

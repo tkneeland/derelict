@@ -27,6 +27,12 @@ func _ready() -> void:
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
 	add_child(fog)
+	# Minimap (#23) in the HUD, under the crosshair.
+	var hud := $HUD
+	var mm := Minimap.new()
+	mm.setup(level, player, fog, $Raid as Raid)
+	hud.add_child(mm)
+	hud.move_child(mm, hud.get_node("Crosshair").get_index())
 
 
 func _spawn_dummy() -> void:
