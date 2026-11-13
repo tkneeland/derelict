@@ -1,7 +1,7 @@
 extends SceneTree
 ## Windowed captures for the weapon bar (#59, V7) and the stash hint (V8). Needs a display:
 ##   godot --path . -s tests/capture_weapon_bar.gd
-## Saves test-results/weapon-bar-screenshot/screenshot.png and test-results/stash-hint-screenshot/screenshot.png.
+## Saves test-results/weapon-bar-screenshot/screenshot.png and test-results/weapon-bar-stash-hint-screenshot/screenshot.png.
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const STASH_SCENE := preload("res://scenes/stash_screen.tscn")
@@ -76,7 +76,7 @@ func capture_stash() -> void:
 	var s: StashScreen = STASH_SCENE.instantiate()
 	root.add_child(s)
 	await settle(10)
-	save("stash-hint-screenshot")
+	save("weapon-bar-stash-hint-screenshot")
 	s.queue_free()
 	await settle(2)
 	Profile.current = null

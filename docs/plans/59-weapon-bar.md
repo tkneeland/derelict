@@ -245,7 +245,7 @@ like `test_equip.gd` (`make_player` with a real `Level` + `player.tscn`):
 | D1 regression | `for t in tests/test_*.gd; do echo "== $t"; godot --headless --path . -s "$t" </dev/null; echo "$t exit=$?"; done` | same file, appended | step 8 | any `scripts/` change, rebase |
 | D1 smoke | `godot --headless --path . --quit-after 300` | `test-results/weapon-bar-smoke/output.txt` | step 8 | any `scripts/` change, rebase |
 | V7 AC1 visual | `godot --path . -s tests/capture_weapon_bar.gd` (windowed): `main.tscn`, `player.equip([pistol, rifle])`, `select_slot(1)`, 30 frames; asserts a border pixel of cell 2 (`cell_rect(1).position + (1, 0)`) is amber and the matching border pixel of cell 3 is dimmer (M2) | `test-results/weapon-bar-screenshot/screenshot.png` | step 8 | `weapon_bar.gd`, `hud.gd` |
-| V8 AC3 visual | same script, then `stash_screen.tscn` with a temp profile | `test-results/stash-hint-screenshot/screenshot.png` | step 8 | `stash_screen.gd` |
+| V8 AC3 visual | same script, then `stash_screen.tscn` with a temp profile | `test-results/weapon-bar-stash-hint-screenshot/screenshot.png` | step 8 | `stash_screen.gd` |
 | D2 | `git diff origin/main -- docs/design.md` shows §3 decisions | PR diff | step 7 | — |
 | D4 | `git diff origin/main -- scripts | grep -n "is_debug_build\|debug_enabled"` reviewed: only the existing debug hint line changes | PR diff | step 8 | — |
 | D5 | review: `weapon_bar.gd` only reads the player (no assignments to player fields, no `select_slot`/`cycle_slot` calls) | PR diff | step 3 | — |

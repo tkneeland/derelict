@@ -307,9 +307,15 @@ func test_stash_hint() -> void:
 	check(s._hint.is_visible_in_tree() and screen.encloses(r), "V6: the hint is visible and on screen (%s)" % [r])
 	var clear := true
 	for c in s.get_children():
-		if c != s._hint and (c is Button or c is StashScreen.GridView) and r.intersects(c.get_global_rect()):
+		var other := c as Control
+		if other == null or other == s._hint or not other.is_visible_in_tree():
+			continue
+		var solid := other is Button or other is StashScreen.GridView or other is ProgressBar \
+				or (other is Label and (other as Label).text != "")
+		if solid and r.intersects(other.get_global_rect()):
 			clear = false
-	check(clear, "V6: the hint overlaps no button or grid")
+			print("V6 overlap: %s %s" % [other, other.get_global_rect()])
+	check(clear, "V6: the hint overlaps no button, grid, label or bar")
 	s.queue_free()
 	await frames(2)
 	Profile.current = null
