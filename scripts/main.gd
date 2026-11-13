@@ -42,10 +42,7 @@ func _ready() -> void:
 	Ambience.load_settings()
 	player.global_position = level.player_spawn
 	var r := level.world_rect()
-	camera.limit_left = int(r.position.x)
-	camera.limit_top = int(r.position.y)
-	camera.limit_right = int(r.end.x)
-	camera.limit_bottom = int(r.end.y)
+	camera.apply_limits(r)
 	camera.global_position = player.global_position
 	player.shot_fired.connect(func(_dir: Vector2) -> void: CombatFeedback.shake(camera, 1.2))
 	CombatFeedback.watch_player(player, camera)
