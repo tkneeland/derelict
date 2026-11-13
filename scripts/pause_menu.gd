@@ -35,9 +35,44 @@ static func controls() -> Array:
 		var parts: Array[String] = []
 		if InputMap.has_action(r[1]):
 			for e in InputMap.action_get_events(r[1]):
-				parts.append(e.as_text().replace(" (Physical)", ""))
+				var n := short_binding(e)
+				if n != "" and not parts.has(n):
+					parts.append(n)
 		rows.append([r[0], " / ".join(parts) if not parts.is_empty() else "unbound"])
 	return rows
+
+
+## Short readable name for one input event (keys, mouse, pad) so the controls page fits 640x360.
+static func short_binding(e: InputEvent) -> String:
+	if e is InputEventKey:
+		var k := e as InputEventKey
+		var code: Key = k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+		return OS.get_keycode_string(code)
+	if e is InputEventMouseButton:
+		match (e as InputEventMouseButton).button_index:
+			MOUSE_BUTTON_LEFT: return "Mouse L"
+			MOUSE_BUTTON_RIGHT: return "Mouse R"
+			MOUSE_BUTTON_MIDDLE: return "Mouse M"
+			MOUSE_BUTTON_WHEEL_UP: return "Wheel Up"
+			MOUSE_BUTTON_WHEEL_DOWN: return "Wheel Down"
+		return "Mouse %d" % (e as InputEventMouseButton).button_index
+	if e is InputEventJoypadButton:
+		var names := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+				JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+				JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
+				JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+				JOY_BUTTON_DPAD_UP: "D-Up", JOY_BUTTON_DPAD_DOWN: "D-Down",
+				JOY_BUTTON_DPAD_LEFT: "D-Left", JOY_BUTTON_DPAD_RIGHT: "D-Right"}
+		var b: int = (e as InputEventJoypadButton).button_index
+		return "Pad " + String(names.get(b, str(b)))
+	if e is InputEventJoypadMotion:
+		match (e as InputEventJoypadMotion).axis:
+			JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y: return "L Stick"
+			JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y: return "R Stick"
+			JOY_AXIS_TRIGGER_LEFT: return "LT"
+			JOY_AXIS_TRIGGER_RIGHT: return "RT"
+		return "Pad axis"
+	return e.as_text().replace(" (Physical)", "")
 
 
 func _ready() -> void:
