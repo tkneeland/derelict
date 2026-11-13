@@ -654,6 +654,17 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Onboarding
 
 - The first 10 minutes: a guided first raid, then the game opens up.
+- **Guided first raid (#103, first slice of #84):** a new profile (no save yet) has `Profile.tutorial_done` false, so
+  its first raid is the guided one; saves from before #103 load as done, so existing players never get it. The map
+  is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 10 and six hand-picked rooms (airlock start top middle,
+  the generator beside it, ladders down to the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
+  (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, no boss and no vault.
+  `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
+  ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
+  (meds, jumps the queue) and the extract (stay in the zone). A prompt goes when you press one of its actions or
+  after 8 s, and is saved in the profile (`tutorial_seen`) the moment it shows, so it never shows twice. Extracting
+  or dying ends the tutorial (normal raids from then on). The stash screen's "Replay tutorial" button resets it and
+  starts the guided raid again. Debug builds can skip it with F8 (the raid restarts as a normal one).
 
 ### Wipes
 

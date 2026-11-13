@@ -66,12 +66,15 @@ var vents: Array[Vector2i] = []
 var extracts: Array[Dictionary] = []
 
 var _rng := RandomNumberGenerator.new()
+## False skips the paid smuggler extract (#98); the guided first raid (#103) has none.
+var _want_smuggler := true
 var _open := {}
 
 
 static func assemble(seed: int, pool: Array[RoomChunk], grid := DEFAULT_CELLS,
-		avoid := PackedStringArray()) -> RoomLayout:
+		avoid := PackedStringArray(), smuggler := true) -> RoomLayout:
 	var l := RoomLayout.new()
+	l._want_smuggler = smuggler
 	l.cells = grid
 	l.w = grid.x * RoomChunk.W
 	l.h = grid.y * RoomChunk.H
@@ -235,7 +238,7 @@ func _assign_roles() -> void:
 		far_from.append(_distances(c))
 	_assign_extract_kinds()
 	# The paid smuggler (#98): one more extract room, always hidden.
-	var sc := _pick_far(far_from, FAR_ROOMS)
+	var sc := _pick_far(far_from, FAR_ROOMS) if _want_smuggler else Vector2i(-1, -1)
 	if sc.x >= 0:
 		smuggler_cell = sc
 		extract_cells.append(sc)
