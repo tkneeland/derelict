@@ -37,6 +37,17 @@ func spawn_crates(level: Level) -> Array[LootContainer]:
 	return out
 
 
+## Places the vault's crates (#93) from LootTable.VAULT, seeded after the crates' and bodies' indices.
+func spawn_vault_crates(level: Level) -> Array[LootContainer]:
+	var out: Array[LootContainer] = []
+	for i in level.vault_crate_spawns.size():
+		var c := LootContainer.vault_crate(LootTable.seed_for(level.loot_seed, 200 + i))
+		level.add_child(c)
+		c.global_position = level.vault_crate_spawns[i]
+		out.append(c)
+	return out
+
+
 func open_bag() -> bool:
 	if bag_open or current != null or player == null or player.hp <= 0.0:
 		return false
@@ -89,6 +100,10 @@ func toggle_door() -> bool:
 	var d := nearest_door()
 	if d == null:
 		return false
+	var v := d as VaultDoor
+	if v != null:
+		v.interact(player, [player.inventory, pouch]) # the simulation decides; the card is checked here, never by a client
+		return true
 	d.toggle(player)
 	return true
 

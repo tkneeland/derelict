@@ -77,11 +77,21 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. Doors (`Level.door_spawns`, spawned
   by Main) stand in 3-tile wall gaps: about a third of the used side sockets between rooms (by seed) and every `D`
   marker in a room. The fixed debug layout keeps its 4. A door's gap tiles are air, so the reachability test treats doors as open.
+- **Captain's vault** (#93, `scripts/vault_door.gd`, `class_name VaultDoor extends Door`; room `data/rooms/vault_strongroom.txt`,
+  tag `vault`): every assembled map has one vault room (`RoomLayout.vault_cell`, role `vault`), at least 3 rooms from
+  the start. A raised strongroom alcove holds 2-3 top-tier crates behind a locked door (`K` marker = the door's feet,
+  `T` = crate spots; the layout keeps 2-3 `T`). E at the door (`Looting.toggle_door`) makes the simulation check the
+  player's bag and secure pouch for the captain's ID card (`captain_id`); a client never decides. With the card the door
+  opens and stays open (nothing toggles it again; mobs can't open it) and the card is **not** used up (it stays a
+  quest item for a later NPC hook). Without it a floating "LOCKED — captain's ID" shows above the door for 1.5 s. The
+  crates (`Looting.spawn_vault_crates`, `LootContainer.vault_crate`) roll 3-4 times from `LootTable.VAULT` (rifle, medkit,
+  alien alloy, helmet, plate carrier, greaves, combat boots; none of the common crate items). The door gap is air, so the
+  reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
 - **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
   layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
   being recycled: the pool grows towards 60+ rooms; the first pass ships 22 (21 plus the captain's lair, #34).
   - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
-    with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `normal`), a `theme` (`quarters`, `engine`,
+    with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `vault`, `normal`), a `theme` (`quarters`, `engine`,
     `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
   - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
     spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
@@ -89,7 +99,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
     solid wall. One start room anywhere; 2–3 extracts at least 4 rooms (over open sockets) from the start and far
     from each other; the last extract placed is the conditional one, opened by the power switch, which sits at
     least 3 rooms from the start; one boss lair per map (#34, the `boss` role: on the bottom floor, at least 2 rooms
-    from the start when the layout allows; the map is one connected graph, so it is always reachable); one set-piece
+    from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
     3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked

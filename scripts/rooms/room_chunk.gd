@@ -6,7 +6,7 @@ extends RefCounted
 ## Legend: `#` solid, `-` one-way platform, `H` ladder, `.` empty. Markers sit on empty cells:
 ## `P` player spawn, `m` gunner mob spawn, `c` crawler spawn, `C` crate, `?` crate (50%), `X` extract zone (a run on one
 ## row), `S` power switch, `L` emergency light, `l` emergency light (50%), `D` door (feet; the 3 cells above it must be
-## a gap under a solid tile), `B` the infested captain's spawn and `V` a crawler vent (#34, boss rooms only).
+## a gap under a solid tile), `B` the infested captain's spawn and `V` a crawler vent (#34, boss rooms only), `K` the vault's locked door (feet; same gap rule as `D`) and `T` a vault crate spot (#93, vault rooms only).
 ## Sockets: row 0 and row 8 are the ceiling and floor, columns 0 and 15 the walls, all solid in the file. A left/right
 ## socket is rows 5-7 of a wall (carved when used); a top/bottom socket is a ladder in column 7, so columns 7-8 stay
 ## free of solid tiles in rows 1-7 (either mirroring keeps the shaft on 7-8).
@@ -18,12 +18,12 @@ const DOOR_ROWS: Array[int] = [5, 6, 7]
 const SHAFT_COLS: Array[int] = [7, 8]
 ## The column the assembler runs a ladder up when two rooms connect vertically.
 const SHAFT_COL := 7
-const TAGS: Array[String] = ["start", "extract", "power", "set_piece", "boss", "normal"]
+const TAGS: Array[String] = ["start", "extract", "power", "set_piece", "boss", "vault", "normal"]
 const THEMES: Array[String] = ["quarters", "engine", "cargo", "medbay", "bridge"]
 const TILES := "#-H."
-const MARKERS := "PmcC?XSLlDBV"
+const MARKERS := "PmcC?XSLlDBVKT"
 ## Markers that need a floor (solid or one-way) under them.
-const STANDING_MARKERS := "PmcC?XSDBV"
+const STANDING_MARKERS := "PmcC?XSDBVKT"
 
 var id := ""
 ## Display name, used for extract labels; defaults to the id.
@@ -139,13 +139,15 @@ func errors() -> PackedStringArray:
 			var ch := at(x, y)
 			if STANDING_MARKERS.contains(ch) and not "#-".contains(at(x, y + 1)):
 				out.append("marker '%s' at %d,%d has no floor under it" % [ch, x, y])
-	for d in cells_of("D"):
+	for d in cells_of("D") + cells_of("K"):
 		if at(d.x, d.y - 1) == "#" or at(d.x, d.y - 2) == "#" or at(d.x, d.y - 3) != "#":
 			out.append("door at %d,%d needs a 3-tile gap under a solid tile" % [d.x, d.y])
 	if has_tag("start") and cells_of("P").size() != 1:
 		out.append("a start room needs exactly one P")
 	if has_tag("boss") and (cells_of("B").size() != 1 or cells_of("V").size() < 2):
 		out.append("a boss room needs exactly one B and at least 2 V")
+	if has_tag("vault") and (cells_of("K").size() != 1 or cells_of("T").size() < 2 or cells_of("T").size() > 3):
+		out.append("a vault room needs exactly one K and 2-3 T")
 	if has_tag("power") and cells_of("S").size() != 1:
 		out.append("a power room needs exactly one S")
 	if has_tag("extract"):

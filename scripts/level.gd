@@ -57,6 +57,10 @@ var emergency_lights: Array[Vector2] = []
 var lair_rect := Rect2()
 var boss_spawn := Vector2.ZERO
 var vent_spawns: Array[Vector2] = []
+## The captain's vault (#93): its room rect (empty when the map has none), the locked door (feet) and the crate spots (feet).
+var vault_rect := Rect2()
+var vault_door_spawn := Vector2.ZERO
+var vault_crate_spawns: Array[Vector2] = []
 
 
 ## The fixed hand-placed debug layout.
@@ -72,6 +76,11 @@ func _ready() -> void:
 	update_internals()
 	is_built = true
 	map_built.emit()
+
+
+## True when this map has a boss lair (every assembled map does).
+func has_vault() -> bool:
+	return vault_rect.has_area()
 
 
 ## True when this map has a boss lair (every assembled map does).
@@ -140,6 +149,13 @@ func _build_assembled() -> void:
 		lair_rect = Rect2(Vector2(l.lair_cell) * room_px, room_px)
 		boss_spawn = _feet(l.boss)
 		vent_spawns = _all_feet(l.vents)
+	vault_rect = Rect2()
+	vault_crate_spawns = []
+	if l.vault_door.x >= 0:
+		var vault_px := Vector2(RoomChunk.W, RoomChunk.H) * TILE
+		vault_rect = Rect2(Vector2(l.vault_cell) * vault_px, vault_px)
+		vault_door_spawn = _feet(l.vault_door)
+		vault_crate_spawns = _all_feet(l.vault_crates)
 	emergency_lights = []
 	for t in l.lights:
 		emergency_lights.append(Vector2(t) * TILE + Vector2(TILE, TILE) / 2.0)
