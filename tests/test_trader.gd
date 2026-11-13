@@ -104,6 +104,7 @@ func test_full_stash_buy_fails() -> void:
 		pass
 	var before := p.stash.items().size()
 	p.credits = 5000
+	p.xp = Profile.xp_for_level(4) # rifle unlocks at level 4
 	check(not p.buy(&"rifle"), "buy into a full stash fails")
 	check(p.credits == 5000 and p.stash.items().size() == before, "credits and stash unchanged")
 

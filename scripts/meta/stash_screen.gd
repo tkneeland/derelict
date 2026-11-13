@@ -11,6 +11,8 @@ var _notice: Label
 var _credits_label: Label
 var _trader_panel: Control
 var _trader_on := false
+var _level_label: Label
+var _xp_bar: ProgressBar
 
 
 func _ready() -> void:
@@ -51,6 +53,7 @@ func _ready() -> void:
 	add_child(tab)
 	_build_trader_panel()
 	_update_credits()
+	_build_level_display()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -116,7 +119,9 @@ func set_trader_open(on: bool) -> void:
 ## Click handler for a stock row. The price and the room check are Profile.buy's call; this only reports.
 func buy_item(item_id: StringName) -> void:
 	var def := ItemRegistry.get_def(item_id)
-	if profile.buy(item_id):
+	if not profile.is_unlocked(item_id):
+		_toast("Unlocks at Lvl %d" % Profile.unlock_level(item_id))
+	elif profile.buy(item_id):
 		_toast("Bought %s for %d" % [def.name, Profile.buy_price(item_id)])
 	elif profile.credits < Profile.buy_price(item_id):
 		_toast("Not enough credits")
@@ -148,12 +153,28 @@ func _build_trader_panel() -> void:
 		var b := Button.new()
 		var n := Profile.buy_count(def)
 		b.text = "%s%s  %d" % [def.name, "" if n == 1 else " x%d" % n, Profile.buy_price(id)]
+		if not profile.is_unlocked(id):
+			b.text += "  Lvl %d" % Profile.unlock_level(id)
+			b.modulate = Color(0.5, 0.5, 0.5) # greyed out; the click still toasts why (Profile refuses the buy)
 		b.add_theme_font_size_override("font_size", 8)
 		b.position = Vector2(0, y)
 		b.size = Vector2(150, 16)
 		b.pressed.connect(buy_item.bind(id))
 		_trader_panel.add_child(b)
 		y += 20
+
+
+## Level and XP bar (read-only: the numbers come from Profile).
+func _build_level_display() -> void:
+	var p := profile.level_progress()
+	_level_label = _label("Level %d%s" % [profile.level(), " (max)" if profile.level() >= Profile.MAX_LEVEL else "  %d/%d XP" % [p.x, p.y]], Vector2(130, 320))
+	_xp_bar = ProgressBar.new()
+	_xp_bar.position = Vector2(130, 332)
+	_xp_bar.size = Vector2(120, 8)
+	_xp_bar.show_percentage = false
+	_xp_bar.max_value = maxi(p.y, 1)
+	_xp_bar.value = p.x if p.y > 0 else _xp_bar.max_value
+	add_child(_xp_bar)
 
 
 ## One inventory drawn as cells with item short names.

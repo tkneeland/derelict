@@ -10,6 +10,15 @@ const STARTING_CREDITS := 500
 const SELL_PERCENT := 60
 ## Trader stock, fixed, sold at full value. Ammo comes as one stack of its max_stack (60 rounds); the rest singly.
 const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag"]
+## XP and levels (#53). Level N needs 100 * N XP to reach level N + 1; the cap is level 10 (XP stops there).
+## Levels unlock trader stock only, never raw HP or damage (docs/design.md, Risk and progression).
+const XP_PER_LEVEL := 100
+const MAX_LEVEL := 10
+## XP for extracting, plus 10% of the extracted bag's value (credits, rounded down).
+const EXTRACT_XP := 50
+const EXTRACT_LOOT_PERCENT := 10
+## Level at which each trader item unlocks (missing = level 1).
+const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
 const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
@@ -28,6 +37,8 @@ var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
 ## Trader currency, saved with the profile.
 var credits := STARTING_CREDITS
 var free_kit_issued := false
+## Account XP, saved with the profile (missing in older saves = 0). Capped at the level-10 threshold.
+var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
 
@@ -56,6 +67,7 @@ static func load_profile() -> Profile:
 		return p
 	# v1 files have no credits: migrate with the starting balance. v2 stores them.
 	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
+	loaded.xp = clampi(int(data.get("xp", 0)), 0, xp_for_level(MAX_LEVEL)) # missing in older v2 and v1 files = 0
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	return loaded
 
@@ -67,6 +79,7 @@ func save() -> bool:
 		"loadout": _write_grid(loadout),
 		"pouch": _write_grid(pouch),
 		"credits": credits,
+		"xp": xp,
 		"raid_in_progress": raid_in_progress,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -75,6 +88,64 @@ func save() -> bool:
 	f.store_string(JSON.stringify(data))
 	f.close()
 	return true
+
+
+## Total XP needed to reach a level (level 1 = 0): 100 * (1 + 2 + ... + (level - 1)).
+static func xp_for_level(level: int) -> int:
+	var n := clampi(level, 1, MAX_LEVEL) - 1
+	return XP_PER_LEVEL * n * (n + 1) / 2
+
+
+## Level for a total XP, 1..MAX_LEVEL.
+static func level_for_xp(total_xp: int) -> int:
+	var l := 1
+	while l < MAX_LEVEL and total_xp >= xp_for_level(l + 1):
+		l += 1
+	return l
+
+
+## Total trader-item value of a bag (credits, value * count).
+static func bag_value(inv: Inventory) -> int:
+	var v := 0
+	if inv == null:
+		return 0 # a raid with no inventory attached (tests)
+	for s in inv.items():
+		v += s.def.value * s.count
+	return v
+
+
+## XP an extract is worth for a bag: 50 plus 10% of its value, rounded down.
+static func extract_xp(inv: Inventory) -> int:
+	return EXTRACT_XP + bag_value(inv) * EXTRACT_LOOT_PERCENT / 100
+
+
+func level() -> int:
+	return level_for_xp(xp)
+
+
+## XP into the current level and the XP the level needs (0 needed at the cap).
+func level_progress() -> Vector2i:
+	var l := level()
+	if l >= MAX_LEVEL:
+		return Vector2i(0, 0)
+	return Vector2i(xp - xp_for_level(l), XP_PER_LEVEL * l)
+
+
+## Level a trader item unlocks at.
+static func unlock_level(item_id: StringName) -> int:
+	return int(UNLOCK_LEVEL.get(item_id, 1))
+
+
+func is_unlocked(item_id: StringName) -> bool:
+	return level() >= unlock_level(item_id)
+
+
+## Adds XP (never negative, capped) and saves. Returns the levels gained.
+func award_xp(amount: int) -> int:
+	var before := level()
+	xp = clampi(xp + maxi(amount, 0), 0, xp_for_level(MAX_LEVEL))
+	save()
+	return level() - before
 
 
 ## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put.
@@ -171,9 +242,9 @@ func sell(stack: ItemStack) -> int:
 	return price
 
 
-## Buys one stock item into the stash. False, with no change, for an item not in stock, too few credits or no room.
+## Buys one stock item into the stash. False, with no change, for an item not in stock, still locked by level, too few credits or no room.
 func buy(item_id: StringName) -> bool:
-	if not TRADER_STOCK.has(item_id):
+	if not TRADER_STOCK.has(item_id) or not is_unlocked(item_id):
 		return false
 	var def := ItemRegistry.get_def(item_id)
 	var price := buy_price(item_id)

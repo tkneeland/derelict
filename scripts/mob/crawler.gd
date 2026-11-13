@@ -32,6 +32,10 @@ var _lunge_cd := 0.0
 var _skitter := 0.0
 
 
+func xp_reward() -> int:
+	return 10
+
+
 func _init() -> void:
 	body_size = CRAWLER_SIZE
 	eye_offset = CRAWLER_EYE

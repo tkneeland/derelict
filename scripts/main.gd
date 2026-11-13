@@ -107,3 +107,4 @@ func _on_raid_ended(outcome: Raid.Outcome) -> void:
 		profile.apply_extract(player.inventory)
 	else:
 		profile.apply_death(player.inventory)
+	profile.award_xp(($Raid as Raid).xp_earned) # decided by the Raid; the profile only banks it (#53)
