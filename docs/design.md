@@ -267,7 +267,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   coveralls); it reuses the gunner's patrol, notice (`notice_range_for`, 0.35 s reaction) and death. It carries a
   pistol (60) or SMG (40) from `GunRegistry`, rolled from its loot seed (`LootTable.scav_gun`): the gun's magazine and
   2 spare magazines, the player's `Projectile` at 0.6x the gun's damage and speed, bursts of 2 (pistol) or 4 (SMG).
-  It hears gunfire within 480 px and non-crouched footsteps within 140 px (`Mob.hear`). All decisions are simulation.
+  It hears gunfire within 480 px; footsteps use the shared rule for every mob (see **Footstep noise**). All decisions
+  are simulation.
   - **Cover:** entering FIGHT it picks cover from the tile map (`cover_spot`): a short walk (10 tiles) along its
     floor to the nearest air cell next to a solid tile where solid tiles block every line from its eye to you. It
     waits there 0.7 s, then **peeks**: it steps out to the nearest spot within 4 tiles with sight (or closes in when
@@ -361,9 +362,12 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
     holds loot.
   - Legs, `carry`: +20% carry capacity (`Player.carry_capacity`, 40 → 48 kg) before the slowdown.
   - Boots, `spring`: +10% jump velocity.
+  - Legs, `quiet` (#131): halves the crouch-walk footstep radius mobs hear (40 → 20 px; `ArmorSet.QUIET_MULT`).
+    Running noise is unchanged.
+  - Boots, `silent` (#131): footsteps never alert mobs (`Player.footstep_radius` is 0). Gunfire, melee noise and doors
+    still do.
   - **Pending hook** (not in the roll lists; no new systems were built for them): head `night vision` (skipped by the
-    owner for now); legs `quiet` (halve crouch noise: mobs do not hear footsteps yet, `Mob.hear` is grenades only);
-    boots `silent` (footsteps do not alert mobs yet); boots `soft` (there is no fall damage).
+    owner for now); boots `soft` (there is no fall damage).
 - **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
   pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
   durability with no perk, so the profile version is unchanged.
@@ -561,6 +565,12 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - **Lighting:** many raids are dark, so the flashlight cone is your vision and also gives you away (#61 is the
   prototype). Some raids are lit by setting: planet surfaces, powered stations. Flashlights are an upgrade path.
 - **Sound runs both ways:** you hear threats; mobs hear your running, gunfire and doors. Crouch-walking is quiet.
+- **Footstep noise** (#131): one rule in `Mob`, for every mob (gunner, scavenger, crawler, captain). A patrolling mob
+  within `Player.footstep_radius()` of the player hears it through `Mob.hear` (turns toward it and goes ALERT).
+  The radius is 140 px running or walking upright (`Player.FOOTSTEP_RADIUS`), 40 px crouch-walking
+  (`FOOTSTEP_CROUCH_RADIUS`), and 0 when standing still or airborne. Legs `quiet` halves the crouch radius; boots
+  `silent` makes it 0 (gunfire, melee and doors still carry). It runs in the simulation, never on a client. Mobs
+  already fighting or retreating are unaffected, as for any heard sound.
 - **Stalker:** an unkillable hunter, much rarer than 1 in 5. It may live on one specific raid planet.
 - **Style:** mostly dread, with only a few cheap ambushes.
 

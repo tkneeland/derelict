@@ -202,6 +202,21 @@ func carry_capacity() -> float:
 	return max_carry_kg * (ArmorSet.CARRY_MULT if has_perk(&"carry") else 1.0)
 
 
+## How far a footstep carries to mobs (#131): running or walking upright, and crouch-walking. Tunable.
+const FOOTSTEP_RADIUS := 140.0
+const FOOTSTEP_CROUCH_RADIUS := 40.0
+
+
+## How far mobs can hear this player's footsteps right now (#131): 0 when airborne or standing still. Crouch-walking
+## uses the small radius, halved by the legs `quiet` perk; boots `silent` make footsteps inaudible (0).
+func footstep_radius() -> float:
+	if not is_on_floor() or absf(velocity.x) <= 1.0 or has_perk(&"silent"):
+		return 0.0
+	if crouching:
+		return FOOTSTEP_CROUCH_RADIUS * (ArmorSet.QUIET_MULT if has_perk(&"quiet") else 1.0)
+	return FOOTSTEP_RADIUS
+
+
 ## How far away world sounds can be heard (Sfx positional range), raised by the ears perk.
 func audible_range() -> float:
 	return Sfx.MAX_DISTANCE * (ArmorSet.EARS_MULT if has_perk(&"ears") else 1.0)

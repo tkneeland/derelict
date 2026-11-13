@@ -116,6 +116,16 @@ func hear(at: Vector2) -> void:
 			facing = signf(at.x - global_position.x)
 
 
+## Footstep hearing (#131), shared by every mob: a patrolling mob within the player's current footstep radius
+## (`Player.footstep_radius`: running 140 px, crouch-walking 40 px, perks tune it) hears it through `hear`.
+func _listen_footsteps() -> void:
+	if not _target_alive():
+		return
+	var radius := target.footstep_radius()
+	if radius > 0.0 and target.global_position.distance_to(global_position) <= radius:
+		hear(target.global_position)
+
+
 ## Fog sample points, as the dummy: feet, centre, head, left/right at mid-height.
 func fog_sample_points() -> PackedVector2Array:
 	var p := global_position
@@ -155,6 +165,7 @@ func _physics_process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, 20.0 * delta)
 	match state:
 		State.PATROL:
+			_listen_footsteps()
 			_patrol()
 			if _sees_target(_notice_px()):
 				_alert = 0.0

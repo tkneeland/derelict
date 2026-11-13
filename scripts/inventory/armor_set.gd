@@ -12,12 +12,12 @@ const SOAK_CAP := 0.6
 ## Chance that a rolled piece gets a perk.
 const PERK_CHANCE := 0.5
 ## Perks that can roll, per slot. Only perks with a working hook are listed; the pending ones (night vision,
-## quiet crouch, silent steps, no fall damage) are in docs/design.md.
+## no fall damage) are in docs/design.md.
 const PERKS := {
 	&"head": [&"headlamp", &"ears"],
 	&"chest": [&"pockets"],
-	&"legs": [&"carry"],
-	&"boots": [&"spring"],
+	&"legs": [&"carry", &"quiet"],
+	&"boots": [&"spring", &"silent"],
 }
 ## carry: weight capacity before the slowdown.
 const CARRY_MULT := 1.2
@@ -25,6 +25,8 @@ const CARRY_MULT := 1.2
 const SPRING_MULT := 1.1
 ## ears: audible range of world sounds.
 const EARS_MULT := 1.5
+## quiet: scales the crouch-walk footstep radius mobs hear (Player.footstep_radius).
+const QUIET_MULT := 0.5
 ## pockets: extra raid bag rows.
 const POCKET_ROWS := 1
 

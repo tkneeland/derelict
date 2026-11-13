@@ -28,9 +28,8 @@ const SPREAD_MIN_DEG := 3.0
 const RELOAD_MULT := 1.5
 ## Spare magazines it starts with.
 const SPARE_MAGS := 2
-## Hearing: a gunshot within GUNFIRE_RANGE, a non-crouched footstep within FOOTSTEP_RANGE.
+## Hearing: a gunshot within GUNFIRE_RANGE; footsteps use the shared Mob rule (#131).
 const GUNFIRE_RANGE := 480.0
-const FOOTSTEP_RANGE := 140.0
 
 ## Gun it carries (&"pistol" or &"smg"); empty = rolled from loot_seed at _ready.
 @export var gun_id: StringName = &""
@@ -107,9 +106,6 @@ func _listen() -> void:
 		_heard_shots_from = target
 		if target != null:
 			target.shot_fired.connect(_on_shot)
-	if state == State.PATROL and _target_alive() and target.is_on_floor() and not target.crouching \
-			and absf(target.velocity.x) > 1.0 and target.global_position.distance_to(global_position) <= FOOTSTEP_RANGE:
-		hear(target.global_position)
 
 
 func _on_shot(_dir: Vector2) -> void:
