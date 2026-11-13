@@ -2,7 +2,8 @@ class_name RoomLayout
 extends RefCounted
 ## A derelict assembled from room chunks (#35). Pure data, deterministic per seed so a server and its clients build
 ## the same map: a seeded spanning tree over a grid of room cells plus a few loops, a start room, 2-3 extracts (the
-## last one powered) and the power switch far from the start, one set piece, and the rest normal rooms. Each cell
+## last one powered) and the power switch far from the start, the captain's lair (#34, on the bottom floor when it
+## can be), one set piece, and the rest normal rooms. Each cell
 ## picks a room tagged for its role, preferring rooms not seen last raid (`avoid`, a soft avoid) and not yet used on
 ## this map, and is mirrored at random. Level paints the tiles and converts the marker tiles to pixels.
 
@@ -26,7 +27,7 @@ var h := 0
 var tiles := PackedByteArray()
 ## Cell -> placed RoomChunk (already mirrored when is_mirrored).
 var rooms := {}
-## Cell -> role: "start", "extract", "power", "set_piece" or "normal".
+## Cell -> role: "start", "extract", "power", "boss", "set_piece" or "normal".
 var roles := {}
 ## Open connections, each [a, b] with b right of or below a.
 var edges: Array = []
@@ -34,6 +35,8 @@ var start := Vector2i(-1, -1)
 var extract_cells: Array[Vector2i] = []
 var power_cell := Vector2i(-1, -1)
 var set_piece_cell := Vector2i(-1, -1)
+## The boss lair's cell (#34), or (-1, -1) when the map has none.
+var lair_cell := Vector2i(-1, -1)
 # Markers in tile coords (the standing cell, or the light's cell).
 var spawn := Vector2i.ZERO
 var switch := Vector2i.ZERO
@@ -42,6 +45,9 @@ var crawlers: Array[Vector2i] = []
 var crates: Array[Vector2i] = []
 var lights: Array[Vector2i] = []
 var doors: Array[Vector2i] = []
+## The captain's spawn (`B`) and the lair's crawler vents (`V`), from the boss room only (#34).
+var boss := Vector2i(-1, -1)
+var vents: Array[Vector2i] = []
 ## {name, tiles: Rect2i (3 tall, standing on the floor), conditional}.
 var extracts: Array[Dictionary] = []
 
@@ -89,7 +95,7 @@ func signature() -> String:
 		for cx in cells.x:
 			var r: RoomChunk = rooms[Vector2i(cx, cy)]
 			placed.append("%s%s" % [r.id, "~" if r.is_mirrored else ""])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts, boss, vents]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -198,6 +204,7 @@ func _assign_roles() -> void:
 		far_from.append(_distances(c))
 	power_cell = _pick_far(far_from, 3)
 	roles[power_cell] = "power"
+	_pick_lair(from_start)
 	var mid := all.filter(func(c: Vector2i) -> bool: return not roles.has(c) and from_start[c] >= 2)
 	if mid.is_empty():
 		mid = all.filter(func(c: Vector2i) -> bool: return not roles.has(c))
@@ -207,6 +214,22 @@ func _assign_roles() -> void:
 	for c in all:
 		if not roles.has(c):
 			roles[c] = "normal"
+
+
+## The boss lair (#34): a free cell on the bottom floor at least 2 rooms from the start, else any free bottom-floor
+## cell, else any free cell. The map is one connected graph, so the lair is always reachable.
+func _pick_lair(from_start: Dictionary) -> void:
+	var free := _all_cells().filter(func(c: Vector2i) -> bool: return not roles.has(c))
+	var bottom := free.filter(func(c: Vector2i) -> bool: return c.y == cells.y - 1)
+	var options := bottom.filter(func(c: Vector2i) -> bool: return from_start[c] >= 2)
+	if options.is_empty():
+		options = bottom
+	if options.is_empty():
+		options = free
+	if options.is_empty():
+		return
+	lair_cell = options[_rng.randi_range(0, options.size() - 1)]
+	roles[lair_cell] = "boss"
 
 
 ## A free cell far from everything in far_from (scores by the nearest), at least min_start rooms from the start
@@ -309,6 +332,12 @@ func _paint() -> void:
 							lights.append(t)
 					"D":
 						doors.append(t)
+					"B":
+						if role == "boss":
+							boss = t
+					"V":
+						if role == "boss":
+							vents.append(t)
 		if not xs.is_empty():
 			var zone := Rect2i(xs[0].x, xs[0].y - 2, xs.size(), 3)
 			extracts.append({"name": r.name, "tiles": zone, "conditional": false})
