@@ -11,6 +11,7 @@ var _notice: Label
 
 
 func _ready() -> void:
+	MouseCapture.release() # menu screen: show the OS cursor (#55)
 	get_tree().paused = false
 	profile = Profile.get_current()
 	set_anchors_preset(Control.PRESET_FULL_RECT)

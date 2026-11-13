@@ -205,4 +205,4 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end to end. Placeholder or asset-pack art until the
 loop is fun. Movement and shooting feel come first.
 
-- Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it.
+- Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.

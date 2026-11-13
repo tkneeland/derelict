@@ -180,6 +180,7 @@ func _end(o: Outcome) -> void:
 	outcome = o
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
+	MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
 	_show_result()
 	ended.emit(o)
 

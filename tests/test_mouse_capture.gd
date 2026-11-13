@@ -18,6 +18,8 @@ func _initialize() -> void:
 	await test_later_click_fires()
 	await test_focus_out_releases()
 	test_trigger_live()
+	await test_released_after_raid_end()
+	await test_released_on_stash_screen()
 	print("mouse capture tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -43,12 +45,18 @@ func make_world() -> Dictionary:
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.level_path = NodePath("../Level")
+	var raid := Raid.new()
+	raid.name = "Raid"
+	raid.level_path = NodePath("../Level")
+	raid.player_path = NodePath("../Player")
+	player.name = "Player"
 	root_node.add_child(level)
 	root_node.add_child(player)
+	root_node.add_child(raid)
 	root.add_child(root_node)
 	player.global_position = Vector2(6 * T + 8, 66 * T)
 	MouseCapture.reset()
-	return {"root": root_node, "player": player}
+	return {"root": root_node, "player": player, "raid": raid}
 
 
 func teardown(w: Dictionary) -> void:
@@ -151,4 +159,31 @@ func test_trigger_live() -> void:
 	check(not MouseCapture.trigger_live(), "trigger is dead while released (no empty click)")
 	MouseCapture.recapture()
 	check(not MouseCapture.trigger_live(), "the recapture click is not a trigger pull (no empty click)")
+	MouseCapture.reset()
+
+
+func visible_cursor() -> bool:
+	return not MouseCapture.captured and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+
+
+func test_released_after_raid_end() -> void:
+	for case in [["extract", Raid.Outcome.EXTRACTED], ["death", Raid.Outcome.KIA], ["MIA", Raid.Outcome.MIA]]:
+		var w := make_world()
+		await frames(2)
+		check(MouseCapture.captured, "%s: cursor captured during the raid" % case[0])
+		w.raid._end(case[1])
+		check(visible_cursor(), "%s: OS cursor visible on the result screen" % case[0])
+		teardown(w)
+		paused = false
+		await frames(1)
+
+
+func test_released_on_stash_screen() -> void:
+	MouseCapture.reset()
+	var screen: Control = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await frames(1)
+	check(visible_cursor(), "OS cursor visible on the stash screen")
+	screen.queue_free()
+	await frames(1)
 	MouseCapture.reset()
