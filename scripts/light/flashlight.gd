@@ -28,16 +28,19 @@ func _ready() -> void:
 	_cone.texture_scale = RANGE / (CONE_PX / 2.0)
 	_cone.color = Color(1.0, 0.95, 0.82)
 	_cone.energy = 1.2
+	_cone.shadow_enabled = true # walls and closed doors stop the beam (#96)
 	add_child(_cone)
 	_feet = PointLight2D.new()
 	_feet.texture = Darkness.radial_texture(int(FEET_RADIUS * 2.0))
 	_feet.color = Color(1.0, 0.95, 0.85)
 	_feet.energy = 0.5
+	_feet.shadow_enabled = true
 	add_child(_feet)
 	_muzzle = PointLight2D.new()
 	_muzzle.texture = Darkness.radial_texture(48)
 	_muzzle.color = Color(1.0, 0.85, 0.5)
 	_muzzle.energy = 1.0
+	_muzzle.shadow_enabled = true
 	_muzzle.enabled = false
 	add_child(_muzzle)
 	if _player != null:

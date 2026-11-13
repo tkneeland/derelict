@@ -363,6 +363,8 @@ func _build_tileset() -> TileSet:
 	ts.add_physics_layer()
 	ts.set_physics_layer_collision_layer(1, Layers.PLATFORM)
 	ts.set_physics_layer_collision_mask(1, 0)
+	ts.add_occlusion_layer() # solid tiles cast shadows (#96); platforms and ladders don't
+	ts.set_occlusion_layer_light_mask(0, 1)
 	ts.add_custom_data_layer()
 	ts.set_custom_data_layer_name(0, "ladder")
 	ts.set_custom_data_layer_type(0, TYPE_BOOL)
@@ -381,6 +383,9 @@ func _build_tileset() -> TileSet:
 	var solid := src.get_tile_data(T_SOLID, 0)
 	solid.add_collision_polygon(0)
 	solid.set_collision_polygon_points(0, 0, full)
+	var occ := OccluderPolygon2D.new()
+	occ.polygon = full
+	solid.set_occluder(0, occ)
 
 	for c in [T_PLATFORM, T_LADDER_TOP]:
 		var d := src.get_tile_data(c, 0)

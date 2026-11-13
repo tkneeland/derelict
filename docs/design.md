@@ -53,8 +53,14 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   notice range (`Mob.notice_range_for`) doubles when your light is on and the mob is within the cone half-angle +
   10Â° of the beam, drops to 60% when your light is off, and is unchanged otherwise. Dim red emergency lights
   (`Level.emergency_lights`) mark every extract and the power switch, plus the rooms' `L` markers and the `l` markers
-  that roll in (half of them), so which lights work differs per raid. The fixed debug layout keeps its 6. Lights cast no shadows; walls still hide
-  things through the fog. Flashlight upgrades and a battery are a later ticket.
+  that roll in (half of them), so which lights work differs per raid. The fixed debug layout keeps its 6. Shadows (#96): every light in a raid (the flashlight's cone, feet and
+  muzzle lights, the headlamp, the emergency lights and so the lair's) has `shadow_enabled`, so light stops at solid
+  walls and closed doors. The tileset has an occlusion layer: `T_SOLID` has a full-tile `OccluderPolygon2D`;
+  platforms and ladders have none. A `Door` (and so the `VaultDoor`) carries a `LightOccluder2D` the size of the door,
+  `visible` while it is closed and hidden once the open slide finishes (the same moment its collision goes). The
+  shadow filter stays at the default `SHADOW_FILTER_NONE`, the cheapest on the Compatibility renderer. Emergency
+  lights are placed in open air (a test checks no light starts in or on a solid tile), because a light inside an
+  occluder goes dark. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades and a battery are a later ticket.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
   -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
