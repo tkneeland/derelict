@@ -155,6 +155,15 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 
 # --- loop -----------------------------------------------------------------
 
+func _input(event: InputEvent) -> void:
+	MouseCapture.handle_event(event)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		MouseCapture.release()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not debug_enabled:
 		return
@@ -361,7 +370,7 @@ func _update_gun(delta: float) -> void:
 	if Input.is_action_just_pressed("reload") and ammo < magazine_size:
 		_start_reload()
 		return
-	if Input.is_action_pressed("fire") and _fire_cd <= 0.0:
+	if Input.is_action_pressed("fire") and MouseCapture.can_fire() and _fire_cd <= 0.0:
 		if ammo > 0:
 			_fire()
 		else:

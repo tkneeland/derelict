@@ -20,7 +20,7 @@ var _toast_left := 0.0
 
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as Player
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	MouseCapture.reset()
 	_crosshair.draw.connect(_draw_crosshair)
 	_raid = get_node_or_null(raid_path) as Raid
 	_raid_panel = Control.new()
@@ -73,6 +73,7 @@ func _process(delta: float) -> void:
 			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use",
 		]
 	_label.text = text
+	_crosshair.visible = MouseCapture.captured
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
 
