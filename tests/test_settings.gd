@@ -19,7 +19,7 @@ func _initialize() -> void:
 	test_defaults_without_a_file()
 	test_round_trip()
 	test_values_reach_buses()
-	test_ambience_bus_created_only_if_missing()
+	test_ambience_slider_drives_ambience_volume()
 	test_shake_intensity_scales_camera_shake()
 	test_damage_numbers_toggle()
 	test_integer_scale_lock()
