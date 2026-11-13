@@ -141,7 +141,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	if hp <= 0.0:
 		_die()
 		return
-	Sfx.play_at(&"hit_dummy", centre_global())
+	_sound_at(&"hit_dummy", centre_global())
 	if dir.x != 0.0 and state != State.RETREAT:
 		facing = -signf(dir.x) # turn toward the shot
 	if hp < max_hp * retreat_hp_fraction and not _retreated:
@@ -256,10 +256,15 @@ func _die() -> void:
 	state = State.DEAD
 	collision_layer = 0 # bullets pass the body; it stays as a lootable body (#5)
 	add_child(_make_body()) # loot rolled in the simulation, at death
-	Sfx.play_at(&"dummy_death", centre_global())
+	_sound_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
 	get_tree().call_group(&"raid", &"register_kill", xp_reward()) # the raid tallies kill XP (#53)
+
+
+## Its hit and death sounds: positional world sounds. The captain (#34) overrides it to be heard map-wide.
+func _sound_at(sound: StringName, pos: Vector2) -> void:
+	Sfx.play_at(sound, pos)
 
 
 ## XP a kill is worth (#53): the gunner's. Subclasses override.
