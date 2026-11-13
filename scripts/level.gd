@@ -37,6 +37,8 @@ var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
 var mob_spawns: Array[Vector2] = []
 ## Crawler spawns (#43): feet positions on the middle and ground storey floors.
 var crawler_spawns: Array[Vector2] = []
+## Scavenger spawns (#106): feet positions on `m` spots no gunner took (none on the fixed debug map).
+var scav_spawns: Array[Vector2] = []
 ## Extract zones: {name, rect (pixels), conditional, kind (open, conditional, smuggler, oneshot), hidden}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
@@ -139,6 +141,7 @@ func _build_assembled() -> void:
 	power_switch_pos = _feet(l.switch)
 	mob_spawns = _all_feet(l.mobs)
 	crawler_spawns = _all_feet(l.crawlers)
+	scav_spawns = _all_feet(l.scavs)
 	crate_spawns = _all_feet(l.crates)
 	door_spawns = _all_feet(l.doors)
 	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn

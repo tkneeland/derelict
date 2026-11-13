@@ -5,6 +5,7 @@ extends Node2D
 
 const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
+const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 
 @onready var level: Level = $Level
@@ -121,6 +122,13 @@ func _spawn_mobs() -> void:
 		add_child(c)
 		c.global_position = level.crawler_spawns[i]
 		c.target = player
+	for i in level.scav_spawns.size(): # #106: armed human raiders
+		var s: Scavenger = SCAV_SCENE.instantiate()
+		s.loot_seed = LootTable.seed_for(level.loot_seed, 400 + i)
+		s.level = level
+		add_child(s)
+		s.global_position = level.scav_spawns[i]
+		s.target = player
 	if level.has_lair(): # #34: the captain spawns every raid for now
 		captain = CAPTAIN_SCENE.instantiate()
 		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)

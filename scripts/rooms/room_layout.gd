@@ -13,6 +13,9 @@ const FAR_ROOMS := 4
 ## Gunners and crawlers per map (the design's 6 and 3).
 const GUNNERS := 6
 const CRAWLERS := 3
+## Scavengers per map (#106), on `m` spots no gunner took: each spot has SCAV_CHANCE, topped up to SCAVS.
+const SCAVS := 2
+const SCAV_CHANCE := 0.3
 ## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
 const CRATES := 8
 ## The vault sits at least this many rooms from the start.
@@ -52,6 +55,7 @@ var spawn := Vector2i.ZERO
 var switch := Vector2i.ZERO
 var mobs: Array[Vector2i] = []
 var crawlers: Array[Vector2i] = []
+var scavs: Array[Vector2i] = []
 var crates: Array[Vector2i] = []
 var lights: Array[Vector2i] = []
 var doors: Array[Vector2i] = []
@@ -105,7 +109,7 @@ func signature() -> String:
 		for cx in cells.x:
 			var r: RoomChunk = rooms[Vector2i(cx, cy)]
 			placed.append("%s%s" % [r.id, "~" if r.is_mirrored else ""])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -440,10 +444,29 @@ func _carve() -> void:
 ## top one (one per floor first), chosen by seed from the room markers.
 func _pick_mobs() -> void:
 	crates = _spread(crates, CRATES, 0)
+	var m_spots: Array[Vector2i] = mobs.duplicate()
 	mobs = _spread(mobs, GUNNERS, 0)
 	crawlers = _spread(crawlers, CRAWLERS, 1)
 	_shuffle(vault_crates)
 	vault_crates.resize(mini(vault_crates.size(), _rng.randi_range(2, 3)))
+	_pick_scavs(m_spots) # last, so every earlier pick stays what it was before scavengers (#106)
+
+
+## SCAVS scavenger spots from the `m` spots the gunners left: each has a SCAV_CHANCE roll in seeded order until SCAVS
+## are placed, then the rest top up. Gunner spots are untouched.
+func _pick_scavs(m_spots: Array[Vector2i]) -> void:
+	var left := m_spots.filter(func(t: Vector2i) -> bool: return not mobs.has(t))
+	_shuffle(left)
+	var rest: Array[Vector2i] = []
+	for t: Vector2i in left:
+		if scavs.size() < SCAVS and _rng.randf() < SCAV_CHANCE:
+			scavs.append(t)
+		else:
+			rest.append(t)
+	for t in rest:
+		if scavs.size() >= SCAVS:
+			break
+		scavs.append(t)
 
 
 func _spread(spots: Array[Vector2i], budget: int, top_floor: int) -> Array[Vector2i]:

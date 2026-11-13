@@ -74,6 +74,24 @@ const VAULT := [
 ]
 const VAULT_ROLLS_MIN := 3
 const VAULT_ROLLS_MAX := 4
+## A scavenger (#106): the gun it carries (rolled from its loot seed), and its body's one extra roll.
+const SCAV_GUN := [
+	{"id": &"pistol", "weight": 60, "min": 1, "max": 1},
+	{"id": &"smg", "weight": 40, "min": 1, "max": 1},
+]
+const SCAV := [
+	{"id": &"bandage", "weight": 25, "min": 1, "max": 1},
+	{"id": &"scrap", "weight": 30, "min": 1, "max": 2},
+	{"id": &"medkit", "weight": 15, "min": 1, "max": 1},
+	{"id": &"frag", "weight": 10, "min": 1, "max": 1},
+	{"id": &"cap", "weight": 5, "min": 1, "max": 1},
+	{"id": &"vest", "weight": 5, "min": 1, "max": 1},
+	{"id": &"alien_alloy", "weight": 10, "min": 1, "max": 1},
+]
+const SCAV_AMMO_MIN := 10
+const SCAV_AMMO_MAX := 30
+## A scavenger's dropped gun keeps this fraction of its durability (when guns have durability, #99).
+const SCAV_GUN_WEAR := 0.4
 const CRAWLER_ROLLS_MIN := 1
 const CRAWLER_ROLLS_MAX := 2
 
@@ -111,6 +129,22 @@ static func fill_crawler(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(CRAWLER_ROLLS_MIN, CRAWLER_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRAWLER)))
+
+
+## The gun a scavenger with this loot seed carries (&"pistol" or &"smg").
+static func scav_gun(seed: int) -> StringName:
+	return _pick(_rng(hash([seed, &"scav_gun"])), SCAV_GUN).id
+
+
+## Fills `inv` with a scavenger's body (#106): the gun it used (worn), 10-30 ammo and one SCAV roll.
+static func fill_scav(inv: Inventory, seed: int, gun_id: StringName) -> void:
+	var rng := _rng(seed)
+	var g := ItemStack.new(ItemRegistry.get_def(gun_id), 1)
+	if g.max_durability > 0.0:
+		g.durability = g.max_durability * SCAV_GUN_WEAR
+	inv.auto_place(g)
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(SCAV_AMMO_MIN, SCAV_AMMO_MAX)))
+	inv.auto_place(_stack(rng, _pick(rng, SCAV)))
 
 
 ## Fills `inv` with the captain's ID card (placed first, so it always fits), one CAPTAIN_HIGH roll and ammo.

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/mob/scavenger.gd" id="1_scav"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_scav"]
+size = Vector2(12, 30)
+
+[node name="Scavenger" type="CharacterBody2D"]
+floor_snap_length = 4.0
+script = ExtResource("1_scav")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -15)
+shape = SubResource("RectangleShape2D_scav")
