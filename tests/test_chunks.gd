@@ -25,6 +25,9 @@ func _initialize() -> void:
 	test_a_level_builds_the_assembled_map_from_its_seed()
 	test_the_fixed_debug_layout_is_still_available()
 	await test_reachability_on_assembled_maps()
+	test_last_raid_rooms_are_remembered_without_a_profile()
+	test_last_raid_rooms_are_remembered_in_the_profile()
+	await test_main_avoids_last_raids_rooms_and_remembers_this_raids()
 	print("chunk tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -373,3 +376,58 @@ func test_reachability_on_assembled_maps() -> void:
 			printerr("seed %d cells with no route to an extract: %s" % [1000 + seed, stuck.slice(0, 10)])
 		check(stuck.is_empty(), "seed %d: an extract is reachable from every cell a full bag reaches" % (1000 + seed))
 		lv.free()
+
+
+# --- last raid's rooms --------------------------------------------------------------
+
+const TMP_HISTORY := "user://test_last_rooms_tmp.txt"
+const TMP_PROFILE := "user://test_chunks_profile_tmp.json"
+
+
+func _use_temp_history() -> void:
+	RoomHistory.path = TMP_HISTORY
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_HISTORY))
+
+
+func test_last_raid_rooms_are_remembered_without_a_profile() -> void:
+	_use_temp_history()
+	Profile.current = null
+	check(RoomHistory.last().is_empty(), "with no profile and no file there is nothing to avoid")
+	RoomHistory.remember(PackedStringArray(["cargo_bay", "engine_vent"]))
+	check(RoomHistory.last() == PackedStringArray(["cargo_bay", "engine_vent"]), "without a profile the rooms are kept in user://")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_HISTORY))
+
+
+func test_last_raid_rooms_are_remembered_in_the_profile() -> void:
+	_use_temp_history()
+	var old_path := Profile.save_path
+	Profile.save_path = TMP_PROFILE
+	Profile.current = Profile.new()
+	RoomHistory.remember(PackedStringArray(["medbay_lab", "quarters_mess"]))
+	check(Profile.current.last_rooms == PackedStringArray(["medbay_lab", "quarters_mess"]), "with a profile the rooms go in the profile")
+	check(not FileAccess.file_exists(TMP_HISTORY), "and not in the no-profile file")
+	Profile.current.save()
+	var loaded := Profile.load_profile()
+	check(loaded.last_rooms == PackedStringArray(["medbay_lab", "quarters_mess"]), "the profile saves and loads the last raid's rooms")
+	Profile.current = loaded
+	check(RoomHistory.last() == PackedStringArray(["medbay_lab", "quarters_mess"]), "RoomHistory reads them back from the profile")
+	Profile.current = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PROFILE))
+	Profile.save_path = old_path
+
+
+func test_main_avoids_last_raids_rooms_and_remembers_this_raids() -> void:
+	_use_temp_history()
+	Profile.current = null
+	RoomHistory.remember(PackedStringArray(["bridge_corridor", "cargo_stacks"]))
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	var lv: Level = main.get_node("Level")
+	check(lv.avoid_rooms == PackedStringArray(["bridge_corridor", "cargo_stacks"]), "main hands the level last raid's rooms to avoid")
+	check(not lv.room_ids.is_empty() and RoomHistory.last() == lv.room_ids, "main remembers this raid's rooms for the next one")
+	var plan := RoomLayout.assemble(lv.layout_seed, RoomLibrary.all(), RoomLayout.DEFAULT_CELLS, lv.avoid_rooms)
+	check(plan.signature() == lv.room_layout.signature(), "the raid map is the one its seed and avoid list give (a server can rebuild it)")
+	main.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_HISTORY))

@@ -11,7 +11,15 @@ const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 @onready var camera: GameCamera = $GameCamera
 
 
+## Runs before the children are ready: the level is assembled (#35) from a fresh seed, avoiding last raid's rooms.
+func _enter_tree() -> void:
+	var lv := get_node("Level") as Level
+	lv.layout_seed = randi()
+	lv.avoid_rooms = RoomHistory.last()
+
+
 func _ready() -> void:
+	RoomHistory.remember(level.room_ids) # saved with the profile by mark_raid_started below
 	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
 	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
 	if Profile.current != null:

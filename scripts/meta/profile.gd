@@ -43,6 +43,8 @@ var free_kit_issued := false
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
+## Room ids of the last raid's map (#35), avoided by the next assembly. Missing in older v1 files = none.
+var last_rooms := PackedStringArray()
 
 
 static func get_current() -> Profile:
@@ -73,6 +75,10 @@ static func load_profile() -> Profile:
 	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
 	loaded.xp = clampi(int(data.get("xp", 0)), 0, xp_for_level(MAX_LEVEL)) # missing in older v2 and v1 files = 0
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
+	var rooms = data.get("last_rooms", [])
+	if typeof(rooms) == TYPE_ARRAY:
+		for id in rooms:
+			loaded.last_rooms.append(str(id))
 	return loaded
 
 
@@ -86,6 +92,7 @@ func save() -> bool:
 		"xp": xp,
 		"raid_in_progress": raid_in_progress,
 		"armor": _write_armor(armor),
+		"last_rooms": Array(last_rooms),
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
