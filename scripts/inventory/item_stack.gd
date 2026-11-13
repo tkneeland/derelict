@@ -31,9 +31,9 @@ func total_weight() -> float:
 	return def.weight * count
 
 
-## False for a null def or a count outside 1..max_stack.
+## False for a null or degenerate def or a count outside 1..max_stack.
 func is_valid() -> bool:
-	return def != null and count >= 1 and count <= def.stack_limit()
+	return def != null and def.is_valid() and count >= 1 and count <= def.stack_limit()
 
 
 func space_left() -> int:

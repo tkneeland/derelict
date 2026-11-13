@@ -28,3 +28,8 @@ static func make(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: f
 
 func stack_limit() -> int:
 	return maxi(max_stack, 1)
+
+
+## False for a footprint smaller than 1x1.
+func is_valid() -> bool:
+	return size.x >= 1 and size.y >= 1

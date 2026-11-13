@@ -140,7 +140,10 @@ func muzzle_global() -> Vector2:
 
 
 func _sync_weight() -> void:
-	weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0) if max_carry_kg > 0.0 else 0.0
+	if max_carry_kg > 0.0:
+		weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0)
+	else:
+		weight = 0.0 if inventory.items().is_empty() else 1.0
 
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:

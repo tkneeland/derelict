@@ -63,37 +63,49 @@ func can_place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
 func place(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
 	if not can_place(stack, pos, rotated):
 		return false
+	var prev: Inventory = null
 	if _items.has(stack):
 		_fill(stack, null)
 	else:
-		var prev := stack.owner_inventory
+		prev = stack.owner_inventory
 		if prev != null:
-			prev.remove(stack)
+			prev._detach(stack)
 		_items.append(stack)
 		stack.owner_inventory = self
 	stack.pos = pos
 	stack.rotated = rotated
 	_fill(stack, stack)
+	if prev != null:
+		prev.changed.emit() # after the move completed
 	changed.emit()
 	return true
 
 
 ## Removes `stack` from the grid. Returns false if it was not in this inventory.
 func remove(stack: ItemStack) -> bool:
-	if not _items.has(stack):
+	if stack == null or not _items.has(stack):
 		return false
-	_fill(stack, null)
+	_detach(stack)
+	changed.emit()
+	return true
+
+
+## Silent removal: clears cells, drops the stack and resets its placement. Does not need `def`.
+func _detach(stack: ItemStack) -> void:
+	for i in _cells.size():
+		if _cells[i] == stack:
+			_cells[i] = null
 	_items.erase(stack)
 	stack.owner_inventory = null
 	stack.pos = Vector2i(-1, -1)
 	stack.rotated = false
-	changed.emit()
-	return true
 
 
 ## First free spot scanning rows top-to-bottom, left-to-right, unrotated first and then rotated.
 ## Returns {pos, rotated} or an empty Dictionary when there is no room.
 func find_fit(stack: ItemStack) -> Dictionary:
+	if stack == null or not stack.is_valid():
+		return {}
 	for rot in [false, true]:
 		if rot and stack.def.size.x == stack.def.size.y:
 			break # square: rotation changes nothing
@@ -123,10 +135,10 @@ func auto_place(stack: ItemStack) -> bool:
 			if stack.count == 0:
 				break
 		if stack.count == 0 and source != null:
-			source.remove(stack) # fully merged away: no ghost entry; emits source.changed
-		elif merged and source != null and source != self:
-			source.changed.emit() # partial merge changed the source's weight
+			source._detach(stack) # fully merged away: no ghost entry
 		if merged:
+			if source != null and source != self:
+				source.changed.emit() # merge changed the source's weight
 			changed.emit()
 		if stack.count == 0:
 			return true
