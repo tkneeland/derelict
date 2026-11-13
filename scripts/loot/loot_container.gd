@@ -3,11 +3,12 @@ extends Node2D
 ## Something lootable (#5): a crate on the floor, or a body. Origin is at the floor (feet).
 ## Holds its own Inventory grid; contents are rolled in the simulation (LootTable), never by the UI.
 
-enum Kind { CRATE, MOB_BODY, PLAYER_BODY, CREATURE_BODY }
+enum Kind { CRATE, MOB_BODY, PLAYER_BODY, CREATURE_BODY, PILE }
 
 const GROUP := "loot_containers"
 const CRATE_GRID := Vector2i(4, 3)
 const CRATE_SIZE := Vector2(16, 16)
+const PILE_SIZE := Vector2(8, 8)
 
 var kind := Kind.CRATE
 var inventory := Inventory.new(CRATE_GRID.x, CRATE_GRID.y)
@@ -21,6 +22,13 @@ func _init() -> void:
 static func crate(seed: int) -> LootContainer:
 	var c := LootContainer.new()
 	LootTable.fill_crate(c.inventory, seed)
+	return c
+
+
+## A small pile of dropped items (#57), empty: Looting fills it.
+static func pile() -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.PILE
 	return c
 
 
@@ -58,13 +66,15 @@ static func player_body(source: Inventory) -> LootContainer:
 
 
 func _ready() -> void:
-	if kind == Kind.PLAYER_BODY:
-		FogOfWar.register(self) # a body is an entity: hidden when unseen. A mob body hides with its mob.
+	if kind == Kind.PLAYER_BODY or kind == Kind.PILE:
+		FogOfWar.register(self) # a body or pile is an entity: hidden when unseen. A mob body hides with its mob.
 
 
 ## Fog sample points for a player body lying on the floor.
 func fog_sample_points() -> PackedVector2Array:
 	var p := global_position
+	if kind == Kind.PILE:
+		return PackedVector2Array([p + Vector2(0, -4)])
 	return PackedVector2Array([p + Vector2(0, -3), p + Vector2(-10, -3), p + Vector2(10, -3)])
 
 
@@ -72,6 +82,11 @@ func _draw() -> void:
 	if kind == Kind.PLAYER_BODY:
 		draw_rect(Rect2(-14, -6, 28, 6), Color(0.2, 0.42, 0.5))
 		draw_rect(Rect2(8, -7, 6, 5), Color(0.6, 0.55, 0.45))
+		return
+	if kind == Kind.PILE:
+		var pr := Rect2(Vector2(-PILE_SIZE.x / 2.0, -PILE_SIZE.y), PILE_SIZE)
+		draw_rect(pr, Color(0.3, 0.27, 0.2))
+		draw_rect(pr, Color(0.6, 0.52, 0.34), false, 1.0)
 		return
 	if kind != Kind.CRATE:
 		return

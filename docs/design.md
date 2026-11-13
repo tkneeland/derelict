@@ -122,6 +122,14 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   drops creature loot, never a gun. The test level spawns 3 crawlers (`Level.crawler_spawns`), two on the middle
   storey and one on the ground storey.
 
+## Bag (#57)
+
+Tab (the `inventory` action) opens your own bag in a raid: the raid grid plus the secure pouch (hidden when there
+is no profile). Click moves an item between the two (Inventory `auto_place`); right-click drops it at your feet as
+a small 8x8 `LootContainer` pile (kind PILE, in the fog group like a body) that E can pick back up. Open, the bag
+blocks firing like the loot panel (`player.looting`); Tab or Esc closes it and that Esc does not release the mouse;
+E closes it and opens a container in range. `Looting` owns the state and the moves, `LootPanel` draws and forwards.
+
 ## Audio
 
 - Original retro SFX only: `tools/sfx/gen_sfx.py` (stdlib, sfxr-style, fixed seeds) synthesises every sound into

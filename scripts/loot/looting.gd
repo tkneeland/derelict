@@ -7,6 +7,8 @@ extends Node
 
 signal opened(container: LootContainer)
 signal closed(container: LootContainer)
+signal bag_opened
+signal bag_closed
 
 const OPEN_RANGE := 24.0
 const CLOSE_RANGE := 40.0
@@ -14,6 +16,10 @@ const CLOSE_RANGE := 40.0
 var player: Player
 ## The open container, or null.
 var current: LootContainer
+## The player's own bag is open (#57): Tab. Shows the raid grid and, with a profile, the secure pouch.
+var bag_open := false
+## The secure pouch (Profile.current.pouch), or null with no profile (direct main.tscn launch).
+var pouch: Inventory
 
 
 func setup(p_player: Player) -> void:
@@ -29,6 +35,64 @@ func spawn_crates(level: Level) -> Array[LootContainer]:
 		c.global_position = level.crate_spawns[i]
 		out.append(c)
 	return out
+
+
+func open_bag() -> bool:
+	if bag_open or current != null or player == null or player.hp <= 0.0:
+		return false
+	bag_open = true
+	player.looting = true
+	Sfx.play(&"loot_open")
+	bag_opened.emit()
+	return true
+
+
+func close_bag() -> void:
+	if not bag_open:
+		return
+	bag_open = false
+	if player != null:
+		player.looting = false
+	Sfx.play(&"loot_open", 0.0, 0.8)
+	bag_closed.emit()
+
+
+## E: closes the bag first, then opens the nearest container in range. Returns true if a container opened.
+func interact() -> bool:
+	close_bag()
+	return try_open()
+
+
+## Click in the bag: a raid-grid stack goes to the pouch, a pouch stack back to the raid grid.
+func bag_move(stack: ItemStack) -> bool:
+	if not bag_open or stack == null or player == null or player.inventory == null or pouch == null:
+		return false
+	var src := stack.owner_inventory
+	if src == player.inventory:
+		return pouch.auto_place(stack)
+	if src == pouch:
+		return player.inventory.auto_place(stack)
+	return false
+
+
+## Right-click in the bag: the stack leaves the bag or pouch and lies at the player's feet as a PILE container.
+func drop(stack: ItemStack) -> LootContainer:
+	if not bag_open or stack == null or player == null or player.get_parent() == null:
+		return null
+	var src := stack.owner_inventory
+	if src == null or (src != player.inventory and src != pouch):
+		return null
+	var pos := stack.pos
+	var rot := stack.rotated
+	src.remove(stack)
+	var pile := LootContainer.pile()
+	if not pile.inventory.auto_place(stack):
+		src.place(stack, pos, rot)
+		pile.free()
+		return null
+	player.get_parent().add_child(pile)
+	pile.global_position = player.global_position
+	return pile
 
 
 func is_open() -> bool:
@@ -52,7 +116,7 @@ func nearest() -> LootContainer:
 
 ## Opens the nearest container in range. Returns true if one opened.
 func try_open() -> bool:
-	if current != null or player == null or player.hp <= 0.0:
+	if current != null or bag_open or player == null or player.hp <= 0.0:
 		return false
 	var c := nearest()
 	if c == null:
@@ -89,11 +153,15 @@ func transfer(stack: ItemStack) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if current == null and event.is_action_pressed("interact") and try_open():
+	if current == null and event.is_action_pressed("interact") and interact():
+		get_viewport().set_input_as_handled()
+	elif current == null and not bag_open and event.is_action_pressed("inventory") and open_bag():
 		get_viewport().set_input_as_handled()
 
 
 func _physics_process(_delta: float) -> void:
+	if bag_open and player.hp <= 0.0:
+		close_bag()
 	if current == null:
 		return
 	if not is_instance_valid(current) or not current.is_inside_tree() or player.hp <= 0.0 \

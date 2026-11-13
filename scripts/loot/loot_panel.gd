@@ -1,6 +1,6 @@
 class_name LootPanel
 extends Control
-## HUD loot panel (#5): the open container's grid and the player's grid side by side, one cell per grid
+## HUD loot panel (#5, and the Tab bag view #57): the open container's grid and the player's grid side by side, one cell per grid
 ## cell, items labelled with a short name. Click an item to quick-move it to the other grid (Looting
 ## does the move). E or Esc closes it; it consumes that key in _input, before Player._input feeds
 ## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only.
@@ -30,6 +30,8 @@ func _ready() -> void:
 	if looting != null:
 		looting.opened.connect(func(_c: LootContainer) -> void: _show(true))
 		looting.closed.connect(func(_c: LootContainer) -> void: _show(false))
+		looting.bag_opened.connect(func() -> void: _show(true))
+		looting.bag_closed.connect(func() -> void: _show(false))
 
 
 func _show(on: bool) -> void:
@@ -45,6 +47,14 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or looting == null:
 		return
+	if looting.bag_open:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("inventory"):
+			get_viewport().set_input_as_handled()
+			looting.close_bag()
+		elif event.is_action_pressed("interact"):
+			get_viewport().set_input_as_handled()
+			looting.interact() # closes the bag, then opens a container in range
+		return
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
 		looting.close()
@@ -52,16 +62,27 @@ func _input(event: InputEvent) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
-	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+	if mb == null or not mb.pressed or looting == null:
+		return
+	if mb.button_index != MOUSE_BUTTON_LEFT and not (mb.button_index == MOUSE_BUTTON_RIGHT and looting.bag_open):
 		return
 	accept_event()
 	var s := stack_at(mb.position)
-	if s != null:
+	if s == null:
+		return
+	if not looting.bag_open:
 		looting.transfer(s)
+	elif mb.button_index == MOUSE_BUTTON_LEFT:
+		looting.bag_move(s)
+	else:
+		looting.drop(s)
 
 
-## The two grids shown: [container inventory, player inventory] (either may be null).
+## The two grids shown (either may be null). Container mode: [container, player]. Bag mode (#57, Tab):
+## [player, secure pouch], the pouch null (hidden) with no profile.
 func grids() -> Array:
+	if looting != null and looting.bag_open:
+		return [player.inventory if player != null else null, looting.pouch]
 	var c: Inventory = looting.current.inventory if looting != null and looting.current != null else null
 	var p: Inventory = player.inventory if player != null else null
 	return [c, p]
@@ -96,7 +117,7 @@ func _grid_px(inv: Inventory) -> Vector2:
 
 
 func _draw() -> void:
-	if looting == null or looting.current == null:
+	if looting == null or (looting.current == null and not looting.bag_open):
 		return
 	var g := grids()
 	var a := grid_origin(0)
@@ -106,9 +127,18 @@ func _draw() -> void:
 	draw_rect(box, Color(0.04, 0.05, 0.07, 0.88))
 	draw_rect(box, Color(0.5, 0.55, 0.6), false, 1.0)
 	var font := ThemeDB.fallback_font
-	var title := "CRATE" if looting.current.kind == LootContainer.Kind.CRATE else "BODY"
-	draw_string(font, a + Vector2(0, -4), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.9, 0.85, 0.6))
-	draw_string(font, b + Vector2(0, -4), "YOU  (click: move  E/Esc: close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
+	if looting.bag_open:
+		draw_string(font, a + Vector2(0, -4), "BAG  (click: pouch  right-click: drop  Tab/Esc: close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
+		if g[1] != null:
+			draw_string(font, b + Vector2(0, -4), "POUCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.9, 0.85, 0.6))
+	else:
+		var title := "BODY"
+		if looting.current.kind == LootContainer.Kind.CRATE:
+			title = "CRATE"
+		elif looting.current.kind == LootContainer.Kind.PILE:
+			title = "PILE"
+		draw_string(font, a + Vector2(0, -4), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.9, 0.85, 0.6))
+		draw_string(font, b + Vector2(0, -4), "YOU  (click: move  E/Esc: close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
 	_draw_grid(g[0], a)
 	_draw_grid(g[1], b)
 
