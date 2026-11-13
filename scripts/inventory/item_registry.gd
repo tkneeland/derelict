@@ -30,3 +30,15 @@ static func _ensure() -> void:
 		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1, 30),
 	]:
 		_defs[d.id] = d
+	# Armor (#14), two starter pieces per slot, light and heavy (docs/design.md, Armor).
+	for d in [
+		ItemDef.make_armor(&"cap", "Padded Cap", Vector2i(2, 2), 0.6, &"head", 4.0, 30.0, 120),
+		ItemDef.make_armor(&"helmet", "Riot Helmet", Vector2i(2, 2), 2.0, &"head", 12.0, 60.0, 400),
+		ItemDef.make_armor(&"vest", "Kevlar Vest", Vector2i(2, 2), 3.0, &"chest", 15.0, 60.0, 450),
+		ItemDef.make_armor(&"plate", "Plate Carrier", Vector2i(2, 3), 8.0, &"chest", 35.0, 120.0, 1200),
+		ItemDef.make_armor(&"pants", "Cargo Pants", Vector2i(2, 2), 0.8, &"legs", 4.0, 30.0, 100),
+		ItemDef.make_armor(&"greaves", "Greaves", Vector2i(2, 2), 3.0, &"legs", 12.0, 60.0, 380),
+		ItemDef.make_armor(&"runners", "Runners", Vector2i(2, 1), 0.5, &"boots", 2.0, 20.0, 60),
+		ItemDef.make_armor(&"combat_boots", "Combat Boots", Vector2i(2, 1), 1.5, &"boots", 6.0, 40.0, 220),
+	]:
+		_defs[d.id] = d

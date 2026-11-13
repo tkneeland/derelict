@@ -108,7 +108,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Muzzle flash: the player's existing 0.04 s flash circle is kept. Each shot also ejects a 2x1 px shell casing
     sideways and up that falls and is gone after 0.8 s, at most 30 alive (the oldest goes first). Casings register
     with the fog like bullets, so they are hidden when unseen.
-- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time (see Meds).
+- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades (see Armor), heals that take time (see Meds).
 - **Meds** (#32): `bandage` (1x1, +20 HP, 2 s) and `medkit` (1x2, +60 HP, 5 s); `ItemDef.heal` / `use_time` mark an item
   as a med. F (`use_med`, the consumable slot) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
   largest carried. It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
@@ -157,6 +157,59 @@ is no profile). Click moves an item between the two (Inventory `auto_place`); ri
 a small 8x8 `LootContainer` pile (kind PILE, in the fog group like a body) that E can pick back up. Open, the bag
 blocks firing like the loot panel (`player.looting`); Tab or Esc closes it and that Esc does not release the mouse;
 E closes it and opens a container in range. `Looting` owns the state and the moves, `LootPanel` draws and forwards.
+
+## Armor (#14)
+
+Minecraft-style worn armor: four slots, **head, chest, legs, boots**, one piece each (`ArmorSet`,
+`scripts/inventory/armor_set.gd`). Worn pieces sit outside every grid. They live in the profile
+(`Profile.armor`), are worn into the raid (`Player.armor` is the same set), stay worn after an extract and are
+lost on death or MIA, like the rest of the loadout. No set bonuses.
+
+- **Soak**: each piece has armor points. A hit's soak is `min(0.6, sum of armor / 100)` of the damage, summed over
+  pieces with durability left (`Player.take_damage` → `ArmorSet.absorb`). The chest carries most of the armor.
+- **Durability**: each soaked hit wears one random worn piece, weighted by armor, by half the absorbed amount
+  (clamped at 0). A piece at 0 durability soaks nothing. Each stack stores `durability` and `max_durability`; repair
+  (which lowers `max_durability` by 10% each time) is a later ticket.
+- **Weight**: worn pieces count toward carried kg (`Player.carried_kg`), so they lower jump, climb and run speed
+  through the existing weight system.
+- **Starter pieces** (`ItemRegistry`, `ItemDef.make_armor`):
+
+  | Id | Name | Slot | Armor | Kg | Durability | Value | Size |
+  |---|---|---|---|---|---|---|---|
+  | cap | Padded Cap | head | 4 | 0.6 | 30 | 120 | 2x2 |
+  | helmet | Riot Helmet | head | 12 | 2.0 | 60 | 400 | 2x2 |
+  | vest | Kevlar Vest | chest | 15 | 3.0 | 60 | 450 | 2x2 |
+  | plate | Plate Carrier | chest | 35 | 8.0 | 120 | 1200 | 2x3 |
+  | pants | Cargo Pants | legs | 4 | 0.8 | 30 | 100 | 2x2 |
+  | greaves | Greaves | legs | 12 | 3.0 | 60 | 380 | 2x2 |
+  | runners | Runners | boots | 2 | 0.5 | 20 | 60 | 2x1 |
+  | combat_boots | Combat Boots | boots | 6 | 1.5 | 40 | 220 | 2x1 |
+
+  The light set is 25 armor (25% soak, 5.4 kg); the heavy set is 65 armor, capped at 60% (14.5 kg).
+- **Loot**: crates roll armor at low weight (light 2, heavy 1 each: 12 of 130). A dead gunner's body holds one
+  piece 15% of the time (`LootTable.MOB_ARMOR`, light 3, heavy 1), rolled after its gun and ammo. Dropped pieces
+  are at full durability.
+- **Perks**: at most one per piece, rolled when the loot is generated, from the same seeded RNG
+  (`ArmorSet.roll_perk`: 50% none, else uniform from the slot's list), and stored on the `ItemStack` (`perk`). Only
+  perks with a real hook can roll:
+  - Head, `headlamp`: a second soft light (`Headlamp`, a 64 px radial PointLight2D, energy 0.45) around the player
+    in a dark level, next to the flashlight. Presentation only; mobs' notice rule is unchanged.
+  - Head, `ears`: positional world sounds are heard 1.5x as far (`Sfx.audible_range`, 900 → 1350 px; Main sets it
+    per raid from `Player.audible_range`).
+  - Chest, `pockets`: +1 row in the raid bag (10x6 → 10x7) while worn. A pockets chest cannot come off while its row
+    holds loot.
+  - Legs, `carry`: +20% carry capacity (`Player.carry_capacity`, 40 → 48 kg) before the slowdown.
+  - Boots, `spring`: +10% jump velocity.
+  - **Pending hook** (not in the roll lists; no new systems were built for them): head `night vision` (skipped by the
+    owner for now); legs `quiet` (halve crouch noise: mobs do not hear footsteps yet, `Mob.hear` is grenades only);
+    boots `silent` (footsteps do not alert mobs yet); boots `soft` (there is no fall damage).
+- **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
+  pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
+  durability with no perk, so the profile version is unchanged.
+- **UI**: the stash screen shows four armor boxes (head, chest, legs, boots) under the stash, each with the piece,
+  its perk and a durability bar. Clicking armor in the stash or loadout wears it in its own slot (the piece there goes
+  back to where the new one came from, else the stash); shift-click still sends it to the pouch; clicking a box takes
+  the piece off into the stash. The HUD adds `ARMOR n%` (current soak) after HP while anything is worn.
 
 ## Audio
 

@@ -10,6 +10,10 @@ var pos := Vector2i(-1, -1)
 var rotated := false
 ## Rounds left in the magazine of a gun item; -1 = full (never fired). Lets a stashed gun keep its count (#11).
 var mag := -1
+## Armor (#14): the rolled perk (&"" = none), and current / maximum durability. Saved with the profile.
+var perk: StringName = &""
+var durability := 0.0
+var max_durability := 0.0
 ## Inventory currently holding this stack (null when loose). Held weakly to avoid a reference cycle.
 var owner_inventory: Inventory:
 	get:
@@ -22,6 +26,9 @@ var _owner_ref: WeakRef
 func _init(p_def: ItemDef = null, p_count := 1) -> void:
 	def = p_def
 	count = p_count
+	if p_def != null and p_def.is_armor():
+		max_durability = p_def.max_durability
+		durability = max_durability
 
 
 func footprint(p_rotated: bool = rotated) -> Vector2i:

@@ -168,3 +168,24 @@ func _fill(stack: ItemStack, value: ItemStack) -> void:
 
 func _in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
+
+
+## Changes the grid size (#14: a pockets chest adds a raid bag row). Stacks that no longer fit are taken out and
+## returned; the rest keep their places.
+func resize(p_width: int, p_height: int) -> Array[ItemStack]:
+	var evicted: Array[ItemStack] = []
+	for s: ItemStack in _items.duplicate():
+		var fp := s.footprint()
+		if s.pos.x + fp.x > p_width or s.pos.y + fp.y > p_height:
+			_detach(s)
+			evicted.append(s)
+	width = p_width
+	height = p_height
+	_cells.clear()
+	_cells.resize(width * height)
+	for s in _items:
+		_fill(s, s)
+	changed.emit()
+	for s in evicted:
+		removed.emit(s)
+	return evicted

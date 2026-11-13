@@ -71,6 +71,8 @@ static var settings_path := "user://settings.cfg"
 
 static var _node: Sfx
 static var _rng := RandomNumberGenerator.new()
+## Positional range in px (#14: the ears perk raises it). Set per raid by Main.
+static var audible_range := MAX_DISTANCE
 static var _started := 0
 
 var _pools := {} # "name:2d" / "name" -> {players: Array, next: int}
@@ -238,6 +240,7 @@ func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, v
 	p.set("pitch_scale", pitch * (_rng.randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0))
 	if positional:
 		(p as AudioStreamPlayer2D).global_position = pos
+		(p as AudioStreamPlayer2D).max_distance = audible_range
 	p.call("play")
 	_started += 1
 
@@ -261,3 +264,8 @@ func _voice(sound: StringName, positional: bool) -> Node:
 	var player: Node = pool.players[pool.next]
 	pool.next = (pool.next + 1) % pool.players.size()
 	return player
+
+
+## Sets how far away positional world sounds are heard (#14 ears perk).
+static func set_audible_range(px: float) -> void:
+	audible_range = px

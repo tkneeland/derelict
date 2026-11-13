@@ -33,6 +33,8 @@ static var current: Profile
 var stash := Inventory.new(STASH_SIZE.x, STASH_SIZE.y)
 var loadout := Inventory.new(LOADOUT_SIZE.x, LOADOUT_SIZE.y)
 var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
+## Worn armor (#14): head, chest, legs, boots. Worn into the raid, kept on extract, lost on death.
+var armor := ArmorSet.new()
 ## True when the last begin_raid() issued the free kit.
 ## Trader currency, saved with the profile.
 var credits := STARTING_CREDITS
@@ -62,6 +64,8 @@ static func load_profile() -> Profile:
 	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", -1)) not in [1, VERSION]:
 		return p
 	var loaded := Profile.new()
+	if not _read_armor(loaded, data.get("armor", {})): # missing in older files = nothing worn
+		return p
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return p
@@ -81,6 +85,7 @@ func save() -> bool:
 		"credits": credits,
 		"xp": xp,
 		"raid_in_progress": raid_in_progress,
+		"armor": _write_armor(armor),
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -163,6 +168,8 @@ func apply_death(raid_inventory: Inventory = null) -> void:
 	raid_in_progress = false
 	for s in loadout.items():
 		loadout.remove(s)
+	armor.clear()
+	_sync_loadout_rows()
 	save()
 
 
@@ -199,6 +206,8 @@ func begin_raid() -> bool:
 ## (out of the pouch -> stash). Returns true if the whole stack moved.
 func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 	var src := stack.owner_inventory
+	if not to_pouch and src != pouch and ArmorSet.fits(stack):
+		return wear_armor(stack)
 	var dst: Inventory
 	if src == pouch:
 		dst = stash
@@ -281,7 +290,9 @@ static func _move_all(from: Inventory, to: Inventory) -> void:
 static func _write_grid(inv: Inventory) -> Array:
 	var out := []
 	for s in inv.items():
-		out.append({"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated})
+		var row := {"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated}
+		_write_armor_fields(s, row)
+		out.append(row)
 	return out
 
 
@@ -297,7 +308,114 @@ static func _read_grid(inv: Inventory, rows) -> bool:
 		var s := ItemStack.new(def, int(r.get("count", 1)))
 		if not s.is_valid():
 			continue
+		_read_armor_fields(s, r)
 		var pos := Vector2i(int(r.get("x", -1)), int(r.get("y", -1)))
 		if not inv.place(s, pos, bool(r.get("rot", false))):
 			inv.auto_place(s)
 	return true
+
+
+# --- armor (#14) ----------------------------------------------------------
+
+## Wears an armor piece from the stash or loadout in its slot; a piece already there goes to where the new one
+## came from (else the stash). False, with no change, for non-armor, no room for the old piece, or taking off a
+## pockets chest whose bag row holds loot.
+func wear_armor(stack: ItemStack) -> bool:
+	if not ArmorSet.fits(stack):
+		return false
+	var slot := stack.def.armor_slot
+	var old := armor.piece(slot)
+	if old != null and not _pocket_row_free_without(old):
+		return false
+	var src := stack.owner_inventory
+	if src != null:
+		src.remove(stack)
+	if old != null:
+		armor.take_off(slot)
+		if not ((src != null and src.auto_place(old)) or stash.auto_place(old)):
+			armor.wear(old) # no room for the old piece: undo
+			if src != null:
+				src.auto_place(stack)
+			return false
+	armor.wear(stack)
+	_sync_loadout_rows()
+	save()
+	return true
+
+
+## Takes the piece off `slot` into the stash. False if the slot is empty, the stash is full, or it is a pockets
+## chest whose bag row still holds loot.
+func take_off_armor(slot: StringName) -> bool:
+	var s := armor.piece(slot)
+	if s == null or not _pocket_row_free_without(s) or stash.find_fit(s).is_empty():
+		return false
+	armor.take_off(slot)
+	stash.auto_place(s)
+	_sync_loadout_rows()
+	save()
+	return true
+
+
+## Raid bag rows: LOADOUT_SIZE.y, plus ArmorSet.POCKET_ROWS while a pockets piece is worn.
+func loadout_rows() -> int:
+	return LOADOUT_SIZE.y + (ArmorSet.POCKET_ROWS if armor.has_perk(&"pockets") else 0)
+
+
+## True if taking `piece` off leaves no loot outside the bag rows that remain.
+func _pocket_row_free_without(piece: ItemStack) -> bool:
+	if piece.perk != &"pockets":
+		return true
+	for s in loadout.items():
+		if s.pos.y + s.footprint().y > LOADOUT_SIZE.y:
+			return false
+	return true
+
+
+func _sync_loadout_rows() -> void:
+	if loadout.height != loadout_rows():
+		for s in loadout.resize(loadout.width, loadout_rows()):
+			if not stash.auto_place(s):
+				pouch.auto_place(s)
+
+
+static func _write_armor(worn: ArmorSet) -> Dictionary:
+	var out := {}
+	for s in worn.pieces():
+		var row := {"id": str(s.def.id)}
+		_write_armor_fields(s, row)
+		out[str(s.def.armor_slot)] = row
+	return out
+
+
+## Reads the worn pieces, then sizes the raid bag to match (before its grid is read, so a pocket row loads).
+static func _read_armor(p: Profile, rows) -> bool:
+	if typeof(rows) != TYPE_DICTIONARY:
+		return false
+	for slot in rows:
+		var r = rows[slot]
+		if typeof(r) != TYPE_DICTIONARY:
+			return false
+		var def := ItemRegistry.get_def(StringName(str(r.get("id", ""))))
+		if def == null or def.armor_slot != StringName(str(slot)):
+			continue # removed from the game, or no longer for this slot: drop it
+		var s := ItemStack.new(def)
+		_read_armor_fields(s, r)
+		p.armor.wear(s)
+	p._sync_loadout_rows()
+	return true
+
+
+## Perk and durability, only for armor (older files have none: no perk, full durability).
+static func _write_armor_fields(s: ItemStack, row: Dictionary) -> void:
+	if s.def.is_armor():
+		row["perk"] = str(s.perk)
+		row["dur"] = s.durability
+		row["max_dur"] = s.max_durability
+
+
+static func _read_armor_fields(s: ItemStack, row: Dictionary) -> void:
+	if not s.def.is_armor():
+		return
+	s.perk = StringName(str(row.get("perk", "")))
+	s.max_durability = float(row.get("max_dur", s.def.max_durability))
+	s.durability = clampf(float(row.get("dur", s.max_durability)), 0.0, s.max_durability)

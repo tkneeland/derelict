@@ -17,6 +17,9 @@ func _ready() -> void:
 	if Profile.current != null:
 		Profile.current.mark_raid_started() # quitting from here counts as a death (resolved by Boot)
 	Sfx.watch_inventory(player.inventory)
+	# Worn armor (#14) goes into the raid with the bag; ears widen what you hear.
+	player.armor = Profile.current.armor if Profile.current != null else ArmorSet.new()
+	Sfx.set_audible_range(player.audible_range())
 	var carried := raid_guns(player.inventory)
 	if not carried.is_empty():
 		player.equip(carried) # guns brought from the stash are the ones you fight with
@@ -50,6 +53,7 @@ func _ready() -> void:
 	var tint := Darkness.apply(self, level)
 	if tint != null:
 		player.add_child(Flashlight.new())
+		Headlamp.attach(player, level) # headlamp perk (#14)
 		# Raid atmosphere (#54): drone, eerie one-shots, flickering emergency lights.
 		var ambience := Ambience.new()
 		ambience.name = "Ambience"
