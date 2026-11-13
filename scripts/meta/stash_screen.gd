@@ -28,7 +28,8 @@ func _ready() -> void:
 	_add_grid("STASH", profile.stash, Vector2(16, 40))
 	_add_grid("LOADOUT", profile.loadout, Vector2(250, 40))
 	_add_grid("POUCH (kept on death)", profile.pouch, Vector2(250, 190))
-	var help := _label("Click: move stash/loadout   Shift-click: pouch   Enter: start raid", Vector2(16, 8))
+	_add_armor_slots(Vector2(16, 228))
+	var help := _label("Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid", Vector2(16, 8))
 	help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
@@ -98,6 +99,7 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
+	inv.changed.connect(func() -> void: g.size = Vector2(inv.width, inv.height) * CELL) # pockets add a row (#14)
 
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
@@ -199,3 +201,51 @@ class GridView extends Control:
 			var s := inv.item_at(cell)
 			if s != null:
 				screen.on_item_clicked(s, event.shift_pressed)
+
+
+# --- armor (#14) ----------------------------------------------------------
+
+## Four worn-armor boxes (head, chest, legs, boots) in a row. Clicking armor in a grid wears it (Profile.quick_move);
+## clicking a box takes the piece off into the stash.
+func _add_armor_slots(pos: Vector2) -> void:
+	_label("ARMOR (lost on death)", pos - Vector2(0, 12))
+	for i in ArmorSet.SLOTS.size():
+		var v := ArmorSlotView.new()
+		v.slot = ArmorSet.SLOTS[i]
+		v.screen = self
+		v.position = pos + Vector2(i * (ArmorSlotView.BOX + 8), 0)
+		v.size = Vector2(ArmorSlotView.BOX, ArmorSlotView.BOX + 10)
+		v.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(v)
+		profile.armor.changed.connect(v.queue_redraw)
+
+
+func on_armor_slot_clicked(slot: StringName) -> void:
+	if profile.armor.piece(slot) != null and not profile.take_off_armor(slot):
+		_notice.text = "Can't take it off: stash full or pocket row in use"
+
+
+## One worn-armor slot: the piece's short name, its perk and a durability bar.
+class ArmorSlotView extends Control:
+	const BOX := 40
+	var slot: StringName
+	var screen: StashScreen
+
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		draw_rect(Rect2(0, 0, BOX, BOX), Color(0.14, 0.16, 0.2))
+		draw_string(font, Vector2(0, BOX + 9), String(slot).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, BOX, 8, Color(0.6, 0.65, 0.7))
+		var s := screen.profile.armor.piece(slot)
+		if s == null:
+			return
+		draw_rect(Rect2(1, 1, BOX - 2, BOX - 2), Color(0.35, 0.4, 0.3))
+		draw_string(font, Vector2(2, 10), screen.short_name(s), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color.WHITE)
+		if s.perk != &"":
+			draw_string(font, Vector2(2, 20), String(s.perk).substr(0, 6), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color(1.0, 0.85, 0.4))
+		var k := s.durability / s.max_durability if s.max_durability > 0.0 else 0.0
+		draw_rect(Rect2(2, BOX - 6, BOX - 4, 3), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(2, BOX - 6, (BOX - 4) * k, 3), Color(0.3, 0.8, 1.0) if k > 0.0 else Color(1, 0.3, 0.3))
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			screen.on_armor_slot_clicked(slot)

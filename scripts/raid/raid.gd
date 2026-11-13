@@ -181,8 +181,24 @@ func _on_player_died() -> void:
 ## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
 func _drop_body() -> void:
 	var body := LootContainer.player_body(_player.inventory)
+	_strip_armor_into(body)
 	_level.add_child(body)
 	body.global_position = _player.global_position
+
+
+## Worn armor comes off into the body (#14): death drops everything you wore, like the bag. The body grows rows
+## if a piece doesn't fit, so nothing is lost.
+func _strip_armor_into(body: LootContainer) -> void:
+	if _player.armor == null:
+		return
+	for slot in ArmorSet.SLOTS:
+		var s := _player.armor.take_off(slot)
+		if s == null:
+			continue
+		if body.inventory == null:
+			body.inventory = Inventory.new(10, 6)
+		while not body.inventory.auto_place(s):
+			body.inventory.resize(body.inventory.width, body.inventory.height + 1)
 
 
 func _on_power_flipped() -> void:
