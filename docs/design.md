@@ -369,7 +369,8 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued.
+  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
+  screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
 - **Game flow (#40)**: the project main scene is `scenes/boot.tscn` (`Boot`). It loads the profile; a raid still marked
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
@@ -402,6 +403,13 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
   reload carries on), and with no guns left you are unarmed and the HUD reads `NO GUN`. Debug builds with no gun in the
   bag keep all three guns.
+- **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
+  `1 PST 12/12`; short names match the loot grid: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
+  are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
+  two-finger scroll does the same, one step per 250 ms so a flick's momentum does not keep stepping), wrapping, at most one step per 80 ms, with the same rules as keys 1-3 (0.3 s switch,
+  no firing meanwhile, cancels a reload); it does nothing with fewer than two guns. The wheel does not switch while the
+  loot or bag panel is open (the player ignores it while looting); keys 1-3 still do. The bar only reads the player; switching stays in
+  the `Player` simulation.
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.

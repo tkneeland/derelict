@@ -10,6 +10,14 @@ signal died
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
 const MAX_SLOTS := 3
+## Mouse wheel / trackpad switching (#59): at most one step per this many ms; a pan gesture steps once its accumulated
+## vertical delta reaches PAN_STEP.
+const WHEEL_REPEAT_MSEC := 80
+const PAN_STEP := 1.0
+## A pan gesture this long after the previous one starts a fresh accumulation.
+const PAN_RESET_MSEC := 300
+## After a pan step, pan deltas are dropped for this long, so macOS momentum after a flick does not keep stepping.
+const PAN_REPEAT_MSEC := 250
 
 @export var level_path: NodePath
 
@@ -85,7 +93,7 @@ var armor: ArmorSet:
 @export var max_hp := 100.0
 
 var hp := 100.0
-## Equipped guns (up to MAX_SLOTS); keys 1-3 select. Stats live in GunDef; each gun keeps its own magazine.
+## Equipped guns (up to MAX_SLOTS); keys 1-3 and the mouse wheel select. Stats live in GunDef; each gun keeps its own magazine.
 var guns: Array[GunDef] = []
 var slot := 0
 var ammo: int:
@@ -119,6 +127,10 @@ var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
 var _fire_cd := 0.0
 var _switch_timer := 0.0
+var _last_wheel_msec := -WHEEL_REPEAT_MSEC
+var _pan_accum := 0.0
+var _last_pan_msec := -PAN_RESET_MSEC
+var _last_pan_step_msec := -PAN_REPEAT_MSEC
 var _mags: Array[int] = []
 var _prev_fire := false
 var _semi_pending := false # a semi-auto press waiting for the cooldown / reload / switch to end
@@ -237,6 +249,27 @@ func toggle_flashlight() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_DOWN or mb.button_index == MOUSE_BUTTON_WHEEL_UP):
+		_wheel_step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		get_viewport().set_input_as_handled()
+		return
+	var pg := event as InputEventPanGesture
+	if pg != null and pg.delta.y != 0.0:
+		var now := Time.get_ticks_msec()
+		if now - _last_pan_msec > PAN_RESET_MSEC: # a new scroll: forget a stale partial one
+			_pan_accum = 0.0
+		_last_pan_msec = now
+		if now - _last_pan_step_msec < PAN_REPEAT_MSEC: # momentum tail of the last step: drop it
+			_pan_accum = 0.0
+		else:
+			_pan_accum += pg.delta.y
+			if absf(_pan_accum) >= PAN_STEP:
+				_last_pan_step_msec = now
+				_wheel_step(1 if _pan_accum > 0.0 else -1)
+				_pan_accum = 0.0
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("flashlight"):
 		toggle_flashlight()
 		return
@@ -250,6 +283,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
 	elif event.is_action_pressed("weight_down"):
 		weight = clampf(snappedf(weight - weight_step, 0.05), 0.0, 1.0)
+
+
+## One wheel (or trackpad) step, ignored while looting and dropped if it follows the previous one by less than WHEEL_REPEAT_MSEC.
+func _wheel_step(dir: int) -> void:
+	if looting: # the loot / bag panel is open: the wheel is free for it (keys 1-3 still switch)
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_wheel_msec < WHEEL_REPEAT_MSEC:
+		return
+	_last_wheel_msec = now
+	cycle_slot(dir)
 
 
 func _physics_process(delta: float) -> void:
@@ -494,6 +538,19 @@ func sync_guns(defs: Array) -> void:
 		reload_progress = 0.0
 		_fire_cd = 0.0
 		_switch_timer = switch_time if gun != null else 0.0
+
+
+## Rounds in slot i's magazine (0 for an empty slot). Read-only view for the HUD weapon bar (#59).
+func mag(i: int) -> int:
+	return _mags[i] if i >= 0 and i < _mags.size() else 0
+
+
+## Mouse wheel (#59): step to the next (dir = 1) or previous (dir = -1) held gun, wrapping and skipping
+## empty slots. Same rules as select_slot (switch time, cancels a reload). No-op with fewer than two guns.
+func cycle_slot(dir: int) -> void:
+	if guns.size() < 2 or dir == 0:
+		return
+	select_slot(posmod(slot + signi(dir), guns.size()))
 
 
 ## The inventory item for a gun id, or null (no inventory, or a debug gun that is not carried).

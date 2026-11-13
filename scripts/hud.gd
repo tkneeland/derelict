@@ -36,6 +36,11 @@ func _ready() -> void:
 	add_child(_raid_panel)
 	move_child(_raid_panel, _crosshair.get_index())
 	_raid_panel.draw.connect(_draw_raid)
+	if _player != null:
+		var bar := WeaponBar.new()
+		bar.player = _player
+		add_child(bar)
+		move_child(bar, _crosshair.get_index())
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -109,7 +114,7 @@ func _process(delta: float) -> void:
 	if DebugGate.on():
 		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
 			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",
+			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",
 		]
 	_label.text = text
 	_crosshair.visible = MouseCapture.captured
