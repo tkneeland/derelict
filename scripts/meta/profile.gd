@@ -236,13 +236,13 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 	return false
 
 
-## Credits the trader pays for a stack: 60% of unit value, rounded down, times the count. Worn gear (#99) pays
+## Credits the trader pays for a stack: 60% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
 ## in proportion to its durability over the item's original max.
 static func sell_price(stack: ItemStack) -> int:
-	var unit := stack.def.value * SELL_PERCENT / 100
-	if stack.def.has_durability():
-		unit = floori(unit * stack.durability / stack.def.max_durability)
-	return unit * stack.count
+	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)
+	if stack.def.has_durability(): # worn items sell for less (#99)
+		total = floori(total * float(stack.durability) / stack.def.max_durability)
+	return total
 
 
 ## Repairs (#99). Cost: missing / current max x 40% of the item's value, at least 5 credits; 0 = nothing to repair.
@@ -274,9 +274,6 @@ func repair(stack: ItemStack) -> int:
 	credits -= cost
 	save()
 	return cost
-## Credits the trader pays for a stack: 60% of its total value, rounded down once for the whole stack (#100).
-static func sell_price(stack: ItemStack) -> int:
-	return stack.def.value * stack.count * SELL_PERCENT / 100
 
 
 ## Units in one bought stack: ammo is a full stack, everything else a single item.
