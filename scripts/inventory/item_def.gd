@@ -13,19 +13,22 @@ extends Resource
 ## Meds: HP restored on a completed use (0 = not a med) and seconds the use takes.
 @export var heal := 0.0
 @export var use_time := 0.0
+## Trader value in credits for one unit (> 0 for every item).
+@export var value := 0
 ## Derived from max_stack; not stored.
 var stackable: bool:
 	get:
 		return max_stack > 1
 
 
-static func make(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_max_stack := 1) -> ItemDef:
+static func make(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_max_stack := 1, p_value := 0) -> ItemDef:
 	var d := ItemDef.new()
 	d.id = p_id
 	d.name = p_name
 	d.size = p_size
 	d.weight = p_weight
 	d.max_stack = maxi(p_max_stack, 1)
+	d.value = p_value
 	return d
 
 
@@ -39,8 +42,32 @@ func is_valid() -> bool:
 
 
 ## A med: using it for use_time seconds restores heal HP.
-static func make_med(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_heal: float, p_use_time: float) -> ItemDef:
-	var d := make(p_id, p_name, p_size, p_weight)
+static func make_med(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_heal: float, p_use_time: float, p_value := 0) -> ItemDef:
+	var d := make(p_id, p_name, p_size, p_weight, 1, p_value)
 	d.heal = p_heal
 	d.use_time = p_use_time
+	return d
+
+
+# --- armor (#14) ----------------------------------------------------------
+## Worn slot (&"head", &"chest", &"legs", &"boots"); empty = not armor.
+@export var armor_slot: StringName = &""
+## Armor points: worn pieces soak min(0.6, sum / 100) of incoming damage (ArmorSet).
+@export var armor := 0.0
+## Durability of a new piece; a piece at 0 soaks nothing.
+@export var max_durability := 0.0
+
+
+func is_armor() -> bool:
+	return armor_slot != &""
+
+
+## A wearable piece for `slot` with its armor points, durability and trader value.
+static func make_armor(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_slot: StringName,
+		p_armor: float, p_durability: float, p_value: int) -> ItemDef:
+	var d := make(p_id, p_name, p_size, p_weight)
+	d.armor_slot = p_slot
+	d.armor = p_armor
+	d.max_durability = p_durability
+	d.value = p_value
 	return d

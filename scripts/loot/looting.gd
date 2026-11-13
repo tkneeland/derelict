@@ -37,6 +37,17 @@ func spawn_crates(level: Level) -> Array[LootContainer]:
 	return out
 
 
+## Places the vault's crates (#93) from LootTable.VAULT, seeded after the crates' and bodies' indices.
+func spawn_vault_crates(level: Level) -> Array[LootContainer]:
+	var out: Array[LootContainer] = []
+	for i in level.vault_crate_spawns.size():
+		var c := LootContainer.vault_crate(LootTable.seed_for(level.loot_seed, 200 + i))
+		level.add_child(c)
+		c.global_position = level.vault_crate_spawns[i]
+		out.append(c)
+	return out
+
+
 func open_bag() -> bool:
 	if bag_open or current != null or player == null or player.hp <= 0.0:
 		return false
@@ -57,10 +68,44 @@ func close_bag() -> void:
 	bag_closed.emit()
 
 
-## E: closes the bag first, then opens the nearest container in range. Returns true if a container opened.
+## E: closes the bag first, then opens the nearest container in range. With no container in range it toggles the
+## nearest door (#45) instead, so a door never steals E from a container. Returns true if a container opened or a
+## door toggled.
 func interact() -> bool:
 	close_bag()
-	return try_open()
+	if nearest() != null:
+		return try_open()
+	return toggle_door()
+
+
+## Nearest door within Door.INTERACT_RANGE of the player's feet, or null.
+func nearest_door() -> Door:
+	if player == null:
+		return null
+	var best: Door = null
+	var best_d := Door.INTERACT_RANGE
+	for n in get_tree().get_nodes_in_group(Door.GROUP):
+		var d := n as Door
+		var dist := d.global_position.distance_to(player.global_position)
+		if dist <= best_d:
+			best = d
+			best_d = dist
+	return best
+
+
+## Toggles the nearest door in range. Returns true if one toggled.
+func toggle_door() -> bool:
+	if current != null or bag_open or player == null or player.hp <= 0.0:
+		return false
+	var d := nearest_door()
+	if d == null:
+		return false
+	var v := d as VaultDoor
+	if v != null:
+		v.interact(player, [player.inventory, pouch]) # the simulation decides; the card is checked here, never by a client
+		return true
+	d.toggle(player)
+	return true
 
 
 ## Click in the bag: a raid-grid stack goes to the pouch, a pouch stack back to the raid grid.

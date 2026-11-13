@@ -19,14 +19,28 @@ static func _ensure() -> void:
 	if not _defs.is_empty():
 		return
 	for d in [
-		ItemDef.make(&"ammo", "5.56 Ammo", Vector2i(1, 1), 0.3, 60),
-		ItemDef.make_med(&"bandage", "Bandage", Vector2i(1, 1), 0.1, 20.0, 2.0),
-		ItemDef.make_med(&"medkit", "Medkit", Vector2i(1, 2), 0.5, 60.0, 5.0),
-		ItemDef.make(&"frag", "Frag Grenade", Vector2i(1, 1), 0.4, 3),
-		ItemDef.make(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 1),
-		ItemDef.make(&"smg", "SMG", Vector2i(1, 2), 2.0, 1),
-		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1),
-		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1),
-		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1),
+		ItemDef.make(&"ammo", "5.56 Ammo", Vector2i(1, 1), 0.3, 60, 2),
+		ItemDef.make_med(&"bandage", "Bandage", Vector2i(1, 1), 0.1, 20.0, 2.0, 40),
+		ItemDef.make_med(&"medkit", "Medkit", Vector2i(1, 2), 0.5, 60.0, 5.0, 150),
+		ItemDef.make(&"frag", "Frag Grenade", Vector2i(1, 1), 0.4, 3, 80),
+		ItemDef.make(&"pistol", "Pistol", Vector2i(1, 2), 1.0, 1, 200),
+		ItemDef.make(&"smg", "SMG", Vector2i(1, 2), 2.0, 1, 450),
+		ItemDef.make(&"rifle", "Rifle", Vector2i(1, 4), 3.5, 1, 700),
+		ItemDef.make(&"alien_alloy", "Alien Alloy", Vector2i(2, 2), 8.0, 1, 600),
+		ItemDef.make(&"scrap", "Scrap", Vector2i(1, 2), 1.5, 1, 30),
+		# The infested captain's ID card (#34): a light, rare valuable only the captain drops. A future vault key.
+		ItemDef.make(&"captain_id", "Captain's ID Card", Vector2i(1, 1), 0.05, 1, 400),
+	]:
+		_defs[d.id] = d
+	# Armor (#14), two starter pieces per slot, light and heavy (docs/design.md, Armor).
+	for d in [
+		ItemDef.make_armor(&"cap", "Padded Cap", Vector2i(2, 2), 0.6, &"head", 4.0, 30.0, 120),
+		ItemDef.make_armor(&"helmet", "Riot Helmet", Vector2i(2, 2), 2.0, &"head", 12.0, 60.0, 400),
+		ItemDef.make_armor(&"vest", "Kevlar Vest", Vector2i(2, 2), 3.0, &"chest", 15.0, 60.0, 450),
+		ItemDef.make_armor(&"plate", "Plate Carrier", Vector2i(2, 3), 8.0, &"chest", 35.0, 120.0, 1200),
+		ItemDef.make_armor(&"pants", "Cargo Pants", Vector2i(2, 2), 0.8, &"legs", 4.0, 30.0, 100),
+		ItemDef.make_armor(&"greaves", "Greaves", Vector2i(2, 2), 3.0, &"legs", 12.0, 60.0, 380),
+		ItemDef.make_armor(&"runners", "Runners", Vector2i(2, 1), 0.5, &"boots", 2.0, 20.0, 60),
+		ItemDef.make_armor(&"combat_boots", "Combat Boots", Vector2i(2, 1), 1.5, &"boots", 6.0, 40.0, 220),
 	]:
 		_defs[d.id] = d

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/mob/captain.gd" id="1_captain"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_captain"]
+size = Vector2(20, 38)
+
+[node name="Captain" type="CharacterBody2D"]
+floor_snap_length = 4.0
+script = ExtResource("1_captain")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -19)
+shape = SubResource("RectangleShape2D_captain")

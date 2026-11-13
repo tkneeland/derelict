@@ -105,6 +105,8 @@ func _process(delta: float) -> void:
 		return
 	var p := _player
 	var text := "HP %d/%d   %s   WEIGHT %.2f" % [p.hp, p.max_hp, _gun_text(p), p.weight]
+	if p.armor != null and not p.armor.pieces().is_empty():
+		text += "   ARMOR %d%%" % roundi(p.armor.soak() * 100.0) # worn soak (#14); 0% once every piece is broken
 	if DebugGate.on():
 		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
 			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),

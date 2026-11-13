@@ -54,7 +54,7 @@ func action_event(action: String) -> InputEventAction:
 ## Real Level + one Player on the floor. Returns {root, player, shots}; shots[0] counts shot_fired.
 func make_world(loadout: Array = []) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.level_path = NodePath("../Level")

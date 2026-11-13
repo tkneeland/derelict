@@ -60,7 +60,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 ## Real Level + Player + Looting (+ a HUD layer with a LootPanel, after the player like main.tscn's HUD).
 func make_world(player_at: Vector2) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = PLAYER_SCENE.instantiate()
@@ -327,6 +327,11 @@ func test_player_death_drops_a_body_with_the_raid_inventory_not_the_pouch() -> v
 	p.inventory.auto_place(ammo)
 	var kept := ItemStack.new(ItemRegistry.get_def(&"medkit"))
 	profile.pouch.auto_place(kept)
+	p.armor = ArmorSet.new()
+	var plate := ItemStack.new(ItemRegistry.get_def(&"plate"))
+	var boots := ItemStack.new(ItemRegistry.get_def(&"combat_boots"))
+	p.armor.wear(plate)
+	p.armor.wear(boots)
 	await frames(2)
 	p.take_damage(1000.0)
 	var bodies := get_nodes_in_group(LootContainer.GROUP).filter(
@@ -337,6 +342,8 @@ func test_player_death_drops_a_body_with_the_raid_inventory_not_the_pouch() -> v
 		check(body.inventory.items().has(rifle) and body.inventory.items().has(ammo) and ammo.count == 30,
 			"the body holds the raid inventory")
 		check(not body.inventory.items().has(kept) and kept.owner_inventory == profile.pouch, "the secure pouch is not on the body")
+		check(body.inventory.items().has(plate) and body.inventory.items().has(boots) and p.armor.pieces().is_empty(),
+			"worn armor comes off into the body (#14)")
 		check(body.global_position.distance_to(p.global_position) < 1.0, "the body lies where the player died")
 		check(body.get_parent() == w.level, "the body stays in the level")
 		check(body.is_in_group(FogOfWar.GROUP), "the body is a fog-hidden entity, like a mob")
@@ -356,7 +363,7 @@ func test_main_places_eight_crates_across_the_storeys() -> void:
 	check(level.crate_spawns.size() == 8, "the level has 8 crate spots (got %d)" % level.crate_spawns.size())
 	var crates := get_nodes_in_group(LootContainer.GROUP).filter(
 		func(n: Node) -> bool: return (n as LootContainer).kind == LootContainer.Kind.CRATE)
-	check(crates.size() == 8, "main places 8 crates (got %d)" % crates.size())
+	check(crates.size() == 8 + level.vault_crate_spawns.size(), "main places 8 crates plus the vault's 2-3 (got %d)" % crates.size())
 	var storeys := {}
 	var on_floor := true
 	var filled := true
@@ -366,11 +373,11 @@ func test_main_places_eight_crates_across_the_storeys() -> void:
 		var cell := level.local_to_map(level.to_local(below))
 		on_floor = on_floor and level.get_cell_source_id(cell) != -1 \
 			and level.get_cell_source_id(level.local_to_map(level.to_local(c.global_position + Vector2(0, -8)))) == -1
-		storeys[int(c.global_position.y - 1) / (22 * TILE)] = true
+		storeys[int(c.global_position.y - 1) / (RoomChunk.H * TILE)] = true # main builds the assembled map (#35)
 		filled = filled and not c.inventory.items().is_empty()
 		check(not c.is_in_group(FogOfWar.GROUP), "a crate is a world feature, not a fog-hidden entity")
 	check(on_floor, "every crate stands on a floor tile in open air")
-	check(storeys.size() == 3, "crates are spread over all three storeys")
+	check(storeys.size() == Level.H / RoomChunk.H, "crates are spread over all %d floors (got %d)" % [Level.H / RoomChunk.H, storeys.size()])
 	check(filled, "every crate is filled at raid start")
 	var hud: Node = main.get_node("HUD")
 	check(hud.get_children().any(func(n: Node) -> bool: return n is LootPanel), "the HUD has a loot panel")
@@ -393,13 +400,14 @@ func test_same_seed_gives_same_contents() -> void:
 			differs = true
 		other.free()
 	check(differs, "other container indices give other contents")
-	var allowed := [&"ammo", &"medkit", &"bandage", &"scrap", &"alien_alloy", &"frag", &"pistol", &"smg", &"rifle"]
+	var allowed := [&"ammo", &"medkit", &"bandage", &"scrap", &"alien_alloy", &"frag", &"pistol", &"smg", &"rifle",
+		&"cap", &"helmet", &"vest", &"plate", &"pants", &"greaves", &"runners", &"combat_boots"] # armor (#14)
 	var ok := true
 	for i in 40:
 		var c := LootContainer.crate(LootTable.seed_for(1, i))
 		for s in c.inventory.items():
 			ok = ok and allowed.has(s.def.id) and s.is_valid()
 		c.free()
-	check(ok, "crates only hold ammo, medkits, bandages, scrap, alien alloy, frags and guns")
+	check(ok, "crates only hold ammo, medkits, bandages, scrap, alien alloy, frags, guns and armor")
 	a.free()
 	b.free()

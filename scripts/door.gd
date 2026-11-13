@@ -1,0 +1,134 @@
+class_name Door
+extends StaticBody2D
+## Door (#45): 1 tile wide and 3 tall, origin at its feet (bottom centre). Closed, it sits on the world layer like a
+## solid tile, so it blocks movement, bullets, mob sight and the fog's sight rays. toggle() slides the panel over
+## SLIDE_TIME and changes the collision only when the slide finishes. Opening or closing plays a positional sound
+## that alerts every mob within HEAR_RADIUS (except whoever toggled it). Simulation side; it is drawn under the fog,
+## so it is a world feature, dimmed and remembered with the terrain.
+
+const GROUP := &"doors"
+const SIZE := Vector2(16, 48)
+const SLIDE_TIME := 0.25
+## E reaches a door within this distance of the player's feet (Looting.OPEN_RANGE, the same as a container).
+const INTERACT_RANGE := 24.0
+const HEAR_RADIUS := 120.0
+
+## True once the open slide has finished: the door no longer collides.
+var is_open := false
+## Where the door is sliding to (set at once by toggle()).
+var target_open := false
+
+var _t := 0.0 # panel slide, 0 closed .. 1 open
+var _occluder: LightOccluder2D # blocks light while the door is closed (#96)
+
+
+func _init() -> void:
+	collision_layer = Layers.WORLD
+	collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = SIZE
+	shape.shape = box
+	shape.position = Vector2(0, -SIZE.y / 2.0)
+	add_child(shape)
+	_occluder = LightOccluder2D.new()
+	var poly := OccluderPolygon2D.new()
+	poly.polygon = PackedVector2Array([Vector2(-SIZE.x / 2.0, -SIZE.y), Vector2(SIZE.x / 2.0, -SIZE.y),
+		Vector2(SIZE.x / 2.0, 0), Vector2(-SIZE.x / 2.0, 0)])
+	_occluder.occluder = poly
+	add_child(_occluder)
+	add_to_group(GROUP)
+
+
+## Places a door at every level.door_spawns spot.
+static func spawn_all(level: Level) -> Array[Door]:
+	var out: Array[Door] = []
+	for at in level.door_spawns:
+		var d := Door.new()
+		level.add_child(d)
+		d.global_position = at
+		out.append(d)
+	return out
+
+
+func centre_global() -> Vector2:
+	return global_position + Vector2(0, -SIZE.y / 2.0)
+
+
+## Corners of the door while it blocks sight, for the fog's sight polygon (LineOfSight extra corners); else empty.
+func sight_corners() -> PackedVector2Array:
+	if collision_layer == 0:
+		return PackedVector2Array()
+	var p := global_position
+	var h := SIZE.x / 2.0
+	return PackedVector2Array([p + Vector2(-h, 0), p + Vector2(h, 0), p + Vector2(-h, -SIZE.y), p + Vector2(h, -SIZE.y)])
+
+
+## Starts sliding the other way. `by` (the player or a mob) does not hear its own door.
+func toggle(by: Node = null) -> void:
+	target_open = not target_open
+	var at := centre_global()
+	Sfx.play_at(&"door_open" if target_open else &"door_close", at)
+	for n in get_tree().get_nodes_in_group(&"damageable"):
+		var m := n as Mob
+		if m != null and m != by and m.global_position.distance_to(at) <= HEAR_RADIUS:
+			m.hear(at)
+
+
+## Opens a door that is closed or closing; a no-op if it is already open or opening.
+func open(by: Node = null) -> void:
+	if not target_open:
+		toggle(by)
+
+
+func _physics_process(delta: float) -> void:
+	var goal := 1.0 if target_open else 0.0
+	if _t == goal:
+		return
+	_t = move_toward(_t, goal, delta / SLIDE_TIME)
+	if _t == goal:
+		_finish_slide()
+	queue_redraw()
+
+
+func _finish_slide() -> void:
+	if target_open:
+		is_open = true
+		collision_layer = 0
+		_occluder.visible = false
+		return
+	if _overlapping():
+		target_open = true # something stands in the doorway: slide back open
+		return
+	is_open = false
+	collision_layer = Layers.WORLD
+	_occluder.visible = true
+
+
+## True when a player or mob body stands in the doorway.
+func _overlapping() -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	var box := RectangleShape2D.new()
+	box.size = SIZE - Vector2(2, 2)
+	q.shape = box
+	q.transform = Transform2D(0.0, centre_global())
+	q.collision_mask = Layers.PLAYER | 8 # the player and mobs (enemies layer)
+	q.exclude = [get_rid()]
+	return not get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+# --- placeholder art ------------------------------------------------------------
+
+func _draw() -> void:
+	var top := -SIZE.y
+	var frame := Color(0.16, 0.17, 0.21)
+	draw_rect(Rect2(-SIZE.x / 2.0, top - 2, SIZE.x, 2), frame) # lintel
+	var h := SIZE.y * (1.0 - _t) # the panel slides up into the lintel
+	if h <= 0.0:
+		return
+	var panel := Color(0.34, 0.36, 0.42)
+	draw_rect(Rect2(-SIZE.x / 2.0 + 1, top, SIZE.x - 2, h), panel)
+	draw_rect(Rect2(-SIZE.x / 2.0 + 1, top, 1, h), panel.lightened(0.2))
+	draw_rect(Rect2(SIZE.x / 2.0 - 2, top, 1, h), panel.darkened(0.35))
+	for y in range(4, int(h), 8): # amber hazard stripes on the leading edge
+		draw_rect(Rect2(-4, top + h - y, 8, 2), Color(0.75, 0.55, 0.15))

@@ -59,7 +59,7 @@ const PAN_REPEAT_MSEC := 250
 @export var max_carry_kg := 40.0:
 	set(value):
 		max_carry_kg = value
-		if inventory != null:
+		if inventory != null or armor != null:
 			_sync_weight()
 
 ## Carried inventory; when set, weight follows its total kg (the [ ] debug keys still override until the next change).
@@ -70,6 +70,16 @@ var inventory: Inventory:
 		inventory = value
 		if inventory != null:
 			inventory.changed.connect(_sync_weight)
+			_sync_weight()
+
+## Worn armor (#14): soaks hits in take_damage, adds weight, and its perks tune jump, capacity and hearing.
+var armor: ArmorSet:
+	set(value):
+		if armor != null and armor.changed.is_connected(_sync_weight):
+			armor.changed.disconnect(_sync_weight)
+		armor = value
+		if armor != null:
+			armor.changed.connect(_sync_weight)
 			_sync_weight()
 
 @export_group("Gun")
@@ -149,7 +159,8 @@ func _ready() -> void:
 # --- derived tunables -----------------------------------------------------
 
 func jump_velocity() -> float:
-	return sqrt(2.0 * gravity * jump_height) * lerpf(1.0, heavy_jump_factor, weight)
+	var v := sqrt(2.0 * gravity * jump_height) * lerpf(1.0, heavy_jump_factor, weight)
+	return v * ArmorSet.SPRING_MULT if has_perk(&"spring") else v
 
 
 func climb_velocity() -> float:
@@ -175,16 +186,39 @@ func damage_center() -> Vector2:
 	return global_position + Vector2(0, -_shape.size.y / 2.0)
 
 
+## True if worn armor carries `perk` (#14).
+func has_perk(perk: StringName) -> bool:
+	return armor != null and armor.has_perk(perk)
+
+
+## Kg carried: the bag plus worn armor.
+func carried_kg() -> float:
+	return (inventory.total_weight() if inventory != null else 0.0) + (armor.total_weight() if armor != null else 0.0)
+
+
+## Kg that maps to weight 1: max_carry_kg, raised by the carry perk.
+func carry_capacity() -> float:
+	return max_carry_kg * (ArmorSet.CARRY_MULT if has_perk(&"carry") else 1.0)
+
+
+## How far away world sounds can be heard (Sfx positional range), raised by the ears perk.
+func audible_range() -> float:
+	return Sfx.MAX_DISTANCE * (ArmorSet.EARS_MULT if has_perk(&"ears") else 1.0)
+
+
 func _sync_weight() -> void:
-	if max_carry_kg > 0.0:
-		weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0)
+	if carry_capacity() > 0.0:
+		weight = clampf(carried_kg() / carry_capacity(), 0.0, 1.0)
 	else:
-		weight = 0.0 if inventory.items().is_empty() else 1.0
+		var empty := (inventory == null or inventory.items().is_empty()) and (armor == null or armor.pieces().is_empty())
+		weight = 0.0 if empty else 1.0
 
 
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
 	if amount <= 0.0 or hp <= 0.0:
 		return
+	if armor != null:
+		amount = armor.absorb(amount) # worn armor soaks part of the hit and wears (#14)
 	hp = maxf(hp - amount, 0.0)
 	cancel_med()
 	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")

@@ -52,7 +52,7 @@ func feet_on(tile_x: int, floor_row: int) -> Vector2:
 ## Real Level (+ a real Player when player_at is a Vector2) under a fresh root.
 func make_world(player_at: Variant) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	var player: Player = null
@@ -299,7 +299,7 @@ func test_main_spawns_3_crawlers_on_the_lower_storeys() -> void:
 	check(crawlers.size() == 3, "main spawns 3 crawlers (got %d)" % crawlers.size())
 	for c in crawlers:
 		check(c.is_on_floor() and c.state != Mob.State.DEAD, "crawler at %s stands on a walkable floor" % c.global_position)
-		check(c.global_position.y > 22 * TILE + 1, "crawler at %s is on a lower storey" % c.global_position)
+		check(c.global_position.y > RoomChunk.H * TILE + 1, "crawler at %s is below the top floor" % c.global_position) # assembled map (#35)
 		check(c.target == main.get_node("Player"), "spawned crawler hunts the player")
 	main.queue_free()
 	await frames(2)

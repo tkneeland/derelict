@@ -5,18 +5,32 @@ extends Node2D
 
 const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
+const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 
 @onready var level: Level = $Level
 @onready var player: Player = $Player
 @onready var camera: GameCamera = $GameCamera
+## The infested captain in its lair (#34); null on a map with no lair.
+var captain: Captain
+
+
+## Runs before the children are ready: the level is assembled (#35) from a fresh seed, avoiding last raid's rooms.
+func _enter_tree() -> void:
+	var lv := get_node("Level") as Level
+	lv.layout_seed = randi()
+	lv.avoid_rooms = RoomHistory.last()
 
 
 func _ready() -> void:
+	RoomHistory.remember(level.room_ids) # saved with the profile by mark_raid_started below
 	# Carried kg drives player.weight. After the stash screen, the profile's loadout is the raid inventory.
 	player.inventory = Profile.current.loadout if Profile.current != null else Inventory.new()
 	if Profile.current != null:
 		Profile.current.mark_raid_started() # quitting from here counts as a death (resolved by Boot)
 	Sfx.watch_inventory(player.inventory)
+	# Worn armor (#14) goes into the raid with the bag; ears widen what you hear.
+	player.armor = Profile.current.armor if Profile.current != null else ArmorSet.new()
+	Sfx.set_audible_range(player.audible_range())
 	var carried := raid_guns(player.inventory)
 	if not carried.is_empty():
 		player.equip(carried) # guns brought from the stash are the ones you fight with
@@ -42,6 +56,9 @@ func _ready() -> void:
 	looting.pouch = Profile.current.pouch if Profile.current != null else null # no profile: no pouch section
 	add_child(looting)
 	looting.spawn_crates(level)
+	looting.spawn_vault_crates(level)
+	VaultDoor.spawn(level)
+	Door.spawn_all(level) # #45: doors at room boundaries; E toggles them through Looting
 	# Line-of-sight fog, built in code so main.tscn is untouched.
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
@@ -50,11 +67,16 @@ func _ready() -> void:
 	var tint := Darkness.apply(self, level)
 	if tint != null:
 		player.add_child(Flashlight.new())
+		Headlamp.attach(player, level) # headlamp perk (#14)
 		# Raid atmosphere (#54): drone, eerie one-shots, flickering emergency lights.
 		var ambience := Ambience.new()
 		ambience.name = "Ambience"
 		ambience.setup(level, player, tint.get_meta("lights"))
 		add_child(ambience)
+		if captain != null: # #34: the lair's lights die in the captain's phase 3
+			var lair_lights := LairLights.new()
+			lair_lights.setup(captain, tint.get_meta("lights"), level.lair_rect)
+			add_child(lair_lights)
 	# Minimap (#23) in the HUD, under the crosshair.
 	($Raid as Raid).ended.connect(_on_raid_ended)
 	var hud := $HUD
@@ -98,6 +120,14 @@ func _spawn_mobs() -> void:
 		add_child(c)
 		c.global_position = level.crawler_spawns[i]
 		c.target = player
+	if level.has_lair(): # #34: the captain spawns every raid for now
+		captain = CAPTAIN_SCENE.instantiate()
+		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)
+		captain.home_rect = level.lair_rect
+		captain.vents = level.vent_spawns
+		add_child(captain)
+		captain.global_position = level.boss_spawn
+		captain.target = player
 
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).
@@ -107,3 +137,4 @@ func _on_raid_ended(outcome: Raid.Outcome) -> void:
 		profile.apply_extract(player.inventory)
 	else:
 		profile.apply_death(player.inventory)
+	profile.award_xp(($Raid as Raid).xp_earned) # decided by the Raid; the profile only banks it (#53)

@@ -278,6 +278,52 @@ SOUNDS = {
         (0.04, voice("noise", 4200, 2500, sustain=0.003, decay=0.015, vol=0.7, seed=312)),
         (0.075, voice("noise", 5600, 3500, sustain=0.002, decay=0.025, vol=0.5, seed=313)),
     ], 0.5),
+    # --- doors (#45) ---
+    # Open: a pneumatic hiss over a rising servo whine, then a clunk as it locks open.
+    "door_open": lambda: mix([
+        (0.0, voice("noise", 2400, 900, attack=0.01, sustain=0.12, decay=0.1, lpf=0.6, vol=0.5, seed=261)),
+        (0.0, voice("saw", 90, 180, attack=0.02, sustain=0.16, decay=0.06, lpf=0.35, vol=0.8, seed=262)),
+        (0.24, voice("square", 120, 70, sustain=0.01, decay=0.07, duty=0.5, vol=0.7, seed=263)),
+    ], 0.6),
+    # Close: the servo falling, then a heavy thud as it seals.
+    "door_close": lambda: mix([
+        (0.0, voice("saw", 180, 90, attack=0.02, sustain=0.16, decay=0.06, lpf=0.35, vol=0.8, seed=271)),
+        (0.0, voice("noise", 1600, 700, attack=0.01, sustain=0.1, decay=0.08, lpf=0.5, vol=0.4, seed=272)),
+        (0.24, voice("noise", 900, 200, sustain=0.01, decay=0.1, punch=0.5, lpf=0.5, seed=273)),
+        (0.24, voice("square", 80, 45, sustain=0.02, decay=0.12, duty=0.5, vol=0.8, seed=274)),
+    ], 0.65),
+    # --- infested captain (#34), heard map-wide ---
+    # Step: a heavy, wet thump of a big body on the deck plates.
+    "boss_step": lambda: mix([
+        (0.0, voice("sine", 62, 38, sustain=0.02, decay=0.16, punch=0.6, seed=321)),
+        (0.0, voice("noise", 700, 220, sustain=0.01, decay=0.08, lpf=0.25, vol=0.5, seed=322)),
+    ], 0.6),
+    # Growl: a low, wavering throat rumble while it stalks.
+    "boss_growl": lambda: mix([
+        (0.0, voice("saw", 96, 70, attack=0.12, sustain=0.45, decay=0.4, vib_depth=0.08, vib_freq=9, lpf=0.1, seed=331)),
+        (0.05, voice("noise", 500, 260, attack=0.1, sustain=0.4, decay=0.35, lpf=0.15, vol=0.45, seed=332)),
+    ], 0.7),
+    # Roar: phase changes and death, a long falling bellow.
+    "boss_roar": lambda: mix([
+        (0.0, voice("saw", 180, 60, attack=0.05, sustain=0.6, decay=0.6, vib_depth=0.1, vib_freq=14, lpf=0.18, seed=341)),
+        (0.0, voice("square", 90, 40, attack=0.05, sustain=0.6, decay=0.6, duty=0.3, lpf=0.12, vol=0.6, seed=342)),
+        (0.0, voice("noise", 1800, 500, attack=0.05, sustain=0.5, decay=0.5, lpf=0.3, vol=0.4, seed=343)),
+    ], 0.8),
+    # Swipe: a fast claw whoosh.
+    "boss_swipe": lambda: mix([
+        (0.0, voice("noise", 1800, 5200, attack=0.03, sustain=0.05, decay=0.1, lpf=0.5, seed=351)),
+        (0.08, voice("noise", 900, 300, sustain=0.01, decay=0.06, punch=0.5, vol=0.6, seed=352)),
+    ], 0.6),
+    # Charge wind-up: a rising, building snarl over the 0.6 s telegraph.
+    "boss_charge": lambda: mix([
+        (0.0, voice("saw", 110, 420, attack=0.1, sustain=0.4, decay=0.15, vib_depth=0.06, vib_freq=18, lpf=0.25, seed=361)),
+        (0.0, voice("noise", 600, 2400, attack=0.1, sustain=0.4, decay=0.15, lpf=0.3, vol=0.5, seed=362)),
+    ], 0.75),
+    # Spit: a wet hork and a bubbling lob.
+    "boss_spit": lambda: mix([
+        (0.0, voice("noise", 2600, 900, sustain=0.03, decay=0.08, lpf=0.5, vol=0.8, seed=371)),
+        (0.03, voice("sine", 300, 700, sustain=0.05, decay=0.1, vib_depth=0.2, vib_freq=40, vol=0.6, seed=372)),
+    ], 0.6),
 }
 
 
