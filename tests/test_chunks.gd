@@ -13,6 +13,7 @@ func _initialize() -> void:
 	test_every_room_file_parses_with_aligned_sockets()
 	test_the_pool_has_at_least_16_rooms_and_every_role()
 	test_no_room_has_a_one_tile_floor_notch()
+	test_the_pool_has_at_least_45_rooms()
 	test_a_broken_room_is_reported()
 	test_mirroring_flips_rows_and_moves_markers()
 	test_same_seed_gives_the_same_map()
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	test_a_level_builds_the_assembled_map_from_its_seed()
 	test_the_fixed_debug_layout_is_still_available()
 	await test_reachability_on_assembled_maps()
+	test_twenty_seeds_show_at_least_24_distinct_rooms()
 	test_last_raid_rooms_are_remembered_without_a_profile()
 	test_last_raid_rooms_are_remembered_in_the_profile()
 	await test_main_avoids_last_raids_rooms_and_remembers_this_raids()
@@ -96,6 +98,11 @@ func test_no_room_has_a_one_tile_floor_notch() -> void:
 				if room.at(x - 1, y) == "#" and room.at(x + 1, y) == "#" and room.at(x, y + 1) == "#":
 					notches.append(Vector2i(x, y))
 		check(notches.is_empty(), "room %s has no 1-tile floor notch (got %s)" % [room.id, notches])
+
+
+func test_the_pool_has_at_least_45_rooms() -> void:
+	var n := RoomLibrary.load_dir(RoomLibrary.DIR).size()
+	check(n >= 45, "at least 45 room files (got %d)" % n)
 
 
 func test_a_broken_room_is_reported() -> void:
@@ -391,6 +398,15 @@ func test_reachability_on_assembled_maps() -> void:
 			printerr("seed %d cells with no route to an extract: %s" % [1000 + seed, stuck.slice(0, 10)])
 		check(stuck.is_empty(), "seed %d: an extract is reachable from every cell a full bag reaches" % (1000 + seed))
 		lv.free()
+
+
+## The point of the bigger pool (#101): raids do not keep showing the same rooms.
+func test_twenty_seeds_show_at_least_24_distinct_rooms() -> void:
+	var seen := {}
+	for seed in SEEDS:
+		for id in _assemble(1000 + seed).room_ids():
+			seen[id] = true
+	check(seen.size() >= 24, "seeds 1000-1019 use at least 24 distinct rooms (got %d)" % seen.size())
 
 
 # --- last raid's rooms --------------------------------------------------------------
