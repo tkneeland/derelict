@@ -172,3 +172,4 @@ renderer/rendering_method.mobile="gl_compatibility"
 
 Debug="*res://scripts/debug.gd"
 HitchWatch="*res://scripts/debug/hitch_logger.gd"
+Settings="*res://scripts/settings.gd"

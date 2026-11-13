@@ -98,6 +98,9 @@ func _ready() -> void:
 	mm.setup(level, player, fog, $Raid as Raid)
 	hud.add_child(mm)
 	hud.move_child(mm, hud.get_node("Crosshair").get_index())
+	var pause_menu := PauseMenu.new() # Esc menu (#108); the raid keeps running under it
+	pause_menu.raid = $Raid as Raid
+	add_child(pause_menu)
 	var loot_panel := LootPanel.new()
 	loot_panel.setup(looting, player)
 	hud.add_child(loot_panel)

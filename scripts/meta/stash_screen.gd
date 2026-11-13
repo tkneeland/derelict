@@ -25,6 +25,7 @@ var _tip: ItemTooltip
 func _ready() -> void:
 	MouseCapture.release() # menu screen: show the OS cursor (#55)
 	get_tree().paused = false
+	add_child(PauseMenu.new()) # Esc menu (#108)
 	profile = Profile.get_current()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -78,9 +79,6 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled() # Esc does nothing here
-		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
