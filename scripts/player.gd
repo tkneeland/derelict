@@ -513,8 +513,7 @@ func _ladder_physics(delta: float) -> void:
 	if snap_dx != 0.0:
 		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
-	if _ladder_jump_buffer > 0.0:
-	if Input.is_action_just_pressed("jump") and not _pad_in_panel():
+	if _ladder_jump_buffer > 0.0 and not _pad_in_panel():
 		_release_ladder()
 		_jump_buffer = 0.0
 		_ladder_jump_buffer = 0.0
