@@ -63,6 +63,7 @@ func _ready() -> void:
 	var fog := FogOfWar.new()
 	fog.setup(level, player, camera)
 	add_child(fog)
+	($Raid as Raid).fog = fog # #98: hidden extracts are revealed by what the fog has seen
 	# Dark raid (#61): world tint + emergency lights, and the player's flashlight. Fog still decides visibility.
 	var tint := Darkness.apply(self, level)
 	if tint != null:

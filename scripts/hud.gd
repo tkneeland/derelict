@@ -139,7 +139,7 @@ func _draw_raid() -> void:
 		var r := Rect2((vp.x - w) / 2.0, vp.y - 60.0, w, 6.0)
 		_raid_panel.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.8))
 		_raid_panel.draw_rect(Rect2(r.position, Vector2(w * _raid.extract_fraction(), r.size.y)), Color(0.3, 1.0, 0.5))
-		var msg := "EXTRACTING %s  %.1fs" % [_raid.current_zone.zone_name, maxf(_raid.extract_time - _raid.extract_progress, 0.0)]
+		var msg := "EXTRACTING %s (%s)  %.1fs" % [_raid.current_zone.zone_name, _raid.current_zone.kind.to_upper(), maxf(_raid.extract_time - _raid.extract_progress, 0.0)]
 		var mw := font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		_raid_panel.draw_string_outline(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
 		_raid_panel.draw_string(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))
