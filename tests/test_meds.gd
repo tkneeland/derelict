@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless med tests (#32). Run: godot --headless --path . -s tests/test_meds.gd
-## Real Player under the real physics loop; H goes through the Input singleton, items through the real Inventory.
+## Real Player under the real physics loop; F goes through the Input singleton, items through the real Inventory.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const T := Level.TILE
@@ -20,6 +20,7 @@ func _initialize() -> void:
 	await test_cannot_use()
 	await test_slowed()
 	await test_sounds()
+	test_key_bindings()
 	print("meds tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -92,7 +93,7 @@ func test_heal_amounts() -> void:
 	var p: Player = w.player
 	await frames(2)
 	await press_h()
-	check(p.med_using, "H starts using the bandage")
+	check(p.med_using, "F starts using the bandage")
 	await frames(125)
 	check(not p.med_using and is_equal_approx(p.hp, 70.0), "bandage heals 20 after 2 s (hp %s)" % p.hp)
 	teardown(w)
@@ -241,3 +242,18 @@ func test_sounds() -> void:
 	check(names.has(&"med_cancel"), "cancel sound plays")
 	teardown(w)
 	await frames(1)
+
+
+func _keys_of(action: StringName) -> Array:
+	return InputMap.action_get_events(action).filter(func(e: InputEvent) -> bool: return e is InputEventKey).map(
+		func(e: InputEvent) -> int: return (e as InputEventKey).physical_keycode)
+
+
+func test_key_bindings() -> void:
+	check(_keys_of(&"throw_grenade") == [KEY_Q], "throw_grenade is bound to Q only (G unbound)")
+	check(_keys_of(&"use_med") == [KEY_F], "use_med is bound to F only (H unbound)")
+	for a in InputMap.get_actions():
+		if a == &"throw_grenade" or a == &"use_med":
+			continue
+		var ks := _keys_of(a)
+		check(not ks.has(KEY_Q) and not ks.has(KEY_F), "%s does not use Q or F" % a)

@@ -82,14 +82,14 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     with the fog like bullets, so they are hidden when unseen.
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time (see Meds).
 - **Meds** (#32): `bandage` (1x1, +20 HP, 2 s) and `medkit` (1x2, +60 HP, 5 s); `ItemDef.heal` / `use_time` mark an item
-  as a med. H (`use_med`) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
+  as a med. F (`use_med`, the consumable slot) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
   largest carried. It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
   using a med you move at 50% speed; pulling the trigger, jumping or taking damage cancels the use and keeps the item.
   The item is consumed, and the HP added (capped at max), only when the use completes. The heal lives in the player
   simulation (`Player.start_med` / `cancel_med`); the HUD only reads `med_using` / `med_progress` and draws a green ring
   (radius 12) around the crosshair. Sounds: `med_start`, `med_done`, `med_cancel`.
 - **Frag grenades** (#42, `scripts/weapons/grenade.gd`): item `frag` (1x1, 0.4 kg, stacks to 3), found in crates at weight 6.
-  G (`throw_grenade`) throws one along the aim; strength is the cursor's distance from the shoulder clamped to
+  Q (`throw_grenade`, the throwable slot) throws one along the aim; strength is the cursor's distance from the shoulder clamped to
   120..320 px/s. Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
   deterministic kinematic arc (gravity 600, a ray per tick against solid tiles only, so one-way platforms are
   ignored) that bounces with restitution 0.4 and explodes 2.0 s after the throw. `Grenade.explode(world, at)` damages
