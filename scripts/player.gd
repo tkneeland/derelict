@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody2D
-## Side-view platformer controller + mouse-aimed gun.
+## Side-view platformer controller + mouse-aimed gun (or right-stick aimed while the pad is active, #102).
 ## Origin is at the feet. Collision: layer 3 (player), mask world + platforms.
 
 signal shot_fired(direction: Vector2)
@@ -18,6 +18,9 @@ const PAN_STEP := 1.0
 const PAN_RESET_MSEC := 300
 ## After a pan step, pan deltas are dropped for this long, so macOS momentum after a flick does not keep stepping.
 const PAN_REPEAT_MSEC := 250
+## Right-stick aim (#102): the stick aims once it is past this deadzone, and the aim point sits this far out.
+const PAD_AIM_DEADZONE := 0.25
+const PAD_AIM_RADIUS := 80.0
 
 @export var level_path: NodePath
 
@@ -118,6 +121,9 @@ var reload_progress := 0.0 # 0..1 while reloading
 var crouching := false
 var on_ladder := false
 var aim_angle := 0.0
+## True once the right stick has aimed while the pad is active; the (still) mouse is ignored until the
+## keyboard/mouse is used again.
+var pad_aiming := false
 var facing := 1.0
 
 var _level: Level
@@ -354,11 +360,34 @@ func _tick_timers(delta: float) -> void:
 
 
 func _update_aim() -> void:
+	if not InputDevice.is_pad():
+		pad_aiming = false
+	else:
+		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down", PAD_AIM_DEADZONE)
+		if stick != Vector2.ZERO:
+			pad_aiming = true
+			aim_angle = stick.angle()
+			if absf(stick.x) > 0.05:
+				facing = signf(stick.x)
+	if pad_aiming:
+		return
 	var to_mouse := get_global_mouse_position() - (global_position + shoulder_local())
 	if to_mouse.length_squared() > 1.0:
 		aim_angle = to_mouse.angle()
 	if absf(to_mouse.x) > 1.0:
 		facing = signf(to_mouse.x)
+
+
+## Where the aim points: the cursor, or a point PAD_AIM_RADIUS out along a stick aim.
+func aim_target() -> Vector2:
+	if pad_aiming:
+		return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * PAD_AIM_RADIUS
+	return get_global_mouse_position()
+
+
+## A pad user in a loot panel or the bag (#102): A and Y drive the panel, so they don't jump or reload.
+func _pad_in_panel() -> bool:
+	return looting and InputDevice.is_pad()
 
 
 func _jump_held() -> bool:
@@ -390,7 +419,7 @@ func _normal_physics(delta: float) -> void:
 			return
 
 	# Jump input: Space always, W when no ladder is in reach.
-	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+	if (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up")) and not _pad_in_panel():
 		_jump_buffer = jump_buffer_time
 
 	# Drop through one-way platforms: S + jump.
@@ -485,6 +514,7 @@ func _ladder_physics(delta: float) -> void:
 		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
 	if _ladder_jump_buffer > 0.0:
+	if Input.is_action_just_pressed("jump") and not _pad_in_panel():
 		_release_ladder()
 		_jump_buffer = 0.0
 		_ladder_jump_buffer = 0.0
@@ -683,7 +713,7 @@ func _update_gun(delta: float) -> void:
 		return
 	if switching:
 		return
-	if Input.is_action_just_pressed("reload") and _can_reload():
+	if Input.is_action_just_pressed("reload") and _can_reload() and not _pad_in_panel():
 		_start_reload()
 		return
 	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
@@ -840,7 +870,7 @@ func frag_stack() -> ItemStack:
 	return null
 
 
-## Throw one frag along aim_angle at `speed` (default: from the cursor distance). Refused while looting, using a
+## Throw one frag along aim_angle at `speed` (default: from the aim point distance). Refused while looting, using a
 ## med, reloading or dead, or with no frag. Returns the grenade, or null.
 func throw_grenade(speed := -1.0) -> Grenade:
 	if hp <= 0.0 or looting or med_using or reloading:
@@ -849,7 +879,7 @@ func throw_grenade(speed := -1.0) -> Grenade:
 	if s == null:
 		return null
 	if speed < 0.0:
-		speed = Grenade.throw_speed(get_global_mouse_position().distance_to(global_position + shoulder_local()))
+		speed = Grenade.throw_speed(aim_target().distance_to(global_position + shoulder_local()))
 	s.count -= 1
 	if s.count <= 0:
 		inventory.remove(s)

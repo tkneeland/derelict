@@ -1,7 +1,8 @@
 class_name MouseCapture
 extends RefCounted
 ## Whether the game owns the mouse. Esc / focus-out release it (OS cursor visible, no firing);
-## a left click recaptures it and that click does not fire.
+## a left click recaptures it and that click does not fire. Pad buttons (#102) never release it (B / Start are
+## ui_cancel for menus); a pad button press recaptures it.
 
 static var captured := true
 static var _swallow_fire := false
@@ -30,8 +31,10 @@ static func handle_event(event: InputEvent) -> void:
 			and event.button_index == MOUSE_BUTTON_LEFT:
 		_swallow_fire = false # recapture click released; later clicks fire
 	if captured:
-		if event.is_action_pressed("ui_cancel"):
+		if event.is_action_pressed("ui_cancel") and not InputDevice.is_pad_event(event):
 			release()
+	elif event is InputEventJoypadButton and event.pressed:
+		recapture()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		recapture()
 

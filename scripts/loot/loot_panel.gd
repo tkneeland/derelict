@@ -14,6 +14,9 @@ const HINT_H := 12 # the controls hint line under the grids
 var looting: Looting
 var player: Player
 var _tip: ItemTooltip
+## Pad cell cursor (#102): grid index (0 or 1) and cell. Used only while the pad has focus.
+var pad_grid := 0
+var pad_cursor := Vector2i.ZERO
 
 
 func setup(p_looting: Looting, p_player: Player) -> void:
@@ -32,6 +35,7 @@ func _ready() -> void:
 		looting.closed.connect(func(_c: LootContainer) -> void: _show(false))
 		looting.bag_opened.connect(func() -> void: _show(true))
 		looting.bag_closed.connect(func() -> void: _show(false))
+	InputDevice.hub.device_changed.connect(_pad_focus)
 
 
 func _show(on: bool) -> void:
@@ -39,6 +43,9 @@ func _show(on: bool) -> void:
 	if not on and _tip != null:
 		_tip.hide_tip()
 	queue_redraw()
+	pad_grid = 0
+	pad_cursor = Vector2i.ZERO
+	_pad_focus()
 
 
 func _process(_delta: float) -> void:
@@ -65,6 +72,8 @@ func _input(event: InputEvent) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _tip != null:
 		_tip.show_for(stack_at(event.position), event.position, size) # hover tooltip (#115)
+	if _pad_gui_input(event):
+		return
 	var mb := event as InputEventMouseButton
 	if mb == null or not mb.pressed or looting == null:
 		return
@@ -155,6 +164,7 @@ func _draw() -> void:
 	draw_string(font, hint_at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.65, 0.7))
 	_draw_grid(g[0], a)
 	_draw_grid(g[1], b)
+	_draw_pad(g, box)
 
 
 func _draw_grid(inv: Inventory, o: Vector2) -> void:
@@ -168,3 +178,83 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 		draw_rect(r, Color(0.22, 0.3, 0.26, 0.95))
 		draw_rect(r, Color(0.55, 0.75, 0.6), false, 1.0)
 		ItemIcons.draw_stack(self, s, r, 8) # 8: the pixel font's em (#56)
+		ItemIcons.draw_stack(self, s, r, 6)
+		draw_string(font, r.position + Vector2(1, 7), SHORT.get(s.def.id, str(s.def.id).left(3).to_upper()),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color.WHITE)
+		if s.def.stackable:
+			draw_string(font, r.position + Vector2(1, 13), str(s.count), HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1, 0.9, 0.5))
+
+
+# --- pad (#102) -----------------------------------------------------------
+# While the pad is the active device the open panel holds focus: the d-pad moves a cell cursor across both grids,
+# A acts like a left click on the item under it and Y drops it (bag only). B / Back / X close it through _input.
+# Left-stick motion still moves the player. No focus while keyboard/mouse is active, so Tab and Space are unchanged.
+
+func _pad_focus(_device := 0) -> void:
+	var on := visible and InputDevice.is_pad()
+	if not on and has_focus():
+		release_focus()
+	focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
+	if on:
+		grab_focus()
+
+
+func _pad_gui_input(event: InputEvent) -> bool:
+	if not has_focus() or not event is InputEventJoypadButton or looting == null:
+		return false
+	var step := InputDevice.nav_step(event)
+	if step != Vector2i.ZERO:
+		_pad_move(step)
+	elif event.is_action_pressed(&"ui_accept"):
+		var s := _pad_stack()
+		if s != null and looting.bag_open:
+			looting.bag_move(s)
+		elif s != null:
+			looting.transfer(s)
+	elif event.is_action_pressed(&"ui_select") and looting.bag_open:
+		var s := _pad_stack()
+		if s != null:
+			looting.drop(s)
+	else:
+		return false
+	accept_event()
+	return true
+
+
+## The grid the cursor is on, falling back to the other one when it is hidden.
+func _pad_inv() -> Inventory:
+	var g := grids()
+	if g[pad_grid] == null:
+		pad_grid = 1 - pad_grid
+	return g[pad_grid]
+
+
+func _pad_stack() -> ItemStack:
+	var inv := _pad_inv()
+	return inv.item_at(pad_cursor) if inv != null else null
+
+
+func _pad_move(step: Vector2i) -> void:
+	var g := grids()
+	var inv := _pad_inv()
+	if inv == null:
+		return
+	var c := pad_cursor + step
+	if c.x < 0 and pad_grid == 1 and g[0] != null:
+		pad_grid = 0
+		c.x = (g[0] as Inventory).width - 1
+	elif c.x >= inv.width and pad_grid == 0 and g[1] != null:
+		pad_grid = 1
+		c.x = 0
+	inv = g[pad_grid]
+	pad_cursor = c.clamp(Vector2i.ZERO, Vector2i(inv.width - 1, inv.height - 1))
+
+
+## Cursor and pad button hints, drawn only while the pad has focus.
+func _draw_pad(g: Array, box: Rect2) -> void:
+	if not has_focus() or g[pad_grid] == null:
+		return
+	var r := Rect2(grid_origin(pad_grid) + Vector2(pad_cursor) * CELL, Vector2(CELL, CELL))
+	draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
+	var hint := "A: pouch  Y: drop  B/Back: close" if looting.bag_open else "A: move  B/X: close"
+	draw_string(ThemeDB.fallback_font, box.position + Vector2(0, box.size.y + 9), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.85, 0.3))
