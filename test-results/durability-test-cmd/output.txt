@@ -1,0 +1,32 @@
+exit 0
+inventory tests: 148 checks, 0 failed
+raid tests: 24 checks, 0 failed
+fog tests: 79 checks, 0 failed
+minimap tests: 40 checks, 0 failed
+level tests: 12 checks, 0 failed
+gun tests: 39 checks, 0 failed
+player tests: 41 checks, 0 failed
+sfx tests: 90 checks, 0 failed
+mouse capture tests: 17 checks, 0 failed
+profile tests: 39 checks, 0 failed
+mob tests: 43 checks, 0 failed
+feedback tests: 33 checks, 0 failed
+meds tests: 154 checks, 0 failed
+loot tests: 61 checks, 0 failed
+equip tests: 15 checks, 0 failed
+flow tests: 17 checks, 0 failed
+crawler tests: 44 checks, 0 failed
+grenade tests: 46 checks, 0 failed
+bag tests: 23 checks, 0 failed
+dark tests: 52 checks, 0 failed
+ambience tests: 35 checks, 0 failed
+trader tests: 49 checks, 0 failed
+xp tests: 57 checks, 0 failed
+armor tests: 112 checks, 0 failed
+door tests: 35 checks, 0 failed
+chunk tests: 249 checks, 0 failed
+boss tests: 132 checks, 0 failed
+vault tests: 32 checks, 0 failed
+durability tests: 44 checks, 0 failed
+
+[exited with code 0]

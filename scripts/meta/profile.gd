@@ -229,9 +229,44 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 	return false
 
 
-## Credits the trader pays for a stack: 60% of unit value, rounded down, times the count.
+## Credits the trader pays for a stack: 60% of unit value, rounded down, times the count. Worn gear (#99) pays
+## in proportion to its durability over the item's original max.
 static func sell_price(stack: ItemStack) -> int:
-	return stack.def.value * SELL_PERCENT / 100 * stack.count
+	var unit := stack.def.value * SELL_PERCENT / 100
+	if stack.def.has_durability():
+		unit = floori(unit * stack.durability / stack.def.max_durability)
+	return unit * stack.count
+
+
+## Repairs (#99). Cost: missing / current max x 40% of the item's value, at least 5 credits; 0 = nothing to repair.
+const REPAIR_PERCENT := 40
+const REPAIR_MIN_COST := 5
+## Each repair lowers max durability by this fraction of the original max, never below MAX_DURABILITY_FLOOR of it.
+const REPAIR_MAX_LOSS := 0.05
+const MAX_DURABILITY_FLOOR := 0.5
+
+
+static func repair_cost(stack: ItemStack) -> int:
+	if not stack.def.has_durability() or stack.max_durability <= 0.0 or stack.durability >= stack.max_durability:
+		return 0
+	var missing := stack.max_durability - stack.durability
+	return maxi(ceili(missing / stack.max_durability * REPAIR_PERCENT / 100.0 * stack.def.value), REPAIR_MIN_COST)
+
+
+## Repairs a stash item back to its current max, then lowers that max. Returns the credits paid; 0, with no change,
+## for an item not in the stash, one with nothing to repair, or too few credits.
+func repair(stack: ItemStack) -> int:
+	if stack.owner_inventory != stash:
+		return 0
+	var cost := repair_cost(stack)
+	if cost <= 0 or credits < cost:
+		return 0
+	var original := stack.def.max_durability
+	stack.max_durability = maxf(stack.max_durability - original * REPAIR_MAX_LOSS, original * MAX_DURABILITY_FLOOR)
+	stack.durability = stack.max_durability
+	credits -= cost
+	save()
+	return cost
 
 
 ## Units in one bought stack: ammo is a full stack, everything else a single item.
@@ -412,16 +447,17 @@ static func _read_armor(p: Profile, rows) -> bool:
 	return true
 
 
-## Perk and durability, only for armor (older files have none: no perk, full durability).
+## Perk (armor) and durability (armor and guns), only where the item has them (older files have none: no perk, full durability).
 static func _write_armor_fields(s: ItemStack, row: Dictionary) -> void:
-	if s.def.is_armor():
-		row["perk"] = str(s.perk)
+	if s.def.has_durability():
+		if s.def.is_armor():
+			row["perk"] = str(s.perk)
 		row["dur"] = s.durability
 		row["max_dur"] = s.max_durability
 
 
 static func _read_armor_fields(s: ItemStack, row: Dictionary) -> void:
-	if not s.def.is_armor():
+	if not s.def.has_durability():
 		return
 	s.perk = StringName(str(row.get("perk", "")))
 	s.max_durability = float(row.get("max_dur", s.def.max_durability))
