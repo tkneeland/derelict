@@ -49,6 +49,7 @@ const SOUNDS := {
 	&"loot_open": [2, 0.0],
 	&"crawler_skitter": [4, 0.1],
 	&"crawler_screech": [2, 0.06],
+	&"flashlight_click": [2, 0.0],
 }
 
 ## Test sink: when an Array, every call appends
