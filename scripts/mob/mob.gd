@@ -23,6 +23,10 @@ const BULLET_MASK := Layers.WORLD | Layers.PLAYER
 const COVER_STEP := 8.0
 ## How long a heard sound keeps a mob in ALERT with nothing in sight.
 const HEARD_TIME := 4.0
+## Flashlight notice rule (#61), see notice_range_for.
+const BEAM_MARGIN_DEG := 10.0
+const BEAM_NOTICE_MULT := 2.0
+const DARK_NOTICE_MULT := 0.6
 
 @export_group("Health")
 @export var max_hp := 60.0
@@ -148,13 +152,13 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.PATROL:
 			_patrol()
-			if _sees_target(notice_range):
+			if _sees_target(_notice_px()):
 				_alert = 0.0
 				state = State.ALERT
 		State.ALERT:
 			velocity.x = 0.0
 			_heard = maxf(_heard - delta, 0.0)
-			if not _sees_target(notice_range):
+			if not _sees_target(_notice_px()):
 				if _heard <= 0.0:
 					state = State.PATROL
 			else:
@@ -265,6 +269,25 @@ func _target_alive() -> bool:
 func _target_points() -> Array[Vector2]:
 	var p := target.global_position
 	return [p + target.shoulder_local(), p + Vector2(0, -14)]
+
+
+## The notice rule (#61): a lit flashlight pointed near the mob (within the cone half-angle + BEAM_MARGIN_DEG)
+## doubles base, a dark flashlight cuts it to 60%, anything else leaves it. to_mob runs from the light to the mob.
+static func notice_range_for(base: float, light_on: bool, light_dir: Vector2, to_mob: Vector2) -> float:
+	if not light_on:
+		return base * DARK_NOTICE_MULT
+	var cone := deg_to_rad(Flashlight.HALF_ANGLE_DEG + BEAM_MARGIN_DEG)
+	if to_mob.length_squared() > 0.0 and absf(light_dir.angle_to(to_mob)) <= cone:
+		return base * BEAM_NOTICE_MULT
+	return base
+
+
+## Notice range toward the current target, after its flashlight.
+func _notice_px() -> float:
+	if not _target_alive():
+		return notice_range
+	var light_at := target.global_position + target.shoulder_local()
+	return notice_range_for(notice_range, target.flashlight_on, Vector2.from_angle(target.aim_angle), eye_global() - light_at)
 
 
 func _sees_target(range_px: float) -> bool:

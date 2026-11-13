@@ -42,6 +42,18 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   platforms and ladders amber, open explored air dark-tinted, never-seen tiles transparent). The player is a bright
   blinking dot. Extracts and the power switch get markers once one of their tiles is seen; an extract glows only while
   open. Enemies are never shown. With no fog (or fog disabled) the whole level is shown. M hides or shows it.
+- **Dark raids and the flashlight** (#61): raids should feel like dread. A level with `Level.dark` (on for the
+  derelict) gets a `CanvasModulate` tint of about `Color(0.12, 0.12, 0.16)` over the world canvas (`Darkness`,
+  `scripts/light/darkness.gd`); the HUD is on a CanvasLayer and stays unaffected. The fog of war is still the
+  authority on what is visible; light only changes what you can make out. The player carries a `Flashlight`
+  (`scripts/light/flashlight.gd`): a PointLight2D with a cone texture generated in code, shining from the shoulder
+  along the aim, about 160 px long with a 25° half-angle, plus a small soft circle (about 24 px) so you always see
+  your own feet, and a brief muzzle light on each shot. **V** (the `flashlight` action; F is the consumable key)
+  toggles it with a `flashlight_click`; it starts on. The light is your vision and also gives you away: a mob's
+  notice range (`Mob.notice_range_for`) doubles when your light is on and the mob is within the cone half-angle +
+  10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. 4–6 dim red emergency lights
+  (`Level.emergency_lights`) mark the exits, the shaft and the power switch. Lights cast no shadows; walls still hide
+  things through the fog. Flashlight upgrades and a battery are a later ticket.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, ~35 min raids (the prototype raid is 25 min). First playable: ~10×6 screens, 6–10 players.
@@ -109,7 +121,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - **AI mobs** (#6, `scripts/mob/mob.gd`): server-side simulation, never the HUD. States PATROL → ALERT → FIGHT →
   RETREAT → DEAD. They walk their floor and turn at walls and ledges; they never drop down or through one-way
   platforms (same gravity and one-way rules as the player). They notice the player by line of sight from the eye
-  (22 px up) with the fog's rule (only solid tiles block), within 220 px, after a 0.4 s reaction delay (ALERT); being
+  (22 px up) with the fog's rule (only solid tiles block), within 220 px (scaled by your flashlight, #61), after a 0.4 s reaction delay (ALERT); being
   hit makes them fight at once and turn toward the shot. In FIGHT they stop and fire visible bullets in bursts of 3
   (±4° spread, 8 damage each, 1.2 s between bursts) out to 300 px, and give up after 4 s without sight. Their bullets
   hit world + player only, so they pass through other mobs (no mob friendly fire). Below 30% HP (once) they retreat

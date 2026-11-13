@@ -31,6 +31,10 @@ var power_switch_pos := Vector2.ZERO
 var crate_spawns: Array[Vector2] = []
 ## Seeds every crate and mob body (LootTable.seed_for(loot_seed, index)). Main rolls it per raid.
 var loot_seed := 0
+## Dark raid (#61): Main tints the world (Darkness) and gives the player a flashlight. The derelict is dark.
+var dark := true
+## Dim red emergency light positions (#61), marking the exits, the shaft and the power switch.
+var emergency_lights: Array[Vector2] = []
 
 
 func _ready() -> void:
@@ -159,6 +163,14 @@ func _build_map() -> void:
 		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true},
 	]
 	power_switch_pos = Vector2(64 * TILE + 8, 22 * TILE) # top storey, powers the lift
+	emergency_lights = [
+		Vector2(80 * TILE, 63 * TILE), # over GROUND EAST
+		Vector2(5 * TILE, 41 * TILE), # over MID WEST
+		Vector2(154 * TILE, 19 * TILE), # over ROOF EAST
+		Vector2(110 * TILE, 63 * TILE), # over the SERVICE LIFT
+		Vector2(64 * TILE + 8, 19 * TILE), # by the power switch
+		Vector2(121 * TILE, 30 * TILE), # in the shaft
+	]
 	crate_spawns = [
 		Vector2(14 * TILE + 8, 22 * TILE), # top storey, west
 		Vector2(56 * TILE + 8, 19 * TILE), # top storey, on the long platform
