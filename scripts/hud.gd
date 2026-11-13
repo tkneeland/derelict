@@ -121,16 +121,6 @@ func _process(delta: float) -> void:
 			sfx_toast.visible = false
 	if _player == null:
 		return
-	var p := _player
-	var text := "HP %d/%d   %s   WEIGHT %.2f" % [p.hp, p.max_hp, _gun_text(p), p.weight]
-	if p.armor != null and not p.armor.pieces().is_empty():
-		text += "   ARMOR %d%%" % roundi(p.armor.soak() * 100.0) # worn soak (#14); 0% once every piece is broken
-	if DebugGate.on():
-		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
-			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable",
-		]
-	_label.text = text
 	hint.set_text(_objective_hint())
 	hint.tick(delta)
 	_update_hint_label()
@@ -173,8 +163,9 @@ func _update_debug_label(p: Player) -> void:
 	if not show:
 		_debug_label.text = ""
 		return
-	_debug_label.text = "HP %d/%d  WEIGHT %.2f  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable\ndebug: K hurt 10  T timer->30s" % [
-		p.hp, p.max_hp, p.weight, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
+	var armor := "  ARMOR %d%%" % roundi(p.armor.soak() * 100.0) if p.armor != null and not p.armor.pieces().is_empty() else ""
+	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable\ndebug: K hurt 10  T timer->30s" % [
+		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 
 func _draw_raid() -> void:
