@@ -50,6 +50,13 @@ const SOUNDS := {
 	&"crawler_skitter": [4, 0.1],
 	&"crawler_screech": [2, 0.06],
 	&"flashlight_click": [2, 0.0],
+	&"ambient_drone": [1, 0.0], # looped by Ambience on its own player, not through the voice pool
+	&"eerie_groan": [1, 0.04],
+	&"eerie_creak": [1, 0.04],
+	&"eerie_thud": [1, 0.04],
+	&"eerie_hiss": [1, 0.04],
+	&"eerie_clank": [1, 0.04],
+	&"spark_crackle": [2, 0.06],
 }
 
 ## Test sink: when an Array, every call appends
