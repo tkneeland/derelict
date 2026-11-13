@@ -4,3 +4,4 @@ class_name Layers
 const WORLD := 1
 const PLATFORM := 2
 const PLAYER := 4
+const ENEMY := 8

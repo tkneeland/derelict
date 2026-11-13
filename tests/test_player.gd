@@ -23,6 +23,7 @@ func _initialize() -> void:
 	await test_crouched_ladder_top_climbs_down()
 	await test_ladder_snap_respects_collision()
 	await test_auto_reload_after_last_round()
+	await test_stashed_gun_keeps_magazine()
 	print("player tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -272,5 +273,32 @@ func test_auto_reload_after_last_round() -> void:
 	check(p.reloading, "magazine starts reloading as soon as it empties, without another trigger pull")
 	await frames(int(p.gun.reload_time * 60.0) + 6)
 	check(not p.reloading and p.ammo == p.gun.magazine_size, "reload completes and refills the magazine")
+	teardown(w)
+	await frames(1)
+
+
+## Owner request on #11: a gun item keeps its magazine count. Stash a half-empty pistol in a crate and take it
+## back: the magazine must not refill.
+func test_stashed_gun_keeps_magazine() -> void:
+	var w := make_world(6 * T + 8, 66 * T)
+	var p: Player = w.player
+	var bag := Inventory.new()
+	var crate := Inventory.new(4, 4)
+	var pistol := ItemStack.new(ItemRegistry.get_def(&"pistol"))
+	bag.auto_place(pistol)
+	p.inventory = bag
+	bag.changed.connect(func() -> void: p.sync_guns(Main.carried_guns(bag))) # what Main wires up in a raid
+	p.equip(Main.carried_guns(bag))
+	await frames(1)
+	check(p.gun != null and p.gun.id == &"pistol", "pistol equipped from the bag")
+	var full := p.gun.magazine_size
+	check(p.ammo == full, "a never-fired gun item starts with a full magazine")
+	p.ammo = 3
+	crate.auto_place(pistol) # stash it in the crate
+	check(p.gun == null, "stashed pistol is no longer equipped")
+	check(pistol.mag == 3, "the gun item remembers its magazine (3)")
+	bag.auto_place(pistol) # pick it back up
+	check(p.gun != null and p.gun.id == &"pistol", "picked-up pistol is equipped again")
+	check(p.ammo == 3, "picking the gun back up does not refill the magazine (got %d of %d)" % [p.ammo, full])
 	teardown(w)
 	await frames(1)

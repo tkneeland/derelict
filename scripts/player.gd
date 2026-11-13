@@ -84,6 +84,9 @@ var ammo: int:
 	set(value):
 		if slot < _mags.size():
 			_mags[slot] = value
+			var st := _gun_stack(guns[slot].id)
+			if st != null:
+				st.mag = value # the gun item remembers its magazine (#11)
 var gun: GunDef:
 	get:
 		return guns[slot] if slot < guns.size() else null
@@ -160,11 +163,6 @@ func damage_center() -> Vector2:
 	return global_position + Vector2(0, -_shape.size.y / 2.0)
 
 
-## The Debug autoload's gate (read by path: autoload identifiers do not compile under `godot -s`).
-func _debug_on() -> bool:
-	return is_inside_tree() and get_node("/root/Debug").enabled
-
-
 func _sync_weight() -> void:
 	if max_carry_kg > 0.0:
 		weight = clampf(inventory.total_weight() / max_carry_kg, 0.0, 1.0)
@@ -212,7 +210,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("weapon_%d" % (i + 1)):
 			select_slot(i)
 			return
-	if not _debug_on():
+	if not DebugGate.on():
 		return
 	if event.is_action_pressed("weight_up"):
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
@@ -243,7 +241,7 @@ func _tick_timers(delta: float) -> void:
 	if _drop_timer > 0.0:
 		_drop_timer -= delta
 		if _drop_timer <= 0.0 and not on_ladder:
-			set_collision_mask_value(2, true)
+			_collide_platforms(true)
 
 
 func _update_aim() -> void:
@@ -291,7 +289,7 @@ func _normal_physics(delta: float) -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_drop_timer = drop_through_time
-		set_collision_mask_value(2, false)
+		_collide_platforms(false)
 		position.y += 1.0
 
 	# Crouch (grounded only); stay crouched if there is no headroom.
@@ -351,20 +349,19 @@ func _grab_ladder() -> void:
 	var x_ref := global_position + Vector2(0, -2) if _ladder_here() else global_position + Vector2(0, 4)
 	if crouching:
 		if not _can_stand():
-			set_collision_mask_value(2, false) # the ladder-top platform must not block the drop
 			position += _stand_drop()
 		_set_crouch(false)
 	on_ladder = true
 	_jumping = false
 	_ladder_x = _level.column_center_x(x_ref)
 	velocity = Vector2.ZERO
-	set_collision_mask_value(2, false) # climb through ladder tops
+	_collide_platforms(false) # climb through ladder tops
 
 
 func _release_ladder() -> void:
 	on_ladder = false
 	if _drop_timer <= 0.0:
-		set_collision_mask_value(2, true)
+		_collide_platforms(true)
 
 
 func _ladder_physics(delta: float) -> void:
@@ -405,6 +402,10 @@ func _can_stand(offset := Vector2.ZERO) -> bool:
 	return get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
+func _collide_platforms(on: bool) -> void:
+	collision_mask = (collision_mask | Layers.PLATFORM) if on else (collision_mask & ~Layers.PLATFORM)
+
+
 func _set_crouch(on: bool) -> void:
 	crouching = on
 	var size := CROUCH_SIZE if on else STAND_SIZE
@@ -414,14 +415,14 @@ func _set_crouch(on: bool) -> void:
 
 # --- gun ------------------------------------------------------------------
 
-## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry), all magazines full.
+## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry); each magazine starts from its item's remembered count (full if never fired).
 func equip(defs: Array) -> void:
 	guns.clear()
 	_mags.clear()
 	for d in defs.slice(0, MAX_SLOTS):
 		var g := (d as GunDef).duplicate() as GunDef
 		guns.append(g)
-		_mags.append(g.magazine_size)
+		_mags.append(_carried_mag(g))
 	slot = 0
 	reloading = false
 	reload_progress = 0.0
@@ -429,7 +430,7 @@ func equip(defs: Array) -> void:
 
 
 ## Mid-raid re-equip (#47): `defs` is the full gun list now carried, in slot order. Guns still held (by id) keep their
-## magazine, new guns start full, and the gun in hand stays selected if still carried, else slot 0. A reload is
+## magazine, new guns start from their item's remembered magazine (full if never fired), and the gun in hand stays selected if still carried, else slot 0. A reload is
 ## cancelled only when the gun in hand changes.
 func sync_guns(defs: Array) -> void:
 	var old_id: StringName = gun.id if gun != null else &""
@@ -446,7 +447,7 @@ func sync_guns(defs: Array) -> void:
 		else:
 			var g := def.duplicate() as GunDef
 			new_guns.append(g)
-			new_mags.append(g.magazine_size)
+			new_mags.append(_carried_mag(g))
 	guns = new_guns
 	_mags = new_mags
 	slot = 0
@@ -459,6 +460,22 @@ func sync_guns(defs: Array) -> void:
 		reload_progress = 0.0
 		_fire_cd = 0.0
 		_switch_timer = switch_time if gun != null else 0.0
+
+
+## The inventory item for a gun id, or null (no inventory, or a debug gun that is not carried).
+func _gun_stack(id: StringName) -> ItemStack:
+	if inventory == null:
+		return null
+	for s in inventory.items():
+		if s.def.id == id:
+			return s
+	return null
+
+
+## Starting magazine for a newly equipped gun: what its item remembers, else full.
+func _carried_mag(g: GunDef) -> int:
+	var st := _gun_stack(g.id)
+	return clampi(st.mag, 0, g.magazine_size) if st != null and st.mag >= 0 else g.magazine_size
 
 
 ## Switch to a slot: takes switch_time, blocks firing, cancels a reload. No-op for the current or a missing slot.
@@ -498,13 +515,13 @@ func _take_reserve(n: int) -> void:
 	
 
 func _can_reload() -> bool:
-	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or _debug_on())
+	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
 
 
 func _finish_reload() -> void:
 	var missing := gun.magazine_size - ammo
 	var have := reserve_ammo()
-	if have <= 0 and _debug_on():
+	if have <= 0 and DebugGate.on():
 		ammo += missing # debug builds keep the infinite reserve
 	else:
 		var n := mini(missing, have)

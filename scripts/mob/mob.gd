@@ -88,6 +88,8 @@ var _shake := 0.0
 
 
 func _ready() -> void:
+	collision_layer = Layers.ENEMY
+	collision_mask = Layers.WORLD | Layers.PLATFORM
 	hp = max_hp
 	add_to_group(&"damageable")
 	FogOfWar.register(self)

@@ -319,3 +319,9 @@ scratch scripts were not committed.
   is only a fallback, so a standing S-grab at a ladder top is never newly refused.
 - Verification (local, macOS, Godot 4.6.2): build 0, smoke 0, TEST_CMD exit 0 — inventory 136, raid 24, fog 79, level 8,
   player 35 checks, 0 failed; rename grep empty. After merging main (19 suites): all 0 failed. Evidence in `test-results/cleanup-*`. Main-merge migrated new `Level.LAYER_*` / `Player.debug_enabled` uses (grenade, mob, main, tests); `Main.raid_guns` is static, so it reads the gate via `Engine.get_main_loop()`.
+- **Review round 1 (PR #67):** owner addition "a gun item keeps its magazine count". `ItemStack.mag` (-1 = full) is
+  written whenever the equipped gun's ammo changes and is read when a gun is (re)equipped, so stashing a gun in a crate and
+  picking it back up no longer refills it (`test_stashed_gun_keeps_magazine`, which fails on the pre-fix code; see
+  `test-results/cleanup-mag-red`). Not persisted in the profile save (a save-model change; follow-up if wanted).
+  Advisories also fixed: a single `DebugGate.on()` reads the gate; `Layers.ENEMY` replaces the raw 8 in projectile and the
+  mob/crawler/dummy scenes; `_collide_platforms()` replaces `set_collision_mask_value(2, ...)`; the evidence root was cleared.
