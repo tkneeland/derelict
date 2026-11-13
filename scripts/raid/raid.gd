@@ -219,6 +219,10 @@ func to_stash() -> void:
 	HitchLog.note("scene change: stash")
 	Sfx.stop_all()
 	get_tree().paused = false
+	if ShipState.raid_from_space: # started from a derelict dock (#157): back to space beside it
+		ShipState.raid_from_space = false
+		get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
+		return
 	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
 
 

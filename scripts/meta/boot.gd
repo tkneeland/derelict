@@ -1,15 +1,18 @@
 class_name Boot
 extends Node
 ## Main scene. Loads the profile, resolves a raid that was quit mid-way as a death, then routes:
-## stash screen when a saved profile existed, straight into a raid on a first launch.
+## space map (#157) when a saved profile existed and its guided raid is done, the stash screen before that, straight into a raid on a first launch.
 
 const STASH_SCENE := "res://scenes/stash_screen.tscn"
 const RAID_SCENE := "res://scenes/main.tscn"
+const SPACE_SCENE := "res://scenes/space_map.tscn"
 const HEADLESS_PROFILE := "user://profile_headless.json"
 
 
-static func route(profile_existed: bool) -> String:
-	return STASH_SCENE if profile_existed else RAID_SCENE
+static func route(profile_existed: bool, tutorial_done := true) -> String:
+	if not profile_existed:
+		return RAID_SCENE
+	return SPACE_SCENE if tutorial_done else STASH_SCENE
 
 
 ## Headless runs (CI smoke, agents) save to their own profile so they never clobber the player's real one.
@@ -25,4 +28,4 @@ func _ready() -> void:
 	profile.resolve_abandoned_raid()
 	if not existed:
 		profile.begin_raid() # first raid: free kit, since the stash screen is skipped
-	get_tree().change_scene_to_file.call_deferred(route(existed))
+	get_tree().change_scene_to_file.call_deferred(route(existed, profile.tutorial_done))
