@@ -53,6 +53,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - Grounded by default (jump, crouch, ladders, ropes). Grapple, jetpack and dash come from **gear you can lose**.
 - **Weight** lowers jump height, climb speed and how well mobility gear works. Heavy hauls take the long way out.
 - Every extract must be reachable, and every area escapable, at max carry weight: no mandatory rise taller than the max-weight jump (about 2 tiles).
+- **Guns** (`GunDef` resources, built in `GunRegistry`; ids match the inventory items). Every gun uses the `ammo` item.
+
+  | Gun | Fire | Rate | Mag | Reload | Damage | Bullet speed | Spread | Shot pitch |
+  |---|---|---|---|---|---|---|---|---|
+  | pistol | semi | 6/s max | 12 | 0.9 s | 18 | 900 | 1.0 deg | 1.15 |
+  | smg | auto | 10/s | 30 | 1.2 s | 12 | 950 | 1.5 deg | 1.0 |
+  | rifle (1x4) | semi | 1.4/s | 5 | 2.0 s | 55 | 1400 | 0.3 deg | 0.75 |
+
+  Semi-auto fires once per press (one press is buffered through the cooldown). The player carries up to 3 slots, keys
+  1/2/3. A switch takes 0.3 s, blocks firing and cancels a reload. Each gun keeps its own magazine. A reload takes
+  `min(missing, ammo in the inventory)` ammo items; with none it will not start, except in debug builds, which keep an
+  infinite reserve. With no loadout a player carries the SMG only; debug builds start with all three. The HUD reads
+  `PISTOL 12/12  [ammo 60]`.
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time.
 
 ## Audio

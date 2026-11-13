@@ -69,8 +69,9 @@ static func stream(sound: StringName) -> AudioStream:
 
 
 ## Non-positional sound (player, UI, raid).
-static func play(sound: StringName, volume_db := 0.0) -> void:
-	_emit(sound, false, Vector2.ZERO, false, volume_db)
+## pitch multiplies the sound's own random jitter (1.0 = as authored).
+static func play(sound: StringName, volume_db := 0.0, pitch := 1.0) -> void:
+	_emit(sound, false, Vector2.ZERO, false, volume_db, pitch)
 
 
 ## Positional world sound at pos; muffled when out of the player's sight.
@@ -178,11 +179,11 @@ static func _on_removed(_stack: ItemStack) -> void:
 	play(&"inv_pickup")
 
 
-static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bool, volume_db: float) -> void:
+static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bool, volume_db: float, pitch := 1.0) -> void:
 	var bus := MUFFLED_BUS if muffled else BUS
 	if sink is Array:
 		(sink as Array).append({"name": sound, "positional": positional, "pos": pos, "muffled": muffled,
-			"bus": bus, "volume_db": volume_db})
+			"bus": bus, "volume_db": volume_db, "pitch": pitch})
 	if not SOUNDS.has(sound):
 		push_warning("Sfx: unknown sound %s" % sound)
 		return
@@ -192,9 +193,9 @@ static func _emit(sound: StringName, positional: bool, pos: Vector2, muffled: bo
 	if n == null:
 		return
 	if n.is_inside_tree():
-		n._play(sound, positional, pos, bus, volume_db)
+		n._play(sound, positional, pos, bus, volume_db, pitch)
 	else:
-		n._play.call_deferred(sound, positional, pos, bus, volume_db)
+		n._play.call_deferred(sound, positional, pos, bus, volume_db, pitch)
 
 
 static func _instance() -> Sfx:
@@ -210,7 +211,7 @@ static func _instance() -> Sfx:
 	return _node
 
 
-func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, volume_db: float) -> void:
+func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, volume_db: float, pitch := 1.0) -> void:
 	var s := stream(sound)
 	if s == null:
 		return
@@ -219,7 +220,7 @@ func _play(sound: StringName, positional: bool, pos: Vector2, bus: StringName, v
 	p.set("stream", s)
 	p.set("bus", bus)
 	p.set("volume_db", volume_db)
-	p.set("pitch_scale", _rng.randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0)
+	p.set("pitch_scale", pitch * (_rng.randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0))
 	if positional:
 		(p as AudioStreamPlayer2D).global_position = pos
 	p.call("play")

@@ -112,7 +112,7 @@ func test_hud_hides_debug_readouts() -> void:
 	var label: Label = main.get_node("HUD/Label")
 	Player.debug_enabled = false
 	hud._process(0.0)
-	check(label.text.contains("HP") and label.text.contains("AMMO"), "HUD keeps HP and ammo with the gate off")
+	check(label.text.contains("HP") and label.text.contains("[ammo"), "HUD keeps HP and ammo with the gate off")
 	check(not label.text.contains("A/D run"), "HUD hides the controls hint with the gate off")
 	check(label.text.contains("WEIGHT"), "HUD keeps the plain WEIGHT readout with the gate off")
 	check(not label.text.contains("jump x") and not label.text.contains("climb x"), "HUD hides the jump/climb multipliers with the gate off")
@@ -212,7 +212,7 @@ func test_auto_reload_after_last_round() -> void:
 	Input.action_release("fire")
 	check(p.ammo == 0, "last round was fired")
 	check(p.reloading, "magazine starts reloading as soon as it empties, without another trigger pull")
-	await frames(int(p.reload_time * 60.0) + 6)
-	check(not p.reloading and p.ammo == p.magazine_size, "reload completes and refills the magazine")
+	await frames(int(p.gun.reload_time * 60.0) + 6)
+	check(not p.reloading and p.ammo == p.gun.magazine_size, "reload completes and refills the magazine")
 	teardown(w)
 	await frames(1)

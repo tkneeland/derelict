@@ -11,6 +11,7 @@ const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
 const MASK_WORLD := 1
 const MASK_PLATFORMS := 2
+const MAX_SLOTS := 3
 
 ## Gate for debug-only inputs and HUD hints. Static so tests can flip it; defaults to the build flavour.
 static var debug_enabled := OS.is_debug_build()
@@ -69,22 +70,31 @@ var inventory: Inventory:
 			_sync_weight()
 
 @export_group("Gun")
-@export var fire_rate := 10.0 # shots per second, hold to auto-fire
-@export var magazine_size := 30
-@export var reload_time := 1.2
-@export var bullet_speed := 950.0
-@export var bullet_damage := 12.0
-@export var spread_deg := 1.5
+## Seconds a weapon switch takes, during which you cannot fire.
+@export var switch_time := 0.3
 @export var air_spread_deg := 4.0
 @export var crouch_spread_mult := 0.5
-@export var recoil_kick := 3.0
 @export var muzzle_distance := 15.0
 
 @export_group("Health")
 @export var max_hp := 100.0
 
 var hp := 100.0
-var ammo := 30
+## Equipped guns (up to MAX_SLOTS); keys 1-3 select. Stats live in GunDef; each gun keeps its own magazine.
+var guns: Array[GunDef] = []
+var slot := 0
+var ammo: int:
+	get:
+		return _mags[slot] if slot < _mags.size() else 0
+	set(value):
+		if slot < _mags.size():
+			_mags[slot] = value
+var gun: GunDef:
+	get:
+		return guns[slot] if slot < guns.size() else null
+var switching: bool:
+	get:
+		return _switch_timer > 0.0
 var reloading := false
 var reload_progress := 0.0 # 0..1 while reloading
 var crouching := false
@@ -98,6 +108,10 @@ var _jump_buffer := 0.0
 var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
 var _fire_cd := 0.0
+var _switch_timer := 0.0
+var _mags: Array[int] = []
+var _prev_fire := false
+var _semi_pending := false # a semi-auto press waiting for the cooldown / reload / switch to end
 var _reload_timer := 0.0
 var _recoil := 0.0
 var _flash := 0.0
@@ -109,7 +123,8 @@ var _collider: CollisionShape2D
 func _ready() -> void:
 	_level = get_node_or_null(level_path) as Level
 	hp = max_hp
-	ammo = magazine_size
+	if guns.is_empty():
+		equip([GunRegistry.get_def(&"smg")])
 	_collider = $CollisionShape2D
 	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance
 	_collider.shape = _shape
@@ -165,6 +180,10 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	for i in MAX_SLOTS:
+		if event.is_action_pressed("weapon_%d" % (i + 1)):
+			select_slot(i)
+			return
 	if not debug_enabled:
 		return
 	if event.is_action_pressed("weight_up"):
@@ -188,6 +207,7 @@ func _tick_timers(delta: float) -> void:
 	_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	_switch_timer = maxf(_switch_timer - delta, 0.0)
 	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
 	_flash = maxf(_flash - delta, 0.0)
 	if _drop_timer > 0.0:
@@ -353,44 +373,119 @@ func _set_crouch(on: bool) -> void:
 
 # --- gun ------------------------------------------------------------------
 
+## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry), all magazines full.
+func equip(defs: Array) -> void:
+	guns.clear()
+	_mags.clear()
+	for d in defs.slice(0, MAX_SLOTS):
+		var g := (d as GunDef).duplicate() as GunDef
+		guns.append(g)
+		_mags.append(g.magazine_size)
+	slot = 0
+	reloading = false
+	reload_progress = 0.0
+	_switch_timer = 0.0
+
+
+## Switch to a slot: takes switch_time, blocks firing, cancels a reload. No-op for the current or a missing slot.
+func select_slot(i: int) -> void:
+	if i == slot or i < 0 or i >= guns.size():
+		return
+	reloading = false
+	reload_progress = 0.0
+	slot = i
+	_switch_timer = switch_time
+	_fire_cd = 0.0
+
+
+## Ammo items carried in the inventory.
+func reserve_ammo() -> int:
+	var n := 0
+	if inventory != null:
+		for s in inventory.items():
+			if s.def.id == &"ammo":
+				n += s.count
+	return n
+
+
+func _take_reserve(n: int) -> void:
+	for s in inventory.items():
+		if n <= 0:
+			break
+		if s.def.id != &"ammo":
+			continue
+		var took := mini(n, s.count)
+		n -= took
+		s.count -= took
+		if s.count <= 0:
+			inventory.remove(s)
+		else:
+			inventory.changed.emit() # weight changed
+	
+
+func _can_reload() -> bool:
+	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or debug_enabled)
+
+
+func _finish_reload() -> void:
+	var missing := gun.magazine_size - ammo
+	var have := reserve_ammo()
+	if have <= 0 and debug_enabled:
+		ammo += missing # debug builds keep the infinite reserve
+	else:
+		var n := mini(missing, have)
+		_take_reserve(n)
+		ammo += n
+
+
 func _update_gun(delta: float) -> void:
-	var trigger := Input.is_action_pressed("fire") and MouseCapture.trigger_live()
-	if reloading and ammo <= 0 and trigger and not _sfx_trigger_down:
-		Sfx.play(&"empty_click") # trigger pulled on an empty, reloading gun
+	var down := Input.is_action_pressed("fire")
+	if down and not _prev_fire:
+		_semi_pending = true
+	elif not down:
+		_semi_pending = false
+	_prev_fire = down
+	if gun == null:
+		return
+	var trigger := down and MouseCapture.trigger_live()
+	if ammo <= 0 and not switching and trigger and not _sfx_trigger_down:
+		Sfx.play(&"empty_click") # trigger pulled on an empty gun
 	_sfx_trigger_down = trigger
 	if reloading:
 		_reload_timer -= delta
-		reload_progress = 1.0 - _reload_timer / reload_time
+		reload_progress = 1.0 - _reload_timer / gun.reload_time
 		if _reload_timer <= 0.0:
 			reloading = false
 			reload_progress = 0.0
-			ammo = magazine_size
+			_finish_reload()
 			Sfx.play(&"reload_finish")
 		return
-	if Input.is_action_just_pressed("reload") and ammo < magazine_size:
+	if switching:
+		return
+	if Input.is_action_just_pressed("reload") and _can_reload():
 		_start_reload()
 		return
-	if Input.is_action_pressed("fire") and MouseCapture.can_fire() and _fire_cd <= 0.0:
+	if down and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
 		if ammo > 0:
 			_fire()
-		else:
-			Sfx.play(&"empty_click")
+		elif _can_reload():
 			_start_reload()
 
 
 func _start_reload() -> void:
 	Sfx.play(&"reload_start")
 	reloading = true
-	_reload_timer = reload_time
+	_reload_timer = gun.reload_time
 	reload_progress = 0.0
 
 
 func _fire() -> void:
 	ammo -= 1
-	if ammo <= 0:
+	if ammo <= 0 and _can_reload():
 		_start_reload() # empty after this shot: reload now, not on the next trigger pull
-	_fire_cd = 1.0 / fire_rate
-	var spread := spread_deg
+	_fire_cd = 1.0 / gun.fire_rate
+	_semi_pending = false
+	var spread := gun.spread_deg
 	if not is_on_floor() and not on_ladder:
 		spread = air_spread_deg
 	elif crouching:
@@ -398,11 +493,11 @@ func _fire() -> void:
 	var ang := aim_angle + deg_to_rad(randf_range(-spread, spread))
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
-	b.setup(global_position + shoulder_local(), muzzle_global(), dir * bullet_speed, bullet_damage, [get_rid()])
+	b.setup(global_position + shoulder_local(), muzzle_global(), dir * gun.bullet_speed, gun.damage, [get_rid()])
 	get_parent().add_child(b)
-	_recoil = recoil_kick
+	_recoil = gun.recoil_kick
 	_flash = 0.04
-	Sfx.play(&"shot")
+	Sfx.play(&"shot", 0.0, gun.shot_pitch)
 	shot_fired.emit(dir)
 
 

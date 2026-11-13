@@ -193,7 +193,7 @@ func test_gun_sounds() -> void:
 	await frames(10) # let the fire cooldown expire
 	sink.clear()
 	p.ammo = 0
-	p.reload_time = 0.1
+	p.gun.reload_time = 0.1
 	await press(&"fire")
 	await frames(1)
 	Input.action_release(&"fire")
@@ -482,7 +482,7 @@ func test_empty_click_on_every_trigger_pull_with_one_reload_start() -> void:
 	var w := await make_world(feet_on(20, 66), false)
 	var p: Player = w.player
 	p.ammo = 1
-	p.reload_time = 0.5
+	p.gun.reload_time = 0.5
 	var sink := record()
 	await press(&"fire")
 	await frames(1)
@@ -497,7 +497,7 @@ func test_empty_click_on_every_trigger_pull_with_one_reload_start() -> void:
 	check(only(sink, &"empty_click").size() == 2, "each trigger pull at 0 ammo clicks (got %d)" % only(sink, &"empty_click").size())
 	check(only(sink, &"reload_start").size() == 1, "reload start plays once per reload (got %d)" % only(sink, &"reload_start").size())
 	await frames(40)
-	check(only(sink, &"reload_finish").size() == 1 and p.ammo == p.magazine_size, "the reload finishes once")
+	check(only(sink, &"reload_finish").size() == 1 and p.ammo == p.gun.magazine_size, "the reload finishes once")
 	teardown(w)
 
 
