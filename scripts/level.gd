@@ -73,11 +73,13 @@ static func fixed() -> Level:
 
 
 func _ready() -> void:
+	HitchLog.note("level build")
 	tile_set = _build_tileset()
 	_build_map()
 	_light_faces()
 	update_internals()
 	is_built = true
+	HitchLog.note("level built")
 	map_built.emit()
 
 

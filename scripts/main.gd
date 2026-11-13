@@ -48,6 +48,7 @@ func _ready() -> void:
 	CombatFeedback.watch_player(player, camera)
 	level.loot_seed = randi() # a fresh roll of crate and body loot every raid
 	_spawn_mobs()
+	HitchLog.note("spawn crates/doors")
 	# Loot (#5): crates, E to open the nearest container, the loot panel in the HUD.
 	var looting := Looting.new()
 	looting.setup(player)
@@ -65,6 +66,10 @@ func _ready() -> void:
 	# Dark raid (#61): world tint + emergency lights, and the player's flashlight. Fog still decides visibility.
 	var tint := Darkness.apply(self, level)
 	if tint != null:
+		var budget := ShadowBudget.new() # #121: only the nearest emergency lights keep shadows
+		budget.name = "ShadowBudget"
+		budget.setup(tint.get_meta("lights"), player)
+		add_child(budget)
 		player.add_child(Flashlight.new())
 		Headlamp.attach(player, level) # headlamp perk (#14)
 		# Raid atmosphere (#54): drone, eerie one-shots, flickering emergency lights.
@@ -106,6 +111,7 @@ static func raid_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
+	HitchLog.note("spawn mobs %d" % (level.mob_spawns.size() + level.crawler_spawns.size() + level.scav_spawns.size()))
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()

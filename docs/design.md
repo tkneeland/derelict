@@ -77,6 +77,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   `scripts/light/light_tuning.gd` (`LightTuning`)** with comments; Darkness, Flashlight, Headlamp and Level read it.
   Captures: `godot --path . -s tests/capture_lighting.gd` writes `test-results/lighting-before/` and
   `test-results/lighting-after/`.
+  Perf (#121): every shadowed light costs a render pass, and a dozen of them took a raid from 60 fps to ~10 on a Mac GPU, so `ShadowBudget` (wired in `main.gd`) keeps `shadow_enabled` on only the 3 emergency lights nearest the player; the flashlight and headlamp always cast.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
   -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
@@ -620,6 +621,15 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Keyboard and mouse first. Controller support is strongly wanted, so build the input layer ready for it.
 - Ship on Steam (PC, Mac, Linux), plus Steam Deck once the controller is in.
+
+### Dev tools
+
+- **Hitch logger (#121)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
+  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> events=[...]`. The events are the last 8
+  tags from `HitchLog.note("...")` (profile/settings saves, level build, mob spawns, power/raid end, scene changes); add a
+  note at any new heavy point. Freezes with an empty events list and a quiet log usually mean CPU contention (background
+  Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted raid profile (not in TEST_CMD); evidence
+  lives in `test-results/hitch-profile/`.
 
 ### Onboarding
 

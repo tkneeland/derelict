@@ -90,6 +90,7 @@ static func load_profile() -> Profile:
 
 
 func save() -> bool:
+	HitchLog.note("profile save")
 	var data := {
 		"version": VERSION,
 		"stash": _write_grid(stash),

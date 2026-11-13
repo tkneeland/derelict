@@ -208,6 +208,7 @@ func _timer_sounds(before: float, after: float) -> void:
 
 
 func restart() -> void:
+	HitchLog.note("scene change: restart")
 	Sfx.stop_all() # the sting must not carry into the new raid
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -215,6 +216,7 @@ func restart() -> void:
 
 ## Result screen continue: go to the between-raid stash screen.
 func to_stash() -> void:
+	HitchLog.note("scene change: stash")
 	Sfx.stop_all()
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
@@ -268,6 +270,7 @@ func _strip_armor_into(body: LootContainer) -> void:
 
 
 func _on_power_flipped() -> void:
+	HitchLog.note("power flipped")
 	for z in zones:
 		if z.conditional:
 			z.open()
@@ -277,6 +280,7 @@ func _end(o: Outcome) -> void:
 	if is_over():
 		return
 	outcome = o
+	HitchLog.note("raid end %d" % o)
 	_settle_xp()
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true

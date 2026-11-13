@@ -160,6 +160,7 @@ static func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path) # keep any other sections
 	cfg.set_value("audio", "sfx_volume_db", volume_db())
+	HitchLog.note("settings save")
 	cfg.save(settings_path)
 
 

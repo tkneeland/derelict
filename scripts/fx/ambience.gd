@@ -200,6 +200,7 @@ static func save_settings() -> void:
 	cfg.load(settings_path) # keep any other sections
 	cfg.set_value("audio", "ambience", enabled)
 	cfg.set_value("audio", "ambience_volume", volume)
+	HitchLog.note("settings save")
 	cfg.save(settings_path)
 
 

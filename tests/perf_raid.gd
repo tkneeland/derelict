@@ -1,0 +1,141 @@
+extends SceneTree
+## Scripted raid hitch profile (#121). Not in TEST_CMD (timing, and a windowed run shows shader compiles).
+## Run: godot --path . -s tests/perf_raid.gd -- --seconds=150 [--out=user://hitch_profile.txt]
+## Loads the raid scene, drives the player with synthetic input (run, jump, fire, flashlight) and records wall
+## time per frame, Performance monitors and the HitchLogger output. The player is kept alive; on a raid end the
+## scene is reloaded. Prints a summary and writes the same text to --out.
+
+var seconds := 150.0
+var out_path := "user://hitch_profile.txt"
+var frames := PackedFloat32Array()
+var worst: Array = [] # [ms, t, notes]
+var last_usec := 0
+var t0 := 0
+var main: Node
+var lines: Array[String] = []
+var next_sample := 5.0
+var reloads := 0
+var variant := "" # --variant=noshadow|nolights: isolates what the render cost is
+
+
+func out(s: String) -> void:
+	print(s)
+	lines.append(s)
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seconds="):
+			seconds = float(a.get_slice("=", 1))
+		elif a.begins_with("--variant="):
+			variant = a.get_slice("=", 1)
+		elif a.begins_with("--out="):
+			out_path = a.get_slice("=", 1)
+	Profile.save_path = "user://profile_perf.json" # never the player's real save
+	DirAccess.remove_absolute("user://hitches.log")
+	await process_frame
+	start_raid()
+	t0 = Time.get_ticks_usec()
+	last_usec = t0
+	process_frame.connect(_frame)
+
+
+func start_raid() -> void:
+	var a := Time.get_ticks_usec()
+	var scn: PackedScene = load("res://scenes/main.tscn")
+	var b := Time.get_ticks_usec()
+	main = scn.instantiate()
+	var c := Time.get_ticks_usec()
+	root.add_child(main) # runs every _ready: level assembly, mobs, crates, fog, lights
+	current_scene = main
+	if variant != "":
+		for n in main.find_children("*", "PointLight2D", true, false):
+			if variant == "noshadow":
+				n.shadow_enabled = false
+			elif variant == "coneonly": # shadows only on the flashlight cone
+				n.shadow_enabled = n.get_parent() is Flashlight and n.get_index() == 0
+			elif variant == "flashonly": # shadows on all three flashlight lights, none elsewhere
+				n.shadow_enabled = n.get_parent() is Flashlight
+			elif variant == "noflash": # shadows everywhere except the flashlight
+				n.shadow_enabled = not (n.get_parent() is Flashlight)
+			elif variant == "nolights":
+				n.enabled = false
+	var d := Time.get_ticks_usec()
+	out("raid load: load=%.1fms instantiate=%.1fms add_child(_ready chain)=%.1fms" % [(b - a) / 1000.0, (c - b) / 1000.0, (d - c) / 1000.0])
+	last_usec = Time.get_ticks_usec()
+
+
+func _frame() -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - last_usec) / 1000.0
+	last_usec = now
+	var t := (now - t0) / 1e6
+	frames.append(ms)
+	if ms > 50.0:
+		worst.append([ms, t, ", ".join(HitchLog.recent())])
+	drive(t)
+	if t >= next_sample:
+		next_sample += 15.0
+		out("t=%.0fs fps=%d nodes=%d objects=%d draw_calls=%d proc=%.1fms phys=%.1fms mem=%.0fMB" % [t, Performance.get_monitor(Performance.TIME_FPS),
+			Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+	if t >= seconds:
+		finish()
+		return
+	var raid := main.get_node_or_null("Raid") as Raid
+	if raid != null and raid.is_over():
+		reloads += 1
+		out("raid ended at t=%.0fs, reloading" % t)
+		paused = false
+		main.queue_free()
+		main = null
+		await process_frame
+		start_raid()
+
+
+func drive(t: float) -> void:
+	if main == null:
+		return
+	var p := main.get_node_or_null("Player") as Player
+	if p != null:
+		p.hp = p.max_hp # keep alive for the full run
+	var phase := int(t / 4.0) % 2
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	Input.action_press("move_right" if phase == 0 else "move_left")
+	if int(t * 2.0) % 3 == 0:
+		Input.action_press("jump")
+	else:
+		Input.action_release("jump")
+	if int(t) % 6 < 3:
+		Input.action_press("fire")
+	else:
+		Input.action_release("fire")
+	MouseCapture.captured = true
+
+
+func finish() -> void:
+	var s := frames.duplicate()
+	s.sort()
+	var n := s.size()
+	var sum := 0.0
+	for f in frames:
+		sum += f
+	out("frames=%d avg=%.2fms p50=%.2f p99=%.2f p99.9=%.2f max=%.2fms reloads=%d" % [n, sum / n, s[n / 2], s[int(n * 0.99)], s[int(n * 0.999)], s[n - 1], reloads])
+	var over100 := 0
+	for f in frames:
+		if f > 100.0:
+			over100 += 1
+	out("frames over 100ms: %d; over 50ms: %d" % [over100, worst.size()])
+	worst.sort_custom(func(a, b): return a[0] > b[0])
+	for w in worst.slice(0, 15):
+		out("  slow frame %.1fms at t=%.1fs events=[%s]" % [w[0], w[1], w[2]])
+	out("--- user://hitches.log ---")
+	out(FileAccess.get_file_as_string("user://hitches.log") if FileAccess.file_exists("user://hitches.log") else "(none)")
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string("\n".join(lines))
+	f.close()
+	Input.action_release("move_left"); Input.action_release("move_right"); Input.action_release("fire"); Input.action_release("jump")
+	quit(0)
