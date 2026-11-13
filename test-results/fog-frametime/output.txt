@@ -1,31 +1,35 @@
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
-OpenGL API 4.1 ATI-7.0.24 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon Pro 5300M OpenGL Engine
+OpenGL API OpenGL ES 3.0 (ANGLE 2.1.1 git hash: aaebda1c5a40) - Compatibility - Using Device: Google Inc. (AMD) - ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 5300M, Version 15.7.7 (Build 24G720))
 
 PASS: V5: main.tscn has a FogOfWar
 window size=(1280, 720) viewport=(640.0, 360.0)
 PASS: V5 behind-cover: dummy hidden
 PASS: V5 behind-cover: front stair west face LIT
 PASS: V5 behind-cover: floor past the block not LIT
-PASS: V5: saved fog-behind-cover/screenshot.png (640x360)
+PASS: V5: saved test-results/fog-behind-cover/screenshot.png (640x360)
 PASS: V5 in-los: dummy drawn
-PASS: V5: saved fog-in-los/screenshot.png (640x360)
-PASS: V5: saved fog-memory/screenshot.png (640x360)
-PASS: V5 memory: remembered (21, 45) and unseen (43, 45) solid tiles on screen
-V5 memory pixels: remembered=(0.1176, 0.1255, 0.1647, 1.0) unseen=(0.0471, 0.0471, 0.0784, 1.0) fog=(0.05, 0.05, 0.08, 1.0)
+PASS: V5: saved test-results/fog-in-los/screenshot.png (640x360)
+PASS: V5: saved test-results/fog-memory/screenshot.png (640x360)
+PASS: V5 memory: remembered (21, 45), unseen (43, 45), lit (21, 44) solid tiles and lit open air (30, 35) on screen
+V5 memory pixels: lit_air=(0.1294, 0.1294, 0.1804, 1.0) lit_solid=(0.1961, 0.2157, 0.2706, 1.0) remembered=(0.102, 0.1098, 0.1412, 1.0) unseen=(0.0196, 0.0196, 0.0353, 1.0) fog=(0.02, 0.02, 0.035, 1.0) clear=(0.13, 0.13, 0.18, 1.0)
+V5 memory luminance: lit_air=0.133 lit_solid=0.215 remembered=0.110 unseen=0.021
 PASS: V5 memory: unseen tile is opaque fog
+PASS: V5 memory: lit open air is the clear colour (no fog over it)
+PASS: V5 memory: unseen fog is visibly darker than lit open air
 PASS: V5 memory: remembered tile is dimly visible
+PASS: V5 memory: remembered tile is visibly dimmer than a lit one
 PASS: V5 spawn-edge: open-air dummy at x=600 drawn
 PASS: V5 spawn-edge: view rect covers the clamped screen
-PASS: V5: saved fog-spawn-edge/screenshot.png (640x360)
+PASS: V5: saved test-results/fog-spawn-edge/screenshot.png (640x360)
 V6 path: 34 points, teleport every 0.25 s, 30 s per run, fire held
-V6 warm-up (discarded): fog frames=3600 hitches=0 mean_ms=8.333
-V6 run 1 baseline: frames=3601 hitches=0 mean_ms=8.333
-V6 run 2 fog: frames=3600 hitches=0 mean_ms=8.334
-V6 run 3 baseline: frames=3601 hitches=0 mean_ms=8.333
-V6 run 4 fog: frames=3601 hitches=0 mean_ms=8.333
-V6 run 5 baseline: frames=3601 hitches=0 mean_ms=8.333
-V6 run 6 fog: frames=3601 hitches=0 mean_ms=8.333
-V6 totals: baseline hitches=0 fog hitches=0; median mean_ms baseline=8.333 fog=8.333
-PASS: V6: fog hitches 0 <= baseline hitches 0
-PASS: V6: fog median-run mean 8.333 ms <= baseline 8.333 ms + 1.0 ms
+V6 warm-up (discarded): fog frames=1797 hitches=2 mean_ms=16.699
+V6 run 1 baseline: frames=1635 hitches=77 mean_ms=18.355
+V6 run 2 fog: frames=1801 hitches=0 mean_ms=16.667
+V6 run 3 baseline: frames=1801 hitches=0 mean_ms=16.667
+V6 run 4 fog: frames=1801 hitches=0 mean_ms=16.667
+V6 run 5 baseline: frames=1793 hitches=1 mean_ms=16.734
+V6 run 6 fog: frames=1759 hitches=20 mean_ms=17.055
+V6 totals: baseline hitches=78 fog hitches=20; median mean_ms baseline=16.734 fog=16.667
+PASS: V6: fog hitches 20 <= baseline hitches 78
+PASS: V6: fog median-run mean 16.667 ms <= baseline 16.734 ms + 1.0 ms
 capture_fog: 0 failed
