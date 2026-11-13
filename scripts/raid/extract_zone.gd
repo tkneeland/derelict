@@ -58,8 +58,7 @@ func _on_body(body: Node2D, entered: bool) -> void:
 
 
 func open() -> void:
-	if sealed:
-	if breached:
+	if sealed or breached: # a breached zone stays shut all raid (#107)
 		return
 	is_open = true
 	queue_redraw()
@@ -90,6 +89,8 @@ func has_player() -> bool:
 
 ## What the zone says: its kind, the smuggler's price and the player's balance, or SEALED.
 func label() -> String:
+	if breached:
+		return zone_name + " (BREACHED)"
 	if sealed:
 		return "SEALED"
 	match kind:
@@ -124,5 +125,3 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, size.x * progress, 2), Color(1, 1, 1, 0.9))
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, -3), label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))
-	var label := "EXTRACT: " + zone_name if is_open else zone_name + (" (BREACHED)" if breached else " (NO POWER)")
-	draw_string(font, Vector2(0, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))

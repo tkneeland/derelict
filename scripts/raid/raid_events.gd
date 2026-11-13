@@ -192,7 +192,8 @@ func _breach() -> void:
 		return
 	var flags: Array = []
 	for z in _raid.zones:
-		flags.append(z.conditional)
+		# only a visible, ordinary open exit counts as the raid's guaranteed way out (#98); every other kind may go
+		flags.append(z.conditional or z.concealed or not (z.kind in ["open", ""]))
 	var i := breach_index(_seed, flags)
 	if i < 0:
 		return
