@@ -18,11 +18,19 @@ signal map_built
 
 var is_built := false
 var player_spawn := Vector2.ZERO
-var enemy_spawn := Vector2.ZERO
+var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
+## Mob spawns (#6): feet positions on storey floors, two per storey.
+var mob_spawns: Array[Vector2] = []
+## Crawler spawns (#43): feet positions on the middle and ground storey floors.
+var crawler_spawns: Array[Vector2] = []
 ## Extract zones: {name, rect (pixels), conditional}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
 var power_switch_pos := Vector2.ZERO
+## Loot crate spots (#5): feet positions on floors, spread over the three storeys.
+var crate_spawns: Array[Vector2] = []
+## Seeds every crate and mob body (LootTable.seed_for(loot_seed, index)). Main rolls it per raid.
+var loot_seed := 0
 
 
 func _ready() -> void:
@@ -85,10 +93,12 @@ func _build_map() -> void:
 	_ladder(96, 44, 65)
 
 	# Top storey (rows 2-21)
-	_platform(10, 17, 9)
-	_platform(24, 13, 7)
-	_platform(50, 16, 11)
-	_platform(70, 12, 7)
+	# Free-standing platforms: each rise is at most 3 tiles and each gap at most 3 columns, so an
+	# empty-bag jump (about 4.8 tiles) clears them comfortably (#58).
+	_platform(10, 19, 9)
+	_platform(22, 16, 7)
+	_platform(50, 19, 11)
+	_platform(64, 16, 7)
 	_solid(82, 20, 2, 2) # stair up to the cover block
 	_solid(84, 18, 2, 4) # stair up to the cover block
 	_solid(86, 16, 4, 6) # cover block
@@ -97,35 +107,49 @@ func _build_map() -> void:
 	_solid(98, 20, 2, 2) # stair up to the low step
 	_solid(100, 19, 4, 3) # low step
 	_solid(104, 20, 2, 2) # east stair back down from the low step
-	_platform(130, 17, 11)
-	_platform(145, 12, 6)
+	_platform(130, 19, 11)
+	_platform(144, 16, 6)
 
 	# Middle storey (rows 24-43)
-	_platform(8, 39, 9)
-	_platform(20, 35, 9)
+	_platform(8, 41, 9)
+	_platform(20, 38, 9)
 	_solid(70, 24, 2, 14) # hanging wall, walk under it
-	_platform(55, 38, 11)
-	_platform(76, 34, 8)
+	_platform(55, 41, 11)
+	_platform(76, 41, 8)
 	_solid(104, 24, 7, 19) # crouch tunnel: only row 43 is open
-	_platform(134, 39, 8)
-	_platform(146, 34, 8)
+	_platform(134, 41, 8)
+	_platform(144, 38, 8)
 
 	# Ground storey (rows 46-65)
-	_platform(12, 61, 9)
-	_platform(26, 57, 9)
-	_platform(40, 53, 7)
+	_platform(12, 63, 9)
+	_platform(24, 60, 9)
+	_platform(36, 57, 7)
 	_solid(54, 64, 2, 2) # stair up to the step
 	_solid(56, 63, 4, 3) # step
 	_solid(60, 64, 2, 2) # east stair back down from the step
 	_solid(64, 64, 2, 2) # stair up to the tall step
 	_solid(66, 62, 3, 4) # tall step (each rise within the max-weight jump)
 	_solid(69, 64, 2, 2) # east stair back down from the tall step
-	_platform(130, 60, 9)
-	_platform(142, 56, 9)
+	_platform(130, 63, 9)
+	_platform(142, 60, 9)
 	_solid(150, 62, 8, 4)
 
 	player_spawn = Vector2(6 * TILE + 8, 66 * TILE)
 	enemy_spawn = Vector2(32 * TILE + 8, 66 * TILE)
+	mob_spawns = [
+		Vector2(60 * TILE + 8, 22 * TILE), # top storey, by the power switch
+		Vector2(132 * TILE + 8, 22 * TILE), # top storey, east of the shaft
+		Vector2(30 * TILE + 8, 44 * TILE), # middle storey, west
+		Vector2(140 * TILE + 8, 44 * TILE), # middle storey, east of the crouch tunnel
+		Vector2(90 * TILE + 8, 66 * TILE), # ground storey, east of the tall step
+		Vector2(140 * TILE + 8, 66 * TILE), # ground storey, east of the shaft
+	]
+
+	crawler_spawns = [
+		Vector2(48 * TILE + 8, 44 * TILE), # middle storey, between the west platforms and the hanging wall
+		Vector2(128 * TILE + 8, 44 * TILE), # middle storey, east of the shaft
+		Vector2(100 * TILE + 8, 66 * TILE), # ground storey, between the ladder and the shaft
+	]
 
 	# Extracts: 3 fixed exits (one per storey) + 1 conditional lift.
 	extracts = [
@@ -135,6 +159,16 @@ func _build_map() -> void:
 		{"name": "SERVICE LIFT", "rect": _zone(106, 66, 8), "conditional": true},
 	]
 	power_switch_pos = Vector2(64 * TILE + 8, 22 * TILE) # top storey, powers the lift
+	crate_spawns = [
+		Vector2(14 * TILE + 8, 22 * TILE), # top storey, west
+		Vector2(56 * TILE + 8, 19 * TILE), # top storey, on the long platform
+		Vector2(140 * TILE + 8, 22 * TILE), # top storey, east of the shaft
+		Vector2(12 * TILE + 8, 44 * TILE), # middle storey, by the west exit
+		Vector2(60 * TILE + 8, 41 * TILE), # middle storey, on the platform
+		Vector2(150 * TILE + 8, 44 * TILE), # middle storey, far east
+		Vector2(39 * TILE + 8, 57 * TILE), # ground storey, on the high platform
+		Vector2(154 * TILE + 8, 62 * TILE), # ground storey, on the east block
+	]
 
 
 ## Zone rect standing on the floor whose top row is floor_row: w tiles wide, 3 tall.

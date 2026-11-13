@@ -1,6 +1,9 @@
 extends CanvasLayer
 ## Debug HUD: HP / ammo / weight readout and a code-drawn crosshair
 ## (the OS cursor is hidden), plus the raid timer and extract progress bar.
+## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
+
+const SFX_TOAST_TIME := 1.5
 
 @export var player_path: NodePath
 @export var raid_path: NodePath
@@ -8,14 +11,24 @@ extends CanvasLayer
 var _player: Player
 var _raid: Raid
 var _raid_panel: Control
+## Brief "SFX -6 dB" readout after a volume key.
+var sfx_toast: Label
+var _toast_left := 0.0
 @onready var _label: Label = $Label
 @onready var _crosshair: Control = $Crosshair
+var _vignette: Control
 
 
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as Player
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	MouseCapture.reset()
 	_crosshair.draw.connect(_draw_crosshair)
+	_vignette = Control.new()
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_vignette)
+	move_child(_vignette, _crosshair.get_index())
+	_vignette.draw.connect(_draw_vignette)
 	_raid = get_node_or_null(raid_path) as Raid
 	_raid_panel = Control.new()
 	_raid_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -23,20 +36,72 @@ func _ready() -> void:
 	add_child(_raid_panel)
 	move_child(_raid_panel, _crosshair.get_index())
 	_raid_panel.draw.connect(_draw_raid)
+	sfx_toast = Label.new()
+	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sfx_toast.position.y = 40.0
+	sfx_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sfx_toast.add_theme_font_size_override("font_size", 8)
+	sfx_toast.add_theme_color_override("font_outline_color", Color.BLACK)
+	sfx_toast.add_theme_constant_override("outline_size", 2)
+	sfx_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sfx_toast.visible = false
+	add_child(sfx_toast)
 
 
-func _process(_delta: float) -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_shake"):
+		CombatFeedback.toggle_shake()
+		_show_toast(CombatFeedback.shake_label())
+		get_viewport().set_input_as_handled()
+		return
+	var steps := 0
+	if event.is_action_pressed("sfx_volume_down"):
+		steps = -1
+	elif event.is_action_pressed("sfx_volume_up"):
+		steps = 1
+	if steps == 0:
+		return
+	Sfx.step_volume(steps)
+	_show_toast(Sfx.volume_label())
+	get_viewport().set_input_as_handled()
+
+
+func _show_toast(text: String) -> void:
+	sfx_toast.text = text
+	sfx_toast.visible = true
+	_toast_left = SFX_TOAST_TIME
+
+
+## "PISTOL 12/12  [ammo 60]"; the mag reads RELOADING mid-reload; debug builds with an empty bag show an infinite reserve.
+func _gun_text(p: Player) -> String:
+	var g := p.gun
+	if g == null:
+		return "NO GUN"
+	var mag := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, g.magazine_size]
+	var reserve := p.reserve_ammo()
+	var reserve_text := "inf" if reserve <= 0 and get_node("/root/Debug").enabled else str(reserve)
+	return "%s %s  [ammo %s]" % [g.name.to_upper(), mag, reserve_text]
+
+
+func _process(delta: float) -> void:
+	CombatFeedback.tick(delta)
+	_vignette.queue_redraw()
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if _toast_left <= 0.0:
+			sfx_toast.visible = false
 	if _player == null:
 		return
 	var p := _player
-	var ammo_text := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, p.magazine_size]
-	var text := "HP %d/%d   AMMO %s   WEIGHT %.2f" % [p.hp, p.max_hp, ammo_text, p.weight]
+	var text := "HP %d/%d   %s   WEIGHT %.2f" % [p.hp, p.max_hp, _gun_text(p), p.weight]
 	if get_node("/root/Debug").enabled:
 		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
 			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use",
+			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  LMB fire  R reload  [ ] weight  E use  Q throwable  F consumable",
 		]
 	_label.text = text
+	_crosshair.visible = MouseCapture.captured
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
 
@@ -69,5 +134,31 @@ func _draw_crosshair() -> void:
 	var c := Color(1, 1, 1, 0.9)
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_crosshair.draw_line(m + d * 3.0, m + d * 6.0, c, 1.0)
+	if CombatFeedback.hit_marker_active():
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			_crosshair.draw_line(m + d * 3.0, m + d * 5.0, c, 1.0)
+	if CombatFeedback.kill_marker_active():
+		var red := Color(1, 0.15, 0.1)
+		_crosshair.draw_line(m + Vector2(-5, -5), m + Vector2(5, 5), red, 1.0)
+		_crosshair.draw_line(m + Vector2(-5, 5), m + Vector2(5, -5), red, 1.0)
 	if _player and _player.reloading:
 		_crosshair.draw_arc(m, 9.0, -PI / 2.0, -PI / 2.0 + TAU * _player.reload_progress, 16, Color(1, 0.8, 0.3), 1.0)
+	if _player and _player.med_using:
+		_crosshair.draw_arc(m, 12.0, -PI / 2.0, -PI / 2.0 + TAU * _player.med_progress, 16, Color(0.3, 1.0, 0.4), 1.0)
+
+
+## Red edge vignette: bands that fade toward the centre, scaled by the hurt alpha.
+func _draw_vignette() -> void:
+	var a := CombatFeedback.vignette_alpha()
+	if a <= 0.0:
+		return
+	var sz := _vignette.size
+	var bands := 8
+	var w := 6.0
+	for i in bands:
+		var col := Color(0.9, 0.05, 0.05, a * (1.0 - float(i) / bands))
+		var o := w * i
+		_vignette.draw_rect(Rect2(0, o, sz.x, w), col)
+		_vignette.draw_rect(Rect2(0, sz.y - o - w, sz.x, w), col)
+		_vignette.draw_rect(Rect2(o, 0, w, sz.y), col)
+		_vignette.draw_rect(Rect2(sz.x - o - w, 0, w, sz.y), col)

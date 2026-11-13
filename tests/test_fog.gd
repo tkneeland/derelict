@@ -177,7 +177,7 @@ func test_floor_blocks_sight() -> void:
 func test_platforms_and_ladders_do_not_block_sight() -> void:
 	var w := await make_level_world()
 	var los := LineOfSight.new(w.level)
-	# One-way platform _platform(50, 16, 11): row 16, x tiles 50-60.
+	# One-way platform _platform(50, 19, 11): row 19, x tiles 50-60.
 	var eye := feet_on(55, 22) + Vector2(0, -20)
 	var view := Rect2(eye - Vector2(320, 300), Vector2(640, 400))
 	check(sees(los, eye, view, Vector2(55 * TILE + 8, 13 * TILE)), "U3: eye below the one-way platform sees above it")
@@ -331,7 +331,7 @@ func test_dummy_hidden_until_in_line_of_sight() -> void:
 	p.global_position = feet_on(80, 22)
 	await step()
 	check(not d.visible, "U6: dummy is hidden again behind the cover block")
-	# Floor B: player on the ground-storey platform at row 53, dummy on floor B above.
+	# Floor B: player in the ground storey 9 tiles below floor B (mid-air; checked the step after the move), dummy on floor B above.
 	p.global_position = feet_on(43, 53)
 	d.global_position = feet_on(43, 44)
 	await step()

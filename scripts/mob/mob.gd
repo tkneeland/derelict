@@ -1,0 +1,358 @@
+class_name Mob
+extends CharacterBody2D
+## Patrolling AI mob (#6). PATROL -> ALERT -> FIGHT -> RETREAT -> DEAD.
+## This is the gunner and the shared base: patrol, notice, death and the helpers live here;
+## a subclass (Crawler, #43) sets body_size / eye_offset and overrides _fight and _make_body.
+## Simulation only (a headless server runs it); the fog and Sfx just present it.
+## Collision: layer 4 (enemies) so player bullets hit it; mask world + platforms,
+## the player's one-way rules. It never drops through or walks off a ledge.
+## Sight: a ray from its eye against solid tiles only (the fog's rule: platforms
+## and ladders do not block). Its bullets hit world + player, never other mobs.
+
+signal died(at: Vector2)
+
+enum State { PATROL, ALERT, FIGHT, RETREAT, DEAD }
+
+const SIZE := Vector2(12, 30)
+const EYE := Vector2(0, -22)
+const SHOULDER := Vector2(0, -20)
+const MUZZLE_DISTANCE := 12.0
+const MASK_WORLD := Layers.WORLD
+const MASK_FLOOR := Layers.WORLD | Layers.PLATFORM
+const BULLET_MASK := Layers.WORLD | Layers.PLAYER
+const COVER_STEP := 8.0
+## How long a heard sound keeps a mob in ALERT with nothing in sight.
+const HEARD_TIME := 4.0
+
+@export_group("Health")
+@export var max_hp := 60.0
+## Retreat once when HP falls below this fraction of max_hp.
+@export var retreat_hp_fraction := 0.3
+
+@export_group("Movement")
+@export var patrol_speed := 35.0
+@export var retreat_speed := 70.0
+@export var gravity := 950.0
+@export var fall_gravity_mult := 1.6
+@export var max_fall_speed := 540.0
+
+@export_group("Senses")
+@export var notice_range := 220.0
+@export var reaction_time := 0.4
+## Keeps fighting a seen player out to this range.
+@export var fight_range := 300.0
+## Gives up and patrols again after this long without sight of the player.
+@export var lose_sight_time := 4.0
+
+@export_group("Gun")
+@export var burst_count := 3
+@export var burst_interval := 0.12
+@export var burst_cooldown := 1.2
+## Pause after entering FIGHT before the first burst.
+@export var draw_time := 0.15
+@export var spread_deg := 4.0
+@export var bullet_speed := 520.0
+@export var bullet_damage := 8.0
+
+@export_group("Retreat")
+@export var retreat_time := 3.0
+## How far along its floor it looks for cover.
+@export var cover_search := 192.0
+
+## Who it hunts (the player); null = it only patrols.
+var target: Player
+## Seed for its body's loot (#5), set by whoever spawns it (level loot seed + index).
+var loot_seed := 0
+var state := State.PATROL
+## Collision box (feet at the origin) and eye, for the ledge/wall probes and sight. Subclasses set them in _init.
+var body_size := SIZE
+var eye_offset := EYE
+var hp := 60.0
+var facing := 1.0
+
+var _alert := 0.0
+var _heard := 0.0 # seconds left of a loud sound's alert (#42)
+var _heard_at := Vector2.ZERO
+var _unseen := 0.0
+var _cooldown := 0.0
+var _burst_left := 0
+var _retreat_left := 0.0
+var _retreated := false
+var _cover_x := NAN
+var _flash := 0.0
+var _shake := 0.0
+
+
+func _ready() -> void:
+	hp = max_hp
+	add_to_group(&"damageable")
+	FogOfWar.register(self)
+
+
+## Where a blast or hit lands on it (body centre).
+func damage_center() -> Vector2:
+	return global_position + Vector2(0, -15)
+
+
+## A loud sound at `at` (a grenade): a patrolling mob turns toward it and goes ALERT for HEARD_TIME even with no
+## target in sight. Mobs already fighting or retreating are left as they are; the dead hear nothing.
+func hear(at: Vector2) -> void:
+	if state == State.DEAD:
+		return
+	_heard = HEARD_TIME
+	_heard_at = at
+	if state == State.PATROL:
+		_alert = 0.0
+		state = State.ALERT
+		if absf(at.x - global_position.x) > 0.5:
+			facing = signf(at.x - global_position.x)
+
+
+## Fog sample points, as the dummy: feet, centre, head, left/right at mid-height.
+func fog_sample_points() -> PackedVector2Array:
+	var p := global_position
+	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -15), p + Vector2(0, -29),
+		p + Vector2(-5, -15), p + Vector2(5, -15)])
+
+
+func eye_global() -> Vector2:
+	return global_position + eye_offset
+
+
+## Centre of the body, where hits and deaths are heard.
+func centre_global() -> Vector2:
+	return global_position + Vector2(0, -body_size.y / 2.0)
+
+
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+	if state == State.DEAD:
+		return
+	hp -= amount
+	_flash = 0.07
+	_shake = 2.0
+	if hp <= 0.0:
+		_die()
+		return
+	Sfx.play_at(&"hit_dummy", centre_global())
+	if dir.x != 0.0 and state != State.RETREAT:
+		facing = -signf(dir.x) # turn toward the shot
+	if hp < max_hp * retreat_hp_fraction and not _retreated:
+		_enter_retreat()
+	elif state == State.PATROL or state == State.ALERT:
+		_enter_fight() # a hit is noticed at once
+
+
+func _physics_process(delta: float) -> void:
+	_flash = maxf(_flash - delta, 0.0)
+	_shake = move_toward(_shake, 0.0, 20.0 * delta)
+	match state:
+		State.PATROL:
+			_patrol()
+			if _sees_target(notice_range):
+				_alert = 0.0
+				state = State.ALERT
+		State.ALERT:
+			velocity.x = 0.0
+			_heard = maxf(_heard - delta, 0.0)
+			if not _sees_target(notice_range):
+				if _heard <= 0.0:
+					state = State.PATROL
+			else:
+				_face_target()
+				_alert += delta
+				if _alert >= reaction_time:
+					_enter_fight()
+		State.FIGHT:
+			_fight(delta)
+		State.RETREAT:
+			_retreat(delta)
+		State.DEAD:
+			velocity.x = move_toward(velocity.x, 0.0, 400.0 * delta)
+	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
+	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+	move_and_slide()
+	queue_redraw()
+
+
+# --- states -------------------------------------------------------------------
+
+func _patrol() -> void:
+	if is_on_floor() and _blocked(global_position.x, facing):
+		facing = -facing
+	velocity.x = 0.0 if is_on_floor() and _blocked(global_position.x, facing) else facing * patrol_speed
+
+
+func _enter_fight() -> void:
+	state = State.FIGHT
+	_unseen = 0.0
+	_cooldown = draw_time
+	_burst_left = 0
+
+
+func _fight(delta: float) -> void:
+	velocity.x = 0.0
+	if not _target_alive():
+		state = State.PATROL
+		return
+	var seen := _sees_target(fight_range)
+	if seen:
+		_unseen = 0.0
+		_face_target()
+	else:
+		_unseen += delta
+		if _unseen >= lose_sight_time:
+			state = State.PATROL
+			return
+	_cooldown -= delta
+	if _cooldown > 0.0:
+		return
+	if _burst_left <= 0:
+		if not seen:
+			return
+		_burst_left = burst_count
+	_shoot()
+	_burst_left -= 1
+	_cooldown = burst_interval if _burst_left > 0 else burst_cooldown
+
+
+func _enter_retreat() -> void:
+	_retreated = true
+	state = State.RETREAT
+	_retreat_left = retreat_time
+	var away := facing * -1.0
+	if target != null and absf(target.global_position.x - global_position.x) > 0.5:
+		away = -signf(target.global_position.x - global_position.x)
+	facing = away
+	_cover_x = _find_cover(away)
+
+
+func _retreat(delta: float) -> void:
+	_retreat_left -= delta
+	if _retreat_left <= 0.0:
+		_enter_fight()
+		return
+	var dir := facing
+	if not is_nan(_cover_x):
+		if absf(_cover_x - global_position.x) < 2.0:
+			velocity.x = 0.0
+			return
+		dir = signf(_cover_x - global_position.x)
+	velocity.x = 0.0 if is_on_floor() and _blocked(global_position.x, dir) else dir * retreat_speed
+
+
+func _die() -> void:
+	hp = 0.0
+	state = State.DEAD
+	collision_layer = 0 # bullets pass the body; it stays as a lootable body (#5)
+	add_child(_make_body()) # loot rolled in the simulation, at death
+	Sfx.play_at(&"dummy_death", centre_global())
+	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
+	died.emit(global_position)
+
+
+## The lootable body this mob leaves (#5): the gunner's holds a gun and ammo.
+func _make_body() -> LootContainer:
+	return LootContainer.mob_body(loot_seed)
+
+
+# --- senses and helpers -------------------------------------------------------
+
+func _target_alive() -> bool:
+	return target != null and is_instance_valid(target) and target.hp > 0.0
+
+
+## Points on the target the mob can see: its eye (shoulder) and body centre.
+func _target_points() -> Array[Vector2]:
+	var p := target.global_position
+	return [p + target.shoulder_local(), p + Vector2(0, -14)]
+
+
+func _sees_target(range_px: float) -> bool:
+	if not _target_alive():
+		return false
+	return _sees_from(eye_global(), range_px)
+
+
+func _sees_from(eye: Vector2, range_px: float) -> bool:
+	var space := get_world_2d().direct_space_state
+	for t in _target_points():
+		if eye.distance_to(t) > range_px:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(eye, t, MASK_WORLD)
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
+func _face_target() -> void:
+	var dx := target.global_position.x - global_position.x
+	if absf(dx) > 0.5:
+		facing = signf(dx)
+
+
+## True when the mob standing at x cannot step further in dir: a wall ahead,
+## or no floor under the next step (a ledge).
+func _blocked(x: float, dir: float) -> bool:
+	for h in [4.0, body_size.y / 2.0, body_size.y - 4.0]:
+		if _wall_ahead(x, dir, h):
+			return true
+	var reach := x + dir * (body_size.x / 2.0 + 2.0)
+	var y := global_position.y
+	var floor_q := PhysicsRayQueryParameters2D.create(Vector2(reach, y - 2.0), Vector2(reach, y + 8.0), MASK_FLOOR, [get_rid()])
+	return get_world_2d().direct_space_state.intersect_ray(floor_q).is_empty()
+
+
+## True when a solid tile is just ahead (in dir) of the mob standing at x, h px above its feet.
+func _wall_ahead(x: float, dir: float, h: float) -> bool:
+	var y := global_position.y
+	var reach := x + dir * (body_size.x / 2.0 + 2.0)
+	var wall := PhysicsRayQueryParameters2D.create(Vector2(x, y - h), Vector2(reach, y - h), MASK_WORLD, [get_rid()])
+	return not get_world_2d().direct_space_state.intersect_ray(wall).is_empty()
+
+
+## Nearest x along the floor in dir from which the target is out of sight, or NAN.
+func _find_cover(dir: float) -> float:
+	if not _target_alive():
+		return NAN
+	var x := global_position.x
+	var travelled := 0.0
+	while travelled < cover_search:
+		if _blocked(x, dir):
+			return NAN
+		x += dir * COVER_STEP
+		travelled += COVER_STEP
+		if not _sees_from(Vector2(x, global_position.y) + eye_offset, INF):
+			return x
+	return NAN
+
+
+func _shoot() -> void:
+	var origin := global_position + SHOULDER
+	var aim := (target.global_position + Vector2(0, -14) - origin).angle()
+	var dir := Vector2.from_angle(aim + deg_to_rad(randf_range(-spread_deg, spread_deg)))
+	var muzzle := origin + dir * MUZZLE_DISTANCE
+	var b := Projectile.new()
+	b.hit_mask = BULLET_MASK
+	b.color = Color(1.0, 0.45, 0.35)
+	b.setup(origin, muzzle, dir * bullet_speed, bullet_damage, [get_rid()])
+	get_parent().add_child(b)
+	Sfx.play_at(&"shot", muzzle)
+
+
+# --- placeholder art ------------------------------------------------------------
+
+func _draw() -> void:
+	if state == State.DEAD:
+		draw_rect(Rect2(-14, -6, 28, 6), Color(0.35, 0.18, 0.18))
+		draw_rect(Rect2(8 * facing - 3, -7, 6, 5), Color(0.5, 0.3, 0.28))
+		return
+	var off := Vector2(randf_range(-_shake, _shake), 0.0)
+	var col := Color.WHITE if _flash > 0.0 else Color(0.62, 0.22, 0.26)
+	draw_rect(Rect2(Vector2(-6, -30) + off, SIZE), col)
+	# visor faces the way it looks; amber on patrol, red once it has noticed you
+	var eye_col := Color(1, 0.85, 0.2) if state == State.PATROL else Color(1, 0.2, 0.15)
+	draw_rect(Rect2(Vector2(0 if facing > 0 else -5, -25) + off, Vector2(5, 3)), eye_col)
+	draw_rect(Rect2(Vector2(0 if facing > 0 else -9, -20) + off, Vector2(9, 3)), Color(0.25, 0.25, 0.28))
+	var pct := clampf(hp / max_hp, 0.0, 1.0)
+	draw_rect(Rect2(-8, -36, 16, 2), Color(0.15, 0.15, 0.15))
+	draw_rect(Rect2(-8, -36, 16.0 * pct, 2), Color(0.3, 0.9, 0.4))

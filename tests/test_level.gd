@@ -1,20 +1,28 @@
 extends SceneTree
 ## Headless level reachability test. Run: godot --headless --path . -s tests/test_level.gd
-## Flood-fills standing cells from player_spawn over a grid model of the TileMap and
-## checks every extract and the power switch are reachable by a fully loaded player,
-## and that the player can get back out (extract from anywhere, spawn from the ground storey).
-## Moves modelled: walk, step/jump up (rise <= max-weight limit, with headroom),
+## First measures the real jump: a Player on a flat floor jumps with jump held, once standing still
+## (max rise) and once at full run (horizontal reach at every height), at weight 0 and weight 1.
+## Then flood-fills standing cells over a grid model of the TileMap using those measurements
+## (with a SAFETY_PX margin): with an empty bag every standable surface must be reachable from
+## player_spawn; with a full bag every extract and the power switch must be reachable, and the
+## player must be able to get back out (extract from anywhere, spawn from the ground storey).
+## Moves modelled: walk, jump up and across (rise and gap from the measurement, with headroom),
 ## fall off edges, drop through one-way platforms, climb ladders.
 ## Approximation: a crouched player (1 tile) may walk through 1-tile gaps (crouch tunnel);
-## jumps and step-ups need 2 tiles of headroom.
+## jumps need 2 tiles of headroom. A jump to a cell dx columns away must cover the
+## (|dx| - 1) * TILE px between the near edges of the two tiles.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
-const MAX_JUMP_DX := 2
+const SAFETY_PX := 2.0
+const RUN_UP_FRAMES := 30
+const MAX_AIR_FRAMES := 240
 
 var _failures := 0
 var _checks := 0
 var _level: Level
-var _rise_limit := 0
+## Jump profile in use: _jump_reach[r] = px of horizontal travel available while at least
+## r * TILE + SAFETY_PX above the takeoff (minus SAFETY_PX), or absent if that rise is out of reach.
+var _jump_reach: Array[float] = []
 var _graph := {} # standing/ladder cell -> Array[Vector2i] of cells reachable in one move
 var _reach := {}
 var _spawn := Vector2i.ZERO
@@ -22,19 +30,22 @@ var _spawn := Vector2i.ZERO
 
 func _initialize() -> void:
 	await process_frame
-	var player: Player = PLAYER_SCENE.instantiate()
-	player.weight = 1.0
-	var v := player.jump_velocity()
-	var max_height := v * v / (2.0 * player.gravity)
-	_rise_limit = int(floor(max_height / Level.TILE))
-	player.free()
-	print("max-weight jump height %.1fpx -> rise limit %d tiles" % [max_height, _rise_limit])
+	var empty := await measure_jump(0.0)
+	var full := await measure_jump(1.0)
+	test_jump_targets(empty, full)
 
 	_level = Level.new()
 	root.add_child(_level)
 	_spawn = _cell_of(_level.player_spawn)
+
+	_use_profile(empty)
 	_reach = _flood(_spawn)
-	print("reachable cells: %d" % _reach.size())
+	print("empty bag: reachable cells %d" % _reach.size())
+	test_every_surface_reachable_empty()
+
+	_use_profile(full)
+	_reach = _flood(_spawn)
+	print("full bag: reachable cells %d" % _reach.size())
 	test_spawn_is_standing_cell()
 	test_extracts_reachable()
 	test_power_switch_reachable()
@@ -44,18 +55,124 @@ func _initialize() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+# --- jump measurement ------------------------------------------------------
+
+## Runs the real Player on a flat floor. Returns {weight, rise, gap, arc} where arc is the
+## full-run trajectory as Vector2(px travelled, px above takeoff) per physics tick.
+func measure_jump(weight: float) -> Dictionary:
+	var still := await _jump_arc(weight, false)
+	var run := await _jump_arc(weight, true)
+	var rise := 0.0
+	for p in still:
+		rise = maxf(rise, p.y)
+	var gap: float = run[-1].x if not run.is_empty() else 0.0
+	print("jump at weight %.1f: max rise %.1f px (%.2f tiles), full-run gap %.1f px (%.2f tiles)" \
+		% [weight, rise, rise / Level.TILE, gap, gap / Level.TILE])
+	return {"weight": weight, "rise": rise, "gap": gap, "arc": run}
+
+
+## One jump with jump held from a standstill (or after a run-up to full speed when run is true).
+## Records the trajectory until the player lands again.
+func _jump_arc(weight: float, run: bool) -> Array[Vector2]:
+	var world := Node2D.new()
+	var floor_body := StaticBody2D.new()
+	floor_body.collision_layer = Layers.WORLD
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(20000, 64)
+	shape.shape = rect
+	shape.position = Vector2(0, 32)
+	floor_body.add_child(shape)
+	world.add_child(floor_body)
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.weight = weight
+	world.add_child(player)
+	root.add_child(world)
+	player.global_position = Vector2(-8000 if run else 0, 0)
+	for i in 5:
+		await physics_frame
+	if run:
+		Input.action_press("move_right")
+		for i in RUN_UP_FRAMES:
+			await physics_frame
+	var start := player.global_position
+	await physics_frame
+	Input.action_press("jump")
+	var arc: Array[Vector2] = []
+	for i in MAX_AIR_FRAMES:
+		await physics_frame
+		var p := player.global_position - start
+		arc.append(Vector2(p.x, -p.y))
+		if i > 2 and player.is_on_floor():
+			break
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	world.free()
+	return arc
+
+
+## Horizontal px available while at least h px above takeoff, from a full-run arc (-1 = never that high).
+func _reach_at(arc: Array[Vector2], h: float) -> float:
+	var best := -1.0
+	for p in arc:
+		if p.y >= h:
+			best = maxf(best, p.x)
+	return best
+
+
+func _use_profile(m: Dictionary) -> void:
+	_jump_reach = []
+	var r := 0
+	while true:
+		var x := _reach_at(m.arc, r * Level.TILE + SAFETY_PX)
+		if x < 0.0:
+			break
+		_jump_reach.append(x - SAFETY_PX)
+		r += 1
+	print("weight %.1f profile: rise limit %d tiles, reach px per rise %s" % [m.weight, _jump_reach.size() - 1, _jump_reach])
+
+
+func test_jump_targets(empty: Dictionary, full: Dictionary) -> void:
+	check(empty.rise >= 3 * Level.TILE + SAFETY_PX, "empty-bag jump clears 3 tiles (%.1f px)" % empty.rise)
+	check(full.rise >= 2 * Level.TILE + SAFETY_PX, "full-bag jump clears 2 tiles (%.1f px)" % full.rise)
+	check(full.rise < empty.rise, "a full bag jumps lower than an empty one")
+
+
+func test_every_surface_reachable_empty() -> void:
+	var missing: Array[Vector2i] = []
+	for y in Level.H:
+		for x in Level.W:
+			var c := Vector2i(x, y)
+			if _is_standing(c) and not _reach.has(c):
+				missing.append(c)
+	for run in _runs(missing):
+		printerr("unreachable surface (empty bag): row %d, x %d..%d" % [run.y, run.x, run.z])
+	check(missing.is_empty(), "every standable surface is reachable from spawn with an empty bag (%d cells unreachable)" % missing.size())
+
+
+## Groups cells (row-major order) into horizontal runs Vector3i(x0, row, x1).
+func _runs(cells: Array[Vector2i]) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for c in cells:
+		if not out.is_empty() and out[-1].y == c.y and out[-1].z == c.x - 1:
+			out[-1].z = c.x
+		else:
+			out.append(Vector3i(c.x, c.y, c.x))
+	return out
+
+
 func test_spawn_is_standing_cell() -> void:
 	check(_reach.has(_spawn) and _is_standing(_spawn), "spawn cell is a standing cell")
 
 
 func test_extracts_reachable() -> void:
 	for e in _level.extracts:
-		check(_rect_reached(_reach, e.rect), "extract '%s' reachable at max weight" % e.name)
+		check(_rect_reached(_reach, e.rect), "extract '%s' reachable with a full bag" % e.name)
 
 
 func test_power_switch_reachable() -> void:
 	var sw := _cell_of(_level.power_switch_pos)
-	check(_reach.has(sw) and _is_standing(sw), "power switch reachable at max weight")
+	check(_reach.has(sw) and _is_standing(sw), "power switch reachable with a full bag")
 
 
 func test_extract_reachable_from_every_cell() -> void:
@@ -195,12 +312,13 @@ func _moves(c: Vector2i) -> Array[Vector2i]:
 		var up := Vector2i(x, y - 1)
 		if not _is_solid(up) and (_is_ladder(up) or _tile(c) == Level.T_LADDER_TOP):
 			out.append(up)
-	# Jumps: rise r (0..limit), horizontal distance up to MAX_JUMP_DX.
+	# Jumps: rise r (0..limit); dx columns across when the measured reach at that rise covers the gap.
 	if _is_standing(c):
-		for r in range(0, _rise_limit + 1):
+		for r in _jump_reach.size():
 			if not _column_clear(x, y - 1, y - r - 1):
 				break
-			for dx in range(-MAX_JUMP_DX, MAX_JUMP_DX + 1):
+			var max_dx := int(floor(_jump_reach[r] / Level.TILE)) + 1
+			for dx in range(-max_dx, max_dx + 1):
 				if dx == 0 and r == 0:
 					continue
 				var t := Vector2i(x + dx, y - r)

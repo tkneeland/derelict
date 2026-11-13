@@ -70,7 +70,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_over():
 		if event.is_action_pressed("restart"):
 			get_viewport().set_input_as_handled()
-			restart()
+			if get_node("/root/Debug").enabled and event is InputEventKey and event.shift_pressed:
+				restart() # debug: straight back into a raid
+			else:
+				to_stash()
 		return
 	if event.is_action_pressed("interact"):
 		power_switch.try_flip()
@@ -90,7 +93,9 @@ func _physics_process(delta: float) -> void:
 		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
 		_end(Outcome.MIA)
 		return
+	var before := time_left
 	time_left = maxf(time_left - delta, 0.0)
+	_timer_sounds(before, time_left)
 	if time_left <= 0.0:
 		return
 
@@ -99,16 +104,37 @@ func _physics_process(delta: float) -> void:
 		_reset_progress()
 		current_zone = zone
 	if current_zone != null:
+		var was := extract_progress
 		extract_progress += delta
+		if floorf(extract_progress) > floorf(was) and extract_progress < extract_time:
+			Sfx.play(&"extract_tick")
 		current_zone.progress = extract_fraction()
 		if extract_progress >= extract_time:
 			extracted_at = current_zone.zone_name
 			_end(Outcome.EXTRACTED)
 
 
+## Warning on entering the last minute, then one tick per second for the last 10 s.
+func _timer_sounds(before: float, after: float) -> void:
+	if before > 60.0 and after <= 60.0:
+		Sfx.play(&"timer_warning")
+	for k in range(10, 0, -1):
+		if before > k and after <= k:
+			Sfx.play(&"timer_tick")
+			return
+
+
 func restart() -> void:
+	Sfx.stop_all() # the sting must not carry into the new raid
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+## Result screen continue: go to the between-raid stash screen.
+func to_stash() -> void:
+	Sfx.stop_all()
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
 
 
 func _zone_with_player() -> ExtractZone:
@@ -131,7 +157,15 @@ func _on_player_damaged(_amount: float) -> void:
 
 ## Death wins over a same-frame timer expiry; _end resolves the outcome once.
 func _on_player_died() -> void:
+	_drop_body()
 	_end(Outcome.KIA)
+
+
+## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
+func _drop_body() -> void:
+	var body := LootContainer.player_body(_player.inventory)
+	_level.add_child(body)
+	body.global_position = _player.global_position
 
 
 func _on_power_flipped() -> void:
@@ -144,7 +178,9 @@ func _end(o: Outcome) -> void:
 	if is_over():
 		return
 	outcome = o
+	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
+	MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
 	_show_result()
 	ended.emit(o)
 
@@ -184,7 +220,7 @@ func _show_result() -> void:
 	label.add_theme_color_override("font_color", col)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 3)
-	label.text = "%s\n\n%s\n\nR to restart raid" % [title, detail]
+	label.text = "%s\n\n%s\n\nR to continue (stash)" % [title, detail]
 	_result_layer.add_child(label)
 
 

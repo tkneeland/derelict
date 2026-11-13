@@ -2,14 +2,19 @@ class_name Projectile
 extends Node2D
 ## Visible, fast bullet. Ray-steps each physics frame so it never tunnels.
 ## Passes through one-way platforms (mask: world + enemies only).
+## Mob bullets (#6) set hit_mask to world + player, so they pass through mobs.
 
 const HIT_MASK := 1 | 8 # world, enemies
+
+var hit_mask := HIT_MASK
 
 var velocity := Vector2.ZERO
 var damage := 10.0
 var max_life := 1.0
 var tracer_length := 22.0
 var color := Color(1.0, 0.92, 0.55)
+## Who fired it; combat feedback only reacts to the player's own bullets.
+var shooter: Node = null
 
 var _life := 0.0
 var _last := Vector2.ZERO # where the previous ray step ended
@@ -38,7 +43,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var to := global_position + velocity * delta
-	var q := PhysicsRayQueryParameters2D.create(_last, to, HIT_MASK, _exclude)
+	var q := PhysicsRayQueryParameters2D.create(_last, to, hit_mask, _exclude)
 	var hit := get_world_2d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		var at: Vector2 = hit.position
@@ -46,9 +51,12 @@ func _physics_process(delta: float) -> void:
 		var collider: Object = hit.collider
 		if collider != null and collider.has_method("take_damage"):
 			collider.call("take_damage", damage, velocity.normalized(), at)
+			var killed := collider.is_queued_for_deletion() or (collider.get("hp") != null and float(collider.get("hp")) <= 0.0)
+			CombatFeedback.on_hit(collider, at, damage, killed, shooter)
 			Fx.spark(get_parent(), at, normal, Color(1, 0.4, 0.3))
 		else:
 			Fx.spark(get_parent(), at, normal)
+			Sfx.play_at(&"impact_wall", at + normal * 3.0) # judged where the spark is (W3)
 		queue_free()
 		return
 	_travelled += global_position.distance_to(to)

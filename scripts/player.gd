@@ -9,6 +9,7 @@ signal died
 
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
+const MAX_SLOTS := 3
 
 @export var level_path: NodePath
 
@@ -64,23 +65,34 @@ var inventory: Inventory:
 			_sync_weight()
 
 @export_group("Gun")
-@export var fire_rate := 10.0 # shots per second, hold to auto-fire
-@export var magazine_size := 30
-@export var reload_time := 1.2
-@export var bullet_speed := 950.0
-@export var bullet_damage := 12.0
-@export var spread_deg := 1.5
+## Seconds a weapon switch takes, during which you cannot fire.
+@export var switch_time := 0.3
 @export var air_spread_deg := 4.0
 @export var crouch_spread_mult := 0.5
-@export var recoil_kick := 3.0
 @export var muzzle_distance := 15.0
 
 @export_group("Health")
 @export var max_hp := 100.0
 
 var hp := 100.0
-var ammo := 30
+## Equipped guns (up to MAX_SLOTS); keys 1-3 select. Stats live in GunDef; each gun keeps its own magazine.
+var guns: Array[GunDef] = []
+var slot := 0
+var ammo: int:
+	get:
+		return _mags[slot] if slot < _mags.size() else 0
+	set(value):
+		if slot < _mags.size():
+			_mags[slot] = value
+var gun: GunDef:
+	get:
+		return guns[slot] if slot < guns.size() else null
+var switching: bool:
+	get:
+		return _switch_timer > 0.0
 var reloading := false
+## True while a loot panel is open (#5): no firing; movement stays allowed.
+var looting := false
 var reload_progress := 0.0 # 0..1 while reloading
 var crouching := false
 var on_ladder := false
@@ -93,6 +105,10 @@ var _jump_buffer := 0.0
 var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
 var _fire_cd := 0.0
+var _switch_timer := 0.0
+var _mags: Array[int] = []
+var _prev_fire := false
+var _semi_pending := false # a semi-auto press waiting for the cooldown / reload / switch to end
 var _reload_timer := 0.0
 var _recoil := 0.0
 var _flash := 0.0
@@ -106,7 +122,9 @@ func _ready() -> void:
 	collision_mask = Layers.WORLD | Layers.PLATFORM
 	_level = get_node_or_null(level_path) as Level
 	hp = max_hp
-	ammo = magazine_size
+	add_to_group(&"damageable")
+	if guns.is_empty():
+		equip([GunRegistry.get_def(&"smg")])
 	_collider = $CollisionShape2D
 	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance
 	_collider.shape = _shape
@@ -125,7 +143,8 @@ func climb_velocity() -> float:
 
 func max_run_speed() -> float:
 	var s := run_speed * lerpf(1.0, heavy_run_factor, weight)
-	return s * crouch_speed_mult if crouching else s
+	s = s * crouch_speed_mult if crouching else s
+	return s * MED_SPEED_MULT if med_using else s
 
 
 func shoulder_local() -> Vector2:
@@ -134,6 +153,16 @@ func shoulder_local() -> Vector2:
 
 func muzzle_global() -> Vector2:
 	return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * muzzle_distance
+
+
+## Body centre, for blast damage.
+func damage_center() -> Vector2:
+	return global_position + Vector2(0, -_shape.size.y / 2.0)
+
+
+## The Debug autoload's gate (read by path: autoload identifiers do not compile under `godot -s`).
+func _debug_on() -> bool:
+	return is_inside_tree() and get_node("/root/Debug").enabled
 
 
 func _sync_weight() -> void:
@@ -147,6 +176,8 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 	if amount <= 0.0 or hp <= 0.0:
 		return
 	hp = maxf(hp - amount, 0.0)
+	cancel_med()
+	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")
 	damaged.emit(amount)
 	if hp <= 0.0:
 		died.emit()
@@ -154,8 +185,21 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 
 # --- loop -----------------------------------------------------------------
 
+func _input(event: InputEvent) -> void:
+	MouseCapture.handle_event(event)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		MouseCapture.release()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not get_node("/root/Debug").enabled:
+	for i in MAX_SLOTS:
+		if event.is_action_pressed("weapon_%d" % (i + 1)):
+			select_slot(i)
+			return
+	if not _debug_on():
 		return
 	if event.is_action_pressed("weight_up"):
 		weight = clampf(snappedf(weight + weight_step, 0.05), 0.0, 1.0)
@@ -166,6 +210,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 	_update_aim()
+	_update_med(delta)
+	_update_grenade()
 	if on_ladder:
 		_ladder_physics(delta)
 	else:
@@ -178,6 +224,7 @@ func _tick_timers(delta: float) -> void:
 	_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	_switch_timer = maxf(_switch_timer - delta, 0.0)
 	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
 	_flash = maxf(_flash - delta, 0.0)
 	if _drop_timer > 0.0:
@@ -258,6 +305,7 @@ func _normal_physics(delta: float) -> void:
 			_jump_buffer = 0.0
 			_coyote = 0.0
 			_jumping = true
+			Sfx.play(&"jump")
 
 	# Variable jump height: cut upward speed once when the key is released.
 	if _jumping:
@@ -269,7 +317,9 @@ func _normal_physics(delta: float) -> void:
 
 	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
+	var fall_speed := velocity.y
 	move_and_slide()
+	_sfx_after_move(grounded, fall_speed, delta)
 
 
 ## Grabbing stands the player up, so a crouched player needs headroom to do it.
@@ -316,10 +366,13 @@ func _ladder_physics(delta: float) -> void:
 		_release_ladder()
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
 		_jumping = true
+		Sfx.play(&"jump")
 		move_and_slide()
 		return
 
+	var climb_from := global_position.y
 	move_and_slide()
+	_sfx_climb(absf(global_position.y - climb_from)) # actual movement: silent against a ceiling
 
 	var still_on := _ladder_here() or _level.is_ladder_at(global_position + Vector2(0, 4))
 	if not still_on:
@@ -348,37 +401,155 @@ func _set_crouch(on: bool) -> void:
 
 # --- gun ------------------------------------------------------------------
 
+## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry), all magazines full.
+func equip(defs: Array) -> void:
+	guns.clear()
+	_mags.clear()
+	for d in defs.slice(0, MAX_SLOTS):
+		var g := (d as GunDef).duplicate() as GunDef
+		guns.append(g)
+		_mags.append(g.magazine_size)
+	slot = 0
+	reloading = false
+	reload_progress = 0.0
+	_switch_timer = 0.0
+
+
+## Mid-raid re-equip (#47): `defs` is the full gun list now carried, in slot order. Guns still held (by id) keep their
+## magazine, new guns start full, and the gun in hand stays selected if still carried, else slot 0. A reload is
+## cancelled only when the gun in hand changes.
+func sync_guns(defs: Array) -> void:
+	var old_id: StringName = gun.id if gun != null else &""
+	var held := {}
+	for i in guns.size():
+		held[guns[i].id] = [guns[i], _mags[i]]
+	var new_guns: Array[GunDef] = []
+	var new_mags: Array[int] = []
+	for d in defs.slice(0, MAX_SLOTS):
+		var def := d as GunDef
+		if held.has(def.id):
+			new_guns.append(held[def.id][0])
+			new_mags.append(held[def.id][1])
+		else:
+			var g := def.duplicate() as GunDef
+			new_guns.append(g)
+			new_mags.append(g.magazine_size)
+	guns = new_guns
+	_mags = new_mags
+	slot = 0
+	for i in guns.size():
+		if guns[i].id == old_id:
+			slot = i
+	var new_id: StringName = gun.id if gun != null else &""
+	if new_id != old_id:
+		reloading = false
+		reload_progress = 0.0
+		_fire_cd = 0.0
+		_switch_timer = switch_time if gun != null else 0.0
+
+
+## Switch to a slot: takes switch_time, blocks firing, cancels a reload. No-op for the current or a missing slot.
+func select_slot(i: int) -> void:
+	if i == slot or i < 0 or i >= guns.size():
+		return
+	reloading = false
+	reload_progress = 0.0
+	slot = i
+	_switch_timer = switch_time
+	_fire_cd = 0.0
+
+
+## Ammo items carried in the inventory.
+func reserve_ammo() -> int:
+	var n := 0
+	if inventory != null:
+		for s in inventory.items():
+			if s.def.id == &"ammo":
+				n += s.count
+	return n
+
+
+func _take_reserve(n: int) -> void:
+	for s in inventory.items():
+		if n <= 0:
+			break
+		if s.def.id != &"ammo":
+			continue
+		var took := mini(n, s.count)
+		n -= took
+		s.count -= took
+		if s.count <= 0:
+			inventory.remove(s)
+		else:
+			inventory.changed.emit() # weight changed
+	
+
+func _can_reload() -> bool:
+	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or _debug_on())
+
+
+func _finish_reload() -> void:
+	var missing := gun.magazine_size - ammo
+	var have := reserve_ammo()
+	if have <= 0 and _debug_on():
+		ammo += missing # debug builds keep the infinite reserve
+	else:
+		var n := mini(missing, have)
+		_take_reserve(n)
+		ammo += n
+
+
 func _update_gun(delta: float) -> void:
+	if med_using:
+		_prev_fire = Input.is_action_pressed("fire")
+		return # no shooting while using a med (a fire press cancels it in _update_med)
+	var down := Input.is_action_pressed("fire")
+	if down and not _prev_fire:
+		_semi_pending = true
+	elif not down:
+		_semi_pending = false
+	_prev_fire = down
+	if gun == null:
+		return
+	var trigger := down and MouseCapture.trigger_live() and not looting
+	if ammo <= 0 and not switching and trigger and not _sfx_trigger_down:
+		Sfx.play(&"empty_click") # trigger pulled on an empty gun
+	_sfx_trigger_down = trigger
 	if reloading:
 		_reload_timer -= delta
-		reload_progress = 1.0 - _reload_timer / reload_time
+		reload_progress = 1.0 - _reload_timer / gun.reload_time
 		if _reload_timer <= 0.0:
 			reloading = false
 			reload_progress = 0.0
-			ammo = magazine_size
+			_finish_reload()
+			Sfx.play(&"reload_finish")
 		return
-	if Input.is_action_just_pressed("reload") and ammo < magazine_size:
+	if switching:
+		return
+	if Input.is_action_just_pressed("reload") and _can_reload():
 		_start_reload()
 		return
-	if Input.is_action_pressed("fire") and _fire_cd <= 0.0:
+	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
 		if ammo > 0:
 			_fire()
-		else:
+		elif _can_reload():
 			_start_reload()
 
 
 func _start_reload() -> void:
+	Sfx.play(&"reload_start")
 	reloading = true
-	_reload_timer = reload_time
+	_reload_timer = gun.reload_time
 	reload_progress = 0.0
 
 
 func _fire() -> void:
 	ammo -= 1
-	if ammo <= 0:
+	if ammo <= 0 and _can_reload():
 		_start_reload() # empty after this shot: reload now, not on the next trigger pull
-	_fire_cd = 1.0 / fire_rate
-	var spread := spread_deg
+	_fire_cd = 1.0 / gun.fire_rate
+	_semi_pending = false
+	var spread := gun.spread_deg
 	if not is_on_floor() and not on_ladder:
 		spread = air_spread_deg
 	elif crouching:
@@ -386,11 +557,177 @@ func _fire() -> void:
 	var ang := aim_angle + deg_to_rad(randf_range(-spread, spread))
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
-	b.setup(global_position + shoulder_local(), muzzle_global(), dir * bullet_speed, bullet_damage, [get_rid()])
+	b.setup(global_position + shoulder_local(), muzzle_global(), dir * gun.bullet_speed, gun.damage, [get_rid()])
+	b.shooter = self
 	get_parent().add_child(b)
-	_recoil = recoil_kick
+	_recoil = gun.recoil_kick
 	_flash = 0.04
+	CombatFeedback.eject_casing(get_parent(), global_position + shoulder_local(), -1.0 if absf(aim_angle) > PI / 2.0 else 1.0)
+	Sfx.play(&"shot", 0.0, gun.shot_pitch)
 	shot_fired.emit(dir)
+
+
+# --- meds (#32) ---------------------------------------------------------
+# Simulation-side: the heal is applied here; the HUD only reads med_using / med_progress.
+
+const MED_SPEED_MULT := 0.5
+
+var med_using := false
+var med_progress := 0.0 # 0..1 while using a med
+var _med_stack: ItemStack
+var _med_timer := 0.0
+
+
+## The smallest med whose heal covers the missing HP; when none does, the largest. Null with no meds.
+func best_med() -> ItemStack:
+	if inventory == null:
+		return null
+	var missing := max_hp - hp
+	var best: ItemStack = null
+	for s in inventory.items():
+		if s.def.heal <= 0.0:
+			continue
+		if best == null:
+			best = s
+		elif best.def.heal < missing:
+			if s.def.heal > best.def.heal:
+				best = s
+		elif s.def.heal >= missing and s.def.heal < best.def.heal:
+			best = s
+	return best
+
+
+## Start using the best med. Refused at full HP, dead, mid-use, mid-reload, or with no meds.
+func start_med() -> bool:
+	if med_using or reloading or hp <= 0.0 or hp >= max_hp:
+		return false
+	var m := best_med()
+	if m == null:
+		return false
+	_med_stack = m
+	_med_timer = m.def.use_time
+	med_using = true
+	med_progress = 0.0
+	Sfx.play(&"med_start")
+	return true
+
+
+## Abort the use; the item is kept.
+func cancel_med() -> void:
+	if not med_using:
+		return
+	med_using = false
+	med_progress = 0.0
+	_med_stack = null
+	Sfx.play(&"med_cancel")
+
+
+func _update_med(delta: float) -> void:
+	if not med_using:
+		if Input.is_action_just_pressed("use_med"):
+			start_med()
+		return
+	if Input.is_action_pressed("fire") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+		cancel_med()
+		return
+	_med_timer -= delta
+	med_progress = clampf(1.0 - _med_timer / _med_stack.def.use_time, 0.0, 1.0)
+	if _med_timer > 0.0:
+		return
+	var m := _med_stack
+	med_using = false
+	med_progress = 0.0
+	_med_stack = null
+	if not inventory.items().has(m):
+		return # the item left the inventory mid-use: nothing to consume or heal with
+	hp = minf(hp + m.def.heal, max_hp)
+	m.count -= 1
+	if m.count <= 0:
+		inventory.remove(m)
+	else:
+		inventory.changed.emit()
+	Sfx.play(&"med_done")
+
+
+# --- grenades (#42) -----------------------------------------------------
+# Simulation-side: the throw consumes the frag here. G (throw_grenade) throws along the aim, harder the farther
+# the cursor is (120..320 px/s).
+
+const FRAG := &"frag"
+
+
+func frag_stack() -> ItemStack:
+	if inventory == null:
+		return null
+	for s in inventory.items():
+		if s.def.id == FRAG:
+			return s
+	return null
+
+
+## Throw one frag along aim_angle at `speed` (default: from the cursor distance). Refused while looting, using a
+## med, reloading or dead, or with no frag. Returns the grenade, or null.
+func throw_grenade(speed := -1.0) -> Grenade:
+	if hp <= 0.0 or looting or med_using or reloading:
+		return null
+	var s := frag_stack()
+	if s == null:
+		return null
+	if speed < 0.0:
+		speed = Grenade.throw_speed(get_global_mouse_position().distance_to(global_position + shoulder_local()))
+	s.count -= 1
+	if s.count <= 0:
+		inventory.remove(s)
+	else:
+		inventory.changed.emit()
+	var dir := Vector2.from_angle(aim_angle)
+	var g := Grenade.new()
+	get_parent().add_child(g)
+	g.global_position = global_position + shoulder_local()
+	g.velocity = dir * speed
+	return g
+
+
+func _update_grenade() -> void:
+	if Input.is_action_just_pressed("throw_grenade"):
+		throw_grenade()
+
+
+# --- sound (#20) ----------------------------------------------------------
+
+const SFX_STEP_DISTANCE := 24.0 # px of ground travel per footstep
+const SFX_CLIMB_STEP := 14.0 # px of climbing per ladder rung sound
+const SFX_LAND_MIN_SPEED := 120.0 # slower touchdowns are silent
+const SFX_CROUCH_STEP_DB := -8.0
+
+var _sfx_step := 0.0
+var _sfx_climb_acc := 0.0
+var _sfx_trigger_down := false # fire held last tick (a pull is an up -> down edge)
+
+
+## Land (louder the faster the fall) or footsteps on a distance cadence.
+func _sfx_after_move(was_grounded: bool, fall_speed: float, delta: float) -> void:
+	if not is_on_floor():
+		return
+	if not was_grounded:
+		if fall_speed >= SFX_LAND_MIN_SPEED:
+			var k := clampf((fall_speed - SFX_LAND_MIN_SPEED) / maxf(max_fall_speed - SFX_LAND_MIN_SPEED, 1.0), 0.0, 1.0)
+			Sfx.play(&"land", lerpf(-14.0, 0.0, k))
+		_sfx_step = 0.0
+		return
+	if absf(velocity.x) < 10.0:
+		return
+	_sfx_step += absf(velocity.x) * delta
+	if _sfx_step >= SFX_STEP_DISTANCE:
+		_sfx_step -= SFX_STEP_DISTANCE
+		Sfx.play(&"step", SFX_CROUCH_STEP_DB if crouching else 0.0)
+
+
+func _sfx_climb(distance: float) -> void:
+	_sfx_climb_acc += distance
+	if _sfx_climb_acc >= SFX_CLIMB_STEP:
+		_sfx_climb_acc -= SFX_CLIMB_STEP
+		Sfx.play(&"ladder")
 
 
 # --- placeholder art ------------------------------------------------------

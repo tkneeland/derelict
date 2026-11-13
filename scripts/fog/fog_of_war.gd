@@ -124,6 +124,17 @@ static func hiding_active() -> bool:
 	return false
 
 
+## True when no enabled fog is live, or p is in sight of an enabled live fog.
+## Sound uses it to muffle out-of-sight sources (#20).
+static func point_in_sight(p: Vector2) -> bool:
+	if not hiding_active():
+		return true
+	for f in _live:
+		if f.enabled and f.is_point_visible(p):
+			return true
+	return false
+
+
 ## Called by fog-occluded entities before or on entering the tree. Hides the node
 ## until the next fog pass, but only while an enabled fog is live (D8), so a
 ## node spawned outside physics never flashes for a frame.
@@ -163,6 +174,12 @@ func drawn_alpha(cell: Vector2i) -> float:
 	if not enabled or _bytes.is_empty() or cell.x < 0 or cell.y < 0 or cell.x >= Level.W or cell.y >= Level.H:
 		return 0.0
 	return _bytes[(cell.y * Level.W + cell.x) * 2 + 1] / 255.0
+
+
+## Terrain memory, one byte per tile (1 = seen at least once), row-major
+## Level.W x Level.H. Shared by reference: read it, never write it (#23).
+func seen_memory() -> PackedByteArray:
+	return _seen
 
 
 # --- compute -------------------------------------------------------------------

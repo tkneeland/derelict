@@ -318,4 +318,4 @@ scratch scripts were not committed.
 - Orchestrator fix: `_can_grab_ladder(down)` keeps the old result when the player can stand in place; the drop-room check
   is only a fallback, so a standing S-grab at a ladder top is never newly refused.
 - Verification (local, macOS, Godot 4.6.2): build 0, smoke 0, TEST_CMD exit 0 — inventory 136, raid 24, fog 79, level 8,
-  player 35 checks, 0 failed; rename grep empty. Evidence in `test-results/`.
+  player 35 checks, 0 failed; rename grep empty. After merging main (19 suites): all 0 failed. Evidence in `test-results/cleanup-*`. Main-merge migrated new `Level.LAYER_*` / `Player.debug_enabled` uses (grenade, mob, main, tests); `Main.raid_guns` is static, so it reads the gate via `Engine.get_main_loop()`.

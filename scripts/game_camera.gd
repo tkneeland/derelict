@@ -27,6 +27,10 @@ func add_shake(amount: float) -> void:
 	_shake = minf(_shake + amount, max_shake)
 
 
+func current_shake() -> float:
+	return _shake
+
+
 func _process(delta: float) -> void:
 	if _target == null:
 		return
