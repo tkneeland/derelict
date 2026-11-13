@@ -55,6 +55,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_toast(CombatFeedback.shake_label())
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("toggle_ambience"):
+		Ambience.toggle()
+		_show_toast(Ambience.label())
+		get_viewport().set_input_as_handled()
+		return
 	var steps := 0
 	if event.is_action_pressed("sfx_volume_down"):
 		steps = -1
