@@ -18,6 +18,7 @@ static func apply(parent: Node, level: Level) -> CanvasModulate:
 	tint.name = "Darkness"
 	tint.color = TINT
 	parent.add_child(tint)
+	var lights: Array[PointLight2D] = []
 	var tex := radial_texture(EMERGENCY_RADIUS * 2)
 	for at in level.emergency_lights:
 		var l := PointLight2D.new()
@@ -26,6 +27,8 @@ static func apply(parent: Node, level: Level) -> CanvasModulate:
 		l.energy = EMERGENCY_ENERGY
 		parent.add_child(l)
 		l.global_position = at
+		lights.append(l)
+	tint.set_meta("lights", lights) # Ambience flickers some of these (#54)
 	return tint
 
 

@@ -17,6 +17,8 @@ var _dead := false
 
 
 func _ready() -> void:
+	collision_layer = Layers.ENEMY
+	collision_mask = Layers.WORLD | Layers.PLATFORM # stands on one-way platforms, like mobs (#13)
 	hp = max_hp
 	add_to_group(&"damageable")
 	FogOfWar.register(self)

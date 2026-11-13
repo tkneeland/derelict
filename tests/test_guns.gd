@@ -73,7 +73,7 @@ func make_world(loadout: Array = []) -> Dictionary:
 func teardown(w: Dictionary) -> void:
 	Input.action_release("fire")
 	Input.action_release("reload")
-	Player.debug_enabled = OS.is_debug_build()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build()
 	Sfx.sink = null
 	w.root.queue_free()
 
@@ -245,7 +245,7 @@ func test_partial_reload_takes_what_is_left() -> void:
 func test_no_reload_without_ammo_outside_debug() -> void:
 	var w := await make_world([gun(&"pistol")])
 	var p: Player = w.player
-	Player.debug_enabled = false
+	root.get_node("/root/Debug").enabled = false
 	p.inventory = Inventory.new()
 	p.ammo = 2
 	Input.action_press("reload")
@@ -270,7 +270,7 @@ func test_no_reload_without_ammo_outside_debug() -> void:
 func test_debug_reserve_is_infinite() -> void:
 	var w := await make_world([gun(&"pistol")])
 	var p: Player = w.player
-	Player.debug_enabled = true
+	root.get_node("/root/Debug").enabled = true
 	p.inventory = Inventory.new()
 	p.ammo = 2
 	Input.action_press("reload")

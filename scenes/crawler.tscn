@@ -6,8 +6,6 @@
 size = Vector2(16, 14)
 
 [node name="Crawler" type="CharacterBody2D"]
-collision_layer = 8
-collision_mask = 3
 floor_snap_length = 4.0
 script = ExtResource("1_crawler")
 

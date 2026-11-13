@@ -21,4 +21,7 @@ PASS: lift extracts once powered
 PASS: extraction via the lift
 PASS: raid ordered before level still gets all 4 zones
 PASS: raid ordered before level still gets the switch
-raid tests: 21 checks, 0 failed
+PASS: closed zone with unchanged progress does not redraw
+PASS: changing progress redraws the zone
+PASS: setting the same progress does not redraw
+raid tests: 24 checks, 0 failed

@@ -17,9 +17,9 @@ const SIZE := Vector2(12, 30)
 const EYE := Vector2(0, -22)
 const SHOULDER := Vector2(0, -20)
 const MUZZLE_DISTANCE := 12.0
-const MASK_WORLD := Level.LAYER_WORLD
-const MASK_FLOOR := Level.LAYER_WORLD | Level.LAYER_PLATFORM
-const BULLET_MASK := Level.LAYER_WORLD | Layers.PLAYER
+const MASK_WORLD := Layers.WORLD
+const MASK_FLOOR := Layers.WORLD | Layers.PLATFORM
+const BULLET_MASK := Layers.WORLD | Layers.PLAYER
 const COVER_STEP := 8.0
 ## How long a heard sound keeps a mob in ALERT with nothing in sight.
 const HEARD_TIME := 4.0
@@ -88,6 +88,8 @@ var _shake := 0.0
 
 
 func _ready() -> void:
+	collision_layer = Layers.ENEMY
+	collision_mask = Layers.WORLD | Layers.PLATFORM
 	hp = max_hp
 	add_to_group(&"damageable")
 	FogOfWar.register(self)

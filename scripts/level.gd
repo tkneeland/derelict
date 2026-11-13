@@ -14,9 +14,6 @@ const T_PLATFORM := Vector2i(1, 0)
 const T_LADDER := Vector2i(2, 0)
 const T_LADDER_TOP := Vector2i(3, 0) # one-way platform that is also a ladder
 
-const LAYER_WORLD := 1 # collision layer value for solid tiles
-const LAYER_PLATFORM := 2 # collision layer value for one-way platforms
-
 signal map_built
 
 var is_built := false
@@ -236,10 +233,10 @@ func _build_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
 	ts.add_physics_layer()
-	ts.set_physics_layer_collision_layer(0, LAYER_WORLD)
+	ts.set_physics_layer_collision_layer(0, Layers.WORLD)
 	ts.set_physics_layer_collision_mask(0, 0)
 	ts.add_physics_layer()
-	ts.set_physics_layer_collision_layer(1, LAYER_PLATFORM)
+	ts.set_physics_layer_collision_layer(1, Layers.PLATFORM)
 	ts.set_physics_layer_collision_mask(1, 0)
 	ts.add_custom_data_layer()
 	ts.set_custom_data_layer_name(0, "ladder")

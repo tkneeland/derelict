@@ -152,5 +152,6 @@ PASS: sfx_volume_down does not use Q or F
 PASS: sfx_volume_up does not use Q or F
 PASS: toggle_minimap does not use Q or F
 PASS: toggle_shake does not use Q or F
+PASS: toggle_ambience does not use Q or F
 PASS: flashlight does not use Q or F
-meds tests: 153 checks, 0 failed
+meds tests: 154 checks, 0 failed

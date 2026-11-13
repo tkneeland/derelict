@@ -54,9 +54,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=607 beyond_view=35 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 607 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (35)
+U12: frames=120 ticks=616 beyond_view=37 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 616 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)

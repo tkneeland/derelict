@@ -24,6 +24,7 @@ func _ready() -> void:
 	player.inventory.changed.connect(func() -> void: player.sync_guns(raid_guns(player.inventory)))
 	Sfx.load_settings()
 	CombatFeedback.load_settings()
+	Ambience.load_settings()
 	player.global_position = level.player_spawn
 	var r := level.world_rect()
 	camera.limit_left = int(r.position.x)
@@ -46,8 +47,14 @@ func _ready() -> void:
 	fog.setup(level, player, camera)
 	add_child(fog)
 	# Dark raid (#61): world tint + emergency lights, and the player's flashlight. Fog still decides visibility.
-	if Darkness.apply(self, level) != null:
+	var tint := Darkness.apply(self, level)
+	if tint != null:
 		player.add_child(Flashlight.new())
+		# Raid atmosphere (#54): drone, eerie one-shots, flickering emergency lights.
+		var ambience := Ambience.new()
+		ambience.name = "Ambience"
+		ambience.setup(level, player, tint.get_meta("lights"))
+		add_child(ambience)
 	# Minimap (#23) in the HUD, under the crosshair.
 	($Raid as Raid).ended.connect(_on_raid_ended)
 	var hud := $HUD
@@ -72,7 +79,7 @@ static func carried_guns(inv: Inventory) -> Array:
 ## Guns to fight with for this bag: the carried ones; debug builds with no gun in the bag keep all three.
 static func raid_guns(inv: Inventory) -> Array:
 	var carried := carried_guns(inv)
-	if carried.is_empty() and Player.debug_enabled:
+	if carried.is_empty() and DebugGate.on():
 		return GunRegistry.all()
 	return carried
 

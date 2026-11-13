@@ -8,10 +8,14 @@ var zone_name := ""
 var size := Vector2.ZERO
 var conditional := false
 var is_open := true
-var progress := 0.0 # 0..1, set by the Raid for drawing
+var progress := 0.0: # 0..1, set by the Raid for drawing
+	set(value):
+		if value == progress:
+			return
+		progress = value
+		queue_redraw()
 
 var _player_inside := false
-var _drawn_progress := 0.0
 
 
 func setup(p_name: String, rect: Rect2, p_conditional: bool) -> void:
@@ -48,9 +52,7 @@ func has_player() -> bool:
 
 
 func _process(_delta: float) -> void:
-	# Open zones pulse; closed zones only redraw when their progress bar changes.
-	if is_open or progress != _drawn_progress:
-		_drawn_progress = progress
+	if is_open: # pulse; progress changes redraw via the setter
 		queue_redraw()
 
 

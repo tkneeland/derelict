@@ -6,7 +6,7 @@ extends Node2D
 ## solid tiles) so it is deterministic: tests drive step(delta) directly. It collides with world tiles only, so
 ## one-way platforms are ignored.
 
-const MASK_WORLD := Level.LAYER_WORLD
+const MASK_WORLD := Layers.WORLD
 const FUSE := 2.0
 const RESTITUTION := 0.4
 const MIN_SPEED := 120.0

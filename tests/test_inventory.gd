@@ -18,12 +18,16 @@ func _initialize() -> void:
 	test_total_weight_and_signal()
 	test_secure_pouch()
 	test_player_weight()
-	test_f1_single_owner()
-	test_f2_partial_merge_signals_source()
-	test_f3_self_merge_to_zero_removes()
-	test_f4_validation()
-	test_f5_max_carry_resync()
-	test_f6_stackable_derived()
+	test_move_between_inventories_keeps_one_owner()
+	test_partial_merge_signals_source()
+	test_self_merge_to_zero_removes_emptied_stack()
+	test_invalid_stacks_rejected()
+	test_max_carry_change_resyncs_weight()
+	test_stackable_derived_from_max_stack()
+	test_self_merge_to_zero_emits_once()
+	test_move_signals_old_owner_after_move()
+	test_zero_max_carry()
+	test_null_and_degenerate_defs()
 	await test_ac4_main_scene_player_inventory()
 	print("inventory tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -184,7 +188,7 @@ func test_player_weight() -> void:
 	p.free()
 
 
-func test_f1_single_owner() -> void:
+func test_move_between_inventories_keeps_one_owner() -> void:
 	var a := Inventory.new(4, 4)
 	var b := Inventory.new(4, 4)
 	var alloy := item(&"alien_alloy")
@@ -204,7 +208,7 @@ func test_f1_single_owner() -> void:
 	check(not d.place(alloy, Vector2i(0, 0)) and other.items().has(alloy), "failed place leaves old owner intact")
 
 
-func test_f2_partial_merge_signals_source() -> void:
+func test_partial_merge_signals_source() -> void:
 	var src := Inventory.new(3, 1)
 	var dst := Inventory.new(1, 1)
 	var hits := [0]
@@ -218,7 +222,7 @@ func test_f2_partial_merge_signals_source() -> void:
 	check(is_equal_approx(src.total_weight(), 20 * 0.3), "source weight updated")
 
 
-func test_f3_self_merge_to_zero_removes() -> void:
+func test_self_merge_to_zero_removes_emptied_stack() -> void:
 	var inv := Inventory.new(3, 1)
 	var a := item(&"ammo", 50)
 	var b := item(&"ammo", 5)
@@ -230,7 +234,7 @@ func test_f3_self_merge_to_zero_removes() -> void:
 	check(is_equal_approx(inv.total_weight(), 55 * 0.3), "weight not double counted")
 
 
-func test_f4_validation() -> void:
+func test_invalid_stacks_rejected() -> void:
 	var inv := Inventory.new(4, 4)
 	var null_def := ItemStack.new(null)
 	check(not inv.can_place(null_def, Vector2i(0, 0)) and not inv.place(null_def, Vector2i(0, 0)), "null def rejected")
@@ -243,7 +247,7 @@ func test_f4_validation() -> void:
 	check(inv.items().size() == 1, "rejects changed nothing")
 
 
-func test_f5_max_carry_resync() -> void:
+func test_max_carry_change_resyncs_weight() -> void:
 	var p: Player = load("res://scripts/player.gd").new()
 	var inv := Inventory.new(6, 4)
 	p.max_carry_kg = 20.0
@@ -255,13 +259,90 @@ func test_f5_max_carry_resync() -> void:
 	p.free()
 
 
-func test_f6_stackable_derived() -> void:
+func test_stackable_derived_from_max_stack() -> void:
 	check(ItemRegistry.get_def(&"ammo").stackable, "ammo (max_stack 60) stackable")
 	check(not ItemRegistry.get_def(&"rifle").stackable, "rifle not stackable")
 	var d := ItemDef.new()
 	check(not d.stackable, "default def not stackable")
 	d.max_stack = 5
 	check(d.stackable and d.stack_limit() == 5, "setting max_stack makes it stackable")
+
+
+func test_self_merge_to_zero_emits_once() -> void:
+	var inv := Inventory.new(3, 1)
+	var a := item(&"ammo", 50)
+	var b := item(&"ammo", 5)
+	inv.place(a, Vector2i(0, 0))
+	inv.place(b, Vector2i(1, 0))
+	var hits := [0]
+	inv.changed.connect(func() -> void: hits[0] += 1)
+	inv.auto_place(b)
+	check(hits[0] == 1, "self-merge to zero emits changed once (got %d)" % hits[0])
+
+
+func test_move_signals_old_owner_after_move() -> void:
+	var src := Inventory.new(4, 4)
+	var dst := Inventory.new(4, 4)
+	var alloy := item(&"alien_alloy")
+	src.place(alloy, Vector2i(0, 0))
+	var src_hits := [0]
+	var dst_hits := [0]
+	var seen := [false]
+	src.changed.connect(func() -> void:
+		src_hits[0] += 1
+		seen[0] = alloy.owner_inventory == dst and dst.items().has(alloy) and not src.items().has(alloy))
+	dst.changed.connect(func() -> void: dst_hits[0] += 1)
+	dst.place(alloy, Vector2i(1, 1))
+	check(seen[0], "old owner's changed fires after the move completed")
+	check(src_hits[0] == 1 and dst_hits[0] == 1, "move emits once per inventory (got %d, %d)" % [src_hits[0], dst_hits[0]])
+	# Cross-inventory auto_place that fully merges.
+	var a := Inventory.new(3, 1)
+	var b := Inventory.new(3, 1)
+	b.place(item(&"ammo", 50), Vector2i(0, 0))
+	var mover := item(&"ammo", 5)
+	a.place(mover, Vector2i(0, 0))
+	var a_hits := [0]
+	var b_hits := [0]
+	a.changed.connect(func() -> void: a_hits[0] += 1)
+	b.changed.connect(func() -> void: b_hits[0] += 1)
+	check(b.auto_place(mover), "cross-inventory full merge succeeds")
+	check(a_hits[0] == 1 and b_hits[0] == 1, "full merge emits once per inventory (got %d, %d)" % [a_hits[0], b_hits[0]])
+
+
+func test_zero_max_carry() -> void:
+	for cap in [0.0, -5.0]:
+		var p: Player = load("res://scripts/player.gd").new()
+		p.max_carry_kg = cap
+		var inv := Inventory.new(6, 4)
+		p.inventory = inv
+		check(is_equal_approx(p.weight, 0.0), "cap %s: empty -> weight 0" % cap)
+		var pistol := item(&"pistol")
+		inv.auto_place(pistol)
+		check(is_equal_approx(p.weight, 1.0), "cap %s: carrying -> weight 1" % cap)
+		inv.remove(pistol)
+		check(is_equal_approx(p.weight, 0.0), "cap %s: emptied -> weight 0" % cap)
+		p.free()
+
+
+func test_null_and_degenerate_defs() -> void:
+	var inv := Inventory.new(4, 4)
+	check(inv.find_fit(ItemStack.new(null)).is_empty(), "find_fit with null def returns {}")
+	check(inv.find_fit(null).is_empty(), "find_fit with null stack returns {}")
+	var s := item(&"pistol")
+	inv.place(s, Vector2i(0, 0))
+	s.def = null
+	check(inv.remove(s), "stack with null def removed")
+	check(inv.items().is_empty() and inv.item_at(Vector2i(0, 0)) == null and inv.item_at(Vector2i(0, 1)) == null, "null-def removal clears cells")
+	check(not inv.remove(null), "remove(null) returns false")
+	for sz in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 2), Vector2i(-1, 1)]:
+		var d := ItemDef.make(&"bad", "Bad", sz, 1.0)
+		var st := ItemStack.new(d)
+		check(not inv.place(st, Vector2i(1, 1)), "place rejects size %s" % sz)
+		check(not inv.auto_place(st), "auto_place rejects size %s" % sz)
+		check(inv.find_fit(st).is_empty(), "find_fit rejects size %s" % sz)
+		check(inv.items().is_empty(), "inventory unchanged after size %s" % sz)
+	for d in ItemRegistry.all():
+		check(d.is_valid(), "registry def %s is valid" % d.id)
 
 
 func test_ac4_main_scene_player_inventory() -> void:

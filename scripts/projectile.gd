@@ -5,7 +5,7 @@ extends Node2D
 ## Mob bullets (#6) set hit_mask to world + player, so they pass through mobs.
 ## A ray that starts inside a body hits it (#13), for every shooter; the shooter itself is excluded by RID.
 
-const HIT_MASK := 1 | 8 # world, enemies
+const HIT_MASK := Layers.WORLD | Layers.ENEMY
 
 var hit_mask := HIT_MASK
 

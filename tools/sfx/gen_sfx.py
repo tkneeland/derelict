@@ -104,6 +104,21 @@ def notes(freqs, step, wave_type="square", decay=0.06, vol=1.0, duty=0.5, seed=1
             for i, f in enumerate(freqs)]
 
 
+def drone_loop():
+    """4 s seamless loop: low partials at whole cycles per loop plus a slow 0.25 Hz swell. No fade, so it loops cleanly."""
+    dur = 4
+    n = RATE * dur
+    parts = [(55.0, 1.0), (58.25, 0.7), (82.5, 0.45), (110.0, 0.25), (27.5, 0.6)]
+    out = []
+    for i in range(n):
+        t = i / RATE
+        v = sum(a * math.sin(2.0 * math.pi * f * t) for f, a in parts)
+        v *= 0.75 + 0.25 * math.sin(2.0 * math.pi * 0.25 * t)
+        out.append(v)
+    m = max(abs(v) for v in out)
+    return [v * 0.6 / m for v in out]
+
+
 SOUNDS = {
     # --- player gun ---
     "shot": lambda: mix([
@@ -231,6 +246,37 @@ SOUNDS = {
     "flashlight_click": lambda: mix([
         (0.0, voice("noise", 4200, 2600, sustain=0.003, decay=0.02, punch=0.4, seed=251)),
         (0.0, voice("square", 1400, 900, sustain=0.004, decay=0.02, duty=0.2, vol=0.5, seed=252)),
+    ], 0.5),
+    # --- raid ambience (#54) ---
+    # Drone: a 4 s seamless loop (every partial has a whole number of cycles in the loop, so no click at the seam).
+    "ambient_drone": lambda: drone_loop(),
+    # Eerie one-shots: cave-style, low and slow.
+    "eerie_groan": lambda: mix([
+        (0.0, voice("saw", 78, 46, attack=0.35, sustain=0.5, decay=0.9, vib_depth=0.04, vib_freq=3.5, lpf=0.06, seed=261)),
+        (0.1, voice("sine", 39, 30, attack=0.3, sustain=0.5, decay=0.8, vol=0.8, seed=262)),
+    ], 0.7),
+    "eerie_creak": lambda: mix([
+        (0.0, voice("square", 310, 150, attack=0.05, sustain=0.45, decay=0.35, duty=0.12, vib_depth=0.18, vib_freq=21, lpf=0.18, seed=271)),
+        (0.0, voice("noise", 900, 400, attack=0.05, sustain=0.4, decay=0.3, vol=0.3, lpf=0.3, seed=272)),
+    ], 0.55),
+    "eerie_thud": lambda: mix([
+        (0.0, voice("sine", 70, 28, sustain=0.03, decay=0.5, punch=0.5, seed=281)),
+        (0.0, voice("noise", 600, 150, sustain=0.01, decay=0.2, lpf=0.15, vol=0.6, seed=282)),
+    ], 0.75),
+    "eerie_hiss": lambda: mix([
+        (0.0, voice("noise", 7000, 4000, attack=0.45, sustain=0.5, decay=0.7, lpf=0.5, seed=291)),
+        (0.2, voice("noise", 5000, 3000, attack=0.3, sustain=0.3, decay=0.5, lpf=0.35, vol=0.5, seed=292)),
+    ], 0.4),
+    "eerie_clank": lambda: mix([
+        (0.0, voice("square", 820, 690, sustain=0.01, decay=0.25, duty=0.3, lpf=0.2, vol=0.7, seed=301)),
+        (0.0, voice("noise", 2500, 900, sustain=0.005, decay=0.06, lpf=0.3, seed=302)),
+        (0.45, voice("square", 640, 560, sustain=0.01, decay=0.3, duty=0.3, lpf=0.15, vol=0.4, seed=303)),
+    ], 0.5),
+    # Crackle: a failing light's sputter.
+    "spark_crackle": lambda: mix([
+        (0.0, voice("noise", 5000, 3000, sustain=0.004, decay=0.02, punch=0.5, seed=311)),
+        (0.04, voice("noise", 4200, 2500, sustain=0.003, decay=0.015, vol=0.7, seed=312)),
+        (0.075, voice("noise", 5600, 3500, sustain=0.002, decay=0.025, vol=0.5, seed=313)),
     ], 0.5),
 }
 

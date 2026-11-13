@@ -54,9 +54,19 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. 4–6 dim red emergency lights
   (`Level.emergency_lights`) mark the exits, the shaft and the power switch. Lights cast no shadows; walls still hide
   things through the fog. Flashlight upgrades and a battery are a later ticket.
+- **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
+  dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
+  -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
+  one-shots (`eerie_groan`, `eerie_creak`, `eerie_thud`, `eerie_hiss`, `eerie_clank`) plays positionally (`Sfx.play_at`)
+  from a random direction 200-400 px from the player. About half of the existing emergency lights flicker
+  (deterministic dips to 10-50% brightness, 12 steps per second); no second light set. Two of the flickering lights
+  also throw an occasional `Fx.spark` with a `spark_crackle`. Schedule, picks, offsets and flicker are pure functions
+  of `level.loot_seed` (so a raid is reproducible per seed). **F9** (`toggle_ambience`) toggles the drone and the eerie
+  sounds with a HUD toast, saved in `user://settings.cfg` (`[audio] ambience`); it is a player setting, not debug.
+  Gunfire and other SFX are untouched; the crackle is not gated by F9.
 - Maps are built from hand-made **room chunks** arranged into a fixed layout.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
-- Final target: ~20×10 screens, 20–30 players, ~35 min raids (the prototype raid is 25 min). First playable: ~10×6 screens, 6–10 players.
+- Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
   for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
 
@@ -230,6 +240,170 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
   upgrade levels +1 to +5 and mod slots (scope, mag, barrel). Upgraded gear is lost on death like anything else.
 - **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.
 - NPC traders only. Player trading waits for a deliberate design (duping, real-money trading).
+
+## Overworld (planned)
+
+Settled in the 2026-11-12 grill. Planned, not built: nothing here changes the prototype rules above. Never contradict
+it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
+
+### Priority
+
+- **Raid feel comes first.** The overworld is a planned epic behind it.
+- Prerequisite: room-chunk maps (#35).
+
+### Space map and flight
+
+- Zelda II-style top-down space map with free flight. Sector crossings take 30-60 s.
+- Planet kinds: the hub, raid planets, friendly towns, lawless GTA-style towns.
+- Towns are side-view scenes.
+
+### Ship combat and boarding
+
+- Top-down, WASD to fly, mouse-aimed turrets, plus a heavy weapon on a cooldown. Agility trades against firepower.
+- Layered: pirates disable your shields and engines, then board you (a side-view fight).
+- The ship is destroyed only at hull 0, which should be rare with good flying.
+- Losing a boarding fight costs part of the hold.
+- Losing the ship costs the ship and its hold. You get a free shuttle that should be really bad. Hull insurance comes later.
+
+### Home station and hub
+
+- Home is a private, instanced home station docked at a shared central hub (safe zone, trader, board, cantina).
+- The home station holds your stash, workbench, hangar and med bay. The trader, contract board and cantina are on the shared hub. Home-station upgrades are the long-term sink and are never wiped.
+- Late game, a player can move home to a planet or own a mobile station.
+- The ship's hold is at risk until you dock.
+
+### Ships and modules (typed slots)
+
+- Hull stats: hull/shield, hold grid, speed, hardpoints, fuel. Ships are bought with credits.
+- Modules go in typed slots by category (weapon, defense, utility, cargo, crew) and size, so a freighter can't mount big guns.
+- Module ideas: crafting, passenger cabin, solar, fuel efficiency, shielded hold (hides contraband).
+
+### Fuel
+
+- You can run dry, then drift with a distress beacon: pay a tow, or a pirate answers.
+
+### Encounters
+
+- Mostly visible roaming pirates, plus random ambushes in debris fields.
+
+### Planets and danger rings
+
+- Danger rings out from the hub; loot and risk rise toward the edge.
+- Factions: creatures (derelicts), scavengers (outposts), security drones (vaults).
+- Contracts come from the hub board and from towns.
+
+### Raids on planets
+
+- **Length:** 8-15 min, hard cap near 20 (then MIA). Boss raids last 25-35 min.
+- **Planet card:** danger and faction, a time estimate, ships in orbit, contracts, your extract count, your own notes.
+  Active events show here.
+- **Live instances:** about 6 players each. You join one with room and at least 8 min left, otherwise a new one starts.
+  Late joiners land in a picked-over map with stirred-up mobs. Needs the server (#36).
+- **Extract kinds:** always-open, conditional, paid smuggler, and a shared one-shot. Some stay hidden until found.
+- **Bosses:** phases, telegraphed attacks, unique drops. Each spawns only a few times per day.
+- **Events:** rotating per-planet modifiers (solar storm, power surge, infestation), shown on the planet card. Not every
+  planet has one at a time, so they stay occasional. After the first playable.
+
+### Fear (dark, sound, stalker)
+
+- **Lighting:** many raids are dark, so the flashlight cone is your vision and also gives you away (#61 is the
+  prototype). Some raids are lit by setting: planet surfaces, powered stations. Flashlights are an upgrade path.
+- **Sound runs both ways:** you hear threats; mobs hear your running, gunfire and doors. Crouch-walking is quiet.
+- **Stalker:** an unkillable hunter, much rarer than 1 in 5. It may live on one specific raid planet.
+- **Style:** mostly dread, with only a few cheap ambushes.
+
+### Towns (streets, buildings, cantina/speakeasy, lawless rules)
+
+- Like LoZ II: a side-view street outside, with buildings you walk into (shops, bar, board).
+- Streets: bar or speakeasy (Star Wars cantina vibe), shops, contract board, dock.
+- Friendly towns add a clinic. Lawless towns add a fence, a smuggler and a fight pit.
+- **Lawless towns:** GTA-style. No guards, so fights are allowed and theft is possible. Each has a few trusted vendors.
+
+### Economy (credits, barter, drifting prices, sinks, durability)
+
+- Credits everywhere; lawless towns also take barter.
+- Prices drift by planet and by supply.
+- Trader and XP already have tickets: #44 (trader), #53 (XP).
+- **Durability:** light durability on guns and armor (armor layer: #14). Repairs slowly lower max durability.
+- **Credit sinks:** repairs, fuel, insurance, docking fees and bribes.
+
+### Reputation (witness-based, no morality meter)
+
+- A crime only counts if someone sees or reports it. A clean, unseen crime doesn't hurt you with good towns.
+- Witnesses: line of sight with a short report delay. Silence or scare the witness and the crime never counts.
+- A mask later makes the crime count against "unknown".
+- Why: the owner hates morality meters that pigeonhole players into good or bad. A skilled player keeps a good
+  reputation and still does crimes.
+
+### Bounties
+
+- NPC hunters scale with the bounty. Player bounties come later.
+- Attacking a player flags you Wanted (see Multiplayer and PvP).
+
+### Contraband
+
+- Friendly docks scan your hold. A shielded-hold module hides it.
+
+### Crew
+
+- Ship roles (gunner, engineer, medic), not raid followers.
+- Passenger and smuggling contracts come first. Raid-following allies come later, if ever.
+
+### Crafting
+
+- Scrap and alien alloy become ammo, meds and parts, at the hub workbench or a ship crafting module.
+- **Open:** needs fleshing out (recipes, parts, what each station can make).
+
+### Progression
+
+- Gear first, with a light capped XP layer (#53).
+
+### Multiplayer and PvP
+
+- Single-player first, structured for the server. Sectors become shared once #36 lands.
+- Safe zones. Attacking a player flags you Wanted: a bounty, and friendly towns refuse docking.
+- There is a player-pirate career.
+
+### Audio
+
+- Raids have no music: ambient drones and Minecraft-cave-style eerie sounds. Music only plays for bosses.
+- Towns get cantina tunes. The owner will write a full jazz tune for the speakeasy.
+- Space gets a synth pad.
+
+### Art
+
+- 16 px pixel art on a 640x360 base (not SNES resolution, which is 256x224; the owner confirmed keeping 640x360).
+- Each scene type gets its own palette.
+- "Derelict" is a working title; don't spend time on it.
+
+### Platform and input
+
+- Keyboard and mouse first. Controller support is strongly wanted, so build the input layer ready for it.
+- Ship on Steam (PC, Mac, Linux), plus Steam Deck once the controller is in.
+
+### Onboarding
+
+- The first 10 minutes: a guided first raid, then the game opens up.
+
+### Wipes
+
+- None for now.
+
+### First playable
+
+- One sector, dock at the hub, 2 raid planets, fuel, the hold, the bad shuttle, and roaming pirates leading to a
+  boarding fight.
+- Raid events come after it.
+
+### Far future
+
+- Settlements.
+
+### Open
+
+- Crafting needs fleshing out (above).
+- Player bounties and the player-pirate career are only named, not designed.
+- Everything not written here is undecided; ask the owner before filling gaps.
 
 ## Prototype milestone
 
