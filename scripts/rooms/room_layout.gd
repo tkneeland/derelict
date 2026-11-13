@@ -1,0 +1,352 @@
+class_name RoomLayout
+extends RefCounted
+## A derelict assembled from room chunks (#35). Pure data, deterministic per seed so a server and its clients build
+## the same map: a seeded spanning tree over a grid of room cells plus a few loops, a start room, 2-3 extracts (the
+## last one powered) and the power switch far from the start, one set piece, and the rest normal rooms. Each cell
+## picks a room tagged for its role, preferring rooms not seen last raid (`avoid`, a soft avoid) and not yet used on
+## this map, and is mirrored at random. Level paints the tiles and converts the marker tiles to pixels.
+
+const DEFAULT_CELLS := Vector2i(8, 4)
+## Extracts sit at least this many rooms (over open sockets) from the start when the map allows it.
+const FAR_ROOMS := 4
+## Chance an open side socket gets a door.
+const DOOR_CHANCE := 0.35
+## Chance of the 50% variant markers (`?` crate, `l` light).
+const MAYBE_CHANCE := 0.5
+
+var cells := DEFAULT_CELLS
+var w := 0
+var h := 0
+## Tile chars, row-major: `#`, `-`, `H` or `.`.
+var tiles := PackedByteArray()
+## Cell -> placed RoomChunk (already mirrored when is_mirrored).
+var rooms := {}
+## Cell -> role: "start", "extract", "power", "set_piece" or "normal".
+var roles := {}
+## Open connections, each [a, b] with b right of or below a.
+var edges: Array = []
+var start := Vector2i(-1, -1)
+var extract_cells: Array[Vector2i] = []
+var power_cell := Vector2i(-1, -1)
+var set_piece_cell := Vector2i(-1, -1)
+# Markers in tile coords (the standing cell, or the light's cell).
+var spawn := Vector2i.ZERO
+var switch := Vector2i.ZERO
+var mobs: Array[Vector2i] = []
+var crawlers: Array[Vector2i] = []
+var crates: Array[Vector2i] = []
+var lights: Array[Vector2i] = []
+var doors: Array[Vector2i] = []
+## {name, tiles: Rect2i (3 tall, standing on the floor), conditional}.
+var extracts: Array[Dictionary] = []
+
+var _rng := RandomNumberGenerator.new()
+var _open := {}
+
+
+static func assemble(seed: int, pool: Array[RoomChunk], grid := DEFAULT_CELLS,
+		avoid := PackedStringArray()) -> RoomLayout:
+	var l := RoomLayout.new()
+	l.cells = grid
+	l.w = grid.x * RoomChunk.W
+	l.h = grid.y * RoomChunk.H
+	l._rng.seed = seed
+	l._build_graph()
+	l._assign_roles()
+	l._pick_rooms(pool, avoid)
+	l._paint()
+	l._carve()
+	l._pick_mobs()
+	return l
+
+
+## Tile char at (x, y); `#` outside the map.
+func tile(x: int, y: int) -> String:
+	if x < 0 or y < 0 or x >= w or y >= h:
+		return "#"
+	return String.chr(tiles[y * w + x])
+
+
+## Distinct room ids on this map, sorted.
+func room_ids() -> PackedStringArray:
+	var ids := {}
+	for c in rooms:
+		ids[rooms[c].id] = true
+	var out := PackedStringArray(ids.keys())
+	out.sort()
+	return out
+
+
+## Everything that makes the map what it is, for comparing two assemblies.
+func signature() -> String:
+	var placed := []
+	for cy in cells.y:
+		for cx in cells.x:
+			var r: RoomChunk = rooms[Vector2i(cx, cy)]
+			placed.append("%s%s" % [r.id, "~" if r.is_mirrored else ""])
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, crates, lights, doors, extracts]]
+
+
+func is_open(a: Vector2i, b: Vector2i) -> bool:
+	return _open.has(_key(a, b))
+
+
+# --- graph --------------------------------------------------------------------
+
+func _key(a: Vector2i, b: Vector2i) -> Vector4i:
+	if b.y < a.y or (b.y == a.y and b.x < a.x):
+		var t := a
+		a = b
+		b = t
+	return Vector4i(a.x, a.y, b.x, b.y)
+
+
+func _add_edge(a: Vector2i, b: Vector2i) -> void:
+	var k := _key(a, b)
+	_open[k] = true
+	edges.append([Vector2i(k.x, k.y), Vector2i(k.z, k.w)])
+
+
+func _in_grid(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < cells.x and c.y < cells.y
+
+
+func _neighbours(c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if _in_grid(c + d):
+			out.append(c + d)
+	return out
+
+
+## Random depth-first spanning tree, then a few loops.
+func _build_graph() -> void:
+	var first := Vector2i(_rng.randi_range(0, cells.x - 1), _rng.randi_range(0, cells.y - 1))
+	var seen := {first: true}
+	var stack: Array[Vector2i] = [first]
+	while not stack.is_empty():
+		var c: Vector2i = stack[-1]
+		var fresh := _neighbours(c).filter(func(n: Vector2i) -> bool: return not seen.has(n))
+		if fresh.is_empty():
+			stack.pop_back()
+			continue
+		var n: Vector2i = fresh[_rng.randi_range(0, fresh.size() - 1)]
+		_add_edge(c, n)
+		seen[n] = true
+		stack.append(n)
+	var spare: Array = []
+	for cy in cells.y:
+		for cx in cells.x:
+			var c := Vector2i(cx, cy)
+			for n in [c + Vector2i.RIGHT, c + Vector2i.DOWN]:
+				if _in_grid(n) and not is_open(c, n):
+					spare.append([c, n])
+	_shuffle(spare)
+	var loops := mini(_rng.randi_range(2, 5), spare.size())
+	for i in loops:
+		_add_edge(spare[i][0], spare[i][1])
+
+
+func _distances(from: Vector2i) -> Dictionary:
+	var dist := {from: 0}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		for n in _neighbours(c):
+			if is_open(c, n) and not dist.has(n):
+				dist[n] = dist[c] + 1
+				queue.append(n)
+	return dist
+
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+
+# --- roles --------------------------------------------------------------------
+
+func _all_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for cy in cells.y:
+		for cx in cells.x:
+			out.append(Vector2i(cx, cy))
+	return out
+
+
+func _assign_roles() -> void:
+	var all := _all_cells()
+	start = all[_rng.randi_range(0, all.size() - 1)]
+	roles[start] = "start"
+	var from_start := _distances(start)
+	var far_from: Array[Dictionary] = [from_start]
+	var want := _rng.randi_range(2, 3)
+	for i in want:
+		var c := _pick_far(far_from, FAR_ROOMS)
+		if c.x < 0:
+			break
+		extract_cells.append(c)
+		roles[c] = "extract"
+		far_from.append(_distances(c))
+	power_cell = _pick_far(far_from, 3)
+	roles[power_cell] = "power"
+	var mid := all.filter(func(c: Vector2i) -> bool: return not roles.has(c) and from_start[c] >= 2)
+	if mid.is_empty():
+		mid = all.filter(func(c: Vector2i) -> bool: return not roles.has(c))
+	if not mid.is_empty():
+		set_piece_cell = mid[_rng.randi_range(0, mid.size() - 1)]
+		roles[set_piece_cell] = "set_piece"
+	for c in all:
+		if not roles.has(c):
+			roles[c] = "normal"
+
+
+## A free cell far from everything in far_from (scores by the nearest), at least min_start rooms from the start
+## when possible; one of the 3 best at random.
+func _pick_far(far_from: Array[Dictionary], min_start: int) -> Vector2i:
+	var free := _all_cells().filter(func(c: Vector2i) -> bool: return not roles.has(c))
+	if free.is_empty():
+		return Vector2i(-1, -1)
+	var best_start := 0
+	for c in free:
+		best_start = maxi(best_start, far_from[0][c])
+	var need := mini(min_start, best_start)
+	var scored: Array = []
+	for c in free:
+		if far_from[0][c] < need:
+			continue
+		var s := 1 << 20
+		for d in far_from:
+			s = mini(s, d[c])
+		scored.append([s, c])
+	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and (a[1].y < b[1].y or (a[1].y == b[1].y and a[1].x < b[1].x))))
+	return scored[_rng.randi_range(0, mini(3, scored.size()) - 1)][1]
+
+
+# --- rooms ----------------------------------------------------------------------
+
+func _pick_rooms(pool: Array[RoomChunk], avoid: PackedStringArray) -> void:
+	var uses := {}
+	for c in _all_cells():
+		var role: String = roles[c]
+		var options := pool.filter(func(r: RoomChunk) -> bool: return r.has_tag(role))
+		if options.is_empty():
+			options = pool.filter(func(r: RoomChunk) -> bool: return r.has_tag("normal"))
+		var near := {}
+		for n in [c + Vector2i.LEFT, c + Vector2i.UP]:
+			if rooms.has(n):
+				near[rooms[n].id] = true
+		var best := 1 << 20
+		var picks: Array = []
+		for r: RoomChunk in options:
+			var score: int = uses.get(r.id, 0) * 2 + (1 if avoid.has(r.id) else 0) + (4 if near.has(r.id) else 0)
+			if score < best:
+				best = score
+				picks = [r]
+			elif score == best:
+				picks.append(r)
+		var room: RoomChunk = picks[_rng.randi_range(0, picks.size() - 1)]
+		uses[room.id] = uses.get(room.id, 0) + 1
+		rooms[c] = room.mirrored() if _rng.randf() < 0.5 else room
+
+
+# --- tiles and markers ------------------------------------------------------
+
+func _put(x: int, y: int, ch: String) -> void:
+	tiles[y * w + x] = ch.unicode_at(0)
+
+
+func _paint() -> void:
+	tiles.resize(w * h)
+	tiles.fill("#".unicode_at(0))
+	for c in _all_cells():
+		var r: RoomChunk = rooms[c]
+		var role: String = roles[c]
+		var o := Vector2i(c.x * RoomChunk.W, c.y * RoomChunk.H)
+		var xs: Array[Vector2i] = []
+		for y in RoomChunk.H:
+			for x in RoomChunk.W:
+				var ch := r.at(x, y)
+				var t := o + Vector2i(x, y)
+				if RoomChunk.TILES.contains(ch):
+					_put(t.x, t.y, ch)
+					continue
+				_put(t.x, t.y, ".")
+				match ch:
+					"P":
+						if role == "start":
+							spawn = t
+					"S":
+						if role == "power":
+							switch = t
+							lights.append(t + Vector2i(0, -2))
+					"X":
+						if role == "extract":
+							xs.append(t)
+					"m":
+						if role != "start":
+							mobs.append(t)
+					"c":
+						if role != "start":
+							crawlers.append(t)
+					"C":
+						crates.append(t)
+					"?":
+						if _rng.randf() < MAYBE_CHANCE:
+							crates.append(t)
+					"L":
+						lights.append(t)
+					"l":
+						if _rng.randf() < MAYBE_CHANCE:
+							lights.append(t)
+					"D":
+						doors.append(t)
+		if not xs.is_empty():
+			var zone := Rect2i(xs[0].x, xs[0].y - 2, xs.size(), 3)
+			extracts.append({"name": r.name, "tiles": zone, "conditional": false})
+			lights.append(Vector2i(zone.position.x + zone.size.x / 2, zone.position.y - 1))
+	# The extract farthest down the pick order is the powered one; names stay unique.
+	var names := {}
+	for i in extracts.size():
+		var n: String = extracts[i].name
+		if names.has(n):
+			n = "%s %d" % [n, i + 1]
+		names[n] = true
+		extracts[i].name = n
+	if not extracts.is_empty():
+		var last_cell: Vector2i = extract_cells[-1]
+		for e in extracts:
+			var zc: Vector2i = e.tiles.position
+			e.conditional = Vector2i(zc.x / RoomChunk.W, zc.y / RoomChunk.H) == last_cell
+
+
+## Opens the used sockets: a 3-tile doorway (some with a door) between side neighbours, a ladder between stacked ones.
+func _carve() -> void:
+	for e in edges:
+		var a: Vector2i = e[0]
+		var b: Vector2i = e[1]
+		if a.y == b.y:
+			var x := a.x * RoomChunk.W + RoomChunk.W - 1
+			for y in RoomChunk.DOOR_ROWS:
+				_put(x, a.y * RoomChunk.H + y, ".")
+				_put(x + 1, a.y * RoomChunk.H + y, ".")
+			if _rng.randf() < DOOR_CHANCE:
+				doors.append(Vector2i(x, a.y * RoomChunk.H + RoomChunk.FLOOR_ROW - 1))
+		else:
+			var x := a.x * RoomChunk.W + RoomChunk.SHAFT_COL
+			_put(x, a.y * RoomChunk.H + RoomChunk.FLOOR_ROW, "-") # ladder top in the upper room's floor
+			for y in range(b.y * RoomChunk.H, b.y * RoomChunk.H + RoomChunk.FLOOR_ROW):
+				if tile(x, y) != "-":
+					_put(x, y, "H")
+
+
+## Keeps a budget of the mob and crawler spots (about one gunner per 3 rooms, one crawler per 5), chosen by seed.
+func _pick_mobs() -> void:
+	var n := cells.x * cells.y
+	_shuffle(mobs)
+	_shuffle(crawlers)
+	mobs = mobs.slice(0, maxi(1, n / 3))
+	crawlers = crawlers.slice(0, maxi(1, n / 5))
