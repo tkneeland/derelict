@@ -147,7 +147,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at fixed spots across the three storeys
   (`Level.crate_spawns`). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
-  stacks, medkits, scrap, alien alloy and occasionally a pistol, SMG or rifle. Every container's RNG is seeded from the
+  stacks, medkits, bandages, scrap, alien alloy and occasionally a pistol, SMG or rifle. Every container's RNG is seeded from the
   level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
   level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
   rifle 15) plus 15-45 ammo, rolled at death. A **dead player** leaves a body in the level holding the raid inventory
@@ -156,8 +156,12 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
   side by side with short item names; a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
   doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
-  closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is carried, not equipped:
-  carried guns are equipped at raid start.
+  closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
+  right away (#47): the raid inventory's `changed` re-syncs the gun slots (`Player.sync_guns`), which stay in pistol,
+  smg, rifle order. Guns you still hold keep their magazine, a new gun starts with a full one, and the selected gun stays
+  selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
+  reload carries on), and with no guns left you are unarmed and the HUD reads `NO GUN`. Debug builds with no gun in the
+  bag keep all three guns.
 - **One re-insert per raid**: with â‰¥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.

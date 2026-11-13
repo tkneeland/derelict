@@ -392,6 +392,39 @@ func equip(defs: Array) -> void:
 	_switch_timer = 0.0
 
 
+## Mid-raid re-equip (#47): `defs` is the full gun list now carried, in slot order. Guns still held (by id) keep their
+## magazine, new guns start full, and the gun in hand stays selected if still carried, else slot 0. A reload is
+## cancelled only when the gun in hand changes.
+func sync_guns(defs: Array) -> void:
+	var old_id: StringName = gun.id if gun != null else &""
+	var held := {}
+	for i in guns.size():
+		held[guns[i].id] = [guns[i], _mags[i]]
+	var new_guns: Array[GunDef] = []
+	var new_mags: Array[int] = []
+	for d in defs.slice(0, MAX_SLOTS):
+		var def := d as GunDef
+		if held.has(def.id):
+			new_guns.append(held[def.id][0])
+			new_mags.append(held[def.id][1])
+		else:
+			var g := def.duplicate() as GunDef
+			new_guns.append(g)
+			new_mags.append(g.magazine_size)
+	guns = new_guns
+	_mags = new_mags
+	slot = 0
+	for i in guns.size():
+		if guns[i].id == old_id:
+			slot = i
+	var new_id: StringName = gun.id if gun != null else &""
+	if new_id != old_id:
+		reloading = false
+		reload_progress = 0.0
+		_fire_cd = 0.0
+		_switch_timer = switch_time if gun != null else 0.0
+
+
 ## Switch to a slot: takes switch_time, blocks firing, cancels a reload. No-op for the current or a missing slot.
 func select_slot(i: int) -> void:
 	if i == slot or i < 0 or i >= guns.size():

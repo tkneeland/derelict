@@ -8,6 +8,7 @@ extends RefCounted
 const CRATE := [
 	{"id": &"ammo", "weight": 40, "min": 10, "max": 40},
 	{"id": &"medkit", "weight": 20, "min": 1, "max": 1},
+	{"id": &"bandage", "weight": 12, "min": 1, "max": 1},
 	{"id": &"scrap", "weight": 20, "min": 1, "max": 1},
 	{"id": &"alien_alloy", "weight": 8, "min": 1, "max": 1},
 	{"id": &"pistol", "weight": 5, "min": 1, "max": 1},
