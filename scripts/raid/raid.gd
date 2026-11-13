@@ -27,6 +27,14 @@ var extracted_at := ""
 var zones: Array[ExtractZone] = []
 var power_switch: PowerSwitch
 
+## XP decided here, in the simulation (#53): kills so far, then the total once the raid ends.
+var kill_xp := 0
+var kills := 0
+var xp_earned := 0
+## Levels the profile gains from xp_earned (known when the result shows; Main applies the XP).
+var levels_gained := 0
+var level_after := 1
+
 var _level: Level
 var _player: Player
 var _result_layer: CanvasLayer
@@ -34,6 +42,7 @@ var _result_layer: CanvasLayer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS # keeps R-to-restart alive while paused
+	add_to_group(&"raid") # mobs report their deaths here
 	time_left = raid_duration
 	_level = get_node(level_path) as Level
 	_player = get_node(player_path) as Player
@@ -56,6 +65,14 @@ func _build_extracts() -> void:
 	power_switch.position = _level.power_switch_pos
 	_level.add_child(power_switch)
 	power_switch.flipped.connect(_on_power_flipped)
+
+
+## A mob died: tally its XP (called by Mob through the "raid" group).
+func register_kill(xp: int) -> void:
+	if is_over():
+		return
+	kills += 1
+	kill_xp += xp
 
 
 func extract_fraction() -> float:
@@ -164,8 +181,24 @@ func _on_player_died() -> void:
 ## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
 func _drop_body() -> void:
 	var body := LootContainer.player_body(_player.inventory)
+	_strip_armor_into(body)
 	_level.add_child(body)
 	body.global_position = _player.global_position
+
+
+## Worn armor comes off into the body (#14): death drops everything you wore, like the bag. The body grows rows
+## if a piece doesn't fit, so nothing is lost.
+func _strip_armor_into(body: LootContainer) -> void:
+	if _player.armor == null:
+		return
+	for slot in ArmorSet.SLOTS:
+		var s := _player.armor.take_off(slot)
+		if s == null:
+			continue
+		if body.inventory == null:
+			body.inventory = Inventory.new(10, 6)
+		while not body.inventory.auto_place(s):
+			body.inventory.resize(body.inventory.width, body.inventory.height + 1)
 
 
 func _on_power_flipped() -> void:
@@ -178,11 +211,30 @@ func _end(o: Outcome) -> void:
 	if is_over():
 		return
 	outcome = o
+	_settle_xp()
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
 	MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
 	_show_result()
 	ended.emit(o)
+
+
+## Kill XP always counts (death included); an extract adds 50 + 10% of the bag's value. The profile applies it.
+func _settle_xp() -> void:
+	xp_earned = kill_xp
+	if outcome == Outcome.EXTRACTED:
+		xp_earned += Profile.extract_xp(_player.inventory)
+	var profile := Profile.get_current()
+	var before := Profile.level_for_xp(profile.xp)
+	level_after = Profile.level_for_xp(profile.xp + xp_earned)
+	levels_gained = level_after - before
+
+
+func xp_text() -> String:
+	var t := "+%d XP" % xp_earned
+	if levels_gained > 0:
+		t += "\nLEVEL UP! Level %d" % level_after
+	return t
 
 
 func _show_result() -> void:
@@ -220,7 +272,7 @@ func _show_result() -> void:
 	label.add_theme_color_override("font_color", col)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 3)
-	label.text = "%s\n\n%s\n\nR to continue (stash)" % [title, detail]
+	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
 	_result_layer.add_child(label)
 
 

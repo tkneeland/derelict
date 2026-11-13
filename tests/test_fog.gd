@@ -53,7 +53,7 @@ func cell_centre(cell: Vector2i) -> Vector2:
 ## A Level alone under a fresh root, with its collision registered in physics.
 func make_level_world() -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	root_node.add_child(level)
 	root.add_child(root_node)
@@ -73,7 +73,7 @@ func teardown(w: Dictionary) -> void:
 ## Level + real Player (+ optional real GameCamera) + FogOfWar under a fresh root.
 func make_world(player_at: Vector2, with_camera := false, start_explored := false) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"

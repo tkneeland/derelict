@@ -25,6 +25,7 @@ static func apply(parent: Node, level: Level) -> CanvasModulate:
 		l.texture = tex
 		l.color = EMERGENCY_COLOR
 		l.energy = EMERGENCY_ENERGY
+		l.shadow_enabled = true # walls and closed doors stop the light (#96)
 		parent.add_child(l)
 		l.global_position = at
 		lights.append(l)

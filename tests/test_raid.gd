@@ -37,7 +37,7 @@ func check(cond: bool, msg: String) -> void:
 ## Builds Level/Player/Raid under a fresh root. raid_first puts Raid before Level.
 func make_world(raid_first := false) -> Dictionary:
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"

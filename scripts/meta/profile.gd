@@ -3,7 +3,22 @@ extends RefCounted
 ## Persistent player profile: stash, loadout and secure pouch (docs/design.md, Risk and progression).
 ## All three are Inventory grids. Saved as versioned JSON. Pure data, no UI.
 
-const VERSION := 1
+const VERSION := 2
+## Credits a new or migrated (v1) profile starts with.
+const STARTING_CREDITS := 500
+## Percent of an item's value the trader pays when you sell it.
+const SELL_PERCENT := 60
+## Trader stock, fixed, sold at full value. Ammo comes as one stack of its max_stack (60 rounds); the rest singly.
+const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag"]
+## XP and levels (#53). Level N needs 100 * N XP to reach level N + 1; the cap is level 10 (XP stops there).
+## Levels unlock trader stock only, never raw HP or damage (docs/design.md, Risk and progression).
+const XP_PER_LEVEL := 100
+const MAX_LEVEL := 10
+## XP for extracting, plus 10% of the extracted bag's value (credits, rounded down).
+const EXTRACT_XP := 50
+const EXTRACT_LOOT_PERCENT := 10
+## Level at which each trader item unlocks (missing = level 1).
+const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
 const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
@@ -18,10 +33,18 @@ static var current: Profile
 var stash := Inventory.new(STASH_SIZE.x, STASH_SIZE.y)
 var loadout := Inventory.new(LOADOUT_SIZE.x, LOADOUT_SIZE.y)
 var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
+## Worn armor (#14): head, chest, legs, boots. Worn into the raid, kept on extract, lost on death.
+var armor := ArmorSet.new()
 ## True when the last begin_raid() issued the free kit.
+## Trader currency, saved with the profile.
+var credits := STARTING_CREDITS
 var free_kit_issued := false
+## Account XP, saved with the profile (missing in older saves = 0). Capped at the level-10 threshold.
+var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
+## Room ids of the last raid's map (#35), avoided by the next assembly. Missing in older v1 files = none.
+var last_rooms := PackedStringArray()
 
 
 static func get_current() -> Profile:
@@ -40,13 +63,22 @@ static func load_profile() -> Profile:
 		return p
 	var data = JSON.parse_string(f.get_as_text())
 	f.close()
-	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", -1)) != VERSION:
+	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", -1)) not in [1, VERSION]:
 		return p
 	var loaded := Profile.new()
+	if not _read_armor(loaded, data.get("armor", {})): # missing in older files = nothing worn
+		return p
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return p
+	# v1 files have no credits: migrate with the starting balance. v2 stores them.
+	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
+	loaded.xp = clampi(int(data.get("xp", 0)), 0, xp_for_level(MAX_LEVEL)) # missing in older v2 and v1 files = 0
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
+	var rooms = data.get("last_rooms", [])
+	if typeof(rooms) == TYPE_ARRAY:
+		for id in rooms:
+			loaded.last_rooms.append(str(id))
 	return loaded
 
 
@@ -56,7 +88,11 @@ func save() -> bool:
 		"stash": _write_grid(stash),
 		"loadout": _write_grid(loadout),
 		"pouch": _write_grid(pouch),
+		"credits": credits,
+		"xp": xp,
 		"raid_in_progress": raid_in_progress,
+		"armor": _write_armor(armor),
+		"last_rooms": Array(last_rooms),
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -64,6 +100,64 @@ func save() -> bool:
 	f.store_string(JSON.stringify(data))
 	f.close()
 	return true
+
+
+## Total XP needed to reach a level (level 1 = 0): 100 * (1 + 2 + ... + (level - 1)).
+static func xp_for_level(level: int) -> int:
+	var n := clampi(level, 1, MAX_LEVEL) - 1
+	return XP_PER_LEVEL * n * (n + 1) / 2
+
+
+## Level for a total XP, 1..MAX_LEVEL.
+static func level_for_xp(total_xp: int) -> int:
+	var l := 1
+	while l < MAX_LEVEL and total_xp >= xp_for_level(l + 1):
+		l += 1
+	return l
+
+
+## Total trader-item value of a bag (credits, value * count).
+static func bag_value(inv: Inventory) -> int:
+	var v := 0
+	if inv == null:
+		return 0 # a raid with no inventory attached (tests)
+	for s in inv.items():
+		v += s.def.value * s.count
+	return v
+
+
+## XP an extract is worth for a bag: 50 plus 10% of its value, rounded down.
+static func extract_xp(inv: Inventory) -> int:
+	return EXTRACT_XP + bag_value(inv) * EXTRACT_LOOT_PERCENT / 100
+
+
+func level() -> int:
+	return level_for_xp(xp)
+
+
+## XP into the current level and the XP the level needs (0 needed at the cap).
+func level_progress() -> Vector2i:
+	var l := level()
+	if l >= MAX_LEVEL:
+		return Vector2i(0, 0)
+	return Vector2i(xp - xp_for_level(l), XP_PER_LEVEL * l)
+
+
+## Level a trader item unlocks at.
+static func unlock_level(item_id: StringName) -> int:
+	return int(UNLOCK_LEVEL.get(item_id, 1))
+
+
+func is_unlocked(item_id: StringName) -> bool:
+	return level() >= unlock_level(item_id)
+
+
+## Adds XP (never negative, capped) and saves. Returns the levels gained.
+func award_xp(amount: int) -> int:
+	var before := level()
+	xp = clampi(xp + maxi(amount, 0), 0, xp_for_level(MAX_LEVEL))
+	save()
+	return level() - before
 
 
 ## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put.
@@ -81,6 +175,8 @@ func apply_death(raid_inventory: Inventory = null) -> void:
 	raid_in_progress = false
 	for s in loadout.items():
 		loadout.remove(s)
+	armor.clear()
+	_sync_loadout_rows()
 	save()
 
 
@@ -117,6 +213,8 @@ func begin_raid() -> bool:
 ## (out of the pouch -> stash). Returns true if the whole stack moved.
 func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 	var src := stack.owner_inventory
+	if not to_pouch and src != pouch and ArmorSet.fits(stack):
+		return wear_armor(stack)
 	var dst: Inventory
 	if src == pouch:
 		dst = stash
@@ -129,6 +227,58 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 		return src != null
 	save()
 	return false
+
+
+## Credits the trader pays for a stack: 60% of unit value, rounded down, times the count.
+static func sell_price(stack: ItemStack) -> int:
+	return stack.def.value * SELL_PERCENT / 100 * stack.count
+
+
+## Units in one bought stack: ammo is a full stack, everything else a single item.
+static func buy_count(def: ItemDef) -> int:
+	return def.max_stack if def.id == &"ammo" else 1
+
+
+## Credits the trader charges for one bought stack: full value per unit.
+static func buy_price(item_id: StringName) -> int:
+	var def := ItemRegistry.get_def(item_id)
+	return 0 if def == null else def.value * buy_count(def)
+
+
+## Sells a whole stack from the stash or the pouch. Returns the credits paid, 0 (and no change) if the stack is
+## not in either.
+func sell(stack: ItemStack) -> int:
+	var src := stack.owner_inventory
+	if src == null or (src != stash and src != pouch):
+		return 0
+	var price := sell_price(stack)
+	src.remove(stack)
+	credits += price
+	save()
+	return price
+
+
+## Buys one stock item into the stash. False, with no change, for an item not in stock, still locked by level, too few credits or no room.
+func buy(item_id: StringName) -> bool:
+	if not TRADER_STOCK.has(item_id) or not is_unlocked(item_id):
+		return false
+	var def := ItemRegistry.get_def(item_id)
+	var price := buy_price(item_id)
+	if def == null or credits < price:
+		return false
+	var bought := ItemStack.new(def, buy_count(def))
+	# auto_place tops up stacks before it fails, so only call it once the whole stack is known to fit.
+	var merge_room := 0
+	for s in stash.items():
+		if s.def == def:
+			merge_room += s.space_left()
+	if merge_room < bought.count and stash.find_fit(bought).is_empty():
+		return false
+	if not stash.auto_place(bought):
+		return false
+	credits -= price
+	save()
+	return true
 
 
 ## The raid's inventory becomes the loadout; any previous loadout contents go to the stash first.
@@ -147,7 +297,9 @@ static func _move_all(from: Inventory, to: Inventory) -> void:
 static func _write_grid(inv: Inventory) -> Array:
 	var out := []
 	for s in inv.items():
-		out.append({"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated})
+		var row := {"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated}
+		_write_armor_fields(s, row)
+		out.append(row)
 	return out
 
 
@@ -163,7 +315,114 @@ static func _read_grid(inv: Inventory, rows) -> bool:
 		var s := ItemStack.new(def, int(r.get("count", 1)))
 		if not s.is_valid():
 			continue
+		_read_armor_fields(s, r)
 		var pos := Vector2i(int(r.get("x", -1)), int(r.get("y", -1)))
 		if not inv.place(s, pos, bool(r.get("rot", false))):
 			inv.auto_place(s)
 	return true
+
+
+# --- armor (#14) ----------------------------------------------------------
+
+## Wears an armor piece from the stash or loadout in its slot; a piece already there goes to where the new one
+## came from (else the stash). False, with no change, for non-armor, no room for the old piece, or taking off a
+## pockets chest whose bag row holds loot.
+func wear_armor(stack: ItemStack) -> bool:
+	if not ArmorSet.fits(stack):
+		return false
+	var slot := stack.def.armor_slot
+	var old := armor.piece(slot)
+	if old != null and not _pocket_row_free_without(old):
+		return false
+	var src := stack.owner_inventory
+	if src != null:
+		src.remove(stack)
+	if old != null:
+		armor.take_off(slot)
+		if not ((src != null and src.auto_place(old)) or stash.auto_place(old)):
+			armor.wear(old) # no room for the old piece: undo
+			if src != null:
+				src.auto_place(stack)
+			return false
+	armor.wear(stack)
+	_sync_loadout_rows()
+	save()
+	return true
+
+
+## Takes the piece off `slot` into the stash. False if the slot is empty, the stash is full, or it is a pockets
+## chest whose bag row still holds loot.
+func take_off_armor(slot: StringName) -> bool:
+	var s := armor.piece(slot)
+	if s == null or not _pocket_row_free_without(s) or stash.find_fit(s).is_empty():
+		return false
+	armor.take_off(slot)
+	stash.auto_place(s)
+	_sync_loadout_rows()
+	save()
+	return true
+
+
+## Raid bag rows: LOADOUT_SIZE.y, plus ArmorSet.POCKET_ROWS while a pockets piece is worn.
+func loadout_rows() -> int:
+	return LOADOUT_SIZE.y + (ArmorSet.POCKET_ROWS if armor.has_perk(&"pockets") else 0)
+
+
+## True if taking `piece` off leaves no loot outside the bag rows that remain.
+func _pocket_row_free_without(piece: ItemStack) -> bool:
+	if piece.perk != &"pockets":
+		return true
+	for s in loadout.items():
+		if s.pos.y + s.footprint().y > LOADOUT_SIZE.y:
+			return false
+	return true
+
+
+func _sync_loadout_rows() -> void:
+	if loadout.height != loadout_rows():
+		for s in loadout.resize(loadout.width, loadout_rows()):
+			if not stash.auto_place(s):
+				pouch.auto_place(s)
+
+
+static func _write_armor(worn: ArmorSet) -> Dictionary:
+	var out := {}
+	for s in worn.pieces():
+		var row := {"id": str(s.def.id)}
+		_write_armor_fields(s, row)
+		out[str(s.def.armor_slot)] = row
+	return out
+
+
+## Reads the worn pieces, then sizes the raid bag to match (before its grid is read, so a pocket row loads).
+static func _read_armor(p: Profile, rows) -> bool:
+	if typeof(rows) != TYPE_DICTIONARY:
+		return false
+	for slot in rows:
+		var r = rows[slot]
+		if typeof(r) != TYPE_DICTIONARY:
+			return false
+		var def := ItemRegistry.get_def(StringName(str(r.get("id", ""))))
+		if def == null or def.armor_slot != StringName(str(slot)):
+			continue # removed from the game, or no longer for this slot: drop it
+		var s := ItemStack.new(def)
+		_read_armor_fields(s, r)
+		p.armor.wear(s)
+	p._sync_loadout_rows()
+	return true
+
+
+## Perk and durability, only for armor (older files have none: no perk, full durability).
+static func _write_armor_fields(s: ItemStack, row: Dictionary) -> void:
+	if s.def.is_armor():
+		row["perk"] = str(s.perk)
+		row["dur"] = s.durability
+		row["max_dur"] = s.max_durability
+
+
+static func _read_armor_fields(s: ItemStack, row: Dictionary) -> void:
+	if not s.def.is_armor():
+		return
+	s.perk = StringName(str(row.get("perk", "")))
+	s.max_durability = float(row.get("max_dur", s.def.max_durability))
+	s.durability = clampf(float(row.get("dur", s.max_durability)), 0.0, s.max_durability)

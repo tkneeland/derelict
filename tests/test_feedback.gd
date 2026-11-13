@@ -51,7 +51,7 @@ func frames(n: int) -> void:
 func make_world() -> Dictionary:
 	CombatFeedback.reset()
 	var root_node := Node2D.new()
-	var level := Level.new()
+	var level := Level.fixed()
 	level.name = "Level"
 	var player: Player = PLAYER_SCENE.instantiate()
 	player.name = "Player"

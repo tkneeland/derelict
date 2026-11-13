@@ -239,7 +239,10 @@ func _compute() -> void:
 	else:
 		view = Rect2(eye - FALLBACK_VIEW / 2.0, FALLBACK_VIEW)
 	_view = view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
-	_poly = _los.polygon(get_world_2d().direct_space_state, eye, _view)
+	var door_corners := PackedVector2Array()
+	for d in get_tree().get_nodes_in_group(Door.GROUP):
+		door_corners.append_array((d as Door).sight_corners())
+	_poly = _los.polygon(get_world_2d().direct_space_state, eye, _view, door_corners)
 	_terrain = _grow(_poly)
 	var was_lit := _lit_cells
 	_classify() # queues newly lit tiles that are not yet clear

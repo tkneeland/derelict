@@ -24,16 +24,16 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 - **Line-of-sight fog**: you only see what your character could see. Walls and floors hide enemies; sound cues show
   where they are.
   - Prototype rules (#2): sight is cast from the player's eye, the shoulder (20 px up standing, 9 px crouching), so
-    crouching behind cover lowers your view. Only solid tiles block sight; one-way platforms and ladders do not (the
-    same rule as bullets). Terrain fog is classified per 16 px tile but drawn soft (#19): one fog-alpha pixel per tile,
+    crouching behind cover lowers your view. Only solid tiles and closed doors block sight; one-way platforms and
+    ladders do not (the same rule as bullets). Terrain fog is classified per 16 px tile but drawn soft (#19): one fog-alpha pixel per tile,
     scaled up with linear filtering, so fog edges blend over a tile instead of showing hard squares. Tiles in sight
     are clear, terrain you have seen stays dimly visible under 0.55 fog (explored memory), and never-seen terrain is
     near-black fog. Fog fades instead of popping: a tile clears in about 0.1 s and fogs over in about 0.3 s. Open
     air (the clear colour, 0.13/0.13/0.18) is kept clearly lighter than fog (0.02/0.02/0.035) so fog reads as fog.
     The fade is cosmetic only: enemies are still shown and hidden instantly by exact line of sight. Enemies, bullets and
     hit effects are shown only while one of their sample points is exactly in sight, and are never remembered; a wall
-    spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch and loot crates are world
-    features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
+    spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch, loot crates and doors are
+    world features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
@@ -51,9 +51,16 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   your own feet, and a brief muzzle light on each shot. **V** (the `flashlight` action; F is the consumable key)
   toggles it with a `flashlight_click`; it starts on. The light is your vision and also gives you away: a mob's
   notice range (`Mob.notice_range_for`) doubles when your light is on and the mob is within the cone half-angle +
-  10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. 4–6 dim red emergency lights
-  (`Level.emergency_lights`) mark the exits, the shaft and the power switch. Lights cast no shadows; walls still hide
-  things through the fog. Flashlight upgrades and a battery are a later ticket.
+  10° of the beam, drops to 60% when your light is off, and is unchanged otherwise. Dim red emergency lights
+  (`Level.emergency_lights`) mark every extract and the power switch, plus the rooms' `L` markers and the `l` markers
+  that roll in (half of them), so which lights work differs per raid. The fixed debug layout keeps its 6. Shadows (#96): every light in a raid (the flashlight's cone, feet and
+  muzzle lights, the headlamp, the emergency lights and so the lair's) has `shadow_enabled`, so light stops at solid
+  walls and closed doors. The tileset has an occlusion layer: `T_SOLID` has a full-tile `OccluderPolygon2D`;
+  platforms and ladders have none. A `Door` (and so the `VaultDoor`) carries a `LightOccluder2D` the size of the door,
+  `visible` while it is closed and hidden once the open slide finishes (the same moment its collision goes). The
+  shadow filter stays at the default `SHADOW_FILTER_NONE`, the cheapest on the Compatibility renderer. Emergency
+  lights are placed in open air (a test checks no light starts in or on a solid tile), because a light inside an
+  occluder goes dark. Mob noticing is unchanged; this is only what you see. The fog still hides things through walls. Flashlight upgrades and a battery are a later ticket.
 - **Raid ambience** (#54): no music in raids, only dread (`Ambience`, `scripts/fx/ambience.gd`, wired in `main.gd` for
   dark levels). A 4 s seamless looping drone (`ambient_drone`, its own `AudioStreamPlayer` on the `SFX` bus) ducks
   -8 dB for 0.4 s after each player shot, then recovers over 0.5 s. Every 30-90 s one of five Minecraft-cave-style
@@ -64,7 +71,64 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   of `level.loot_seed` (so a raid is reproducible per seed). **F9** (`toggle_ambience`) toggles the drone and the eerie
   sounds with a HUD toast, saved in `user://settings.cfg` (`[audio] ambience`); it is a player setting, not debug.
   Gunfire and other SFX are untouched; the crackle is not gated by F9.
-- Maps are built from hand-made **room chunks** arranged into a fixed layout.
+- **Doors** (#45, `scripts/door.gd`, `class_name Door extends StaticBody2D`): 1 tile wide and 3 tall (16×48), origin
+  at the feet. Closed, a door is on the solid world layer, so it blocks movement, bullets (they stop and spark on it as
+  on a wall), grenade blasts, mob sight and the fog's sight rays; the fog also casts rays at a closed door's four
+  corners (`LineOfSight.polygon` extra corners), so its edges are as exact as a tile's. E within 24 px of the door's
+  feet toggles it, but a container in range always takes E first (`Looting.interact` tries a door only when no
+  container is in range). The panel slides up over 0.25 s and the collision changes only when the slide finishes; a
+  door that finishes closing on a body in the doorway slides back open. A patrolling mob blocked by a closed door
+  opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back. Gunners don't chase
+  (they fight standing), so patrol is their only door path. Opening or closing plays a positional `door_open` /
+  `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. Doors (`Level.door_spawns`, spawned
+  by Main) stand in 3-tile wall gaps: about a third of the used side sockets between rooms (by seed) and every `D`
+  marker in a room. The fixed debug layout keeps its 4. A door's gap tiles are air, so the reachability test treats doors as open.
+- **Captain's vault** (#93, `scripts/vault_door.gd`, `class_name VaultDoor extends Door`; room `data/rooms/vault_strongroom.txt`,
+  tag `vault`): every assembled map has one vault room (`RoomLayout.vault_cell`, role `vault`), at least 3 rooms from
+  the start. A raised strongroom alcove holds 2-3 top-tier crates behind a locked door (`K` marker = the door's feet,
+  `T` = crate spots; the layout keeps 2-3 `T`). E at the door (`Looting.toggle_door`) makes the simulation check the
+  player's bag and secure pouch for the captain's ID card (`captain_id`); a client never decides. With the card the door
+  opens and stays open (nothing toggles it again; mobs can't open it) and the card is **not** used up (it stays a
+  quest item for a later NPC hook). Without it a floating "LOCKED — captain's ID" shows above the door for 1.5 s. The
+  crates (`Looting.spawn_vault_crates`, `LootContainer.vault_crate`) roll 3-4 times from `LootTable.VAULT` (rifle, medkit,
+  alien alloy, helmet, plate carrier, greaves, combat boots; none of the common crate items). The door gap is air, so the
+  reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
+- **Room-chunk derelicts** (#35): a raid map is assembled from hand-made **room chunks**, randomly per raid, so the
+  layout is new every time while every room is hand-made. The goal is that players don't notice a few room designs
+  being recycled: the pool grows towards 60+ rooms; the first pass ships 22 (21 plus the captain's lair, #34).
+  - **Rooms** are 16×9 tiles (one 256×144 px screen) in `data/rooms/*.txt` (`RoomChunk`, `scripts/rooms/`), each
+    with an `id`, `tags` (`start`, `extract`, `power`, `set_piece`, `boss`, `vault`, `normal`), a `theme` (`quarters`, `engine`,
+    `cargo`, `medbay`, `bridge`) and an optional `name` (extract labels). Theme is a tag only for now.
+  - **Layout** (`RoomLayout`): a grid of 8×4 room cells (32 rooms, 4 floors, 128×36 tiles). A seeded depth-first
+    spanning tree connects every room, plus 2–5 extra connections as loops. A used side socket is a 3-tile doorway
+    (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
+    solid wall. One start room anywhere; 2–3 extracts at least 4 rooms (over open sockets) from the start and far
+    from each other; the last extract placed is the conditional one, opened by the power switch, which sits at
+    least 3 rooms from the start; one boss lair per map (#34, the `boss` role: on the bottom floor, at least 2 rooms
+    from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
+    room per map; the rest normal rooms.
+  - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
+    3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
+  - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
+    `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
+    role's pool runs out, seen rooms are used again.
+  - **Determinism:** the whole map (tiles, rooms, mirroring, variants, doors, mob and crate picks) is a pure function
+    of `Level.layout_seed`, the avoid list and the room files (loaded in file-name order), so a server can hand
+    clients the seed and they build the same derelict. Main rolls the seed in `_enter_tree`, before the level is
+    ready. `Level.fixed()` keeps the old hand-placed 160×68 map as a debug layout; tests with fixed coordinates use it.
+  - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
+- **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
+  rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner, `c` crawler, `C` crate, `?`
+  crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
+  exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
+  the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
+  Rules: the outer ring is solid; rows 5–7 next to each side wall stay open (side sockets); columns 7–8 have no
+  solid tile and no marker except lights in rows 1–7 (ladder shaft), and no platform on row 7 there; markers that
+  stand need a floor under them. Keep it fun and reachable (#58): at most 3 tiles up and 3 across between surfaces,
+  floor obstacles at most 2 tall so a full bag gets through, and no ledge in the top two rows (no headroom). Then run
+  `tests/test_chunks.gd`: it validates every file and runs the reachability check on 20 seeds.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
 - Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
@@ -113,7 +177,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Muzzle flash: the player's existing 0.04 s flash circle is kept. Each shot also ejects a 2x1 px shell casing
     sideways and up that falls and is gone after 0.8 s, at most 30 alive (the oldest goes first). Casings register
     with the fog like bullets, so they are hidden when unseen.
-- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades, heals that take time (see Meds).
+- Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades (see Armor), heals that take time (see Meds).
 - **Meds** (#32): `bandage` (1x1, +20 HP, 2 s) and `medkit` (1x2, +60 HP, 5 s); `ItemDef.heal` / `use_time` mark an item
   as a med. F (`use_med`, the consumable slot) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
   largest carried. It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
@@ -142,8 +206,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   hit world + player only, so they pass through other mobs (no mob friendly fire). Below 30% HP (once) they retreat
   for 3 s away from the player to the nearest spot on their floor where solid tiles block sight (or just away when
   there is none), then fight again. 60 HP; at 0 they emit `died(at)` and the body stays down as a marker (for looting,
-  #5); bullets pass through it. All tunables are exports. The test level spawns 6 mobs, two per storey, and none
-  respawn; the old target dummy is kept only for tests and the fog captures.
+  #5); bullets pass through it. All tunables are exports. A raid spawns 6 mobs, spread round-robin over every floor of
+  the assembled derelict (#35), and none respawn; the old target dummy is kept only for tests and the fog captures.
 - **Crawler** (#43, `scripts/mob/crawler.gd`, `class_name Crawler extends Mob`): a fast melee mob. It reuses the
   gunner's patrol, notice and death from `Mob` and overrides the fight. 30 HP, patrols at 1.6x the gunner's speed
   (56 px/s), a 16x14 body (a 16x8 sickly green shell on legs) that fits 1-tile gaps like a crouched player. It notices
@@ -152,8 +216,33 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   patrol it turns at every ledge, as the gunner does). Within 20 px it lunges: a short forward hop that deals 15 damage
   once, on overlap with the player, then a 0.8 s cooldown. It never retreats. While it moves it skitters
   (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
-  drops creature loot, never a gun. The test level spawns 3 crawlers (`Level.crawler_spawns`), two on the middle
-  storey and one on the ground storey.
+  drops creature loot, never a gun. A raid spawns 3 crawlers (`Level.crawler_spawns`), one per floor below the top
+  floor first.
+- **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
+  payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
+  marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
+  day comes later). It never leaves the lair (`home_rect`; it turns and stops at the lair's inner columns) and never
+  opens doors or retreats. 600 HP (10x a gunner), a 20x38 body, the gunner's sight notice (0.5 s reaction, 320 px fight
+  range). Server-side simulation; phases are one-way (`phase_for`, `phase_changed`), so healing never undoes one.
+  - **Phase 1, stalk (over 66% HP):** creeps the dark bridge at 28 px/s with no light of its own; its steps
+    (`boss_step`, every 0.55 s while it moves) and growls (`boss_growl`, every 4-8 s) give it away before you see it.
+    Its only attack is a swipe within 30 px: a 0.3 s wind-up, then 22 damage if you are still in reach (1 s cooldown).
+  - **Phase 2, charge and spit (66% to 33%):** a roar (`boss_roar`) and attacks by range (`choose_attack`): swipe
+    within 30 px, spit within 120 px, charge beyond. The spit is a slow acid glob (`AcidSpit`, a Projectile with
+    gravity 400, about 150 px/s across, 18 damage, 1.8 s cooldown) lobbed to land on you. The charge is telegraphed:
+    it stops, flashes and snarls (`boss_charge`) for 0.6 s, then dashes at 380 px/s for up to 0.6 s, hitting once for
+    40 (2.5 s cooldown); it stops at walls and the lair's edge. It walks at 50 px/s. The lair's vents open: a wave of
+    2 crawlers at the `V` markers right away and every 9 s, never more than 4 vent crawlers alive.
+  - **Phase 3, enrage (under 33%):** another roar; 1.35x speed (dash too), cooldowns and vent waves at 0.6x, growls
+    more often. The bridge's lights die (`LairLights`, presentation only, following `phase_changed`): every emergency
+    light in the lair goes off, and any emergency light within 128 px of the living captain fades toward black.
+  - **Sound:** every captain sound (hits, death, steps, growls, roars, swipe, wind-up, spit, the vent hiss) is played
+    map-wide (`Sfx.play_at(..., map_wide = true)`): positional and fog-muffled like any world sound, but never culled by
+    the player's hearing range, so the fight is a cue across the map. No boss music.
+  - **Drop:** its body (`LootContainer.captain_body`) always holds the **captain's ID card** (`captain_id`: 1x1,
+    0.05 kg, value 400, a plain valuable the trader buys but never sells, found nowhere else), one guaranteed
+    high-tier roll (`LootTable.CAPTAIN_HIGH`: rifle, medkit, alien alloy, riot helmet or plate carrier) and ammo. The
+    card does nothing yet: the vault room it opens is #93, a future quest hook. 250 XP.
 
 ## Bag (#57)
 
@@ -162,6 +251,60 @@ is no profile). Click moves an item between the two (Inventory `auto_place`); ri
 a small 8x8 `LootContainer` pile (kind PILE, in the fog group like a body) that E can pick back up. Open, the bag
 blocks firing like the loot panel (`player.looting`); Tab or Esc closes it and that Esc does not release the mouse;
 E closes it and opens a container in range. `Looting` owns the state and the moves, `LootPanel` draws and forwards.
+
+## Armor (#14)
+
+Minecraft-style worn armor: four slots, **head, chest, legs, boots**, one piece each (`ArmorSet`,
+`scripts/inventory/armor_set.gd`). Worn pieces sit outside every grid. They live in the profile
+(`Profile.armor`), are worn into the raid (`Player.armor` is the same set), stay worn after an extract and are
+lost on death or MIA, like the rest of the loadout. On death the worn pieces come off into your body with the bag, so
+others can loot them (`Raid._strip_armor_into`). No set bonuses.
+
+- **Soak**: each piece has armor points. A hit's soak is `min(0.6, sum of armor / 100)` of the damage, summed over
+  pieces with durability left (`Player.take_damage` → `ArmorSet.absorb`). The chest carries most of the armor.
+- **Durability**: each soaked hit wears one random worn piece, weighted by armor, by half the absorbed amount
+  (clamped at 0). A piece at 0 durability soaks nothing. Each stack stores `durability` and `max_durability`; repair
+  (which lowers `max_durability` by 10% each time) is a later ticket.
+- **Weight**: worn pieces count toward carried kg (`Player.carried_kg`), so they lower jump, climb and run speed
+  through the existing weight system.
+- **Starter pieces** (`ItemRegistry`, `ItemDef.make_armor`):
+
+  | Id | Name | Slot | Armor | Kg | Durability | Value | Size |
+  |---|---|---|---|---|---|---|---|
+  | cap | Padded Cap | head | 4 | 0.6 | 30 | 120 | 2x2 |
+  | helmet | Riot Helmet | head | 12 | 2.0 | 60 | 400 | 2x2 |
+  | vest | Kevlar Vest | chest | 15 | 3.0 | 60 | 450 | 2x2 |
+  | plate | Plate Carrier | chest | 35 | 8.0 | 120 | 1200 | 2x3 |
+  | pants | Cargo Pants | legs | 4 | 0.8 | 30 | 100 | 2x2 |
+  | greaves | Greaves | legs | 12 | 3.0 | 60 | 380 | 2x2 |
+  | runners | Runners | boots | 2 | 0.5 | 20 | 60 | 2x1 |
+  | combat_boots | Combat Boots | boots | 6 | 1.5 | 40 | 220 | 2x1 |
+
+  The light set is 25 armor (25% soak, 5.4 kg); the heavy set is 65 armor, capped at 60% (14.5 kg).
+- **Loot**: crates roll armor at low weight (light 2, heavy 1 each: 12 of 130). A dead gunner's body holds one
+  piece 15% of the time (`LootTable.MOB_ARMOR`, light 3, heavy 1), rolled after its gun and ammo. Dropped pieces
+  are at full durability.
+- **Perks**: at most one per piece, rolled when the loot is generated, from the same seeded RNG
+  (`ArmorSet.roll_perk`: 50% none, else uniform from the slot's list), and stored on the `ItemStack` (`perk`). Only
+  perks with a real hook can roll:
+  - Head, `headlamp`: a second soft light (`Headlamp`, a 64 px radial PointLight2D, energy 0.45) around the player
+    in a dark level, next to the flashlight. Presentation only; mobs' notice rule is unchanged.
+  - Head, `ears`: positional world sounds are heard 1.5x as far (`Sfx.audible_range`, 900 → 1350 px; Main sets it
+    per raid from `Player.audible_range`).
+  - Chest, `pockets`: +1 row in the raid bag (10x6 → 10x7) while worn. A pockets chest cannot come off while its row
+    holds loot.
+  - Legs, `carry`: +20% carry capacity (`Player.carry_capacity`, 40 → 48 kg) before the slowdown.
+  - Boots, `spring`: +10% jump velocity.
+  - **Pending hook** (not in the roll lists; no new systems were built for them): head `night vision` (skipped by the
+    owner for now); legs `quiet` (halve crouch noise: mobs do not hear footsteps yet, `Mob.hear` is grenades only);
+    boots `silent` (footsteps do not alert mobs yet); boots `soft` (there is no fall damage).
+- **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
+  pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
+  durability with no perk, so the profile version is unchanged.
+- **UI**: the stash screen shows four armor boxes (head, chest, legs, boots) under the stash, each with the piece,
+  its perk and a durability bar. Clicking armor in the stash or loadout wears it in its own slot (the piece there goes
+  back to where the new one came from, else the stash); shift-click still sends it to the pouch; clicking a box takes
+  the piece off into the stash. The HUD adds `ARMOR n%` (current soak) after HP while anything is worn.
 
 ## Audio
 
@@ -175,7 +318,10 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
 - **SFX volume** is a real player setting, not debug: `-` and `=` step the `SFX` bus in 3 dB steps from 0 dB down to
   -30 dB, then mute. The HUD shows it briefly (e.g. `SFX -6 dB`, about 1.5 s). It is saved in `user://settings.cfg`
   (`[audio] sfx_volume_db`) and loaded at start.
-- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots, crawler skitter and screech) are 2D-positional. Player, UI and raid sounds are not.
+- World sounds (bullet impacts on walls, dummy and mob hits and deaths, mob gunshots, crawler skitter and screech, doors) are 2D-positional. Player, UI and raid sounds are not.
+- **Map-wide sounds** (#34): the boss fight's sounds pass `map_wide` to `Sfx.play_at`. They stay positional and
+  follow the fog rule, but their max distance is `Sfx.MAP_WIDE_DISTANCE` (100000 px) instead of the player's hearing
+  range, so range never culls them.
 - **Fog rule**: a world sound from outside the player's line of sight still plays, because sound is information in an
   extraction shooter, but it is 9 dB quieter and low-passed (the `SFX Muffled` bus). A wall impact is judged where its
   spark is, 3 px in front of the wall; a dummy or mob is judged at its centre, a mob gunshot at its muzzle.
@@ -183,7 +329,8 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
   hurt, player death, jump, land (louder for faster falls), footsteps (every 24 px of ground travel, 8 dB quieter
   crouched), ladder rungs (every 14 px actually climbed, so idling or pushing into a ceiling is silent), inventory
   pick-up and place, loot container open and close (one lid sound, played lower for closing), raid timer warning (entering the last 60 s) and ticks (each of the last 10 s), extract countdown
-  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion.
+  ticks (each second in the zone), extract success, MIA/KIA sting, power switch, crawler skitter and screech, grenade explosion, door open and close,
+  and the captain's step, growl, roar, swipe, charge wind-up and spit.
 - The gun auto-reloads on its last round: the reload-start sound plays once per reload, and every trigger pull at 0
   ammo plays the empty click.
 - Inventory pick-up and place hook the inventory's `placed` / `removed` signals (a merge-only quick-move counts as a
@@ -202,7 +349,7 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
 ## Risk and progression
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
-  raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 1`.
+  raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
@@ -211,10 +358,18 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen is ignored. There is
-  no quit-save; the flag is the whole mechanism, and the profile stays at `version: 1` (missing flag = false).
+  no quit-save; the flag is the whole mechanism, and the missing flag = false.
+- **Trader (#44)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
+  migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
+  the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
+  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * 60%)` per
+  unit. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
+  one stack of 60 rounds (price = 60 x unit value); everything else is a single item. A buy fails with no change when
+  credits are short or the stash has no room, and the UI toasts why. Values: ammo 2, bandage 40, medkit 150, frag 80,
+  pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30.
 - Death drops everything as a lootable body, except a small **secure pouch**.
-- **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at fixed spots across the three storeys
-  (`Level.crate_spawns`). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
+- **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at room crate markers spread over the
+  floors (`Level.crate_spawns`, #35). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo
   stacks, medkits, bandages, scrap, alien alloy and occasionally a pistol, SMG or rifle. Every container's RNG is seeded from the
   level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
   level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
@@ -356,7 +511,16 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Progression
 
-- Gear first, with a light capped XP layer (#53).
+- Gear first, with a light capped XP layer (#53). Account XP unlocks horizontal things only and never raw HP or damage.
+  - **XP sources** (decided in the simulation: `Mob.xp_reward` tallied by `Raid`, banked by `Profile.award_xp`): a gunner
+    kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
+    give the kill XP only.
+  - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
+    Saved in the profile as `xp` (missing = 0, so v1 and older v2 saves migrate with no version bump).
+  - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage. Level 2: SMG, frag. Level 3:
+    medkit. Level 4: rifle. Levels 5-10 only show progress for now. `Profile.buy` refuses a locked item; the stash screen
+    shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
+  - The raid result screen shows the XP earned and a level-up banner.
 
 ### Multiplayer and PvP
 

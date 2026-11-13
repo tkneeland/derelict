@@ -25,6 +25,13 @@ static func crate(seed: int) -> LootContainer:
 	return c
 
 
+## A vault crate (#93): filled from LootTable.VAULT.
+static func vault_crate(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	LootTable.fill_vault(c.inventory, seed)
+	return c
+
+
 ## A small pile of dropped items (#57), empty: Looting fills it.
 static func pile() -> LootContainer:
 	var c := LootContainer.new()
@@ -37,6 +44,14 @@ static func mob_body(seed: int) -> LootContainer:
 	var c := LootContainer.new()
 	c.kind = Kind.MOB_BODY
 	LootTable.fill_mob(c.inventory, seed)
+	return c
+
+
+## The infested captain's body (#34): its ID card, a high-tier roll and ammo (LootTable.fill_captain).
+static func captain_body(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.MOB_BODY
+	LootTable.fill_captain(c.inventory, seed)
 	return c
 
 

@@ -47,6 +47,8 @@ const DARK_NOTICE_MULT := 0.6
 @export var fight_range := 300.0
 ## Gives up and patrols again after this long without sight of the player.
 @export var lose_sight_time := 4.0
+## Opens a closed door that blocks its patrol (#45). Crawlers can't.
+@export var can_open_doors := true
 
 @export_group("Gun")
 @export var burst_count := 3
@@ -139,7 +141,7 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	if hp <= 0.0:
 		_die()
 		return
-	Sfx.play_at(&"hit_dummy", centre_global())
+	_sound_at(&"hit_dummy", centre_global())
 	if dir.x != 0.0 and state != State.RETREAT:
 		facing = -signf(dir.x) # turn toward the shot
 	if hp < max_hp * retreat_hp_fraction and not _retreated:
@@ -184,6 +186,9 @@ func _physics_process(delta: float) -> void:
 
 func _patrol() -> void:
 	if is_on_floor() and _blocked(global_position.x, facing):
+		if _open_door_ahead(facing):
+			velocity.x = 0.0 # waits for the slide, then walks on
+			return
 		facing = -facing
 	velocity.x = 0.0 if is_on_floor() and _blocked(global_position.x, facing) else facing * patrol_speed
 
@@ -251,9 +256,20 @@ func _die() -> void:
 	state = State.DEAD
 	collision_layer = 0 # bullets pass the body; it stays as a lootable body (#5)
 	add_child(_make_body()) # loot rolled in the simulation, at death
-	Sfx.play_at(&"dummy_death", centre_global())
+	_sound_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
+	get_tree().call_group(&"raid", &"register_kill", xp_reward()) # the raid tallies kill XP (#53)
+
+
+## Its hit and death sounds: positional world sounds. The captain (#34) overrides it to be heard map-wide.
+func _sound_at(sound: StringName, pos: Vector2) -> void:
+	Sfx.play_at(sound, pos)
+
+
+## XP a kill is worth (#53): the gunner's. Subclasses override.
+func xp_reward() -> int:
+	return 25
 
 
 ## The lootable body this mob leaves (#5): the gunner's holds a gun and ammo.
@@ -333,6 +349,20 @@ func _wall_ahead(x: float, dir: float, h: float) -> bool:
 	var reach := x + dir * (body_size.x / 2.0 + 2.0)
 	var wall := PhysicsRayQueryParameters2D.create(Vector2(x, y - h), Vector2(reach, y - h), MASK_WORLD, [get_rid()])
 	return not get_world_2d().direct_space_state.intersect_ray(wall).is_empty()
+
+
+## When a closed door is what blocks it in dir and it can open doors, opens it (#45) and returns true.
+func _open_door_ahead(dir: float) -> bool:
+	if not can_open_doors:
+		return false
+	var y := global_position.y - body_size.y / 2.0
+	var reach := global_position.x + dir * (body_size.x / 2.0 + 2.0)
+	var q := PhysicsRayQueryParameters2D.create(Vector2(global_position.x, y), Vector2(reach, y), MASK_WORLD, [get_rid()])
+	var door := get_world_2d().direct_space_state.intersect_ray(q).get("collider") as Door
+	if door == null:
+		return false
+	door.open(self)
+	return true
 
 
 ## Nearest x along the floor in dir from which the target is out of sight, or NAN.

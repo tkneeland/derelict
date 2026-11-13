@@ -15,6 +15,15 @@ const CRATE := [
 	{"id": &"pistol", "weight": 5, "min": 1, "max": 1},
 	{"id": &"smg", "weight": 4, "min": 1, "max": 1},
 	{"id": &"rifle", "weight": 3, "min": 1, "max": 1},
+	# Armor (#14): light pieces 2, heavy 1. A rolled piece may get a perk (ArmorSet.roll_perk).
+	{"id": &"cap", "weight": 2, "min": 1, "max": 1},
+	{"id": &"helmet", "weight": 1, "min": 1, "max": 1},
+	{"id": &"vest", "weight": 2, "min": 1, "max": 1},
+	{"id": &"plate", "weight": 1, "min": 1, "max": 1},
+	{"id": &"pants", "weight": 2, "min": 1, "max": 1},
+	{"id": &"greaves", "weight": 1, "min": 1, "max": 1},
+	{"id": &"runners", "weight": 2, "min": 1, "max": 1},
+	{"id": &"combat_boots", "weight": 1, "min": 1, "max": 1},
 ]
 const CRATE_ROLLS_MIN := 2
 const CRATE_ROLLS_MAX := 4
@@ -27,12 +36,44 @@ const MOB_GUN := [
 ]
 const MOB_AMMO_MIN := 15
 const MOB_AMMO_MAX := 45
+## Chance a mob body also holds one armor piece (#14), from MOB_ARMOR.
+const MOB_ARMOR_CHANCE := 0.15
+const MOB_ARMOR := [
+	{"id": &"cap", "weight": 3, "min": 1, "max": 1},
+	{"id": &"helmet", "weight": 1, "min": 1, "max": 1},
+	{"id": &"vest", "weight": 3, "min": 1, "max": 1},
+	{"id": &"plate", "weight": 1, "min": 1, "max": 1},
+	{"id": &"pants", "weight": 3, "min": 1, "max": 1},
+	{"id": &"greaves", "weight": 1, "min": 1, "max": 1},
+	{"id": &"runners", "weight": 3, "min": 1, "max": 1},
+	{"id": &"combat_boots", "weight": 1, "min": 1, "max": 1},
+]
 
 ## A crawler's body (#43): creature loot, never a gun. 1-2 rolls.
 const CRAWLER := [
 	{"id": &"scrap", "weight": 70, "min": 1, "max": 1},
 	{"id": &"alien_alloy", "weight": 30, "min": 1, "max": 1},
 ]
+## The infested captain's body (#34): always the captain's ID card, one guaranteed roll from this high tier, and ammo.
+const CAPTAIN_HIGH := [
+	{"id": &"rifle", "weight": 3, "min": 1, "max": 1},
+	{"id": &"medkit", "weight": 3, "min": 1, "max": 1},
+	{"id": &"alien_alloy", "weight": 2, "min": 1, "max": 1},
+	{"id": &"helmet", "weight": 1, "min": 1, "max": 1},
+	{"id": &"plate", "weight": 1, "min": 1, "max": 1},
+]
+## The captain's vault crates (#93): top tier only, 3-4 rolls each.
+const VAULT := [
+	{"id": &"rifle", "weight": 4, "min": 1, "max": 1},
+	{"id": &"medkit", "weight": 3, "min": 1, "max": 1},
+	{"id": &"alien_alloy", "weight": 3, "min": 1, "max": 2},
+	{"id": &"helmet", "weight": 2, "min": 1, "max": 1},
+	{"id": &"plate", "weight": 2, "min": 1, "max": 1},
+	{"id": &"greaves", "weight": 2, "min": 1, "max": 1},
+	{"id": &"combat_boots", "weight": 2, "min": 1, "max": 1},
+]
+const VAULT_ROLLS_MIN := 3
+const VAULT_ROLLS_MAX := 4
 const CRAWLER_ROLLS_MIN := 1
 const CRAWLER_ROLLS_MAX := 2
 
@@ -54,6 +95,15 @@ static func fill_mob(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	inv.auto_place(_stack(rng, _pick(rng, MOB_GUN)))
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
+	if rng.randf() < MOB_ARMOR_CHANCE: # rolled after the gun and ammo, so those rolls are unchanged
+		inv.auto_place(_stack(rng, _pick(rng, MOB_ARMOR)))
+
+
+## Fills `inv` with 3-4 rolls from VAULT.
+static func fill_vault(inv: Inventory, seed: int) -> void:
+	var rng := _rng(seed)
+	for i in rng.randi_range(VAULT_ROLLS_MIN, VAULT_ROLLS_MAX):
+		inv.auto_place(_stack(rng, _pick(rng, VAULT)))
 
 
 ## Fills `inv` with 1-2 rolls from CRAWLER (scrap or alien alloy).
@@ -61,6 +111,14 @@ static func fill_crawler(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(CRAWLER_ROLLS_MIN, CRAWLER_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRAWLER)))
+
+
+## Fills `inv` with the captain's ID card (placed first, so it always fits), one CAPTAIN_HIGH roll and ammo.
+static func fill_captain(inv: Inventory, seed: int) -> void:
+	var rng := _rng(seed)
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"captain_id"), 1))
+	inv.auto_place(_stack(rng, _pick(rng, CAPTAIN_HIGH)))
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
 
 
 static func _rng(seed: int) -> RandomNumberGenerator:
@@ -82,4 +140,7 @@ static func _pick(rng: RandomNumberGenerator, table: Array) -> Dictionary:
 
 
 static func _stack(rng: RandomNumberGenerator, entry: Dictionary) -> ItemStack:
-	return ItemStack.new(ItemRegistry.get_def(entry.id), rng.randi_range(int(entry.min), int(entry.max)))
+	var s := ItemStack.new(ItemRegistry.get_def(entry.id), rng.randi_range(int(entry.min), int(entry.max)))
+	if s.def.is_armor():
+		s.perk = ArmorSet.roll_perk(s.def.armor_slot, rng) # rolled at generation time, from the same seed
+	return s

@@ -8,6 +8,11 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 
 var profile: Profile
 var _notice: Label
+var _credits_label: Label
+var _trader_panel: Control
+var _trader_on := false
+var _level_label: Label
+var _xp_bar: ProgressBar
 
 
 func _ready() -> void:
@@ -23,7 +28,8 @@ func _ready() -> void:
 	_add_grid("STASH", profile.stash, Vector2(16, 40))
 	_add_grid("LOADOUT", profile.loadout, Vector2(250, 40))
 	_add_grid("POUCH (kept on death)", profile.pouch, Vector2(250, 190))
-	var help := _label("Click: move stash/loadout   Shift-click: pouch   Enter: start raid", Vector2(16, 8))
+	_add_armor_slots(Vector2(16, 228))
+	var help := _label("Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid", Vector2(16, 8))
 	help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
@@ -36,6 +42,19 @@ func _ready() -> void:
 	btn.size = Vector2(100, 24)
 	btn.pressed.connect(start_raid)
 	add_child(btn)
+	_credits_label = _label("", Vector2(470, 8))
+	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
+	var tab := Button.new()
+	tab.text = "Trader"
+	tab.toggle_mode = true
+	tab.add_theme_font_size_override("font_size", 8)
+	tab.position = Vector2(470, 22)
+	tab.size = Vector2(60, 16)
+	tab.toggled.connect(set_trader_open)
+	add_child(tab)
+	_build_trader_panel()
+	_update_credits()
+	_build_level_display()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -80,10 +99,84 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
+	inv.changed.connect(func() -> void: g.size = Vector2(inv.width, inv.height) * CELL) # pockets add a row (#14)
 
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
+	if _trader_on:
+		# Trader tab: click sells a whole stack from the stash or pouch (Profile decides; loadout is ignored).
+		var paid := profile.sell(stack)
+		if paid > 0:
+			_toast("Sold %s for %d" % [stack.def.name, paid])
+			_update_credits()
+		return
 	profile.quick_move(stack, shift)
+
+
+func set_trader_open(on: bool) -> void:
+	_trader_on = on
+	_trader_panel.visible = on
+
+
+## Click handler for a stock row. The price and the room check are Profile.buy's call; this only reports.
+func buy_item(item_id: StringName) -> void:
+	var def := ItemRegistry.get_def(item_id)
+	if not profile.is_unlocked(item_id):
+		_toast("Unlocks at Lvl %d" % Profile.unlock_level(item_id))
+	elif profile.buy(item_id):
+		_toast("Bought %s for %d" % [def.name, Profile.buy_price(item_id)])
+	elif profile.credits < Profile.buy_price(item_id):
+		_toast("Not enough credits")
+	else:
+		_toast("Stash is full")
+	_update_credits()
+
+
+func _toast(text: String) -> void:
+	_notice.text = text
+
+
+func _update_credits() -> void:
+	_credits_label.text = "Credits: %d" % profile.credits
+
+
+func _build_trader_panel() -> void:
+	_trader_panel = Control.new()
+	_trader_panel.visible = false
+	_trader_panel.position = Vector2(470, 44)
+	add_child(_trader_panel)
+	var hint := Label.new()
+	hint.text = "Click stash/pouch item: sell (60%)\nClick below: buy"
+	hint.add_theme_font_size_override("font_size", 8)
+	_trader_panel.add_child(hint)
+	var y := 28
+	for id in Profile.TRADER_STOCK:
+		var def := ItemRegistry.get_def(id)
+		var b := Button.new()
+		var n := Profile.buy_count(def)
+		b.text = "%s%s  %d" % [def.name, "" if n == 1 else " x%d" % n, Profile.buy_price(id)]
+		if not profile.is_unlocked(id):
+			b.text += "  Lvl %d" % Profile.unlock_level(id)
+			b.modulate = Color(0.5, 0.5, 0.5) # greyed out; the click still toasts why (Profile refuses the buy)
+		b.add_theme_font_size_override("font_size", 8)
+		b.position = Vector2(0, y)
+		b.size = Vector2(150, 16)
+		b.pressed.connect(buy_item.bind(id))
+		_trader_panel.add_child(b)
+		y += 20
+
+
+## Level and XP bar (read-only: the numbers come from Profile).
+func _build_level_display() -> void:
+	var p := profile.level_progress()
+	_level_label = _label("Level %d%s" % [profile.level(), " (max)" if profile.level() >= Profile.MAX_LEVEL else "  %d/%d XP" % [p.x, p.y]], Vector2(130, 320))
+	_xp_bar = ProgressBar.new()
+	_xp_bar.position = Vector2(130, 332)
+	_xp_bar.size = Vector2(120, 8)
+	_xp_bar.show_percentage = false
+	_xp_bar.max_value = maxi(p.y, 1)
+	_xp_bar.value = p.x if p.y > 0 else _xp_bar.max_value
+	add_child(_xp_bar)
 
 
 ## One inventory drawn as cells with item short names.
@@ -108,3 +201,51 @@ class GridView extends Control:
 			var s := inv.item_at(cell)
 			if s != null:
 				screen.on_item_clicked(s, event.shift_pressed)
+
+
+# --- armor (#14) ----------------------------------------------------------
+
+## Four worn-armor boxes (head, chest, legs, boots) in a row. Clicking armor in a grid wears it (Profile.quick_move);
+## clicking a box takes the piece off into the stash.
+func _add_armor_slots(pos: Vector2) -> void:
+	_label("ARMOR (lost on death)", pos - Vector2(0, 12))
+	for i in ArmorSet.SLOTS.size():
+		var v := ArmorSlotView.new()
+		v.slot = ArmorSet.SLOTS[i]
+		v.screen = self
+		v.position = pos + Vector2(i * (ArmorSlotView.BOX + 8), 0)
+		v.size = Vector2(ArmorSlotView.BOX, ArmorSlotView.BOX + 10)
+		v.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(v)
+		profile.armor.changed.connect(v.queue_redraw)
+
+
+func on_armor_slot_clicked(slot: StringName) -> void:
+	if profile.armor.piece(slot) != null and not profile.take_off_armor(slot):
+		_notice.text = "Can't take it off: stash full or pocket row in use"
+
+
+## One worn-armor slot: the piece's short name, its perk and a durability bar.
+class ArmorSlotView extends Control:
+	const BOX := 40
+	var slot: StringName
+	var screen: StashScreen
+
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		draw_rect(Rect2(0, 0, BOX, BOX), Color(0.14, 0.16, 0.2))
+		draw_string(font, Vector2(0, BOX + 9), String(slot).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, BOX, 8, Color(0.6, 0.65, 0.7))
+		var s := screen.profile.armor.piece(slot)
+		if s == null:
+			return
+		draw_rect(Rect2(1, 1, BOX - 2, BOX - 2), Color(0.35, 0.4, 0.3))
+		draw_string(font, Vector2(2, 10), screen.short_name(s), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color.WHITE)
+		if s.perk != &"":
+			draw_string(font, Vector2(2, 20), String(s.perk).substr(0, 6), HORIZONTAL_ALIGNMENT_LEFT, BOX - 2, 8, Color(1.0, 0.85, 0.4))
+		var k := s.durability / s.max_durability if s.max_durability > 0.0 else 0.0
+		draw_rect(Rect2(2, BOX - 6, BOX - 4, 3), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(2, BOX - 6, (BOX - 4) * k, 3), Color(0.3, 0.8, 1.0) if k > 0.0 else Color(1, 0.3, 0.3))
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			screen.on_armor_slot_clicked(slot)

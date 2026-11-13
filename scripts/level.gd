@@ -1,12 +1,17 @@
 class_name Level
 extends TileMapLayer
-## Test level: ~4x3 screens built from code so it needs no external assets.
-## The TileSet and its textures are generated at runtime. Swap for a hand-made
-## TileSet + painted cells once real art and room chunks exist.
+## The raid map, built in code so it needs no external assets; the TileSet and its textures are generated at runtime.
+## By default (#35) it is a derelict assembled from hand-made room chunks (RoomLayout, `data/rooms/`), deterministic
+## from layout_seed; Main rolls the seed and the rooms to avoid before the level is ready. Level.fixed() builds the old
+## hand-placed 160x68 map instead, a debug layout that tests with fixed coordinates use as their fixture.
+
+enum Layout { ASSEMBLED, FIXED }
 
 const TILE := 16
-const W := 160 # 4 screens of 40 tiles
-const H := 68 # 3 screens of 22.5 tiles, rounded up
+## Map size in tiles, set by the last Level built (the fog, minimap and line of sight size their grids from it).
+## The assembled map is 8x4 rooms of 16x9 tiles; the fixed layout is 160x68.
+static var W := RoomLayout.DEFAULT_CELLS.x * RoomChunk.W
+static var H := RoomLayout.DEFAULT_CELLS.y * RoomChunk.H
 
 # Atlas coords in the generated texture.
 const T_SOLID := Vector2i(0, 0)
@@ -16,6 +21,15 @@ const T_LADDER_TOP := Vector2i(3, 0) # one-way platform that is also a ladder
 
 signal map_built
 
+var layout := Layout.ASSEMBLED
+## Seeds the room assembly (layout, rooms, mirroring, variants, doors, mobs). Set before the level enters the tree.
+var layout_seed := 0
+## Room ids to avoid (the last raid's), a soft avoid. Set before the level enters the tree.
+var avoid_rooms := PackedStringArray()
+## Distinct room ids this map uses (empty for the fixed layout).
+var room_ids := PackedStringArray()
+## The assembly behind this map (null for the fixed layout).
+var room_layout: RoomLayout
 var is_built := false
 var player_spawn := Vector2.ZERO
 var enemy_spawn := Vector2.ZERO # the dummy's spot (fog captures and tests)
@@ -33,8 +47,27 @@ var crate_spawns: Array[Vector2] = []
 var loot_seed := 0
 ## Dark raid (#61): Main tints the world (Darkness) and gives the player a flashlight. The derelict is dark.
 var dark := true
+## Door spots (#45): feet positions, each in a 1x3-tile gap in a wall at a room boundary on the middle or ground
+## storey. The tiles of a door's gap are air, so the reachability test treats doors as open. Main spawns a Door at each.
+var door_spawns: Array[Vector2] = []
 ## Dim red emergency light positions (#61), marking the exits, the shaft and the power switch.
 var emergency_lights: Array[Vector2] = []
+## The infested captain's lair (#34): the boss room's pixel rect (empty when the map has none, as the fixed layout),
+## the captain's spawn (feet) and the lair's crawler vents (feet).
+var lair_rect := Rect2()
+var boss_spawn := Vector2.ZERO
+var vent_spawns: Array[Vector2] = []
+## The captain's vault (#93): its room rect (empty when the map has none), the locked door (feet) and the crate spots (feet).
+var vault_rect := Rect2()
+var vault_door_spawn := Vector2.ZERO
+var vault_crate_spawns: Array[Vector2] = []
+
+
+## The fixed hand-placed debug layout.
+static func fixed() -> Level:
+	var l := Level.new()
+	l.layout = Layout.FIXED
+	return l
 
 
 func _ready() -> void:
@@ -43,6 +76,16 @@ func _ready() -> void:
 	update_internals()
 	is_built = true
 	map_built.emit()
+
+
+## True when this map has a boss lair (every assembled map does).
+func has_vault() -> bool:
+	return vault_rect.has_area()
+
+
+## True when this map has a boss lair (every assembled map does).
+func has_lair() -> bool:
+	return lair_rect.has_area()
 
 
 ## Size of the playable area in pixels.
@@ -70,6 +113,74 @@ func column_center_x(global_pos: Vector2) -> float:
 
 func _build_map() -> void:
 	clear()
+	if layout == Layout.FIXED:
+		_build_fixed()
+	else:
+		_build_assembled()
+
+
+func _build_assembled() -> void:
+	var l := RoomLayout.assemble(layout_seed, RoomLibrary.all(), RoomLayout.DEFAULT_CELLS, avoid_rooms)
+	room_layout = l
+	room_ids = l.room_ids()
+	W = l.w
+	H = l.h
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			match l.tile(x, y):
+				"#":
+					set_cell(c, 0, T_SOLID)
+				"-":
+					set_cell(c, 0, T_LADDER_TOP if l.tile(x, y + 1) == "H" else T_PLATFORM)
+				"H":
+					set_cell(c, 0, T_LADDER)
+	player_spawn = _feet(l.spawn)
+	power_switch_pos = _feet(l.switch)
+	mob_spawns = _all_feet(l.mobs)
+	crawler_spawns = _all_feet(l.crawlers)
+	crate_spawns = _all_feet(l.crates)
+	door_spawns = _all_feet(l.doors)
+	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn
+	lair_rect = Rect2()
+	vent_spawns = []
+	if l.boss.x >= 0:
+		var room_px := Vector2(RoomChunk.W, RoomChunk.H) * TILE
+		lair_rect = Rect2(Vector2(l.lair_cell) * room_px, room_px)
+		boss_spawn = _feet(l.boss)
+		vent_spawns = _all_feet(l.vents)
+	vault_rect = Rect2()
+	vault_crate_spawns = []
+	if l.vault_door.x >= 0:
+		var vault_px := Vector2(RoomChunk.W, RoomChunk.H) * TILE
+		vault_rect = Rect2(Vector2(l.vault_cell) * vault_px, vault_px)
+		vault_door_spawn = _feet(l.vault_door)
+		vault_crate_spawns = _all_feet(l.vault_crates)
+	emergency_lights = []
+	for t in l.lights:
+		emergency_lights.append(Vector2(t) * TILE + Vector2(TILE, TILE) / 2.0)
+	extracts = []
+	for e in l.extracts:
+		var r: Rect2i = e.tiles
+		extracts.append({"name": e.name, "rect": Rect2(Vector2(r.position) * TILE, Vector2(r.size) * TILE),
+			"conditional": e.conditional})
+
+
+## Feet position (bottom centre) of a standing tile.
+func _feet(t: Vector2i) -> Vector2:
+	return Vector2(t.x * TILE + TILE / 2.0, (t.y + 1) * TILE)
+
+
+func _all_feet(tiles: Array[Vector2i]) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for t in tiles:
+		out.append(_feet(t))
+	return out
+
+
+func _build_fixed() -> void:
+	W = 160 # 4 screens of 40 tiles
+	H = 68 # 3 screens of 22.5 tiles, rounded up
 	# Shell
 	_solid(0, 0, W, 2)
 	_solid(0, H - 2, W, 2)
@@ -137,6 +248,20 @@ func _build_map() -> void:
 	_platform(130, 63, 9)
 	_platform(142, 60, 9)
 	_solid(150, 62, 8, 4)
+
+	# Doors (#45) at room boundaries: each wall stops 3 tiles above its floor, leaving a 1-tile-wide door gap.
+	_vline_solid(48, 46, 62) # ground storey: splits the spawn rooms from the steps
+	for x in [116, 117]:
+		_vline_solid(x, 59, 62) # ground storey: the shaft's west doorway narrowed to 3 tiles
+	_vline_solid(70, 38, 40) # middle storey: the hanging wall becomes a room wall
+	for x in [124, 125]:
+		_vline_solid(x, 37, 40) # middle storey: the shaft's east doorway narrowed to 3 tiles
+	door_spawns = [
+		Vector2(48 * TILE + 8, 66 * TILE),
+		Vector2(116 * TILE + 8, 66 * TILE),
+		Vector2(70 * TILE + 8, 44 * TILE),
+		Vector2(125 * TILE + 8, 44 * TILE),
+	]
 
 	player_spawn = Vector2(6 * TILE + 8, 66 * TILE)
 	enemy_spawn = Vector2(32 * TILE + 8, 66 * TILE)
@@ -238,6 +363,8 @@ func _build_tileset() -> TileSet:
 	ts.add_physics_layer()
 	ts.set_physics_layer_collision_layer(1, Layers.PLATFORM)
 	ts.set_physics_layer_collision_mask(1, 0)
+	ts.add_occlusion_layer() # solid tiles cast shadows (#96); platforms and ladders don't
+	ts.set_occlusion_layer_light_mask(0, 1)
 	ts.add_custom_data_layer()
 	ts.set_custom_data_layer_name(0, "ladder")
 	ts.set_custom_data_layer_type(0, TYPE_BOOL)
@@ -256,6 +383,9 @@ func _build_tileset() -> TileSet:
 	var solid := src.get_tile_data(T_SOLID, 0)
 	solid.add_collision_polygon(0)
 	solid.set_collision_polygon_points(0, 0, full)
+	var occ := OccluderPolygon2D.new()
+	occ.polygon = full
+	solid.set_occluder(0, occ)
 
 	for c in [T_PLATFORM, T_LADDER_TOP]:
 		var d := src.get_tile_data(c, 0)

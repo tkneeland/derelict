@@ -32,6 +32,10 @@ var _lunge_cd := 0.0
 var _skitter := 0.0
 
 
+func xp_reward() -> int:
+	return 10
+
+
 func _init() -> void:
 	body_size = CRAWLER_SIZE
 	eye_offset = CRAWLER_EYE
@@ -39,6 +43,7 @@ func _init() -> void:
 	patrol_speed *= 1.6
 	reaction_time = 0.2
 	retreat_hp_fraction = 0.0 # fights to the death
+	can_open_doors = false # #45: it turns back at a closed door
 
 
 func fog_sample_points() -> PackedVector2Array:
