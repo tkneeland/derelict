@@ -1,0 +1,3 @@
+# test_player.gd with _carried_mag forced to a full magazine (pre-fix behaviour):
+FAIL: picking the gun back up does not refill the magazine (got 12 of 12)
+player tests: 41 checks, 1 failed
