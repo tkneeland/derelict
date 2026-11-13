@@ -259,7 +259,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   pieces with durability left (`Player.take_damage` → `ArmorSet.absorb`). The chest carries most of the armor.
 - **Durability**: each soaked hit wears one random worn piece, weighted by armor, by half the absorbed amount
   (clamped at 0). A piece at 0 durability soaks nothing. Each stack stores `durability` and `max_durability`; repair
-  (which lowers `max_durability` by 10% each time) is a later ticket.
+  repair is at the trader (see Gun durability and repairs, #99).
 - **Weight**: worn pieces count toward carried kg (`Player.carried_kg`), so they lower jump, climb and run speed
   through the existing weight system.
 - **Starter pieces** (`ItemRegistry`, `ItemDef.make_armor`):
@@ -341,6 +341,27 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - AI mobs patrol everywhere (prototype rules under Movement and combat). Bosses sit in fixed lairs; their fights are **loud** and audible across the map, which
   pulls in third parties.
 
+## Gun durability and repairs (#99)
+
+The first economy sink (#74). Guns and armor share one model: each `ItemStack` stores `durability` and
+`max_durability`, saved per item. Any `ItemDef` with a `max_durability` > 0 wears (`ItemDef.has_durability`).
+
+- **Tuning** (on the item definition): pistol 600, SMG 800, rifle 800.
+- **Wear**: each shot costs the gun in hand 1 point (`Player._fire`). A debug gun that is not carried has no stack
+  and does not wear.
+- **Worn spread**: under 30% of max the spread grows linearly from x1 at 30% to x1.5 at 0 (`ItemStack.spread_mult`).
+- **Jam**: at 0 the gun will not fire until repaired. The trigger plays the existing `empty_click` and no ammo is
+  spent. The HUD reads `DUR n%` after the ammo, `JAMMED` at 0. Stash cells draw a durability bar.
+- **Repair** (trader tab, a Repair section under the stock; stash items only): `Profile.repair(stack)` restores the
+  item to its current max. Cost = `missing / current max x 40% of value`, rounded up, minimum 5 cr
+  (`Profile.repair_cost`). Each repair then lowers max durability by 5% of the original max, floor 50% of the
+  original, so gear can be repaired forever but never back to new. The button shows the price and is disabled while
+  credits fall short. Applies to armor too.
+- **Sell value**: worn gear sells for `floor(60% of value x durability / original max)` per item
+  (`Profile.sell_price`); a broken gun pays 0.
+- **Saving**: guns write `dur` and `max_dur` in their grid rows like armor. Older saves have none and load at full
+  durability, so the profile version is unchanged.
+
 ## Risk and progression
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
@@ -354,7 +375,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen is ignored. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
-- **Trader (#44)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
+- **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
   pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * 60%)` per
@@ -474,7 +495,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Credits everywhere; lawless towns also take barter.
 - Prices drift by planet and by supply.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
-- **Durability:** light durability on guns and armor (armor layer: #14). Repairs slowly lower max durability.
+- **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
 - **Credit sinks:** repairs, fuel, insurance, docking fees and bribes.
 
 ### Reputation (witness-based, no morality meter)

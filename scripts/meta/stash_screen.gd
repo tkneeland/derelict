@@ -11,6 +11,9 @@ var _notice: Label
 var _credits_label: Label
 var _trader_panel: Control
 var _trader_on := false
+## Repair section of the trader tab (#99): one button per worn stash item, rebuilt by refresh_repairs.
+var _repair_box: Control
+var _repair_buttons := {}
 var _level_label: Label
 var _xp_bar: ProgressBar
 
@@ -138,6 +141,7 @@ func _toast(text: String) -> void:
 
 func _update_credits() -> void:
 	_credits_label.text = "Credits: %d" % profile.credits
+	refresh_repairs()
 
 
 func _build_trader_panel() -> void:
@@ -149,6 +153,8 @@ func _build_trader_panel() -> void:
 	hint.text = "Click stash/pouch item: sell (60%)\nClick below: buy"
 	hint.add_theme_font_size_override("font_size", 8)
 	_trader_panel.add_child(hint)
+	_repair_box = Control.new()
+	_trader_panel.add_child(_repair_box)
 	var y := 28
 	for id in Profile.TRADER_STOCK:
 		var def := ItemRegistry.get_def(id)
@@ -164,6 +170,58 @@ func _build_trader_panel() -> void:
 		b.pressed.connect(buy_item.bind(id))
 		_trader_panel.add_child(b)
 		y += 20
+	_repair_box.position = Vector2(0, y + 4)
+	profile.stash.changed.connect(refresh_repairs)
+	refresh_repairs()
+
+
+## Rows listed in the Repair section at once (the screen is 360 px tall).
+const REPAIR_ROWS := 6
+
+
+## Click handler for a repair row. The price and the stash check are Profile.repair's call; this only reports.
+func repair_item(stack: ItemStack) -> void:
+	var cost := Profile.repair_cost(stack)
+	if profile.repair(stack) > 0:
+		_toast("Repaired %s for %d" % [stack.def.name, cost])
+	else:
+		_toast("Not enough credits")
+	_update_credits()
+	refresh_repairs()
+
+
+## The Repair button for a stash item, or null when it is not listed (nothing to repair, or past the row cap).
+func repair_button(stack: ItemStack) -> Button:
+	return _repair_buttons.get(stack)
+
+
+## Rebuilds the Repair section: stash guns and armor below their current max, each button showing the price and
+## disabled while credits fall short.
+func refresh_repairs() -> void:
+	if _repair_box == null:
+		return
+	for c in _repair_box.get_children():
+		c.queue_free()
+		_repair_box.remove_child(c)
+	_repair_buttons.clear()
+	var worn: Array = profile.stash.items().filter(func(s: ItemStack) -> bool: return Profile.repair_cost(s) > 0)
+	var head := Label.new()
+	head.text = "Repair (max -5% each)" if not worn.is_empty() else "Repair: nothing worn"
+	head.add_theme_font_size_override("font_size", 8)
+	_repair_box.add_child(head)
+	var y := 12
+	for s: ItemStack in worn.slice(0, REPAIR_ROWS):
+		var cost := Profile.repair_cost(s)
+		var b := Button.new()
+		b.text = "%s %d%%  %d cr" % [s.def.name, roundi(s.durability / s.max_durability * 100.0), cost]
+		b.disabled = profile.credits < cost
+		b.add_theme_font_size_override("font_size", 8)
+		b.position = Vector2(0, y)
+		b.size = Vector2(150, 16)
+		b.pressed.connect(repair_item.bind(s))
+		_repair_box.add_child(b)
+		_repair_buttons[s] = b
+		y += 18
 
 
 ## Level and XP bar (read-only: the numbers come from Profile).
@@ -194,6 +252,10 @@ class GridView extends Control:
 			var r := Rect2(Vector2(s.pos) * CELL, Vector2(fp) * CELL - Vector2.ONE)
 			draw_rect(r, Color(0.25, 0.4, 0.55))
 			draw_string(font, r.position + Vector2(2, 9), screen.short_name(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color.WHITE)
+			if s.max_durability > 0.0: # durability bar along the bottom of the cell (#99)
+				var k := s.durability / s.max_durability
+				draw_rect(Rect2(r.position.x + 1, r.end.y - 4, r.size.x - 2, 3), Color(0, 0, 0, 0.8))
+				draw_rect(Rect2(r.position.x + 1, r.end.y - 4, (r.size.x - 2) * k, 3), Color(0.3, 0.8, 1.0) if k > 0.3 else Color(1, 0.3, 0.3))
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

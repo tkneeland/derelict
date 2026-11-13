@@ -62,6 +62,19 @@ func is_armor() -> bool:
 	return armor_slot != &""
 
 
+## Armor and guns wear out (#14, #99): any def with a max durability.
+func has_durability() -> bool:
+	return max_durability > 0.0
+
+
+## A gun item (#99) with its durability; shots wear it, the trader repairs it.
+static func make_gun(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_value: int,
+		p_durability: float) -> ItemDef:
+	var d := make(p_id, p_name, p_size, p_weight, 1, p_value)
+	d.max_durability = p_durability
+	return d
+
+
 ## A wearable piece for `slot` with its armor points, durability and trader value.
 static func make_armor(p_id: StringName, p_name: String, p_size: Vector2i, p_weight: float, p_slot: StringName,
 		p_armor: float, p_durability: float, p_value: int) -> ItemDef:
