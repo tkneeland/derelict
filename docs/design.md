@@ -197,7 +197,7 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
 ## Risk and progression
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
-  raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 1`.
+  raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
@@ -206,7 +206,15 @@ E closes it and opens a container in range. `Looting` owns the state and the mov
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen is ignored. There is
-  no quit-save; the flag is the whole mechanism, and the profile stays at `version: 1` (missing flag = false).
+  no quit-save; the flag is the whole mechanism, and the missing flag = false.
+- **Trader (#44)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
+  migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
+  the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
+  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * 60%)` per
+  unit. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag. Ammo is
+  one stack of 60 rounds (price = 60 x unit value); everything else is a single item. A buy fails with no change when
+  credits are short or the stash has no room, and the UI toasts why. Values: ammo 2, bandage 40, medkit 150, frag 80,
+  pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30.
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at fixed spots across the three storeys
   (`Level.crate_spawns`). Each has a 4x3 grid filled at raid start by a weighted `LootTable`: 2-4 rolls of ammo

@@ -3,7 +3,13 @@ extends RefCounted
 ## Persistent player profile: stash, loadout and secure pouch (docs/design.md, Risk and progression).
 ## All three are Inventory grids. Saved as versioned JSON. Pure data, no UI.
 
-const VERSION := 1
+const VERSION := 2
+## Credits a new or migrated (v1) profile starts with.
+const STARTING_CREDITS := 500
+## Percent of an item's value the trader pays when you sell it.
+const SELL_PERCENT := 60
+## Trader stock, fixed, sold at full value. Ammo comes as one stack of its max_stack (60 rounds); the rest singly.
+const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag"]
 const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
@@ -19,6 +25,8 @@ var stash := Inventory.new(STASH_SIZE.x, STASH_SIZE.y)
 var loadout := Inventory.new(LOADOUT_SIZE.x, LOADOUT_SIZE.y)
 var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
 ## True when the last begin_raid() issued the free kit.
+## Trader currency, saved with the profile.
+var credits := STARTING_CREDITS
 var free_kit_issued := false
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
@@ -40,12 +48,14 @@ static func load_profile() -> Profile:
 		return p
 	var data = JSON.parse_string(f.get_as_text())
 	f.close()
-	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", -1)) != VERSION:
+	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", -1)) not in [1, VERSION]:
 		return p
 	var loaded := Profile.new()
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return p
+	# v1 files have no credits: migrate with the starting balance. v2 stores them.
+	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	return loaded
 
@@ -56,6 +66,7 @@ func save() -> bool:
 		"stash": _write_grid(stash),
 		"loadout": _write_grid(loadout),
 		"pouch": _write_grid(pouch),
+		"credits": credits,
 		"raid_in_progress": raid_in_progress,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -129,6 +140,58 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 		return src != null
 	save()
 	return false
+
+
+## Credits the trader pays for a stack: 60% of unit value, rounded down, times the count.
+static func sell_price(stack: ItemStack) -> int:
+	return stack.def.value * SELL_PERCENT / 100 * stack.count
+
+
+## Units in one bought stack: ammo is a full stack, everything else a single item.
+static func buy_count(def: ItemDef) -> int:
+	return def.max_stack if def.id == &"ammo" else 1
+
+
+## Credits the trader charges for one bought stack: full value per unit.
+static func buy_price(item_id: StringName) -> int:
+	var def := ItemRegistry.get_def(item_id)
+	return 0 if def == null else def.value * buy_count(def)
+
+
+## Sells a whole stack from the stash or the pouch. Returns the credits paid, 0 (and no change) if the stack is
+## not in either.
+func sell(stack: ItemStack) -> int:
+	var src := stack.owner_inventory
+	if src == null or (src != stash and src != pouch):
+		return 0
+	var price := sell_price(stack)
+	src.remove(stack)
+	credits += price
+	save()
+	return price
+
+
+## Buys one stock item into the stash. False, with no change, for an item not in stock, too few credits or no room.
+func buy(item_id: StringName) -> bool:
+	if not TRADER_STOCK.has(item_id):
+		return false
+	var def := ItemRegistry.get_def(item_id)
+	var price := buy_price(item_id)
+	if def == null or credits < price:
+		return false
+	var bought := ItemStack.new(def, buy_count(def))
+	# auto_place tops up stacks before it fails, so only call it once the whole stack is known to fit.
+	var merge_room := 0
+	for s in stash.items():
+		if s.def == def:
+			merge_room += s.space_left()
+	if merge_room < bought.count and stash.find_fit(bought).is_empty():
+		return false
+	if not stash.auto_place(bought):
+		return false
+	credits -= price
+	save()
+	return true
 
 
 ## The raid's inventory becomes the loadout; any previous loadout contents go to the stash first.
