@@ -5,10 +5,13 @@ extends Node2D
 
 const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
+const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 
 @onready var level: Level = $Level
 @onready var player: Player = $Player
 @onready var camera: GameCamera = $GameCamera
+## The infested captain in its lair (#34); null on a map with no lair.
+var captain: Captain
 
 
 ## Runs before the children are ready: the level is assembled (#35) from a fresh seed, avoiding last raid's rooms.
@@ -68,6 +71,10 @@ func _ready() -> void:
 		ambience.name = "Ambience"
 		ambience.setup(level, player, tint.get_meta("lights"))
 		add_child(ambience)
+		if captain != null: # #34: the lair's lights die in the captain's phase 3
+			var lair_lights := LairLights.new()
+			lair_lights.setup(captain, tint.get_meta("lights"), level.lair_rect)
+			add_child(lair_lights)
 	# Minimap (#23) in the HUD, under the crosshair.
 	($Raid as Raid).ended.connect(_on_raid_ended)
 	var hud := $HUD
@@ -111,6 +118,14 @@ func _spawn_mobs() -> void:
 		add_child(c)
 		c.global_position = level.crawler_spawns[i]
 		c.target = player
+	if level.has_lair(): # #34: the captain spawns every raid for now
+		captain = CAPTAIN_SCENE.instantiate()
+		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)
+		captain.home_rect = level.lair_rect
+		captain.vents = level.vent_spawns
+		add_child(captain)
+		captain.global_position = level.boss_spawn
+		captain.target = player
 
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).
