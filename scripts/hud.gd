@@ -126,16 +126,6 @@ func _process(delta: float) -> void:
 	_update_hint_label()
 	_update_weight_label(_player)
 	_update_debug_label(_player)
-	var p := _player
-	var text := "HP %d/%d   %s   WEIGHT %.2f" % [p.hp, p.max_hp, _gun_text(p), p.weight]
-	if p.armor != null and not p.armor.pieces().is_empty():
-		text += "   ARMOR %d%%" % roundi(p.armor.soak() * 100.0) # worn soak (#14); 0% once every piece is broken
-	if DebugGate.on():
-		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s  Y next event" % [
-			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable",
-		]
-	_label.text = text
 	_crosshair.visible = MouseCapture.captured
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
@@ -174,7 +164,7 @@ func _update_debug_label(p: Player) -> void:
 		_debug_label.text = ""
 		return
 	var armor := "  ARMOR %d%%" % roundi(p.armor.soak() * 100.0) if p.armor != null and not p.armor.pieces().is_empty() else ""
-	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable\ndebug: K hurt 10  T timer->30s" % [
+	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable\ndebug: K hurt 10  T timer->30s  Y next event" % [
 		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 
@@ -189,8 +179,6 @@ func _draw_raid() -> void:
 	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)
 	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
-	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
-	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
 	# Raid event announcement (#107), top centre.
 	if _raid.events != null and _raid.events.announcement_left > 0.0 and not _raid.is_over():
 		var at := _raid.events.announcement
