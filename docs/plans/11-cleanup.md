@@ -308,3 +308,14 @@ scratch scripts were not committed.
   needed.
 - The PR is opened by `/atlas-implement` with `gh pr create --base main --head feat/11-cleanup`,
   with no self-merge (rule 12 reviewer gate).
+
+## 7. Closeout (execution record)
+
+- D1 inventory: 08655dc (worker: sonnet). D2 layers/zone/Debug/ladder: a2ee618 (worker: sonnet). Orchestrator fixes + evidence: see the commit after a2ee618.
+- **Approved deviation (D2):** the bare `Debug` autoload identifier does not compile under `godot -s` (scripts are compiled
+  via preload before autoloads register: "Identifier not found: Debug"), so game scripts and tests read the gate with
+  `get_node("/root/Debug").enabled`. The autoload itself is registered as planned.
+- Orchestrator fix: `_can_grab_ladder(down)` keeps the old result when the player can stand in place; the drop-room check
+  is only a fallback, so a standing S-grab at a ladder top is never newly refused.
+- Verification (local, macOS, Godot 4.6.2): build 0, smoke 0, TEST_CMD exit 0 — inventory 136, raid 24, fog 79, level 8,
+  player 35 checks, 0 failed; rename grep empty. Evidence in `test-results/`.
