@@ -140,6 +140,7 @@ func _ready() -> void:
 	_link_pad_focus(stash_grid, loadout_grid, pouch_grid, btn, tab)
 	_start_btn = btn
 	_undock_btn = undock
+	_pad_nav.append(quit_btn) # #186: pad A reaches Quit; appended last so the grids keep initial focus
 	_relink_exit_focus()
 	InputDevice.hub.device_changed.connect(_apply_device)
 	_apply_device(InputDevice.current, false)

@@ -28,7 +28,7 @@ func _initialize() -> void:
 	await test_stash_screen_buttons_do_not_overlap()
 	await test_pause_menu_pages_fit_the_viewport()
 	test_tutorial_prompts_fit_the_viewport()
-	test_esc_menu_hint_string_fits_the_viewport()
+	await test_esc_menu_hint_string_fits_the_viewport()
 	print("font tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -390,8 +390,34 @@ func _gd_files(dir: String) -> Array[String]:
 	return out
 
 
-## #186: the "Esc: menu" hint (stash screen at x=572, raid HUD at x=6) stays inside the 640x360 viewport.
+## #186: the "Esc: menu" hint (stash screen and raid HUD) stays inside the 640x360 viewport.
 func test_esc_menu_hint_string_fits_the_viewport() -> void:
+	Profile.save_path = "user://test_font_tmp.json"
+	Profile.current = Profile.new()
 	var w := ThemeDB.fallback_font.get_string_size("Esc: menu", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	check(572.0 + w <= 640.0, "the stash 'Esc: menu' hint (%d px wide at x=572) fits 640 wide" % w)
-	check(6.0 + w <= 640.0, "the HUD 'Esc: menu' hint fits 640 wide")
+	var hud: Node = load("res://scenes/main.tscn").instantiate()
+	var screen: Control = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(hud)
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var hud_hint := _find_label_text(hud, "Esc: menu")
+	var stash_hint := _find_label_text(screen, "Esc: menu")
+	check(hud_hint != null and stash_hint != null, "both 'Esc: menu' hints exist")
+	if hud_hint != null and stash_hint != null:
+		check(stash_hint.position.x + w <= 640.0, "the stash 'Esc: menu' hint (%d px wide at x=%d) fits 640 wide" % [w, stash_hint.position.x])
+		check(hud_hint.position.x + w <= 640.0, "the HUD 'Esc: menu' hint (x=%d) fits 640 wide" % hud_hint.position.x)
+	hud.free()
+	screen.free()
+	Profile.current = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
+
+
+func _find_label_text(n: Node, text: String) -> Label:
+	if n is Label and n.text == text:
+		return n
+	for c in n.get_children():
+		var l := _find_label_text(c, text)
+		if l != null:
+			return l
+	return null

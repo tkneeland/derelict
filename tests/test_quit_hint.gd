@@ -11,15 +11,18 @@ var _checks := 0
 
 class SpyMenu extends PauseMenu:
 	var quits := 0
+	var saved_credits_at_quit := -1 # what was on disk at the moment quit_to_desktop ran
 
 	func quit_to_desktop() -> void:
 		quits += 1
+		saved_credits_at_quit = Profile.load_profile().credits if FileAccess.file_exists(SAVE) else -1
 
 
 func _initialize() -> void:
 	await process_frame
 	await test_quit_button_saves_then_quits()
 	await test_stash_esc_hint()
+	await test_stash_pad_reaches_quit()
 	await test_hud_esc_hint()
 	print("quit hint tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -71,7 +74,7 @@ func test_quit_button_saves_then_quits() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE)) # the screen may have saved on open; start clean
 	btn.pressed.emit()
 	check(spy.quits == 1, "pressing Quit calls the Esc menu's quit_to_desktop once")
-	check(FileAccess.file_exists(SAVE) and Profile.load_profile().credits == 1234, "the profile was saved before quitting")
+	check(spy.saved_credits_at_quit == 1234, "the profile was already saved when quit_to_desktop ran")
 	cleanup(screen)
 
 
@@ -86,6 +89,20 @@ func test_stash_esc_hint() -> void:
 	cleanup(screen)
 
 
+func test_stash_pad_reaches_quit() -> void:
+	var screen := await make_stash()
+	var spy := SpyMenu.new()
+	screen.add_child(spy)
+	screen.pause_menu = spy
+	var btn: Button = screen.quit_btn
+	check(btn in screen._pad_nav, "Quit is in the pad focus set")
+	check(screen._pad_nav[0] != btn, "Quit does not take the initial pad focus")
+	btn.focus_mode = Control.FOCUS_ALL # what _apply_device does for every _pad_nav control while the pad is active
+	btn.grab_focus()
+	check(btn.has_focus() and btn.is_visible_in_tree(), "Quit can take pad focus, so A (ui_accept) presses it")
+	cleanup(screen)
+
+
 func test_hud_esc_hint() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -95,15 +112,22 @@ func test_hud_esc_hint() -> void:
 	var l := find_label(hud, "Esc: menu")
 	check(l != null, "the raid HUD has the 'Esc: menu' hint")
 	if l != null:
-		var dbg := root.get_node("/root/Debug")
-		var old: bool = dbg.enabled
-		dbg.enabled = true
-		hud._process(0.0)
-		check(l.visible == OS.is_debug_build(), "the HUD hint shows with the debug controls hints (debug build + gate on)")
-		dbg.enabled = false
-		hud._process(0.0)
-		check(not l.visible, "the HUD hint is hidden with the gate off, like the controls hints")
-		dbg.enabled = old
+		var dbg := root.get_node_or_null("/root/Debug")
+		check(dbg != null, "the Debug autoload exists")
+		if dbg != null:
+			var old: bool = dbg.enabled
+			dbg.enabled = true
+			hud._process(0.0)
+			check(l.visible == OS.is_debug_build(), "the HUD hint shows with the debug controls hints (debug build + gate on)")
+			dbg.enabled = false
+			hud._process(0.0)
+			check(not l.visible, "the HUD hint is hidden with the gate off, like the controls hints")
+			if OS.is_debug_build():
+				dbg.enabled = true
+				hud._player = null # no player: the hint must still update
+				hud._process(0.0)
+				check(l.visible, "the HUD hint updates even with no player")
+			dbg.enabled = old
 		var w := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		check(l.position.x + w <= 640.0 and l.position.y + 12.0 <= 360.0, "the HUD hint fits 640x360")
 	main.queue_free()

@@ -124,6 +124,7 @@ func _process(delta: float) -> void:
 		_toast_left -= delta
 		if _toast_left <= 0.0:
 			sfx_toast.visible = false
+	_esc_hint.visible = _debug_hints_on() # before the player gate: the hint must not depend on a player
 	if _player == null:
 		return
 	hint.set_text(_objective_hint())
@@ -131,7 +132,6 @@ func _process(delta: float) -> void:
 	_update_hint_label()
 	_update_weight_label(_player)
 	_update_debug_label(_player)
-	_esc_hint.visible = OS.is_debug_build() and DebugGate.on()
 	_crosshair.visible = MouseCapture.captured
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
@@ -162,9 +162,14 @@ func _update_weight_label(p: Player) -> void:
 		_weight_label.text = "OVERLOADED  %.1f/%.1f kg" % [p.carried_kg(), p.carry_capacity()] if p.carry_capacity() > 0.0 else "OVERLOADED"
 
 
+## Debug builds only, and only with the debug gate on.
+func _debug_hints_on() -> bool:
+	return OS.is_debug_build() and DebugGate.on()
+
+
 ## Dev readouts: debug builds only, and only with the debug gate on.
 func _update_debug_label(p: Player) -> void:
-	var show := OS.is_debug_build() and DebugGate.on()
+	var show := _debug_hints_on()
 	_debug_label.visible = show
 	if not show:
 		_debug_label.text = ""
