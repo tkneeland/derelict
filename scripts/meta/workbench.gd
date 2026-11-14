@@ -3,7 +3,7 @@ extends RefCounted
 ## Hub workbench, slice 1 (#126): turns salvage in the stash into ammo and meds. Pure data and rules, no UI. It runs in the
 ## meta/profile layer only (never inside a raid, never on a raid client), so what crafting consumes and yields is decided here.
 ## Inputs come from the stash only (not the loadout or pouch). Balance rule for every recipe, asserted in tests/test_workbench.gd:
-## 0.6 x input value < output value <= input value (never creates credits, still beats "sell the inputs, buy the output").
+## SELL_PERCENT/100 x input value (0.4 today, #237) < output value <= input value (never creates credits, still beats "sell the inputs, buy the output").
 
 ## inputs: [item id, count] pairs; output: item id; count: units made. A recipe unlocks at its output's trader level.
 const RECIPES: Array[Dictionary] = [

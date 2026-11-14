@@ -884,7 +884,7 @@ The stash screen has a **Workbench** button that opens a panel of fixed recipes 
 the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid or by a raid client.
 
 - **Recipes:** 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
-- **Balance rule** (asserted for every recipe in `tests/test_workbench.gd`): `0.6 x input value < output value <= input value`.
+- **Balance rule** (asserted for every recipe in `tests/test_workbench.gd`): `SELL_PERCENT/100 x input value < output value <= input value` (0.4 today, #237).
   A recipe never creates credits (selling the result can't beat selling the inputs at 40%), yet beats selling the inputs and
   buying the output.
 - **Unlock level:** a recipe follows its output's trader unlock level (frag Lvl 2, medkit Lvl 3), so crafting can't skip
