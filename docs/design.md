@@ -49,7 +49,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
-  128×64 px window of the map at 1 px per tile that follows the player (clamped to the level). It reveals only
+  128×64 px window of the map at 1 px per tile that follows the player, clamped to the real map bounds (#184: the
+  bounding box of the placed rooms, not the whole grid, so empty grid cells never show as filler; if the map is smaller
+  than the window in an axis the panel shrinks to the map). It reveals only
   explored terrain: its source is the fog's seen memory, so a tile appears once it has been seen (solid tiles light,
   platforms and ladders amber, open explored air dark-tinted, never-seen tiles transparent). The player is a bright
   blinking dot. Extracts and the power switch get markers once one of their tiles is seen; an extract glows only while

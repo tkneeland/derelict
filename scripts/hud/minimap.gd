@@ -35,6 +35,7 @@ var _terrain := PackedByteArray() # RGBA8 per tile, every tile revealed
 var _bytes := PackedByteArray() # RGBA8 per tile, as uploaded
 var _known := PackedByteArray() # seen memory the image was last built from
 var _full := false # showing the whole level (no live, enabled fog)
+var _bounds := Rect2i() # real map bounds in tiles (placed rooms' bounding box)
 var _img: Image
 var _tex: ImageTexture
 
@@ -64,6 +65,7 @@ func setup(level: Level, player: Player, fog: FogOfWar, raid: Raid = null) -> vo
 	_bytes = PackedByteArray()
 	_bytes.resize(Level.W * Level.H * 4)
 	_full = false
+	_bounds = Rect2i()
 	_img = Image.create_from_data(Level.W, Level.H, false, Image.FORMAT_RGBA8, _bytes)
 	_tex = ImageTexture.create_from_image(_img)
 
@@ -78,13 +80,46 @@ func pixel(cell: Vector2i) -> Color:
 	return Color8(_bytes[o], _bytes[o + 1], _bytes[o + 2], _bytes[o + 3])
 
 
+## Real map bounds in tiles (#184): the bounding box of the placed rooms, so empty grid
+## cells at the edges never show. The whole level when it has no room layout (fixed).
+func map_bounds() -> Rect2i:
+	if _level == null:
+		return Rect2i()
+	var full := Rect2i(0, 0, Level.W, Level.H)
+	var rl := _level.room_layout
+	if _level.layout == Level.Layout.FIXED or rl == null or rl.rooms.is_empty():
+		return full
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-1, -1)
+	for c: Vector2i in rl.rooms:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var r := Rect2i(lo * Vector2i(RoomChunk.W, RoomChunk.H), (hi - lo + Vector2i.ONE) * Vector2i(RoomChunk.W, RoomChunk.H))
+	return r.intersection(full)
+
+
+## Map window size in tiles: VIEW, or the map when it is smaller in an axis.
+func view_size() -> Vector2i:
+	var b := _bounds if not _bounds.size == Vector2i.ZERO else map_bounds()
+	return Vector2i(mini(VIEW.x, b.size.x), mini(VIEW.y, b.size.y))
+
+
 ## Top-left level tile of the map window: centred on the player, clamped so
-## the window stays inside the level.
+## the window stays inside the real map bounds.
 func view_origin() -> Vector2i:
 	if _level == null or not is_instance_valid(_player):
 		return Vector2i.ZERO
+	var b := map_bounds()
+	var v := view_size()
 	var c := Vector2i(_player_tile().floor())
-	return Vector2i(clampi(c.x - VIEW.x / 2, 0, maxi(Level.W - VIEW.x, 0)), clampi(c.y - VIEW.y / 2, 0, maxi(Level.H - VIEW.y, 0)))
+	return Vector2i(clampi(c.x - v.x / 2, b.position.x, b.end.x - v.x), clampi(c.y - v.y / 2, b.position.y, b.end.y - v.y))
+
+
+## Resize the panel to the map window (VIEW plus a 1 px border), anchored top-right.
+func _apply_size() -> void:
+	var v := view_size()
+	offset_left = -MARGIN - v.x - 2
+	offset_bottom = TOP + v.y + 2
 
 
 ## Player dot in this control's pixels (whole pixels, border included).
@@ -165,6 +200,8 @@ func _refresh() -> void:
 		return
 	if _terrain.is_empty():
 		_terrain = _build_terrain()
+		_bounds = map_bounds()
+		_apply_size()
 	var live := _fog != null and is_instance_valid(_fog) and _fog.enabled
 	if not live:
 		if not _full:
@@ -223,8 +260,8 @@ func _draw() -> void:
 	draw_rect(r, PANEL_COLOR)
 	draw_rect(r.grow(-0.5), BORDER_COLOR, false, 1.0)
 	var o := view_origin()
-	var area := Rect2(Vector2.ONE, Vector2(VIEW))
-	draw_texture_rect_region(_tex, area, Rect2(Vector2(o), Vector2(VIEW)))
+	var area := Rect2(Vector2.ONE, Vector2(view_size()))
+	draw_texture_rect_region(_tex, area, Rect2(Vector2(o), Vector2(view_size())))
 	var blink_on := (Time.get_ticks_msec() / BLINK_MSEC) % 2 == 0
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 250.0)
 	for m in markers():
