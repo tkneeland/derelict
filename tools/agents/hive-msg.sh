@@ -32,6 +32,9 @@ WAKE=$HIVE_STATE/msg-wake.txt
 ASK_OPEN=$HIVE_STATE/ask-open.txt
 # 0 when <answer text> starts with the [q<id>] of a hive-ask.sh question from <account> that timed out: the
 # question is closed so it wakes once. Open questions older than 24h are dropped.
+# ask_for_me <rest-of-ASK>: true for a broadcast (no leading @) or an ASK addressed @<me> followed by end, space, : or ,
+ask_for_me() { case $1 in "@$HIVE_ACCOUNT"|"@$HIVE_ACCOUNT"[\ :,]*) return 0;; @*) return 1;; esac; return 0; }
+
 late_answer() {  # late_answer <account> <answer text>
   local id hit t; t=$(date -u +%s)
   case $2 in "[q"*"]"*) id=${2#[}; id=${id%%]*};; *) return 1;; esac
@@ -133,8 +136,7 @@ EOT
           # wake only for fresh events: a reconnect replaying older history must not re-wake the triage watcher
           case $type in
             # an ASK addressed `@other` is not ours to wake on; `@me ...` and an unaddressed broadcast are
-            ASK) case $rest in "@$HIVE_ACCOUNT"|"@$HIVE_ACCOUNT "*) ;; @*) continue_wake=0;; esac
-              [ "${continue_wake:-1}" = 1 ] && [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && echo "MSG $type $from $rest" > "$WAKE"; continue_wake=1;;
+            ASK) ask_for_me "$rest" && [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && echo "MSG $type $from $rest" > "$WAKE";;
             CLAIM|FIRE) [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && echo "MSG $type $from $rest" > "$WAKE";;
             ANSWER) [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && late_answer "$from" "$rest" && echo "MSG $type $from $rest" > "$WAKE";; esac
           n=$((n+1))
