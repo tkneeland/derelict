@@ -10,10 +10,10 @@ const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "Esc: menu"
-const KBM_HELP := "Click: hold  Right-click: half  Drag: spread  Shift-click: move  Enter: start raid" # #179
+const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Enter: raid" # #179
 const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
-const KBM_HELP_DOCKED := "Click: hold  Right-click: half  Drag: spread  Shift-click: move  Undock to leave" # #179
+const KBM_HELP_DOCKED := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Undock: leave" # #179
 const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
 
 var profile: Profile
@@ -199,13 +199,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## #186: quit to desktop from the stash. The profile is saved first, then the Esc menu's own quit path runs.
 func quit_game() -> void:
-	release_held()
+	if not release_held():
+		return
 	profile.save()
 	pause_menu.quit_to_desktop()
 
 
 func undock_to_space() -> void:
-	release_held()
+	if not release_held():
+		return
 	ShipState.raid_from_space = false
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
@@ -244,7 +246,8 @@ func _relink_exit_focus() -> void:
 
 
 func start_raid() -> void:
-	release_held()
+	if not release_held():
+		return
 	if not can_start_raid():
 		return
 	_enter_raid()
@@ -313,6 +316,8 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> GridView:
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 	hide_tip()
+	if not release_held(): # these actions save the profile: the held stack goes back into a grid first (#179)
+		return
 	if _trader_on:
 		# Trader tab: click sells a whole stack from the stash or pouch (Profile decides; loadout is ignored).
 		var paid := profile.sell(stack)
@@ -330,7 +335,8 @@ func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 
 func on_cell_pressed(inv: Inventory, cell: Vector2i, button: int, shift := false, ctrl := false) -> void:
 	hide_tip()
-	if _trader_on or shift or ctrl:
+	var armor_click := button == MOUSE_BUTTON_LEFT and not cursor.is_holding() and inv != profile.pouch 			and inv.item_at(cell) != null and ArmorSet.fits(inv.item_at(cell)) # a plain click still wears armor
+	if _trader_on or shift or ctrl or armor_click:
 		var s := inv.item_at(cell)
 		if s != null and button == MOUSE_BUTTON_LEFT:
 			on_item_clicked(s, ctrl and not shift)
@@ -381,15 +387,24 @@ func _after_gesture() -> void:
 
 
 ## Puts a held stack back (its origin, else any grid with room) before the screen is left.
-func release_held() -> void:
-	if cursor.is_holding():
-		cursor.release([profile.stash, profile.loadout, profile.pouch])
-		profile.save()
+## True when the hand is empty afterwards; false (stack still held, nothing saved) if no grid has room.
+func release_held() -> bool:
+	_drag = {}
+	if not cursor.is_holding():
+		return true
+	if not cursor.release([profile.stash, profile.loadout, profile.pouch]):
+		_toast("Hand full: make room")
+		return false
+	profile.save()
+	_held_view.queue_redraw()
+	return true
 
 
 func _exit_tree() -> void:
 	if profile != null and cursor.is_holding():
-		cursor.release([profile.stash, profile.loadout, profile.pouch])
+		release_held() # releases, then saves: the file never lacks the held stack
+		if cursor.is_holding():
+			push_error("StashScreen: left with a stack still held")
 
 
 func set_trader_open(on: bool) -> void:
@@ -409,6 +424,8 @@ func sell_label(stack: ItemStack) -> String:
 
 ## Click handler for a stock row. The price and the room check are Profile.buy's call; this only reports.
 func buy_item(item_id: StringName) -> void:
+	if not release_held():
+		return
 	var def := ItemRegistry.get_def(item_id)
 	if not profile.is_unlocked(item_id):
 		_toast("Unlocks at Lvl %d" % Profile.unlock_level(item_id))
@@ -476,6 +493,8 @@ const REPAIR_ROWS := 6
 
 ## Click handler for a repair row. The price and the stash check are Profile.repair's call; this only reports.
 func repair_item(stack: ItemStack) -> void:
+	if not release_held():
+		return
 	var cost := Profile.repair_cost(stack)
 	if profile.repair(stack) > 0:
 		_toast("Repaired %s for %d" % [stack.def.name, cost])
@@ -650,6 +669,8 @@ func _add_armor_slots(pos: Vector2) -> void:
 
 
 func on_armor_slot_clicked(slot: StringName) -> void:
+	if not release_held():
+		return
 	if profile.armor.piece(slot) != null and not profile.take_off_armor(slot):
 		_notice.text = "Can't take it off: stash full or pocket row in use"
 

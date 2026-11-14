@@ -121,6 +121,18 @@ func release(fallbacks: Array = []) -> bool:
 	return held == null
 
 
+## release(), then the `drop` Callable (stack -> bool) for whatever still does not fit: the game's drop-to-world path.
+## The hand is never emptied without the stack landing somewhere; false (and an error) only if even that fails.
+func release_or_drop(fallbacks: Array, drop: Callable) -> bool:
+	if release(fallbacks):
+		return true
+	if drop.is_valid() and drop.call(held):
+		held = null
+		return true
+	push_error("StackCursor: could not place or drop the held stack %s x%d" % [held.def.id, held.count])
+	return false
+
+
 func _has_slot(slots: Array[Dictionary], slot: Dictionary) -> bool:
 	for o in slots:
 		if o.inv != slot.inv:
@@ -136,15 +148,17 @@ func _pick(inv: Inventory, cell: Vector2i, half: bool) -> bool:
 	var s := inv.item_at(cell)
 	if s == null:
 		return false
-	origin = inv
-	origin_pos = s.pos
-	origin_rot = s.rotated
+	var pos := s.pos
+	var rot := s.rotated
 	if half and s.def.stackable and s.count > 1:
 		held = inv.split_stack(s, ceili(s.count / 2.0))
-		return held != null
-	if not inv.remove(s):
+	elif inv.remove(s):
+		held = s
+	if held == null:
 		return false
-	held = s
+	origin = inv # only once the pick worked, so a failed pick never redirects a later release
+	origin_pos = pos
+	origin_rot = rot
 	return true
 
 

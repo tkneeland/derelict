@@ -631,8 +631,11 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   cells holding another item are skipped. Every gesture is a `StackCursor` call (`scripts/inventory/stack_cursor.gd`)
   built on `Inventory.split_stack` / `merge_stacks` / `place`, so the UI never computes a count and a server can own the
   same calls; no unit is created or lost (tests assert conservation per item id). A stack still in hand when the screen
-  or panel closes goes back to where it came from (else any grid with room); the profile is saved only with an empty
-  hand. The pad keeps A = quick-move (controller slot management belongs to #82).
+  or panel closes goes back to where it came from (else any grid with room; in a raid, failing that, it is dropped at the
+  player's feet as a pile through `Looting.drop_loose`, never discarded). The hold is also released when the panel leaves
+  the tree and on extraction or death (`Looting.release_hold`). In a raid every gesture goes through `Looting.hold_click` /
+  `hold_paint`, which refuse grids the player cannot reach. Anything that saves the profile (quick-move, sell, buy,
+  repair, armor) releases the held stack first, so a saved file never lacks it. A plain click on armor still wears it. The pad keeps A = quick-move (controller slot management belongs to #82).
 - Bulky **materials** are only usable at **hub benches** (gunsmith, armory, workshop; benches upgrade too). Gear has
   upgrade levels +1 to +5 and mod slots (scope, mag, barrel). Upgraded gear is lost on death like anything else.
 - **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.

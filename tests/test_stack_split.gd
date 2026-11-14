@@ -26,6 +26,9 @@ func _initialize() -> void:
 	await test_stash_screen_gestures()
 	await test_stash_hint_fits_and_mentions_right_click()
 	await test_loot_panel_gestures()
+	await test_loot_panel_never_loses_a_held_stack()
+	await test_stash_save_while_holding()
+	test_failed_pick_keeps_origin()
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("stack split tests: %d checks, %d failed" % [_checks, _failures])
@@ -346,3 +349,189 @@ func test_loot_panel_gestures() -> void:
 	check(FileAccess.get_file_as_string("res://scripts/loot/loot_panel.gd").contains("right-click: half"), "loot panel controls hint mentions right-click")
 	root_node.queue_free()
 	await process_frame
+
+
+func fill(inv: Inventory) -> void:
+	while inv.auto_place(stack(&"battery", 1)):
+		pass
+
+
+## Every battery in the player's grids, the pouch, every container in the world (piles included) and the cursor.
+func world_total(looting: Looting, panel: LootPanel) -> int:
+	var n := panel.cursor.held.count if panel.cursor.held != null else 0
+	n += looting.player.inventory.count_of(&"battery") + looting.pouch.count_of(&"battery")
+	for c in looting.get_tree().get_nodes_in_group(LootContainer.GROUP):
+		n += (c as LootContainer).inventory.count_of(&"battery")
+	return n
+
+
+## A raid-like world with a 4-battery stack picked up on the cursor, from the bag or from a crate.
+func panel_world(bag: bool, full: bool, gone: bool) -> Dictionary:
+	var root_node := Node2D.new()
+	var level := Level.fixed()
+	level.name = "Level"
+	root_node.add_child(level)
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	player.level_path = NodePath("../Level")
+	player.inventory = Inventory.new(10, 6)
+	root_node.add_child(player)
+	var looting := Looting.new()
+	looting.setup(player)
+	looting.pouch = Inventory.secure_pouch(4, 3)
+	root_node.add_child(looting)
+	var hud := CanvasLayer.new()
+	var panel := LootPanel.new()
+	panel.setup(looting, player)
+	hud.add_child(panel)
+	root_node.add_child(hud)
+	root.add_child(root_node)
+	await process_frame
+	var crate := LootContainer.crate(1)
+	crate.inventory = Inventory.new(4, 3)
+	root_node.add_child(crate)
+	crate.global_position = player.global_position
+	var src: Inventory = player.inventory
+	if bag:
+		looting.open_bag()
+	else:
+		src = crate.inventory
+	src.place(stack(&"battery", 4), Vector2i(0, 0))
+	if not bag:
+		looting.try_open()
+	await process_frame
+	var px := panel.grid_origin(0) + Vector2(0.5, 0.5) * LootPanel.CELL
+	panel._gui_input(click_event(MOUSE_BUTTON_LEFT, true, px))
+	panel._gui_input(click_event(MOUSE_BUTTON_LEFT, false, px))
+	if full:
+		fill(player.inventory)
+		fill(looting.pouch)
+	if gone and not bag:
+		root_node.remove_child(crate) # gone from the world (freed later by the test)
+	return {"crate": crate, "root": root_node, "player": player, "looting": looting, "panel": panel, "hud": hud}
+
+
+func piles(looting: Looting) -> int:
+	return looting.get_tree().get_nodes_in_group(LootContainer.GROUP).filter(func(c: Node) -> bool: return (c as LootContainer).kind == LootContainer.Kind.PILE).size()
+
+
+func test_loot_panel_never_loses_a_held_stack() -> void:
+	# bag mode, grids full: closing the panel drops the held 4 at the player's feet as a pile
+	var w: Dictionary = await panel_world(true, true, false)
+	var looting: Looting = w.looting
+	var panel: LootPanel = w.panel
+	check(panel.cursor.is_holding(), "fixture: holding from the bag")
+	var before := world_total(looting, panel)
+	looting.close_bag()
+	await process_frame
+	check(not panel.cursor.is_holding(), "close with full grids: the hand is empty")
+	check(world_total(looting, panel) == before and piles(looting) == 1, "close with full grids: all %d batteries conserved, dropped as a pile" % before)
+	w.root.queue_free()
+	if w.has("crate") and not w.crate.is_inside_tree():
+		w.crate.free()
+	await process_frame
+	# container mode, container gone, grids full
+	w = await panel_world(false, true, true)
+	looting = w.looting
+	panel = w.panel
+	check(panel.cursor.is_holding(), "fixture: holding from a crate")
+	before = world_total(looting, panel)
+	looting.close()
+	await process_frame
+	check(not panel.cursor.is_holding() and world_total(looting, panel) == before, "close with container gone and grids full: count conserved (%d)" % before)
+	check(piles(looting) == 1, "...and the stack lies in a pile")
+	w.root.queue_free()
+	if w.has("crate") and not w.crate.is_inside_tree():
+		w.crate.free()
+	await process_frame
+	# container gone, room in the player's grid: it goes to the player
+	w = await panel_world(false, false, true)
+	looting = w.looting
+	panel = w.panel
+	before = world_total(looting, panel)
+	looting.close()
+	check(world_total(looting, panel) == before and piles(looting) == 0 and w.player.inventory.count_of(&"battery") == 4, "close with container gone: the stack goes to the player's grid")
+	w.root.queue_free()
+	if w.has("crate") and not w.crate.is_inside_tree():
+		w.crate.free()
+	await process_frame
+	# panel leaves the tree while holding (scene change), full grids and container gone
+	w = await panel_world(false, true, true)
+	looting = w.looting
+	panel = w.panel
+	before = world_total(looting, panel)
+	w.root.remove_child(w.hud) # runs LootPanel._exit_tree
+	await process_frame
+	check(not panel.cursor.is_holding() and world_total(looting, panel) == before, "panel leaving the tree while holding: count conserved (%d)" % before)
+	check(piles(looting) == 1, "...dropped as a pile")
+	w.hud.free()
+	w.root.queue_free()
+	if w.has("crate") and not w.crate.is_inside_tree():
+		w.crate.free()
+	await process_frame
+	# bag mode, full grids, panel leaves the tree
+	w = await panel_world(true, true, false)
+	looting = w.looting
+	panel = w.panel
+	before = world_total(looting, panel)
+	w.root.remove_child(w.hud)
+	await process_frame
+	check(not panel.cursor.is_holding() and world_total(looting, panel) == before, "bag: panel leaving the tree with full grids conserves the count")
+	w.hud.free()
+	w.root.queue_free()
+	if w.has("crate") and not w.crate.is_inside_tree():
+		w.crate.free()
+	await process_frame
+	# extraction / death: the raid asks Looting to release the hold directly
+	w = await panel_world(true, false, false)
+	looting = w.looting
+	panel = w.panel
+	before = world_total(looting, panel)
+	check(looting.release_hold() and not panel.cursor.is_holding() and world_total(looting, panel) == before, "release_hold (raid end) puts the stack back, count conserved")
+	# a grid the player cannot reach refuses cursor gestures
+	var stranger := Inventory.new(4, 3)
+	stranger.place(stack(&"battery", 2), Vector2i(0, 0))
+	check(not looting.hold_click(panel.cursor, stranger, Vector2i(0, 0), false) and stranger.count_of(&"battery") == 2, "a grid the player cannot reach refuses the click")
+	w.root.queue_free()
+	if w.has("crate") and not w.crate.is_inside_tree():
+		w.crate.free()
+	await process_frame
+
+
+func test_failed_pick_keeps_origin() -> void:
+	var a := Inventory.new(4, 3)
+	var b := Inventory.new(4, 3)
+	var cur := StackCursor.new()
+	cur.origin = a
+	check(not cur.left(b, Vector2i(3, 2)) and cur.origin == a, "a pick of an empty cell leaves origin untouched")
+
+
+func test_stash_save_while_holding() -> void:
+	Profile.current = Profile.new()
+	var p := Profile.current
+	var screen: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var all := [p.stash, p.loadout, p.pouch]
+	p.stash.place(stack(&"battery", 4), Vector2i(0, 5))
+	p.stash.place(stack(&"helmet"), Vector2i(5, 5))
+	var before := total(&"battery", all)
+	screen.cursor.left(p.stash, Vector2i(0, 5))
+	check(screen.cursor.is_holding(), "fixture: holding 4 batteries")
+	screen.on_cell_pressed(p.stash, Vector2i(5, 5), MOUSE_BUTTON_LEFT, true) # shift-click saves: the hold is released first
+	check(not screen.cursor.is_holding() and p.armor.piece(&"head") != null, "a shift-click while holding releases the stack, then acts")
+	var loaded := Profile.load_profile()
+	p.armor.take_off(&"head")
+	p.stash.auto_place(stack(&"helmet"))
+	screen.on_cell_pressed(p.stash, p.stash.items().filter(func(x: ItemStack) -> bool: return x.def.id == &"helmet")[0].pos, MOUSE_BUTTON_LEFT)
+	check(p.armor.piece(&"head") != null, "a plain click on armor (empty hand) still wears it")
+	check(total(&"battery", [loaded.stash, loaded.loadout, loaded.pouch]) == before, "stash: a save made while holding keeps all %d batteries after reload" % before)
+	# _exit_tree: release, then save
+	var cell := p.stash.items()[0].pos if not p.stash.items().is_empty() else Vector2i.ZERO
+	screen.cursor.left(p.stash, cell)
+	var held_before := screen.cursor.is_holding()
+	root.remove_child(screen)
+	loaded = Profile.load_profile()
+	check(held_before and not screen.cursor.is_holding() and total(&"battery", [loaded.stash, loaded.loadout, loaded.pouch]) == before, "stash: leaving the tree while holding releases and saves")
+	screen.free()
+	Profile.current = null

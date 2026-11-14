@@ -25,6 +25,8 @@ var _drag: Dictionary = {}
 func setup(p_looting: Looting, p_player: Player) -> void:
 	looting = p_looting
 	player = p_player
+	if looting != null:
+		looting.hold = cursor # the simulation releases it on extraction / death (#179)
 
 
 func _ready() -> void:
@@ -39,6 +41,10 @@ func _ready() -> void:
 		looting.bag_opened.connect(func() -> void: _show(true))
 		looting.bag_closed.connect(func() -> void: _show(false))
 	InputDevice.hub.device_changed.connect(_pad_focus)
+
+
+func _exit_tree() -> void:
+	_release_held() # scene change, extraction, death: a held stack is in no grid and must not be freed with the panel
 
 
 func _show(on: bool) -> void:
@@ -86,12 +92,15 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 		return
-	accept_event()
 	if not mb.pressed:
+		accept_event()
 		_release_click()
 		return
-	_tip.hide_tip()
 	var hit := cell_at(mb.position)
+	if hit.is_empty() and not cursor.is_holding():
+		return # empty hand, nothing under the click: leave the event alone, as before #179
+	accept_event()
+	_tip.hide_tip()
 	if hit.is_empty():
 		return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
@@ -130,10 +139,7 @@ func cell_at(pos: Vector2) -> Dictionary:
 
 
 func _cell_click(hit: Dictionary, button: int) -> void:
-	if button == MOUSE_BUTTON_RIGHT:
-		cursor.right(hit.inv, hit.cell)
-	else:
-		cursor.left(hit.inv, hit.cell)
+	looting.hold_click(cursor, hit.inv, hit.cell, button == MOUSE_BUTTON_RIGHT)
 
 
 func _drag_to(hit: Dictionary) -> void:
@@ -150,14 +156,14 @@ func _release_click() -> void:
 	if d.targets.size() == 1:
 		_cell_click(d.targets[0], d.button)
 	else:
-		cursor.paint(d.targets, d.button == MOUSE_BUTTON_RIGHT)
+		looting.hold_paint(cursor, d.targets, d.button == MOUSE_BUTTON_RIGHT)
 
 
-## A stack still on the cursor when the panel closes goes back where it came from, else into the player's grids.
+## A stack still on the cursor goes back where it came from, else the player's grids, else the floor (Looting decides).
 func _release_held() -> void:
 	_drag = {}
-	if cursor.is_holding():
-		cursor.release([player.inventory if player != null else null, looting.pouch if looting != null else null])
+	if cursor.is_holding() and looting != null and is_instance_valid(looting):
+		looting.release_hold()
 
 
 ## The two grids shown (either may be null). Container mode: [container, player]. Bag mode (#57, Tab):
