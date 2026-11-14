@@ -1,0 +1,101 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: meds are in the Heal category
+PASS: frag is in the Throw category
+PASS: scrap is in no quick category
+PASS: Heal always lists Auto, even with no meds
+PASS: Throw and Use are empty with nothing in the bag
+PASS: Heal entries: Auto, then one per item id in registry order (two medkits are one entry)
+PASS: a selected item in the bag applies
+PASS: one medkit left: still applies
+PASS: the last medkit gone: Heal falls back to Auto (read-only lookup)
+PASS: the lookup alone does not mutate the selection
+PASS: prune clears the stale selection
+PASS: Throw falls back to the first available item
+PASS: HOLD_OPENS_WHEEL (the H2 switch) exists and defaults to true
+PASS: index_for maps every sector direction back to its entry for n = 1
+PASS: index_for maps every sector direction back to its entry for n = 2
+PASS: index_for maps every sector direction back to its entry for n = 3
+PASS: index_for maps every sector direction back to its entry for n = 4
+PASS: index_for maps every sector direction back to its entry for n = 6
+PASS: four sectors: up, right, down, left clockwise from the top
+PASS: no entries: no sector
+PASS: best_med at 20 missing is the bandage (unchanged)
+PASS: Auto picks the bandage at 20 HP missing
+PASS: the HUD cell shows the bandage, marked Auto, at 20 missing
+PASS: best_med at 30 missing is the medkit (unchanged)
+PASS: Auto picks the medkit at 30 HP missing
+PASS: the HUD cell shows the medkit, marked Auto, at 30 missing
+PASS: best_med at 70 missing is the medkit (unchanged)
+PASS: Auto picks the medkit at 70 HP missing
+PASS: the HUD cell shows the medkit, marked Auto, at 70 missing
+PASS: a tap on Auto starts the bandage at 20 missing
+PASS: a short press does not open the wheel
+PASS: the tap acts on release: a med starts and no wheel opened
+PASS: a hold opens the Heal wheel
+PASS: opening the wheel starts no med
+PASS: the wheel lists Auto, bandage, medkit
+PASS: mouse motion toward sector 1 lights the bandage
+PASS: release closes the wheel
+PASS: release over an entry selects it
+PASS: release only selects: nothing was used
+PASS: inside the deadzone nothing is lit
+PASS: release with nothing lit keeps the old selection (cancel)
+PASS: at 20 missing Auto would pick the bandage
+PASS: the medkit was selected on the wheel
+PASS: the HUD cell now shows the medkit, not Auto
+PASS: a tap uses the selected medkit where Auto would use the bandage
+PASS: the medkit finished and healed to full
+PASS: the medkit was consumed, the bandage untouched
+PASS: with the last medkit gone the selection fell back to Auto
+PASS: the HUD is back on Auto's pick (bandage)
+PASS: selected medkit applies at 50 HP
+PASS: removing the selected item falls back to Auto at once
+PASS: mouse motion lights each of the three sectors in turn
+PASS: the wheel noted the mouse was used (the cursor is warped back on close)
+PASS: holding the pad's Heal button opens the wheel
+PASS: the right stick toward sector 2 lights the medkit
+PASS: the stick back at centre keeps the last entry lit
+PASS: releasing the button selects the lit entry
+PASS: holding LB opens the Throw wheel
+PASS: the stick picked the second throwable
+PASS: Throw lists every throwable in the bag (and not scrap)
+PASS: with no selection a tap throws the first listed throwable
+PASS: holding Q opens the Throw wheel
+PASS: the rock was selected; nothing was thrown
+PASS: a tap throws the selected throwable (the rock), not the frag
+PASS: the rock is gone: the selection fell back
+PASS: the next tap throws the frag
+PASS: no throwables: holding Q opens no wheel
+PASS: no throwables: the release throws nothing
+PASS: a tap on the empty Use key does nothing
+PASS: an empty Use category opens no wheel
+PASS: a Use item lists on the Use wheel (the category is read from ItemDef)
+PASS: a hold on Use opens its wheel once an item exists
+PASS: start_med refuses a stack that is not a med
+PASS: start_med refuses a med that is not in the bag
+PASS: throw_grenade refuses a non-throwable stack
+PASS: throw_grenade refuses a throwable not in the bag
+PASS: start_med accepts a med in the bag
+PASS: no wheel while looting
+PASS: a long F press while looting still starts a med on release (as before)
+PASS: Heal wheel open
+PASS: a Q tap during the Heal wheel throws nothing and opens no second wheel
+PASS: opening the loot panel closes the wheel without committing
+PASS: releasing the key after a forced close is not a tap
+PASS: quick cells sit right of the weapon bar, bottom-aligned
+PASS: all three cells fit on screen
+PASS: cells show F, Q and X
+PASS: the Auto entry names the med it would pick
+PASS: an item entry shows its name
+PASS: empty cells have no item
+PASS: the wheel is hidden while closed
+PASS: the wheel shows while a quick key is held
+PASS: use_item is in the input map
+PASS: use_item is bound to X and the left trigger
+PASS: no other action is bound to X
+PASS: Controls lists Heal on F
+PASS: Controls lists Throw on Q
+PASS: Controls lists Use item on X
+PASS: Controls shows the pad trigger for Use item
+quick keys tests: 98 checks, 0 failed

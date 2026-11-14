@@ -297,6 +297,9 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 
 func _input(event: InputEvent) -> void:
 	MouseCapture.handle_event(event)
+	var mm := event as InputEventMouseMotion
+	if mm != null and quick.is_open():
+		quick.point_mouse(mm.relative) # the open quick-use wheel aims with the mouse (#182)
 
 
 func _notification(what: int) -> void:
@@ -382,7 +385,7 @@ func _physics_process(delta: float) -> void:
 	if battery.tick(delta, flashlight_on, inventory):
 		flashlight_on = false # ran dry (#143)
 		Sfx.play(&"empty_click")
-	_update_grenade()
+	_update_quick_keys(delta)
 	if on_ladder:
 		_ladder_physics(delta)
 	else:
@@ -413,6 +416,8 @@ func _tick_gun_timers(delta: float) -> void:
 
 
 func _update_aim() -> void:
+	if quick.is_open():
+		return # the open quick-use wheel owns the stick and the mouse (#182)
 	if not InputDevice.is_pad():
 		pad_aiming = false
 	else:
@@ -867,7 +872,7 @@ func _finish_reload() -> void:
 
 
 func _update_gun(delta: float) -> void:
-	if med_using:
+	if med_using or quick.is_open():
 		_prev_fire = Input.is_action_pressed("fire")
 		return # no shooting while using a med (a fire press cancels it in _update_med)
 	var down := Input.is_action_pressed("fire")
@@ -982,12 +987,13 @@ func best_med() -> ItemStack:
 	return best
 
 
-## Start using the best med. Refused at full HP, dead, mid-use, mid-reload, or with no meds.
-func start_med() -> bool:
+## Start using `stack` (default: the best med). Refused at full HP, dead, mid-use, mid-reload, with no meds, or for
+## a stack that is not a med in the bag (#182: the quick-use selection is only intent; this re-checks it).
+func start_med(stack: ItemStack = null) -> bool:
 	if med_using or reloading or hp <= 0.0 or hp >= max_hp:
 		return false
-	var m := best_med()
-	if m == null:
+	var m := stack if stack != null else best_med()
+	if m == null or inventory == null or not inventory.items().has(m) or m.def.heal <= 0.0 or m.def.use_time <= 0.0:
 		return false
 	_med_stack = m
 	_med_timer = m.def.use_time
@@ -1009,9 +1015,7 @@ func cancel_med() -> void:
 
 func _update_med(delta: float) -> void:
 	if not med_using:
-		if Input.is_action_just_pressed("use_med"):
-			start_med()
-		return
+		return # a med starts from the Heal quick key's tap (_update_quick_keys, #182)
 	if Input.is_action_pressed("fire") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
 		cancel_med()
 		return
@@ -1052,12 +1056,12 @@ func frag_stack() -> ItemStack:
 
 ## Throw one frag along aim_angle at `speed` (default: from the aim point distance). Refused while looting, using a
 ## med, reloading or dead, or with no frag. Returns the grenade, or null.
-func throw_grenade(speed := -1.0) -> Grenade:
+func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 	if hp <= 0.0 or looting or med_using or reloading:
 		return null
-	var s := frag_stack()
-	if s == null:
-		return null
+	var s := stack if stack != null else quick_stack(ItemDef.QUICK_THROW)
+	if s == null or inventory == null or not inventory.items().has(s) or s.def.quick_category != ItemDef.QUICK_THROW:
+		return null # not a throwable in the bag (#182)
 	if speed < 0.0:
 		speed = Grenade.throw_speed(aim_target().distance_to(global_position + shoulder_local()))
 	s.count -= 1
@@ -1073,9 +1077,44 @@ func throw_grenade(speed := -1.0) -> Grenade:
 	return g
 
 
-func _update_grenade() -> void:
-	if Input.is_action_just_pressed("throw_grenade"):
-		throw_grenade()
+# --- quick-use keys (#182) ----------------------------------------------
+# F (Heal), Q (Throw) and X (Use): a tap uses the selected item of the category, a hold opens its wheel (QuickSlots).
+# The selection is intent only; start_med / throw_grenade re-check the stack, so consuming stays in the simulation.
+
+var quick := QuickSlots.new()
+
+
+## The stack a quick key would use now: the selected item's first stack; Heal falls back to best_med() (Auto), the
+## other categories to the first listed item. Null when there is none.
+func quick_stack(cat: StringName) -> ItemStack:
+	var id := quick.effective_id(cat, inventory)
+	if id != QuickSlots.AUTO:
+		return QuickSlots.stack_of(inventory, id)
+	return best_med() if cat == ItemDef.QUICK_HEAL else null
+
+
+## A tap on a quick key. Use has no items yet (stims later): the match arm is the hook.
+func use_quick(cat: StringName) -> bool:
+	match cat:
+		ItemDef.QUICK_HEAL:
+			return start_med(quick_stack(cat))
+		ItemDef.QUICK_THROW:
+			return throw_grenade(-1.0, quick_stack(cat)) != null
+	return false
+
+
+func _update_quick_keys(delta: float) -> void:
+	var was_open := quick.is_open()
+	var warp_to := get_viewport().get_mouse_position()
+	for cat in quick.tick(delta, self):
+		use_quick(cat)
+	if was_open and not quick.is_open() and quick.mouse_used:
+		Input.warp_mouse(_wheel_mouse_origin) # the cursor flicked during the pick; put it back so the aim does not jump
+	if quick.is_open() and not was_open:
+		_wheel_mouse_origin = warp_to
+
+
+var _wheel_mouse_origin := Vector2.ZERO
 
 
 # --- melee (#136) ---------------------------------------------------------

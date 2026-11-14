@@ -56,6 +56,7 @@ static func _ensure() -> void:
 		ItemDef.make(&"captain_id", "Captain's ID Card", Vector2i(1, 1), 0.05, 1, 400),
 	]:
 		_defs[d.id] = d
+	_defs[&"frag"].quick_category = ItemDef.QUICK_THROW # throwables list on the Throw wheel (#182)
 	# Armor (#14), two starter pieces per slot, light and heavy (docs/design.md, Armor).
 	for d in [
 		ItemDef.make_armor(&"cap", "Padded Cap", Vector2i(2, 2), 0.6, &"head", 4.0, 30.0, 120),

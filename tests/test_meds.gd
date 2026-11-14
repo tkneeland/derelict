@@ -71,6 +71,7 @@ func press_h() -> void:
 	Input.action_press("use_med")
 	await frames(2)
 	Input.action_release("use_med")
+	await frames(1) # the tap acts on release (#182)
 
 
 func count_of(inv: Inventory, id: StringName) -> int:
