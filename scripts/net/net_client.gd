@@ -38,6 +38,8 @@ var _newest: Array = []
 var newest_tick := -1
 ## Snapshots kept for puppet interpolation: [server tick, {peer id: entry}], ascending.
 var _snaps: Array = []
+## peer id -> the newest snapshot tick that listed it: a puppet is removed only once the render time has passed this.
+var last_seen := {}
 ## Estimated current server tick, advanced each tick and pulled to the snapshots.
 var est_tick := -1.0
 var client_tick := 0
@@ -59,22 +61,74 @@ func _init(owner: NetRaid, avatar: Player) -> void:
 	local = avatar
 
 
+## True when `s` is a well-formed snapshot: [tick: int, ack: int, own movement state, [puppet entry, ...]]. Every field is
+## type-checked and every number finite, so nothing downstream indexes or converts a bad value.
+static func valid_snapshot(s: Variant) -> bool:
+	if typeof(s) != TYPE_ARRAY or (s as Array).size() != 4:
+		return false
+	var a: Array = s
+	if typeof(a[0]) != TYPE_INT or typeof(a[1]) != TYPE_INT or not _valid_move_state(a[2]) or typeof(a[3]) != TYPE_ARRAY:
+		return false
+	for e: Variant in a[3]:
+		if not _valid_puppet_entry(e):
+			return false
+	return true
+
+
+static func _is_number(x: Variant) -> bool:
+	return typeof(x) == TYPE_INT or (typeof(x) == TYPE_FLOAT and is_finite(float(x)))
+
+
+static func _is_vec(x: Variant) -> bool:
+	return typeof(x) == TYPE_VECTOR2 and is_finite((x as Vector2).x) and is_finite((x as Vector2).y)
+
+
+## Player.get_move_state(): [position, velocity, floor, ladder, ladder x, crouching, coyote, jump buffer, ladder jump
+## buffer, jumping, drop timer, platforms].
+static func _valid_move_state(m: Variant) -> bool:
+	if typeof(m) != TYPE_ARRAY or (m as Array).size() != Player.MOVE_STATE_FIELDS:
+		return false
+	var a: Array = m
+	for i in [0, 1]:
+		if not _is_vec(a[i]):
+			return false
+	for i in [2, 3, 5, 9, 11]:
+		if typeof(a[i]) != TYPE_BOOL:
+			return false
+	for i in [4, 6, 7, 8, 10]:
+		if not _is_number(a[i]):
+			return false
+	return true
+
+
+## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
+static func _valid_puppet_entry(e: Variant) -> bool:
+	if typeof(e) != TYPE_ARRAY or (e as Array).size() != Player.PUPPET_FIELDS:
+		return false
+	var a: Array = e
+	return typeof(a[0]) == TYPE_INT and _is_vec(a[1]) and typeof(a[2]) == TYPE_BOOL and typeof(a[3]) == TYPE_BOOL \
+		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL
+
+
 ## RPC handler side: keep only the newest snapshot for reconciliation, and every snapshot's puppet entries for
-## interpolation.
-func store_snapshot(s: Array) -> void:
+## interpolation. Returns false (and stores nothing) for a malformed snapshot; a stale one is ignored and returns true.
+func store_snapshot(s: Variant) -> bool:
+	if not valid_snapshot(s):
+		return false
 	var t: int = s[0]
 	if t <= newest_tick:
-		return
+		return true
 	newest_tick = t
 	_newest = s
 	var entries := {}
-	for e: Variant in s[3]:
-		if typeof(e) == TYPE_ARRAY and (e as Array).size() == Player.PUPPET_FIELDS:
-			entries[int(e[0])] = e
+	for e: Array in s[3]:
+		entries[int(e[0])] = e
+		last_seen[int(e[0])] = t
 	_snaps.append([t, entries])
 	if _snaps.size() > MAX_SNAPSHOTS:
 		_snaps.pop_front()
 	snapshots_seen += 1
+	return true
 
 
 ## One client physics tick, in the N4 order: reconcile, sample input, step the local avatar, send; then the puppets.
@@ -150,11 +204,21 @@ func _update_puppets() -> void:
 	est_tick += 1.0
 	var render := est_tick - INTERP_DELAY_TICKS
 	var newest: Array = _snaps[_snaps.size() - 1]
-	var seen := {}
+	var ids := {}
 	var drawn := {}
-	for e: Array in newest[1].values():
-		seen[int(e[0])] = true
-	for id: int in seen:
+	for id: int in newest[1]:
+		ids[id] = true
+	for id: int in puppets:
+		ids[id] = true
+	for id: int in ids:
+		# Missing from the newest snapshot: keep drawing it (held at its last pose) until the render time has passed the
+		# last snapshot that listed it, i.e. it has been missing for the whole interpolation window.
+		if not newest[1].has(id) and render > float(last_seen.get(id, -1)):
+			if puppets.has(id):
+				raid.remove_puppet(puppets[id])
+				puppets.erase(id)
+			last_seen.erase(id)
+			continue
 		var entry := _entry_at(id, render)
 		if entry.is_empty():
 			continue
@@ -164,10 +228,6 @@ func _update_puppets() -> void:
 			puppets[id] = p
 		p.apply_puppet(entry)
 		drawn[id] = p.global_position
-	for id: int in puppets.keys():
-		if not seen.has(id):
-			raid.remove_puppet(puppets[id])
-			puppets.erase(id)
 	if render > float(newest[0]):
 		starved_ticks += 1
 	render_log.append([client_tick, render, drawn])

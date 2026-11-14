@@ -891,9 +891,13 @@ management** (deciding what each peer may know).
     client calls it.
   - The server rejects (and counts) a packet that is not an Array of 1-8 well-formed frames, whole. It clamps the axes
     to -1..1, masks unknown buttons and wraps the aim; a frame at or below the highest `seq` received is ignored. The
-    sender is only ever `get_remote_sender_id()`.
+    sender is only ever `get_remote_sender_id()`. A frame whose `seq` is more than 64 (2 x the 32-frame buffer cap) past
+    the highest received, plus one per tick the peer has been silent (a client that stalled N ticks is N ahead), is
+    dropped, so one huge `seq` cannot make the server ignore the peer's later frames.
   - Each avatar applies at most one frame per tick, so sending more frames never moves faster. With no new frame the
-    server repeats the held controls with the "pressed" edges cleared. When the buffer stays above 6 frames for 10
+    server repeats the held controls with the "pressed" edges cleared, and after 12 consecutive ticks without a frame
+    it decays them to neutral (axes and buttons off, aim kept), so a stalled client stops instead of running on until
+    ENet times out. When the buffer stays above 6 frames for 10
     ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
     *(default, H6: tune in the first remote playtest)*.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
@@ -904,7 +908,8 @@ management** (deciding what each peer may know).
   are separate from gun and visual timers, so a replay never speeds up the gun.
 - **N5 Other players** are drawn by snapshot interpolation 100 ms (two snapshot intervals) in the past *(default, H3:
   set by playtest)*, linearly between the two snapshots around that time, holding the last pose when starved (no
-  extrapolation). Puppets are presentation only: no collision, not damageable, no input.
+  extrapolation). A puppet missing from one snapshot stays; it is removed only once the render time has passed the last
+  snapshot that listed it, so a single dropped or short snapshot never flickers it. Puppets are presentation only: no collision, not damageable, no input.
 - **N6 Bullets** (slice 2): projectiles exist only on the server. A peer that can see the shooter gets a spawn event
   (id, shooter, origin, velocity, tick); a peer that cannot gets the bullet only from where it enters its view, with
   no shooter id. Clients fly a cosmetic copy and remove it on the server's hit or despawn event; the shooter's client
@@ -923,14 +928,22 @@ management** (deciding what each peer may know).
   release builds *(default, H5)*. Dev runs and tests bind 127.0.0.1; a real server binds `*`. A client that cannot
   connect in 10 s prints `NET: connection failed`; on a lost server a headless client prints `NET: disconnected` and
   quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`) are read only
-  when `OS.is_debug_build()`.
+  when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
+  `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
+  with `--server` it still exits non-zero, so a misconfigured server is loud.
 - **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
   `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/test_net.gd`). Process level: three
   Godot processes with the real flags (`tests/test_net_processes.gd`).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
-  crates, doors, extracts, raid timer, fog, darkness, HUD or profile reads and writes on the network path. On join the
-  server sends `raid_info` (protocol version, seed, your peer id, server tick, room ids); the client refuses a
-  different protocol version (`NET: protocol mismatch`) or a map whose room ids differ (`NET: map mismatch`). Rooms to
+  crates, doors, extracts, raid timer, fog, darkness, HUD or profile reads and writes on the network path. On connect the
+  client's first message is a hello (protocol version, plus the debug token), sent as a reliable custom packet
+  (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer` method. The server spawns
+  nothing for a peer until a matching hello arrives: a different protocol version, a wrong token or a malformed hello
+  gets the peer disconnected (`NET: refused peer ...`), as does a peer silent for 5 s. Then the server creates the
+  avatar and sends `raid_info` (protocol version, seed, your peer id, server tick, room ids); the client still refuses
+  a different protocol version (`NET: protocol mismatch`) or a map whose room ids differ (`NET: map mismatch`). The
+  client type- and shape-checks `raid_info` and every snapshot field; a malformed one disconnects it (`NET: malformed
+  raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
   avoid are empty for now; that soft avoid moves to the server with server-side profiles.
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
 

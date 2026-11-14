@@ -8,7 +8,14 @@ extends Node2D
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 1
+const PROTOCOL_VERSION := 2
+## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC stays
+## the only any_peer method): HELLO_MAGIC, the protocol version (u32), then the debug token as UTF-8. The server spawns
+## nothing for a peer until a matching hello arrives, and disconnects one that sends a bad hello or none.
+const HELLO_MAGIC := 0x48
+const MAX_HELLO_BYTES := 128
+## A connected peer that has not said hello within this is disconnected.
+const HELLO_TIMEOUT_SEC := 5.0
 const MAX_PEERS := 8
 ## A client that has not joined (connected and received raid_info) within this fails.
 const CONNECT_TIMEOUT_SEC := 10.0
@@ -37,6 +44,12 @@ var autopilot_phase := "wait"
 var _autopilot_left := 0
 var _peer_seen_ticks := 0
 var _connect_timer := 0.0
+## The version a client announces. Tests set a stale one to prove the server refuses it; production never changes it.
+var hello_version := PROTOCOL_VERSION
+## Server: connected peers that have not yet sent a valid hello (peer id -> seconds waiting). They have no avatar.
+var _unaccepted := {}
+## Server: peers refused (bad or mismatched hello, or no hello in time).
+var refused := 0
 
 
 func _ready() -> void:
@@ -76,6 +89,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 	server = NetServer.new(self)
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	multiplayer.peer_connected.connect(_on_peer_connected)
+	_mp().peer_packet.connect(_on_peer_packet)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	print("NET: server listening on %s:%d seed %d" % [bind, port, level.layout_seed])
 	return OK
@@ -84,15 +98,55 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 func _on_peer_connected(id: int) -> void:
 	if not is_server():
 		return
+	_unaccepted[id] = 0.0 # no avatar and no raid_info until the peer's hello checks out
+
+
+## A custom packet from a peer (the hello): accept the peer (avatar, then raid_info) or refuse it before anything spawns.
+func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
+	if not is_server() or not _unaccepted.has(id):
+		return # only a peer still waiting to be accepted may send one
+	_unaccepted.erase(id)
+	var hello := decode_hello(bytes)
+	if hello.is_empty():
+		_refuse_peer(id, "bad hello")
+		return
+	if int(hello[0]) != PROTOCOL_VERSION:
+		_refuse_peer(id, "protocol mismatch (client %d, server %d)" % [int(hello[0]), PROTOCOL_VERSION])
+		return
+	var token: String = config.get("token", "") if OS.is_debug_build() else ""
+	if not token.is_empty() and str(hello[1]) != token:
+		_refuse_peer(id, "token mismatch")
+		return
 	var avatar := _spawn_avatar(id, Player.NetRole.SERVER)
 	server.add_peer(id, avatar)
-	var token: String = config.get("token", "") if OS.is_debug_build() else ""
 	_net_raid_info.rpc_id(id, [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token])
+
+
+static func encode_hello(version: int, token: String) -> PackedByteArray:
+	var b := PackedByteArray([HELLO_MAGIC, 0, 0, 0, 0])
+	b.encode_u32(1, version)
+	b.append_array(token.to_utf8_buffer())
+	return b
+
+
+## [version, token] from a hello packet, or [] when it is malformed (wrong magic or size).
+static func decode_hello(b: PackedByteArray) -> Array:
+	if b.size() < 5 or b.size() > MAX_HELLO_BYTES or b[0] != HELLO_MAGIC:
+		return []
+	return [int(b.decode_u32(1)), b.slice(5).get_string_from_utf8()]
+
+
+func _refuse_peer(id: int, why: String) -> void:
+	refused += 1
+	print("NET: refused peer %d (%s)" % [id, why])
+	_unaccepted.erase(id)
+	_mp().disconnect_peer(id)
 
 
 func _on_peer_disconnected(id: int) -> void:
 	if not is_server():
 		return
+	_unaccepted.erase(id)
 	var avatar := server.remove_peer(id)
 	if avatar != null:
 		avatar.queue_free()
@@ -112,10 +166,15 @@ func start_client(host: String, port: int) -> Error:
 		return err
 	_mp().server_relay = false
 	multiplayer.multiplayer_peer = peer
-	multiplayer.connected_to_server.connect(func() -> void: connected = true)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_connection_failed)
 	multiplayer.server_disconnected.connect(_server_disconnected)
 	return OK
+
+
+func _on_connected_to_server() -> void:
+	connected = true
+	_send_hello()
 
 
 func _connection_failed() -> void:
@@ -129,6 +188,12 @@ func _server_disconnected() -> void:
 
 
 func _process(delta: float) -> void:
+	if is_server():
+		for id: int in _unaccepted.keys():
+			_unaccepted[id] += delta
+			if _unaccepted[id] >= HELLO_TIMEOUT_SEC:
+				_refuse_peer(id, "no hello")
+		return
 	if mode != NetLaunch.Mode.CLIENT or client != null or multiplayer.multiplayer_peer == null:
 		return
 	_connect_timer += delta
@@ -138,9 +203,37 @@ func _process(delta: float) -> void:
 		_connection_failed()
 
 
+func _send_hello() -> void:
+	var token: String = config.get("token", "") if OS.is_debug_build() else ""
+	_mp().send_bytes(encode_hello(hello_version, token), 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String].
+static func _valid_raid_info(info: Variant) -> bool:
+	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 6:
+		return false
+	for i in 4:
+		if typeof(info[i]) != TYPE_INT:
+			return false
+	if typeof(info[5]) != TYPE_STRING:
+		return false
+	if typeof(info[4]) == TYPE_PACKED_STRING_ARRAY:
+		return true
+	if typeof(info[4]) != TYPE_ARRAY:
+		return false
+	for room: Variant in info[4]:
+		if typeof(room) != TYPE_STRING:
+			return false
+	return true
+
+
 func _on_raid_info(info: Variant) -> void:
-	if typeof(info) != TYPE_ARRAY or (info as Array).is_empty() or typeof(info[0]) != TYPE_INT \
-			or int(info[0]) != PROTOCOL_VERSION or (info as Array).size() != 6:
+	if client != null:
+		return # already joined: a duplicate raid_info is a no-op
+	if not _valid_raid_info(info):
+		_refuse("NET: malformed raid_info")
+		return
+	if int(info[0]) != PROTOCOL_VERSION:
 		_refuse("NET: protocol mismatch")
 		return
 	var token: String = config.get("token", "") if OS.is_debug_build() else ""
@@ -184,10 +277,10 @@ func send_input(packet: Array) -> void:
 
 
 func _on_snapshot(s: Variant) -> void:
-	if client == null or typeof(s) != TYPE_ARRAY or (s as Array).size() != 4 or typeof(s[0]) != TYPE_INT \
-			or typeof(s[1]) != TYPE_INT or typeof(s[2]) != TYPE_ARRAY or typeof(s[3]) != TYPE_ARRAY:
-		return
-	client.store_snapshot(s)
+	if client == null:
+		return # before raid_info: nothing to apply it to
+	if not client.store_snapshot(s):
+		_refuse("NET: malformed snapshot")
 
 
 func spawn_puppet(id: int) -> Player:

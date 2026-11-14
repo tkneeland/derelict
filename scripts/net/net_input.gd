@@ -68,6 +68,15 @@ func held() -> NetInput:
 	return f
 
 
+## This frame with the controls released: no movement, no buttons, same seq and aim (a stalled peer's decayed input).
+func neutral() -> NetInput:
+	var f := copy()
+	f.move_x = 0.0
+	f.move_y = 0.0
+	f.buttons = 0
+	return f
+
+
 ## Fold the "pressed" edges of a dropped (older) frame into this one, so a trimmed jump press still jumps.
 func merge_edges(older: NetInput) -> void:
 	buttons |= older.buttons & PRESSED_MASK
