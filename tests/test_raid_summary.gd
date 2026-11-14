@@ -439,7 +439,7 @@ func test_real_grenade_kills_as_grenade() -> void:
 	teardown(w)
 
 
-## Boot's whole path: a profile left mid-raid shows the KIA summary, and Continue reaches the stash.
+## Boot's whole path: a profile left mid-raid shows the KIA summary, and Continue routes on as boot would (space map, #157).
 func test_boot_quit_mid_raid_summary() -> void:
 	Boot.show_summary_headless = true # the headless test run would otherwise skip it
 	var p := Profile.new()
@@ -458,7 +458,7 @@ func test_boot_quit_mid_raid_summary() -> void:
 		summary.continue_button.pressed.emit()
 		for i in 3:
 			await process_frame
-		check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "Continue reaches the stash from the boot summary")
+		check(current_scene != null and current_scene.scene_file_path == Boot.SPACE_SCENE, "Continue routes on from the boot summary (space map)")
 		current_scene.queue_free()
 		current_scene = null
 	Boot.save_path_override = ""
@@ -482,7 +482,7 @@ func test_boot_headless_skips_the_summary() -> void:
 	check(Profile.get_current().loadout.items().is_empty() and not Profile.get_current().raid_in_progress, "but the abandoned raid is still resolved")
 	for i in 3:
 		await process_frame
-	check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "and boot goes on to the stash")
+	check(current_scene != null and current_scene.scene_file_path == Boot.SPACE_SCENE, "and boot routes on (space map)")
 	current_scene.queue_free()
 	current_scene = null
 	Boot.save_path_override = ""
