@@ -523,7 +523,7 @@ func refresh_repairs() -> void:
 ## Level and XP bar (read-only: the numbers come from Profile).
 func _build_level_display() -> void:
 	var p := profile.level_progress()
-	_level_label = _label("Level %d%s" % [profile.level(), " (max)" if profile.level() >= Profile.MAX_LEVEL else "  %d/%d XP" % [p.x, p.y]], Vector2(130, 320))
+	_level_label = _label("Level %d  %d/%d XP" % [profile.level(), p.x, p.y], Vector2(130, 320))
 	_xp_bar = ProgressBar.new()
 	_xp_bar.position = Vector2(130, 332)
 	_xp_bar.size = Vector2(120, 8)

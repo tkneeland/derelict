@@ -56,7 +56,7 @@ func row_text(recipe: Dictionary) -> String:
 		parts.append("%s %d/%d" % [pair[0], Workbench.have(profile, pair[0]), pair[1]])
 	var out := ItemRegistry.get_def(recipe.output).name
 	var head := "%s%s" % [out, "" if recipe.count == 1 else " x%d" % recipe.count]
-	if profile.level() < Workbench.unlock_level(recipe):
+	if not profile.has_reward_level(Workbench.unlock_level(recipe)):
 		head = "Lvl %d  %s" % [Workbench.unlock_level(recipe), head]
 	return "%s\n%s" % [head, "  ".join(parts)]
 
