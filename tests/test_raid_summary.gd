@@ -10,6 +10,8 @@ const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 const STALKER_SCENE := preload("res://scenes/stalker.tscn")
+const BRUTE_SCENE := preload("res://scenes/brute.tscn")
+const SPITTER_SCENE := preload("res://scenes/spitter.tscn")
 
 var _failures := 0
 var _checks := 0
@@ -118,6 +120,8 @@ func test_mob_labels() -> void:
 	check(RaidStats.mob_label(spawn(w, SCAV_SCENE)) == "Scavenger", "a scavenger is a Scavenger")
 	check(RaidStats.mob_label(spawn(w, CAPTAIN_SCENE)) == "Captain (boss)", "the captain is the boss")
 	check(RaidStats.mob_label(spawn(w, STALKER_SCENE)) == "Stalker", "the stalker is a Stalker (it can only be the killer)")
+	check(RaidStats.mob_label(spawn(w, BRUTE_SCENE)) == "Brute", "a brute is a Brute")
+	check(RaidStats.mob_label(spawn(w, SPITTER_SCENE)) == "Spitter", "a spitter is a Spitter")
 	var g := Grenade.new()
 	check(RaidStats.mob_label(g) == "Grenade", "a grenade is a Grenade")
 	g.free()
