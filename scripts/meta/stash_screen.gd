@@ -11,7 +11,12 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 const KBM_HELP := "Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid"
 const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
+const KBM_HELP_DOCKED := "Click: move stash/loadout, wear armor   Shift-click: pouch   Undock to leave"
+const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
+
 var profile: Profile
+var _start_btn: Button # #199: shown only while a raid may start from here
+var _undock_btn: Button
 var _notice: Label
 var _hint: Label
 var _credits_label: Label
@@ -59,6 +64,7 @@ func _ready() -> void:
 	btn.add_theme_font_size_override("font_size", 8)
 	btn.position = Vector2(16, 320)
 	btn.pressed.connect(start_raid)
+	btn.visible = can_start_raid() # #199: past the tutorial raids start by docking at a derelict
 	add_child(btn)
 	btn.size = Vector2(100, 24) # after add_child: the minimum size reflects the 8 px override, not the 16 px default
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
@@ -116,6 +122,9 @@ func _ready() -> void:
 	_build_level_display()
 	_tip = ItemTooltip.attach(self)
 	_link_pad_focus(stash_grid, loadout_grid, pouch_grid, btn, tab)
+	_start_btn = btn
+	_undock_btn = undock
+	_relink_exit_focus()
 	InputDevice.hub.device_changed.connect(_apply_device)
 	_apply_device(InputDevice.current, false)
 
@@ -146,7 +155,8 @@ func _link(a: Control, side: Side, b: Control) -> void:
 ## Space behave as before) when keyboard/mouse takes over.
 func _apply_device(_device: int, release := true) -> void:
 	var pad := InputDevice.is_pad()
-	_help.text = PAD_HELP if pad else KBM_HELP
+	refresh_raid_ui()
+	_help.text = (PAD_HELP if pad else KBM_HELP) if can_start_raid() else (PAD_HELP_DOCKED if pad else KBM_HELP_DOCKED)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	if pad and get_viewport().gui_get_focus_owner() == null:
@@ -158,7 +168,7 @@ func _apply_device(_device: int, release := true) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
-		get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled() # swallowed even when no raid starts: Enter must not leak to other UI
 		start_raid()
 
 
@@ -167,7 +177,47 @@ func undock_to_space() -> void:
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
 
+## #199: the hub stash starts a raid only for the guided first raid (tutorial pending) or in debug builds.
+static func raid_start_allowed(tutorial_done: bool, debug: bool) -> bool:
+	return debug or not tutorial_done
+
+
+## Tests set this to 0 (gate off) or 1 (gate on) to pin the debug gate; -1 reads DebugGate.
+var debug_gate_override := -1
+
+
+func can_start_raid() -> bool:
+	var debug := DebugGate.on() if not (OS.is_debug_build() and debug_gate_override >= 0) else debug_gate_override == 1
+	return raid_start_allowed(profile.tutorial_done, debug)
+
+
+## #199: recompute the Start Raid button and pad focus from the current route; runs on every device change too.
+func refresh_raid_ui() -> void:
+	if _start_btn != null:
+		_start_btn.visible = can_start_raid()
+		_relink_exit_focus()
+
+
+## With Start Raid hidden the pad's way down is Undock (it joins the pad focus set), never the hidden button.
+func _relink_exit_focus() -> void:
+	var exit: Control = _start_btn if _start_btn.visible else _undock_btn
+	if not _start_btn.visible and not _pad_nav.has(_undock_btn):
+		_pad_nav.append(_undock_btn)
+		_undock_btn.focus_mode = Control.FOCUS_ALL if InputDevice.is_pad() else Control.FOCUS_NONE
+	for c in _pad_nav:
+		if c is ArmorSlotView:
+			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
+	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]))
+
+
 func start_raid() -> void:
+	if not can_start_raid():
+		return
+	_enter_raid()
+
+
+## The raid hand-off; a seam so tests can spy on it without changing scene.
+func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
