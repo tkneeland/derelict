@@ -244,10 +244,11 @@ func test_open_and_close_play_the_lid_sound() -> void:
 	await teardown(w)
 
 
-func click_at(pos: Vector2) -> void:
+func click_at(pos: Vector2, shift := true) -> void: # #179: shift-click is the quick-move
 	for pressed in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
+		e.shift_pressed = shift
 		e.pressed = pressed
 		e.position = pos
 		e.global_position = pos

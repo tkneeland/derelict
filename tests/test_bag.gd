@@ -78,10 +78,11 @@ func press(action: StringName) -> void:
 	Input.flush_buffered_events()
 
 
-func click_at(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+func click_at(pos: Vector2, button := MOUSE_BUTTON_LEFT, shift := true) -> void: # #179: a plain click now holds a stack; shift-click is the quick-move
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = button
+		e.shift_pressed = shift
 		e.pressed = down
 		e.position = pos
 		e.global_position = pos
@@ -226,7 +227,7 @@ func test_right_click_drops_a_pile_at_the_players_feet() -> void:
 	await frames(2)
 	lt.open_bag()
 	await process_frame
-	click_at(panel.get_global_rect().position + panel.grid_origin(0) + (Vector2(med.pos) + Vector2(0.5, 0.5)) * LootPanel.CELL, MOUSE_BUTTON_RIGHT)
+	click_at(panel.get_global_rect().position + panel.grid_origin(0) + (Vector2(med.pos) + Vector2(0.5, 0.5)) * LootPanel.CELL, MOUSE_BUTTON_RIGHT) # shift + right-click drops (#179)
 	await frames(2)
 	check(p.inventory.items().is_empty(), "right-click takes the item out of the bag")
 	var piles := get_nodes_in_group(LootContainer.GROUP).filter(func(n: Node) -> bool:

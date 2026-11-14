@@ -159,6 +159,55 @@ func auto_place(stack: ItemStack) -> bool:
 	return place(stack, fit.pos, fit.rotated)
 
 
+## Total units of item `id` in this grid.
+func count_of(id: StringName) -> int:
+	var n := 0
+	for s in _items:
+		if s.def != null and s.def.id == id:
+			n += s.count
+	return n
+
+
+## True if `stack`'s footprint with its top-left at `pos` lies inside the grid (occupancy not considered).
+func footprint_in_bounds(stack: ItemStack, pos: Vector2i, rotated := false) -> bool:
+	var fp := stack.footprint(rotated)
+	return pos.x >= 0 and pos.y >= 0 and pos.x + fp.x <= width and pos.y + fp.y <= height
+
+
+## The distinct other stacks `stack`'s footprint would cover at `pos` (the stack itself is ignored).
+func overlapping(stack: ItemStack, pos: Vector2i, rotated := false) -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	if not footprint_in_bounds(stack, pos, rotated):
+		return out
+	var fp := stack.footprint(rotated)
+	for y in range(pos.y, pos.y + fp.y):
+		for x in range(pos.x, pos.x + fp.x):
+			var occ := _cells[y * width + x]
+			if occ != null and occ != stack and not out.has(occ):
+				out.append(occ)
+	return out
+
+
+## Splits `n` units off a stack in this grid into a new loose stack (#179, stack splitting). The placed stack keeps
+## the rest. Returns null, changing nothing, unless the stack is here, stackable and 1 <= n < its count.
+func split_stack(stack: ItemStack, n: int) -> ItemStack:
+	if stack == null or not _items.has(stack) or not stack.def.stackable or n < 1 or n >= stack.count:
+		return null
+	var out := stack.split(n)
+	changed.emit() # the weight changed
+	return out
+
+
+## Merges up to `limit` units (all when < 0) of `source` into `target`, a stack in this grid. Returns the units moved.
+func merge_stacks(target: ItemStack, source: ItemStack, limit := -1) -> int:
+	if target == null or not _items.has(target):
+		return 0
+	var n := target.merge_from(source, limit)
+	if n > 0:
+		changed.emit()
+	return n
+
+
 func _fill(stack: ItemStack, value: ItemStack) -> void:
 	var fp := stack.footprint()
 	for y in range(stack.pos.y, stack.pos.y + fp.y):

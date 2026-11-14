@@ -429,7 +429,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 ## Bag (#57)
 
 Tab (the `inventory` action) opens your own bag in a raid: the raid grid plus the secure pouch (hidden when there
-is no profile). Click moves an item between the two (Inventory `auto_place`); right-click drops it at your feet as
+is no profile). Shift-click moves an item between the two (Inventory `auto_place`); shift+right-click drops it at your feet as
 a small 8x8 `LootContainer` pile (kind PILE, in the fog group like a body) that E can pick back up. Open, the bag
 blocks firing like the loot panel (`player.looting`); Tab or Esc closes it and that Esc does not release the mouse;
 E closes it and opens a container in range. Opening or closing the bag releases GUI focus, and the stash screen's buttons take no keyboard focus, so Space / Enter never press a hidden button (#100). `Looting` owns the state and the moves, `LootPanel` draws and forwards.
@@ -489,7 +489,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   durability with no perk, so the profile version is unchanged.
 - **UI**: the stash screen shows four armor boxes (head, chest, legs, boots) under the stash, each with the piece,
   its perk and a durability bar. Clicking armor in the stash or loadout wears it in its own slot (the piece there goes
-  back to where the new one came from, else the stash); shift-click still sends it to the pouch; clicking a box takes
+  back to where the new one came from, else the stash); shift-click wears it (ctrl-click sends other items to the pouch); clicking a box takes
   the piece off into the stash. The HUD shows worn armor as a thin strip under the HP bar (its soak).
 
 ## Audio
@@ -561,7 +561,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
-  (click quick-moves stash/loadout, shift-click the pouch; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
+  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
   (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
@@ -591,7 +591,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
   the simulation (`Looting`), never by the UI.
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
-  side by side with item icons (#115); a click quick-moves an item to the other grid (`Inventory.auto_place`; if it
+  side by side with item icons (#115); a shift-click quick-moves an item to the other grid (`Inventory.auto_place`; if it
   doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
   closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
   right away (#47): the raid inventory's `changed` re-syncs the gun slots (`Player.sync_guns`), which stay in pistol,
@@ -620,6 +620,22 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
+- **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
+  The mouse carries one held stack. **Left click** picks up the whole stack, or places the held one (a different item
+  is swapped into the hand; the same item merges up to its stack limit and the rest stays held). **Right click** picks
+  up half the stack, rounded up, or places one item from the held stack (onto an empty cell or a same-item stack with
+  room); a 1-item stack or a non-stackable item behaves exactly like a left click. **Shift-click** quick-moves the stack
+  (stash <-> loadout, wearing armor; pouch -> stash; in a raid bag <-> pouch, container <-> you); **ctrl-click** in the
+  stash moves it to the pouch; in the bag **shift+right-click** drops it. **Drag-painting** with a held stack: left-drag
+  spreads it evenly over the empty or same-item cells crossed (the remainder stays held), right-drag drops one in each;
+  cells holding another item are skipped. Every gesture is a `StackCursor` call (`scripts/inventory/stack_cursor.gd`)
+  built on `Inventory.split_stack` / `merge_stacks` / `place`, so the UI never computes a count and a server can own the
+  same calls; no unit is created or lost (tests assert conservation per item id). A stack still in hand when the screen
+  or panel closes goes back to where it came from (else any grid with room; in a raid, failing that, it is dropped at the
+  player's feet as a pile through `Looting.drop_loose`, never discarded). The hold is also released when the panel leaves
+  the tree and on extraction or death (`Looting.release_hold`). In a raid every gesture goes through `Looting.hold_click` /
+  `hold_paint`, which refuse grids the player cannot reach. Anything that saves the profile (quick-move, sell, buy,
+  repair, armor) releases the held stack first, so a saved file never lacks it. A plain click on armor still wears it. The pad keeps A = quick-move (controller slot management belongs to #82).
 - Bulky **materials** are only usable at **hub benches** (gunsmith, armory, workshop; benches upgrade too). Gear has
   upgrade levels +1 to +5 and mod slots (scope, mag, barrel). Upgraded gear is lost on death like anything else.
 - **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.
