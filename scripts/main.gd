@@ -66,6 +66,7 @@ func _ready() -> void:
 	HitchLog.note("spawn crates/doors")
 	# Loot (#5): crates, E to open the nearest container, the loot panel in the HUD.
 	var looting := Looting.new()
+	looting.name = "Looting"
 	looting.setup(player)
 	looting.pouch = Profile.current.pouch if Profile.current != null else null # no profile: no pouch section
 	add_child(looting)
@@ -213,6 +214,9 @@ func _spawn_surge(positions: Array) -> void:
 
 ## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).
 func _on_raid_ended(outcome: Raid.Outcome) -> void:
+	var held_looting := get_node_or_null("Looting") as Looting
+	if held_looting != null:
+		held_looting.release_hold() # a stack on the loot cursor is in no grid: put it back before the profile banks the bag (#179)
 	var profile := Profile.get_current()
 	profile.battery_charge = player.battery.charge # saved by apply_extract / apply_death below (#143)
 	if outcome == Raid.Outcome.EXTRACTED:

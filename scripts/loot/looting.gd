@@ -148,6 +148,84 @@ func drop(stack: ItemStack) -> LootContainer:
 	return pile
 
 
+# --- the held stack (#179) ---------------------------------------------------
+# The stack on the panel's cursor (set by LootPanel). Every gesture that touches a grid goes through here, so the
+# simulation decides which grids a click may reach and where a stack that cannot go back ends up.
+
+## The cursor whose held stack lives outside every grid; set by the panel.
+var hold: StackCursor
+
+
+## True when `inv` is a grid the player can reach right now: the raid bag, the pouch (bag open), or the open container.
+func grid_reachable(inv: Inventory) -> bool:
+	if inv == null or player == null:
+		return false
+	if inv == player.inventory:
+		return true
+	if bag_open:
+		return inv == pouch
+	return current != null and is_instance_valid(current) and current.is_inside_tree() and inv == current.inventory
+
+
+## Left (right = false) or right click on a cell with the cursor; refused on a grid out of reach.
+func hold_click(cursor: StackCursor, inv: Inventory, cell: Vector2i, right: bool) -> bool:
+	if not grid_reachable(inv):
+		return false
+	return cursor.right(inv, cell) if right else cursor.left(inv, cell)
+
+
+## Drag-paint the cursor's stack over `targets` ({inv, cell}); cells in grids out of reach are skipped.
+func hold_paint(cursor: StackCursor, targets: Array, one_each: bool) -> bool:
+	return cursor.paint(targets.filter(func(t: Dictionary) -> bool: return grid_reachable(t.inv)), one_each)
+
+
+## Ends the hold without losing the stack: its source grid if that is still live, then the raid bag and the pouch,
+## else down at the player's feet as a pile (drop_loose). Safe to call at any time; true when the hand is empty.
+func release_hold() -> bool:
+	if hold == null or not hold.is_holding():
+		return true
+	if hold.origin != null and not _origin_live(hold.origin):
+		hold.origin = null # container gone or out of the world: never put the stack back into it
+	var fallbacks: Array = []
+	if player != null:
+		fallbacks.append(player.inventory)
+	fallbacks.append(pouch)
+	return hold.release_or_drop(fallbacks, drop_loose)
+
+
+func _origin_live(inv: Inventory) -> bool:
+	if player != null and inv == player.inventory or inv == pouch:
+		return true
+	if not is_inside_tree():
+		return false
+	for n in get_tree().get_nodes_in_group(LootContainer.GROUP):
+		var c := n as LootContainer
+		if c != null and is_instance_valid(c) and c.is_inside_tree() and c.inventory == inv:
+			return true
+	return false
+
+
+## A loose stack (owned by no grid) lies at the player's feet as a PILE container. False when there is no world to
+## put it in or the pile cannot hold it; the stack is untouched then. The pile joins the scene next frame.
+func drop_loose(stack: ItemStack) -> bool:
+	if stack == null or player == null or player.get_parent() == null:
+		return false
+	var pile := LootContainer.pile()
+	if not pile.inventory.auto_place(stack):
+		pile.free()
+		return false
+	var at := player.global_position
+	var parent := player.get_parent()
+	var attach := func() -> void: # deferred: the parent may be mid-teardown when a panel leaves the tree
+		if is_instance_valid(parent) and parent.is_inside_tree():
+			parent.add_child(pile)
+			pile.global_position = at
+		else:
+			pile.free()
+	attach.call_deferred()
+	return true
+
+
 func is_open() -> bool:
 	return current != null
 
@@ -184,7 +262,7 @@ func try_open() -> bool:
 func close() -> void:
 	if current == null:
 		return
-	var c := current
+	var c: LootContainer = current if is_instance_valid(current) else null # a freed container still closes the panel (#179)
 	current = null
 	if player != null:
 		player.looting = false

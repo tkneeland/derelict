@@ -10,10 +10,10 @@ const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "Esc: menu"
-const KBM_HELP := "Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid"
+const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Enter: raid" # #179
 const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
-const KBM_HELP_DOCKED := "Click: move stash/loadout, wear armor   Shift-click: pouch   Undock to leave"
+const KBM_HELP_DOCKED := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Undock: leave" # #179
 const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
 
 var profile: Profile
@@ -38,6 +38,10 @@ var quit_btn: Button
 var pause_menu: PauseMenu
 ## Focusable only while the pad is active (#102): the grids and armor boxes.
 var _pad_nav: Array[Control] = []
+## Stack on the mouse cursor (#179: right-click half, drag-paint). All count changes happen inside StackCursor / Inventory.
+var cursor := StackCursor.new()
+var _drag: Dictionary = {} # a press made while holding: {button, targets}, resolved on release
+var _held_view: Control
 
 
 func _ready() -> void:
@@ -142,6 +146,10 @@ func _ready() -> void:
 	_undock_btn = undock
 	_pad_nav.append(quit_btn) # #186: pad A reaches Quit; appended last so the grids keep initial focus
 	_relink_exit_focus()
+	_held_view = HeldView.new() # #179: drawn last, so on top
+	_held_view.screen = self
+	_held_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_held_view)
 	InputDevice.hub.device_changed.connect(_apply_device)
 	_apply_device(InputDevice.current, false)
 
@@ -191,11 +199,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## #186: quit to desktop from the stash. The profile is saved first, then the Esc menu's own quit path runs.
 func quit_game() -> void:
+	if not release_held():
+		return
 	profile.save()
 	pause_menu.quit_to_desktop()
 
 
 func undock_to_space() -> void:
+	if not release_held():
+		return
 	ShipState.raid_from_space = false
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
@@ -234,6 +246,8 @@ func _relink_exit_focus() -> void:
 
 
 func start_raid() -> void:
+	if not release_held():
+		return
 	if not can_start_raid():
 		return
 	_enter_raid()
@@ -302,6 +316,8 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> GridView:
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 	hide_tip()
+	if not release_held(): # these actions save the profile: the held stack goes back into a grid first (#179)
+		return
 	if _trader_on:
 		# Trader tab: click sells a whole stack from the stash or pouch (Profile decides; loadout is ignored).
 		var paid := profile.sell(stack)
@@ -310,6 +326,85 @@ func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 			_update_credits()
 		return
 	profile.quick_move(stack, shift)
+
+
+# --- stack splitting (#179) ----------------------------------------------
+# Mouse gestures on the grids, translated into StackCursor calls; no counts are computed here.
+# Left click holds / places the stack, right click holds half / places one, shift-click quick-moves
+# (stash <-> loadout, wearing armor), ctrl-click moves to the pouch, dragging with a held stack paints it over cells.
+
+func on_cell_pressed(inv: Inventory, cell: Vector2i, button: int, shift := false, ctrl := false) -> void:
+	hide_tip()
+	var armor_click := button == MOUSE_BUTTON_LEFT and not cursor.is_holding() and inv != profile.pouch 			and inv.item_at(cell) != null and ArmorSet.fits(inv.item_at(cell)) # a plain click still wears armor
+	if _trader_on or shift or ctrl or armor_click:
+		var s := inv.item_at(cell)
+		if s != null and button == MOUSE_BUTTON_LEFT:
+			on_item_clicked(s, ctrl and not shift)
+		return
+	if not cursor.is_holding():
+		_cell_click(inv, cell, button)
+		return
+	_drag = {"button": button, "targets": [{"inv": inv, "cell": cell}]}
+
+
+## Mouse motion while a press is pending (position in screen coordinates): adds the cell under it to the paint.
+func on_drag_motion(at: Vector2) -> void:
+	if _drag.is_empty():
+		return
+	for g in _pad_nav:
+		if g is GridView and Rect2(g.position, g.size).has_point(at):
+			var cell := Vector2i((at - g.position) / CELL)
+			var hit: bool = _drag.targets.any(func(t: Dictionary) -> bool: return t.inv == g.inv and t.cell == cell)
+			if not hit:
+				_drag.targets.append({"inv": g.inv, "cell": cell})
+
+
+func on_cell_released() -> void:
+	if _drag.is_empty():
+		return
+	var d := _drag
+	_drag = {}
+	if d.targets.size() == 1:
+		_cell_click(d.targets[0].inv, d.targets[0].cell, d.button)
+	else:
+		cursor.paint(d.targets, d.button == MOUSE_BUTTON_RIGHT)
+		_after_gesture()
+
+
+func _cell_click(inv: Inventory, cell: Vector2i, button: int) -> void:
+	if button == MOUSE_BUTTON_RIGHT:
+		cursor.right(inv, cell)
+	else:
+		cursor.left(inv, cell)
+	_after_gesture()
+
+
+## Saved only with an empty hand: a held stack is in no grid, so saving mid-hold would drop it from the file.
+func _after_gesture() -> void:
+	if not cursor.is_holding():
+		profile.save()
+	_held_view.queue_redraw()
+
+
+## Puts a held stack back (its origin, else any grid with room) before the screen is left.
+## True when the hand is empty afterwards; false (stack still held, nothing saved) if no grid has room.
+func release_held() -> bool:
+	_drag = {}
+	if not cursor.is_holding():
+		return true
+	if not cursor.release([profile.stash, profile.loadout, profile.pouch]):
+		_toast("Hand full: make room")
+		return false
+	profile.save()
+	_held_view.queue_redraw()
+	return true
+
+
+func _exit_tree() -> void:
+	if profile != null and cursor.is_holding():
+		release_held() # releases, then saves: the file never lacks the held stack
+		if cursor.is_holding():
+			push_error("StashScreen: left with a stack still held")
 
 
 func set_trader_open(on: bool) -> void:
@@ -329,6 +424,8 @@ func sell_label(stack: ItemStack) -> String:
 
 ## Click handler for a stock row. The price and the room check are Profile.buy's call; this only reports.
 func buy_item(item_id: StringName) -> void:
+	if not release_held():
+		return
 	var def := ItemRegistry.get_def(item_id)
 	if not profile.is_unlocked(item_id):
 		_toast("Unlocks at Lvl %d" % Profile.unlock_level(item_id))
@@ -396,6 +493,8 @@ const REPAIR_ROWS := 6
 
 ## Click handler for a repair row. The price and the stash check are Profile.repair's call; this only reports.
 func repair_item(stack: ItemStack) -> void:
+	if not release_held():
+		return
 	var cost := Profile.repair_cost(stack)
 	if profile.repair(stack) > 0:
 		_toast("Repaired %s for %d" % [stack.def.name, cost])
@@ -498,11 +597,12 @@ class GridView extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
 			screen.show_tip(inv.item_at(Vector2i(event.position / CELL)), position + event.position)
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var cell := Vector2i(event.position / CELL)
-			var s := inv.item_at(cell)
-			if s != null:
-				screen.on_item_clicked(s, event.shift_pressed)
+			screen.on_drag_motion(position + event.position) # #179
+		if event is InputEventMouseButton and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
+			if event.pressed:
+				screen.on_cell_pressed(inv, Vector2i(event.position / CELL), event.button_index, event.shift_pressed, event.ctrl_pressed)
+			else:
+				screen.on_cell_released()
 		elif has_focus() and event is InputEventJoypadButton:
 			_pad_input(event)
 
@@ -523,6 +623,28 @@ class GridView extends Control:
 			var s := inv.item_at(cursor)
 			if s != null:
 				screen.on_item_clicked(s, shift)
+
+
+## The stack on the cursor (#179), drawn centred on the mouse above everything else.
+class HeldView extends Control:
+	var screen: StashScreen
+
+	func _ready() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _process(_delta: float) -> void:
+		if screen.cursor.is_holding():
+			queue_redraw()
+
+	func _draw() -> void:
+		var s := screen.cursor.held
+		if s == null:
+			return
+		var fp := Vector2(s.footprint()) * CELL
+		var r := Rect2(get_local_mouse_position() - fp / 2.0, fp).grow(-1.0)
+		draw_rect(r, Color(0.22, 0.3, 0.26, 0.95))
+		draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
+		ItemIcons.draw_stack(self, s, r, 8)
 
 
 # --- armor (#14) ----------------------------------------------------------
@@ -547,6 +669,8 @@ func _add_armor_slots(pos: Vector2) -> void:
 
 
 func on_armor_slot_clicked(slot: StringName) -> void:
+	if not release_held():
+		return
 	if profile.armor.piece(slot) != null and not profile.take_off_armor(slot):
 		_notice.text = "Can't take it off: stash full or pocket row in use"
 
