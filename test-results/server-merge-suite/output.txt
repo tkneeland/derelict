@@ -9,15 +9,13 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (8 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
-[  11% ] [90m[1mupdate_scripts_classes[22m | StashScreen[39m[0m
-[  22% ] [90m[1mupdate_scripts_classes[22m | ShipState[39m[0m
-[  33% ] [90m[1mupdate_scripts_classes[22m | SpaceMap[39m[0m
-[  44% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  55% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  77% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (6 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | WorldLabel[39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | ExtractZone[39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | PowerSwitch[39m[0m
+[  42% ] [90m[1mupdate_scripts_classes[22m | VaultDoor[39m[0m
+[  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
 [   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (47 steps)[39m[0m
@@ -236,7 +234,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 696.0001), S: (704.0, 423.9999)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -268,9 +266,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=951 beyond_view=38 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 951 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (38)
+U12: frames=120 ticks=939 beyond_view=37 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 939 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -568,7 +566,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (110)
+PASS: voices were really started on the audio driver (111)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -704,7 +702,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1185.151, 327.9222))
+PASS: it stays in world space over the target ((1186.466, 327.9007))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -1034,14 +1032,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1748.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1748.0, 271.9253) is below the top floor
+PASS: crawler at (1604.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1604.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (693.3664, 415.9253) stands on a walkable floor
-PASS: crawler at (693.3664, 415.9253) is below the top floor
+PASS: crawler at (388.0748, 415.924) stands on a walkable floor
+PASS: crawler at (388.0748, 415.924) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1732.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1732.0, 559.9252) is below the top floor
+PASS: crawler at (1996.857, 559.9252) stands on a walkable floor
+PASS: crawler at (1996.857, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1481,7 +1479,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 5 of 5)
+PASS: main spawns the level's doors (got 3 of 3)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1963,7 +1961,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(5, 0), (3, 0), (2, 0)])
+PASS: the raid map has empty hull cells ([(1, 0), (0, 2), (3, 0), (7, 2)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -2100,9 +2098,9 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (37)
+PASS: lights elsewhere on the map are untouched (42)
 PASS: there is a light away from the captain to move next to it
-PASS: a light near the enraged captain fades (0.40 of 1.00)
+PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
 boss tests: 133 checks, 0 failed
@@ -2178,7 +2176,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.092374)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.915369)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2358,9 +2356,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (1737.501, 559.9252) stands on a floor
+PASS: scavenger at (775.1658, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (425.5003, 559.9252) stands on a floor
+PASS: scavenger at (1321.501, 495.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2851,7 +2849,7 @@ PASS: control: the same font with antialiasing on does leave partial pixels (47)
 PASS: a Label uses the pixel font
 PASS: a Button uses the pixel font
 PASS: the theme default font is the pixel font
-PASS: text draw calls found (29)
+PASS: text draw calls found (30)
 PASS: every text draw uses ThemeDB.fallback_font (the pixel font) and no other font is loaded or set []
 PASS: every UI font size is a multiple of 8 []
 PASS: viewport is 640x360
@@ -3120,7 +3118,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: SERVICE HATCH, CARGO HATCH, SHUTTLE DOCK)
+PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, SERVICE HATCH, ESCAPE POD)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -3211,7 +3209,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((608.8669, 127.9253))
+PASS: main's stalker starts outside the start room ((448.8668, 415.9253))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -3378,6 +3376,29 @@ PASS: the tow panel sits inside the viewport
 overworld2 tests: 83 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
+PASS: the world is a dark raid (a CanvasModulate tint exists)
+PASS: the locked message shows with its text
+PASS: the locked label has an outline
+PASS: the locked label sits on the untinted world-space layer, above the darkness
+PASS: it is no longer drawn on the tinted world canvas
+PASS: it still sits above the door ((1512.0, 297.0))
+PASS: the [E] POWER prompt is outlined, shown and above the darkness
+PASS: the prompt hides when the player walks away
+PASS: a lit level has no darkness layer
+PASS: the label stays an outlined child of the door
+PASS: the message still shows
+PASS: exactly one [E] POWER label is shown in a lit level (1)
+PASS: PowerSwitch draws no prompt text of its own
+PASS: and it is not lifted (there is no darkness layer)
+PASS: the raised label is registered with the fog
+PASS: behind the cover block the label is wanted but hidden by the fog
+PASS: in line of sight the label shows
+PASS: and hides again once the door is out of sight
+PASS: the extract name has an outlined copy above the darkness
+PASS: it says what the zone says (EXTRACT: ALPHA)
+label tests: 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
 move trace: 547 ticks, 555 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -3439,12 +3460,12 @@ PASS: the visible correction is drawn as a decaying offset
 PASS: the correction offset decays within 0.1 s
 PASS: sample_local aim equals _update_aim (-1.7920 vs -1.7920)
 PASS: sample_local aim equals _update_aim (-1.3938 vs -1.3938)
-NET: server listening on 127.0.0.1:32598 seed 4242
+NET: server listening on 127.0.0.1:34606 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: joined as peer 1466695210 seed 4242
-NET: joined as peer 186648675 seed 4242
+NET: joined as peer 101407558 seed 4242
+NET: joined as peer 1896829721 seed 4242
 PASS: both clients built the server's map (seed 4242)
 PASS: fixture: 96 px of open floor each side of the spawn
 -- two_clients_see_each_other
@@ -3463,12 +3484,12 @@ PASS: (f) 60 frames after B stops, A sees B within 1.0 px (0.000)
 PASS: (f) B's prediction within 0.5 px of the server's B (0.000)
 PASS: (g) the server raid has no Mob, LootContainer, Door or Projectile ([])
 -- forged_position_ignored
-ERROR: Attempt to call RPC with unknown peer ID: 1466695210.
+ERROR: Attempt to call RPC with unknown peer ID: 101407558.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] scenario_forged_position_ignored (res://tests/test_net.gd:525)
        [1] _ticks (res://tests/test_net.gd:396)
-ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 186648675. Mode is "authority", authority is 1.
+ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 1896829721. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
 PASS: (1)-(3) the server's B stays at its spawn (moved 0.0000 px)
 PASS: (1)-(3) A's puppet of B never moves (worst 0.0000 px)
@@ -3479,27 +3500,27 @@ PASS: (5) an 8-frame burst moves B 16.00 px, the one-per-tick control 16.00 px (
 net tests: 83 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: server started (port 29251)
+PASS: server started (port 25786)
 PASS: all three children have exited
----- net_server_35744_8263.log ----
+---- net_server_32872_69336.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: server listening on 127.0.0.1:29251 seed 4242
----- end net_server_35744_8263.log ----
-PASS: net_server_35744_8263.log has no script or parse errors
----- net_a_35744_8263.log ----
+NET: server listening on 127.0.0.1:25786 seed 4242
+---- end net_server_32872_69336.log ----
+PASS: net_server_32872_69336.log has no script or parse errors
+---- net_a_32872_69336.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 206923674 seed 4242
----- end net_a_35744_8263.log ----
-PASS: net_a_35744_8263.log has no script or parse errors
----- net_b_35744_8263.log ----
+NET: joined as peer 1879322979 seed 4242
+---- end net_a_32872_69336.log ----
+PASS: net_a_32872_69336.log has no script or parse errors
+---- net_b_32872_69336.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 918602675 seed 4242
----- end net_b_35744_8263.log ----
-PASS: net_b_35744_8263.log has no script or parse errors
-PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 123)
+NET: joined as peer 1630998021 seed 4242
+---- end net_b_32872_69336.log ----
+PASS: net_b_32872_69336.log has no script or parse errors
+PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 153)
 PASS: B saw A move 85.3 px right of where B first saw it (>= 32)
-PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 189)
+PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 219)
 net process tests: 8 checks, 0 failed
