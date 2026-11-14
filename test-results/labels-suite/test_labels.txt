@@ -1,0 +1,23 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: the world is a dark raid (a CanvasModulate tint exists)
+PASS: the locked message shows with its text
+PASS: the locked label has an outline
+PASS: the locked label sits on the untinted world-space layer, above the darkness
+PASS: it is no longer drawn on the tinted world canvas
+PASS: it still sits above the door ((1512.0, 297.0))
+PASS: the [E] POWER prompt is outlined, shown and above the darkness
+PASS: the prompt hides when the player walks away
+PASS: a lit level has no darkness layer
+PASS: the label stays an outlined child of the door
+PASS: the message still shows
+PASS: exactly one [E] POWER label is shown in a lit level (1)
+PASS: PowerSwitch draws no prompt text of its own
+PASS: and it is not lifted (there is no darkness layer)
+PASS: the raised label is registered with the fog
+PASS: behind the cover block the label is wanted but hidden by the fog
+PASS: in line of sight the label shows
+PASS: and hides again once the door is out of sight
+PASS: the extract name has an outlined copy above the darkness
+PASS: it says what the zone says (EXTRACT: ALPHA)
+label tests: 0 failed
