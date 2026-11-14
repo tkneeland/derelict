@@ -53,8 +53,7 @@ PASS: trader tab 'Rifle  700  Lvl 4' ends at x 555 (box x 620, bottom 131), insi
 PASS: trader tab 'SMG  450  Lvl 2' ends at x 550 (box x 620, bottom 111), inside 640x360
 PASS: trader tab 'Pistol  200' ends at x 527 (box x 620, bottom 91), inside 640x360
 PASS: trader tab 'Repair: nothing worn' ends at x 579 (box x 579, bottom 247), inside 640x360
-FAIL: trader tab 'Click item: sell (60%)
-Click below: buy' ends at x 664 (box x 579, bottom 69), inside 640x360
+PASS: trader tab 'Click item: sell (60%) / Click below: buy' ends at x 579 (box x 579, bottom 69), inside 640x360
 PASS: trader tab 'Workbench' ends at x 589 (box x 604, bottom 41), inside 640x360
 PASS: trader tab 'Trader' ends at x 504 (box x 530, bottom 41), inside 640x360
 PASS: trader tab 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
@@ -235,10 +234,10 @@ PASS: pause menu controls 'Esc' ends at x 346 (box x 346, bottom 46), inside 640
 PASS: pause menu controls 'Menu / release mouse' ends at x 325 (box x 325, bottom 46), inside 640x360
 PASS: pause menu controls 'Controls' ends at x 262 (box x 424, bottom 31), inside 640x360
 PASS: pause menu controls has visible text to check
-PASS: tutorial prompt 'move' is 150 px wide (with outline), inside 640
-PASS: tutorial prompt 'ladder' is 125 px wide (with outline), inside 640
-PASS: tutorial prompt 'crate' is 191 px wide (with outline), inside 640
-PASS: tutorial prompt 'enemy' is 211 px wide (with outline), inside 640
+PASS: tutorial prompt 'move' is 154 px wide (with outline), inside 640
+PASS: tutorial prompt 'ladder' is 129 px wide (with outline), inside 640
+PASS: tutorial prompt 'crate' is 195 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy' is 215 px wide (with outline), inside 640
 PASS: tutorial prompt 'low_hp' is 124 px wide (with outline), inside 640
-PASS: tutorial prompt 'extract' is 150 px wide (with outline), inside 640
-font tests: 240 checks, 1 failed
+PASS: tutorial prompt 'extract' is 154 px wide (with outline), inside 640
+font tests: 240 checks, 0 failed
