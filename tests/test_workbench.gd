@@ -86,7 +86,7 @@ func test_recipes_balance() -> void:
 		var label := "%s -> %d %s" % [str(r.inputs), r.count, r.output]
 		check(ItemRegistry.get_def(r.output) != null, "output %s exists" % r.output)
 		check(out <= inv, "%s: output %d <= input %d (no credits created)" % [label, out, inv])
-		check(out * 100 > inv * Profile.SELL_PERCENT, "%s: output %d > 60%% of input %d" % [label, out, inv])
+		check(out * 100 > inv * Profile.SELL_PERCENT, "%s: output %d > 40%% of input %d" % [label, out, inv])
 
 
 func test_craft_removes_inputs_adds_output_and_survives_save() -> void:
