@@ -226,11 +226,29 @@ func test_wheel_debounce_and_pan_gesture() -> void:
 	await free_player(p)
 
 
+var _old_profile_path := ""
+var _old_profile: Profile
+
+
+## Instances main with a temp profile holding the default (fresh) loadout, so no machine profile leaks in (#168).
+## Pair with restore_profile() once the test is done with main.
 func load_main() -> Node:
+	_old_profile_path = Profile.save_path
+	_old_profile = Profile.current
+	Profile.save_path = TMP_PROFILE
+	Profile.current = Profile.new()
+	Profile.current.save()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await frames(10)
 	return main
+
+
+## Undoes load_main()'s profile redirect and deletes the temp file (#168).
+func restore_profile() -> void:
+	Profile.current = _old_profile
+	Profile.save_path = _old_profile_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PROFILE))
 
 
 func test_real_input_pipeline() -> void:
@@ -271,6 +289,7 @@ func test_real_input_pipeline() -> void:
 		await frames(2)
 		check(player.slot == 2, "V3d: the wheel works again once the panel closes (slot %d)" % player.slot)
 	main.queue_free()
+	restore_profile()
 	root.get_node("/root/Debug").enabled = OS.is_debug_build() and "--dev" in OS.get_cmdline_user_args()
 	await frames(2)
 
@@ -292,6 +311,7 @@ func test_bar_placement_in_main() -> void:
 	check(u.end.y >= vp.y - 12.0 and Rect2(Vector2.ZERO, vp).encloses(u), "V5: the bar sits at the bottom, inside the viewport")
 	check(not u.intersects(Rect2((vp.x - 160) / 2.0, vp.y - 72, 160, 18)), "V5: the bar clears the extract bar")
 	main.queue_free()
+	restore_profile()
 	await frames(2)
 
 
