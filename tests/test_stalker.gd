@@ -18,6 +18,7 @@ func _initialize() -> void:
 	await process_frame
 	test_spawn_rate_is_about_one_raid_in_eight()
 	await test_spawn_placement_on_assembled_maps()
+	await test_roam_spots_include_spitter_and_brute_spawns()
 	await test_debug_flag_forces_it_only_in_debug()
 	await test_main_spawns_at_most_one_forced_stalker()
 	await test_damage_only_staggers_it()
@@ -138,6 +139,33 @@ func test_spawn_placement_on_assembled_maps() -> void:
 	check(ok_lair, "the stalker never spawns in the boss lair or the vault")
 	check(ok_roll, "unforced, a map has a stalker exactly when its seed rolls one")
 	check(ok_seeded, "the spot is seeded from the layout seed")
+
+
+## #224: spitter and brute spawns are roam spots too, except inside the lair or the vault.
+func test_roam_spots_include_spitter_and_brute_spawns() -> void:
+	var lv := Level.new()
+	lv.layout_seed = 42
+	root.add_child(lv)
+	check(lv.has_lair() and lv.has_vault(), "seed 42 assembles a map with a boss lair and a vault")
+	var outside := lv.mob_spawns[0] # a mob spot, so already outside both rooms
+	var outside_c := outside - Vector2(0, 1)
+	check(not lv.lair_rect.has_point(outside_c) and not lv.vault_rect.has_point(outside_c), "the reference mob spot is outside the lair and the vault")
+	var spitter_out := outside + Vector2(TILE, 0)
+	var brute_out := outside + Vector2(-TILE, 0)
+	var spitter_lair := lv.lair_rect.get_center() + Vector2(0, 1)
+	var brute_vault := lv.vault_rect.get_center() + Vector2(0, 1)
+	lv.spitter_spawns.append(spitter_out)
+	lv.spitter_spawns.append(spitter_lair)
+	lv.brute_spawns.append(brute_out)
+	lv.brute_spawns.append(brute_vault)
+	var spots := Stalker.roam_spots(lv)
+	check(spots.has(spitter_out), "a spitter spawn outside the lair and vault is a roam spot")
+	check(spots.has(brute_out), "a brute spawn outside the lair and vault is a roam spot")
+	check(not spots.has(spitter_lair), "a spitter spawn inside the boss lair is not a roam spot")
+	check(not spots.has(brute_vault), "a brute spawn inside the vault is not a roam spot")
+	check(spots.has(outside), "a mob spawn is still a roam spot")
+	lv.queue_free()
+	await process_frame
 
 
 func test_debug_flag_forces_it_only_in_debug() -> void:
