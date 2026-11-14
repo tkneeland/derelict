@@ -124,7 +124,7 @@ has "nothing cached: exit 3" "$?" 3
 bash "$AG/hive.sh" status --short >/dev/null; good=$(cat "$S/hive-status-short.txt")
 g=$(HIVE_TEST_GH_DOWN=1 bash "$AG/hive.sh" status --short)
 has "gh down: last good cache kept" "$(cat "$S/hive-status-short.txt")" "$good"
-has "gh down: note" "$g" "(GitHub unreachable"; has "gh down: usage still" "$g" "alice: on 5m · TM · 5h12%"
+has "gh down: note" "$g" "(GitHub unreachable"; has "gh down: usage still" "$g" "· TM · 5h12%"   # age (5m at fixture time) is asserted above; on slow Git Bash it drifts to 6m by here
 has "gh down: ready ?" "$g" "ready ? · PRs ?"; has "gh down: team ?" "$g" "needs-triage ? waiting"
 
 echo "hive: $pass passed, $fail failed"
