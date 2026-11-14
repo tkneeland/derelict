@@ -193,6 +193,9 @@ func _draw_raid() -> void:
 
 func _draw_crosshair() -> void:
 	var m := _crosshair.get_local_mouse_position().round()
+	if _player and _player.pad_aiming: # right-stick aim (#102): the crosshair sits on the stick's aim point
+		var screen := _player.get_viewport().get_canvas_transform() * _player.aim_target()
+		m = (_crosshair.get_global_transform_with_canvas().affine_inverse() * screen).round()
 	var c := Color(1, 1, 1, 0.9)
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_crosshair.draw_line(m + d * 3.0, m + d * 6.0, c, 1.0)

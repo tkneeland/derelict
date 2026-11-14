@@ -800,3 +800,19 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - Boot goes into space for a saved profile whose guided first raid (#103) is done.
 - Server-authoritative in shape: ship state (fuel, position, heading, velocity, flight sim) is a node, `ShipState`, with
   no input or drawing; `SpaceMap` only feeds it input. Ship state is not yet saved in the profile.
+- Controller (#102, slice 1 of #82; keyboard and mouse stay primary): every gameplay action has a pad binding. Left
+  stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
+  through; X interacts; Y reloads; RB fires; LB throws a grenade; d-pad left / up / right pick weapons 1 / 2 / 3
+  (the d-pad does not move); d-pad down uses a med; right-stick click toggles the flashlight; Back opens the bag;
+  Start is the menu button (closes panels, continues from the raid result screen). In menus A accepts and B backs out.
+- Last-used device: a pad button or a stick past 0.25 makes the pad active; a key, a mouse click or mouse movement
+  makes keyboard/mouse active. The active device picks the aim source, the button hints and whether pad UI focus exists.
+- Right-stick aim: past a 0.25 deadzone the stick aims, the crosshair sits 80 px out along it (also the grenade
+  throw distance), and the camera leads toward it. A released stick keeps its aim; the still mouse is ignored until the
+  keyboard/mouse is used again. Aim is input only, as before.
+- Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
+- Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
+  a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy, Start Raid) and Y
+  shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
+  the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
+  as before, since a key press takes the pad focus away.
