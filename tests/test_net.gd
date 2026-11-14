@@ -5,6 +5,8 @@ extends SceneTree
 ##   units: NetInput, NetLaunch, NetServer buffering, Player movement state, reconciliation, sample_local aim (T3, T4)
 ##   two_clients_see_each_other: prediction, reconciliation, puppet interpolation both ways, no mobs/loot (T1)
 ##   forged_position_ignored: malformed input, forged snapshots, oversized axes, an input burst (T2)
+##   hardening (#197): a mismatched version is refused by the server, a duplicate or malformed raid_info is handled, a
+##   puppet survives one dropped snapshot, and a gone puppet is removed after the interpolation window
 ## Shared static state: Level.W/H, RoomLibrary, Sfx and the autoloads are shared by the three branches. Every branch
 ## uses the same seed (so W/H agree), slice 1 has no damage, and the harness never reads the global Input (clients run
 ## on input_override). tests/test_net_processes.gd proves the same with three separate processes.
@@ -21,6 +23,9 @@ var _branches: Array[SubViewport] = []
 var S: NetRaid
 var A: NetRaid
 var B: NetRaid
+var _c: NetRaid
+var _d: NetRaid
+var _port := 0
 var a_id := 0
 var b_id := 0
 
@@ -36,10 +41,12 @@ func _initialize() -> void:
 	test_net_input_units()
 	test_launch_units()
 	test_server_buffer_units()
+	test_hardening_units()
 	await test_player_units()
 	if await _start_harness():
 		await scenario_two_clients_see_each_other()
 		await scenario_forged_position_ignored()
+		await scenario_hardening()
 	_cleanup()
 	print("net tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -181,6 +188,70 @@ func test_server_buffer_units() -> void:
 		"a jump press in the dropped frames is folded into the frame applied at the trim (seq %d)" % applied[-1].seq)
 	srv2.receive(5, [_frame(seq + 1, 1.0).encode(), _frame(seq + 2, 1.0).encode()])
 	check(q.buffer.size() <= NetServer.TRIM_TO + 2, "the trimmed buffer keeps accepting frames")
+
+
+## #197 hardening, server and launch units: the seq jump cap (case 2), held-input decay (case 3), bad launch flags
+## (case 6). The literals mirror the documented tunables (cap 2 x MAX_BUFFER ahead, decay at 12 empty ticks).
+func test_hardening_units() -> void:
+	# Case 2: one frame with a huge seq must not make the server ignore the peer's later frames.
+	var srv := NetServer.new(null)
+	srv.add_peer(7, null, false)
+	var p: NetServer.Peer = srv.peers[7]
+	srv.receive(7, [_frame(1).encode()])
+	srv.receive(7, [_frame(1000000).encode()])
+	srv.receive(7, [_frame(2, 1.0).encode(), _frame(3, 1.0).encode()])
+	check(p.highest_received == 3 and p.buffer.size() == 3,
+		"(2) a frame with a huge seq is dropped and the later frames still apply (highest %d, buffered %d)"
+		% [p.highest_received, p.buffer.size()])
+	var cap := p.highest_received + 2 * NetServer.MAX_BUFFER
+	srv.receive(7, [_frame(cap + 1).encode()])
+	check(p.highest_received == 3, "(2) a seq one past the jump cap is dropped (highest %d)" % p.highest_received)
+	srv.receive(7, [_frame(cap).encode()])
+	check(p.highest_received == cap, "(2) a seq exactly at the jump cap is accepted (highest %d)" % p.highest_received)
+	# A client that was silent for N ticks is legitimately N seq ahead: the allowance grows with the silence.
+	var srv_s := NetServer.new(null)
+	srv_s.add_peer(7, null, false)
+	var ps: NetServer.Peer = srv_s.peers[7]
+	srv_s.receive(7, [_frame(1).encode()])
+	for i in 300:
+		srv_s.next_frame(ps)
+	srv_s.receive(7, [_frame(301).encode()])
+	check(ps.highest_received == 301, "(2) after 300 silent ticks a frame 300 seq ahead is accepted (highest %d)" % ps.highest_received)
+
+	# Case 3: held input decays to neutral after 12 ticks without frames, and a new frame applies normally.
+	var srv_h := NetServer.new(null)
+	srv_h.add_peer(8, null, false)
+	var ph: NetServer.Peer = srv_h.peers[8]
+	srv_h.receive(8, [_frame(1, 1.0, NetInput.JUMP_HELD).encode()])
+	srv_h.next_frame(ph)
+	var still_held := true
+	for i in 11:
+		var r := srv_h.next_frame(ph)
+		still_held = still_held and r.move_x == 1.0 and r.jump_held()
+	check(still_held, "(3) the held input repeats for the first 11 empty ticks")
+	var decayed := srv_h.next_frame(ph)
+	check(decayed.move_x == 0.0 and decayed.buttons == 0 and decayed.seq == 1,
+		"(3) the 12th empty tick decays the held input to neutral (move_x %.1f, buttons %d)" % [decayed.move_x, decayed.buttons])
+	check(srv_h.next_frame(ph).move_x == 0.0, "(3) the input stays neutral while frames stay missing")
+	srv_h.receive(8, [_frame(2, -1.0).encode()])
+	check(srv_h.next_frame(ph).move_x == -1.0 and srv_h.next_frame(ph).move_x == -1.0,
+		"(3) a new frame applies and is held again after a decay")
+
+	# Case 6: a bad net flag falls back to offline, except --server, which still exits.
+	var boot := load("res://scripts/meta/boot.gd") as GDScript
+	var cases := [
+		[["--connect", "h", "--port", "abc"], "offline"], [["--port", "abc"], "offline"], [["--bind"], "offline"],
+		[["--server", "--port", "abc"], "exit"], [["--server", "--seed", "x"], "exit"],
+		[["--server", "--connect", "h"], "exit"], [["--connect", "h", "--server"], "exit"],
+		[["--server", "--port", "5000"], "net"], [["--connect", "h"], "net"], [[], "offline"],
+	]
+	var has_fn := false
+	for m: Dictionary in boot.get_script_method_list():
+		has_fn = has_fn or m.name == "net_decision"
+	check(has_fn, "(6) Boot.net_decision exists")
+	for c: Array in cases if has_fn else []:
+		var got: Variant = boot.call(&"net_decision", NetLaunch.parse(PackedStringArray(c[0]), false))
+		check(got == c[1], "(6) launch flags %s -> %s (got %s)" % [c[0], c[1], got])
 
 
 ## A unit world: its own SubViewport/World2D with the fixed Level and one avatar.
@@ -343,6 +414,7 @@ func _start_harness() -> bool:
 		if S.start_server("127.0.0.1", port, SEED) == OK:
 			break
 		port = 0
+	_port = port
 	check(port != 0, "server binds 127.0.0.1 on a random port")
 	if port == 0:
 		return false
@@ -561,9 +633,9 @@ func scenario_forged_position_ignored() -> void:
 	B._net_input.rpc_id(1, burst)
 	var idle_seq := seq + 8
 	for i in 8:
-		S.server.receive(9001, [_frame(seq + i, 1.0).encode()])
+		S.server.receive(9001, [_frame(i + 1, 1.0).encode()]) # the control peer counts its own seq from 1 (the jump cap)
 		await physics_frame
-	S.server.receive(9001, [_frame(idle_seq).encode()])
+	S.server.receive(9001, [_frame(9).encode()])
 	B._net_input.rpc_id(1, [_frame(idle_seq).encode()])
 	await _ticks(30)
 	var d_burst := _server_pos(b_id).x - b2.x
@@ -575,8 +647,90 @@ func scenario_forged_position_ignored() -> void:
 	B.client.pause_sending = false
 
 
+## #197 hardening against a real server: cases 1, 4 and 5.
+func scenario_hardening() -> void:
+	print("-- hardening")
+	# Case 1: a client with another protocol version is refused by the SERVER before it gets an avatar or snapshots.
+	await _ticks(2) # the control avatar freed at the end of the previous scenario is gone
+	var peers0 := S.server.peers.size()
+	var avatars0 := S.avatars_node.get_child_count()
+	_c = _branch("C")
+	_c.set(&"hello_version", 999) # a stale client: the server's own check must catch it
+	check(_c.start_client("127.0.0.1", _port) == OK, "(1) the stale-version client starts")
+	await _wait(func() -> bool: return _c.connected, "the stale-version client to connect")
+	await _ticks(45)
+	check(S.server.peers.size() == peers0 and S.avatars_node.get_child_count() == avatars0,
+		"(1) the server spawned no avatar for the mismatched version (peers %d, avatars %d)"
+		% [S.server.peers.size(), S.avatars_node.get_child_count()])
+	check(_c.client == null, "(1) the mismatched client never got raid_info")
+	var c_status := _c.multiplayer.multiplayer_peer.get_connection_status()
+	check(c_status != MultiplayerPeer.CONNECTION_CONNECTED, "(1) the server disconnected the mismatched client (status %d)" % c_status)
+	check(S.server.peers.has(a_id) and S.server.peers.has(b_id) and A.client != null and B.client != null,
+		"(1) the matching clients are unaffected")
+
+	# Case 4: a duplicate raid_info is a no-op.
+	var info := [NetRaid.PROTOCOL_VERSION, S.level.layout_seed, a_id, S.server.tick, S.level.room_ids, ""]
+	var client0 := A.client
+	var level0 := A.level
+	var avatars_node0 := A.avatars_node
+	var children0 := A.get_child_count()
+	var avatars_children0 := A.avatars_node.get_child_count()
+	A._on_raid_info(info)
+	check(A.client == client0 and A.level == level0 and A.avatars_node == avatars_node0 and A.get_child_count() == children0
+		and A.avatars_node.get_child_count() == avatars_children0 and A.my_id == a_id,
+		"(4) a duplicate raid_info builds no second level or avatar")
+	# Case 4: raid_info is type- and shape-checked; a bad one is refused cleanly (no level, no client, no crash).
+	_d = _branch("D")
+	_d.mode = NetLaunch.Mode.CLIENT
+	var ids: PackedStringArray = S.level.room_ids
+	var bad := [
+		"not an array", [], [1], [NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, "7", 0, ids, ""],
+		[NetRaid.PROTOCOL_VERSION, 4242.0, 7, 0, ids, ""],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, null, ids, ""],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, [1, 2], ""],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, 5],
+	]
+	for i in bad.size():
+		_d._on_raid_info(bad[i])
+		check(_d.client == null and _d.level == null, "(4) malformed raid_info #%d is refused without building anything" % i)
+		_d.client = null
+		_d.level = null
+
+	# Case 5: a puppet survives one snapshot that lacks it, and is the same node afterwards (no flicker).
+	var pup: Player = A.client.puppets.get(b_id)
+	var good_state: Array = A.client.local.get_move_state()
+	var own: Array = A.client.predicted.get(A.client.last_ack, good_state)
+	A.client.store_snapshot([A.client.newest_tick + 1, A.client.last_ack, own, []])
+	await _ticks(2)
+	check(A.client.puppets.get(b_id) == pup and is_instance_valid(pup) and not pup.is_queued_for_deletion(),
+		"(5) the puppet survives one snapshot without it")
+	await _ticks(12)
+	check(A.client.puppets.get(b_id) == pup, "(5) the same puppet node is still there once real snapshots list it again")
+
+	# Case 4: a malformed snapshot is rejected by the client (and never stored).
+	var seen0 := A.client.snapshots_seen
+	var tick_bad := A.client.newest_tick + 1
+	var bad_snaps := [
+		[tick_bad, 0, good_state, [[1, "x"]]], [tick_bad, 0, [], []],
+		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true]]],
+		[tick_bad, 0, [Vector2(NAN, 0), Vector2.ZERO, false, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, false], []],
+	]
+	var all_rejected := true
+	for s in bad_snaps:
+		all_rejected = all_rejected and A.client.call(&"store_snapshot", s) == false
+	check(all_rejected and A.client.snapshots_seen == seen0, "(4) malformed snapshots are rejected and not stored")
+
+	# A peer that is really gone is removed once the interpolation window has passed it.
+	B.set_physics_process(false)
+	B.set_process(false)
+	B.multiplayer.multiplayer_peer.close()
+	await _wait(func() -> bool: return not A.client.puppets.has(b_id), "A's puppet of the departed B to go", 5.0)
+	check(not A.client.puppets.has(b_id) and not S.server.peers.has(b_id), "(5) a puppet that stays missing is removed after the window")
+
+
 func _cleanup() -> void:
-	for raid: NetRaid in [A, B, S]:
+	for raid: NetRaid in [A, B, S, _c, _d]:
 		if raid != null and is_instance_valid(raid):
 			raid.set_physics_process(false) # stop ticking (and sending) before the peers close
 			raid.set_process(false)

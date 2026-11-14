@@ -36,8 +36,9 @@ static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dict
 					r.error = "--connect needs a host"
 				else:
 					if r.mode == Mode.SERVER:
-						r.error = "--server and --connect are exclusive"
-					r.mode = Mode.CLIENT
+						r.error = "--server and --connect are exclusive" # stays SERVER: Boot exits instead of falling back
+					else:
+						r.mode = Mode.CLIENT
 					r.host = value
 					i += 1
 			"--port":

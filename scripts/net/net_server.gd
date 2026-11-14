@@ -18,6 +18,13 @@ const HISTORY_TICKS := 600
 const MAX_BUFFER := 32
 ## Snapshots kept per peer in the `sent` test record.
 const SENT_RECORD := 200
+## A frame may carry a seq at most this far past the highest received (plus one per tick the peer was silent: a client that
+## stalled N ticks is legitimately N seq ahead); a frame beyond it is dropped on arrival (counted in jumped_frames), so
+## one huge seq cannot make the server ignore every later frame.
+const MAX_SEQ_JUMP := 2 * MAX_BUFFER
+## After this many consecutive ticks with no frame to apply, the repeated held input decays to neutral (axes and buttons
+## off, aim kept), so a stalled client stops running instead of repeating its last controls until the connection times out.
+const HELD_DECAY_TICKS := 12
 
 
 ## Per-peer input state.
@@ -36,6 +43,11 @@ class Peer:
 	var ack := 0
 	var over_ticks := 0
 	var repeated_ticks := 0
+	## Consecutive ticks with no buffered frame (reset when one applies): drives the held-input decay.
+	var empty_streak := 0
+	## Ticks since a frame was last accepted: widens the seq jump cap while the peer is silent.
+	var idle_ticks := 0
+	var jumped_frames := 0
 	var repeated_at: Array[int] = []
 	var dropped_frames := 0
 	var dropped_at: Array[int] = []
@@ -85,6 +97,10 @@ func receive(sender: int, packet: Variant) -> void:
 	for f in frames:
 		if f.seq <= p.highest_received:
 			continue
+		if f.seq > p.highest_received + MAX_SEQ_JUMP + p.idle_ticks:
+			p.jumped_frames += 1
+			continue
+		p.idle_ticks = 0
 		p.highest_received = f.seq
 		if p.buffer.size() >= MAX_BUFFER:
 			p.buffer[-1].merge_edges(f) # keep its "pressed" edges, drop the frame
@@ -103,6 +119,7 @@ func _note(record: Array[int], at: int) -> void:
 
 ## The frame `p` applies this tick: the oldest buffered one, else the held controls repeated (edges cleared).
 func next_frame(p: Peer) -> NetInput:
+	p.idle_ticks += 1
 	if p.buffer.size() > TRIM_ABOVE:
 		p.over_ticks += 1
 	else:
@@ -118,8 +135,10 @@ func next_frame(p: Peer) -> NetInput:
 	if p.buffer.is_empty():
 		p.repeated_ticks += 1
 		_note(p.repeated_at, tick)
-		p.held = p.held.held()
+		p.empty_streak += 1
+		p.held = p.held.neutral() if p.empty_streak >= HELD_DECAY_TICKS else p.held.held()
 		return p.held
+	p.empty_streak = 0
 	var f: NetInput = p.buffer.pop_front()
 	p.held = f
 	p.ack = f.seq
