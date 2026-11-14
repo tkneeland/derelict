@@ -9,13 +9,9 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (6 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | WorldLabel[39m[0m
-[  14% ] [90m[1mupdate_scripts_classes[22m | ExtractZone[39m[0m
-[  28% ] [90m[1mupdate_scripts_classes[22m | PowerSwitch[39m[0m
-[  42% ] [90m[1mupdate_scripts_classes[22m | VaultDoor[39m[0m
-[  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (2 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Spitter[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
@@ -81,7 +77,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 696.0), S: (704.0, 424.0)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -113,8 +109,8 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=941 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 941 fog ticks checked
+U12: frames=120 ticks=949 beyond_view=37 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 949 fog ticks checked
 PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
@@ -413,7 +409,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (112)
+PASS: voices were really started on the audio driver (111)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -549,7 +545,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1187.282, 327.9071))
+PASS: it stays in world space over the target ((1189.011, 328.0382))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -786,8 +782,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -802,7 +797,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -879,14 +874,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (868.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (868.0005, 271.9253) is below the top floor
+PASS: crawler at (708.0005, 271.9253) stands on a walkable floor
+PASS: crawler at (708.0005, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1796.0, 415.924) stands on a walkable floor
-PASS: crawler at (1796.0, 415.924) is below the top floor
+PASS: crawler at (1752.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1752.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (228.0, 559.9252) stands on a walkable floor
-PASS: crawler at (228.0, 559.9252) is below the top floor
+PASS: crawler at (1236.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1236.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1326,7 +1321,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 6 of 6)
+PASS: main spawns the level's doors (got 9 of 9)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1808,7 +1803,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(0, 0)])
+PASS: the raid map has empty hull cells ([(3, 0)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -2023,7 +2018,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.936673)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.937615)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2203,9 +2198,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (1769.501, 415.9253) stands on a floor
+PASS: scavenger at (313.4994, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1063.665, 559.9252) stands on a floor
+PASS: scavenger at (633.4995, 127.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2965,7 +2960,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: SERVICE HATCH, ESCAPE POD, SHUTTLE DOCK)
+PASS: the objective hint shows at raid start (EXTRACT: SHUTTLE DOCK, SERVICE HATCH, ESCAPE POD)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -3056,7 +3051,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((304.8663, 559.9252))
+PASS: main's stalker starts outside the start room ((688.8669, 559.9252))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -3262,8 +3257,16 @@ PASS: and still spits (player HP 100 -> 80)
 PASS: spit() returns a glob
 PASS: a spit lands on a standing player for exactly 10 (100.0 -> 90.0)
 PASS: a spit arcs over a 1-tile obstacle and hits (100.0 -> 90.0)
+PASS: no clear arc past a wall: it does not spit (#187)
 PASS: a wall blocks the spit (HP 100.0 -> 100.0)
-PASS: the glob is gone after the wall
+PASS: no glob was spawned behind the wall
+PASS: under a low ceiling it falls back to a flatter shot
+PASS: the flat glob stays under the ceiling (highest -32.1)
+PASS: the flat shot lands on the player (100.0 -> 90.0)
+PASS: it keeps spitting under the low ceiling (4 spits)
+PASS: every spit hit the player: 4 spits, 40.0 damage
+PASS: a post under a low ceiling blocks every arc: no spit
+PASS: and no glob was spawned
 PASS: the glob hits world and player only
 PASS: mobs in its path and at the landing spot are unhurt (30, 30)
 PASS: a seen target is spat at repeatedly (4 spits in 7 s)
@@ -3281,10 +3284,10 @@ PASS: every map has 3 spitters (20 seeds)
 PASS: no spitter spawns in the start room (20 seeds)
 PASS: gunner, crawler, scavenger, crate and door picks are the same with or without spitter markers
 PASS: main spawns 3 spitters (got 3)
-PASS: spitter at (116.6, 127.924) stands on a walkable floor
+PASS: spitter at (630.0002, 271.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (1654.0, 271.924) stands on a walkable floor
+PASS: spitter at (422.0002, 415.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (1958.0, 415.9253) stands on a walkable floor
+PASS: spitter at (934.0003, 559.9252) stands on a walkable floor
 PASS: spawned spitter hunts the player
-spitter tests: 41 checks, 0 failed
+spitter tests: 49 checks, 0 failed
