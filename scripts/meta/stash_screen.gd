@@ -11,6 +11,9 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 const KBM_HELP := "Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid"
 const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
+const KBM_HELP_DOCKED := "Click: move stash/loadout, wear armor   Shift-click: pouch   Undock to leave"
+const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
+
 var profile: Profile
 var _notice: Label
 var _hint: Label
@@ -59,6 +62,7 @@ func _ready() -> void:
 	btn.add_theme_font_size_override("font_size", 8)
 	btn.position = Vector2(16, 320)
 	btn.pressed.connect(start_raid)
+	btn.visible = can_start_raid() # #199: past the tutorial raids start by docking at a derelict
 	add_child(btn)
 	btn.size = Vector2(100, 24) # after add_child: the minimum size reflects the 8 px override, not the 16 px default
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
@@ -146,7 +150,7 @@ func _link(a: Control, side: Side, b: Control) -> void:
 ## Space behave as before) when keyboard/mouse takes over.
 func _apply_device(_device: int, release := true) -> void:
 	var pad := InputDevice.is_pad()
-	_help.text = PAD_HELP if pad else KBM_HELP
+	_help.text = (PAD_HELP if pad else KBM_HELP) if can_start_raid() else (PAD_HELP_DOCKED if pad else KBM_HELP_DOCKED)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	if pad and get_viewport().gui_get_focus_owner() == null:
@@ -167,7 +171,18 @@ func undock_to_space() -> void:
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
 
+## #199: the hub stash starts a raid only for the guided first raid (tutorial pending) or in debug builds.
+static func raid_start_allowed(tutorial_done: bool, debug: bool) -> bool:
+	return debug or not tutorial_done
+
+
+func can_start_raid() -> bool:
+	return raid_start_allowed(profile.tutorial_done, DebugGate.on())
+
+
 func start_raid() -> void:
+	if not can_start_raid():
+		return
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
