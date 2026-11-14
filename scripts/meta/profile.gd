@@ -9,7 +9,7 @@ const STARTING_CREDITS := 500
 ## Old saves (before XP existed) start with this percent of their stash value as XP, once (#100).
 const MIGRATION_XP_PERCENT := 10
 ## Percent of an item's value the trader pays when you sell it.
-const SELL_PERCENT := 60
+const SELL_PERCENT := 40
 ## Trader stock, fixed, sold at full value. Ammo comes as one stack of its max_stack (60 rounds); the rest singly.
 const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag", &"battery"]
 ## XP and levels (#53). Level N needs 100 * N XP to reach level N + 1. There is no level cap (#158): the number keeps
@@ -313,7 +313,7 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 	return false
 
 
-## Credits the trader pays for a stack: 60% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
+## Credits the trader pays for a stack: 40% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
 ## in proportion to its durability over the item's original max.
 static func sell_price(stack: ItemStack) -> int:
 	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)

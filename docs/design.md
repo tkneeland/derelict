@@ -550,7 +550,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   (`Profile.repair_cost`). Each repair then lowers max durability by 5% of the original max, floor 50% of the
   original, so gear can be repaired forever but never back to new. The button shows the price and is disabled while
   credits fall short. Applies to armor too.
-- **Sell value**: worn gear sells for `floor(60% of value x durability / original max)` per item
+- **Sell value**: worn gear sells for `floor(40% of value x durability / original max)` per item
   (`Profile.sell_price`); a broken gun pays 0.
 - **Saving**: guns write `dur` and `max_dur` in their grid rows like armor. Older saves have none and load at full
   durability, so the profile version is unchanged.
@@ -575,10 +575,10 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
-  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * count * 60%)`
+  pouch item (the pouch is on the screen; the loadout is not sellable) and the whole stack pays `floor(value * count * 40%)`
   (rounded once per stack, #100); while the trader is open each stash and pouch cell shows its stack's total price. **Buy**: `Profile.buy(id)`, a fixed stock at full value: pistol, smg, rifle, ammo, bandage, medkit, frag, battery (#143). Ammo is
   one stack of 60 rounds (price = 60 x unit value); everything else is a single item. A buy fails with no change when
-  credits are short or the stash has no room, and the UI toasts why. Values: ammo 1 (a full 60 round stack sells for 36 and costs 60), bandage 40, medkit 150, frag 80,
+  credits are short or the stash has no room, and the UI toasts why. Values: ammo 1 (a full 60 round stack sells for 24 and costs 60), bandage 40, medkit 150, frag 80,
   pistol 200, smg 450, rifle 700, alien alloy 600, scrap 30, battery 50.
 - Death drops everything as a lootable body, except a small **secure pouch**.
 - **Loot (#5)**: 8 **crates** (16x16, `LootContainer`, `scripts/loot/`) sit at room crate markers spread over the
@@ -885,7 +885,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 
 - **Recipes:** 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
 - **Balance rule** (asserted for every recipe in `tests/test_workbench.gd`): `0.6 x input value < output value <= input value`.
-  A recipe never creates credits (selling the result can't beat selling the inputs at 60%), yet beats selling the inputs and
+  A recipe never creates credits (selling the result can't beat selling the inputs at 40%), yet beats selling the inputs and
   buying the output.
 - **Unlock level:** a recipe follows its output's trader unlock level (frag Lvl 2, medkit Lvl 3), so crafting can't skip
   progression. Below it the button is disabled and shows "Lvl N".
