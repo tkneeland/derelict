@@ -18,7 +18,8 @@ rereading this guide.
 |---|---|---|---|---|
 | build | `godot --headless --path . --import --quit` | Project imports; scripts parse and class names register | First, before every other check and before PR | verified |
 | smoke | `godot --headless --path . --quit-after 300` | Main scene runs 300 frames with no script errors | Before PR; after each integration | verified |
-| unit | `godot --headless --path . -s tests/test_inventory.gd` | Inventory data model (lands with PR #10) | During implementation and before PR | inferred |
+| unit | `bash tests/run_all.sh` | Imports once, then every `tests/test_*.gd` in sorted order (new tests are picked up automatically; `hive.conf` TEST_CMD calls this). Keeps going past failures; exit 1 on a non-zero exit or any `SCRIPT ERROR|Parse Error|FAIL:` line. `--list` prints the files without running | During implementation and before PR | verified |
+| unit (one file) | `godot --headless --path . -s tests/test_<name>.gd` | A single test file while iterating | During implementation | verified |
 | run | `godot --path .` | Windowed game for manual feel testing by the owner | Human playtest at human-review | verified |
 | lint | `gdlint scripts tests` | GDScript style | Not available until gdtoolkit is installed | unavailable |
 | format | `gdformat --check scripts tests` | GDScript formatting | Not available until gdtoolkit is installed | unavailable |

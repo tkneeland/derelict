@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run the whole headless test suite: one import, then every tests/test_*.gd in C-locale sorted order.
+# Adding a test file needs no other edit (hive.conf's TEST_CMD just calls this script).
+#  - Keeps going past a failing file, so one run reports every failure.
+#  - A file fails on a non-zero exit OR any "SCRIPT ERROR|Parse Error|FAIL:" line in its output
+#    (Godot exits 0 on a parse error, so the output is grepped).
+#  - Prints a one-line PASS/FAIL summary per file first, then every file's full output.
+#  - Only test_*.gd runs: capture_*.gd, perf_*.gd and other manual scripts are never picked up.
+# Portable bash: Git Bash on Windows, macOS, Linux. Exit 0 = all passed, 1 = anything failed.
+# `bash tests/run_all.sh --list` prints the files it would run, without running them.
+# Not parallel on purpose: the tests share user://.
+
+cd "$(dirname "$0")/.." || exit 1
+
+if [ "$1" = "--list" ]; then ls tests/test_*.gd | LC_ALL=C sort; exit 0; fi
+
+out=$(mktemp -d "${TMPDIR:-/tmp}/derelict-tests.XXXXXX") || exit 1
+trap 'rm -rf "$out"' EXIT
+
+bad_pattern='SCRIPT ERROR|Parse Error|FAIL:'
+status=0
+summary=""
+
+# check <label> <output-file> <godot-exit-code>: record PASS/FAIL for one step
+check() {
+  if [ "$3" -ne 0 ] || grep -qE "$bad_pattern" "$2"; then
+    summary="${summary}FAIL $1
+"
+    status=1
+  else
+    summary="${summary}PASS $1
+"
+  fi
+}
+
+godot --headless --path . --import --quit </dev/null >"$out/import.txt" 2>&1
+check "import" "$out/import.txt" $?
+
+files=$(bash "$0" --list)
+n=0
+for f in $files; do
+  n=$((n + 1))
+  godot --headless --path . -s "$f" </dev/null >"$out/$n.txt" 2>&1
+  check "$f" "$out/$n.txt" $?
+done
+
+printf '%s' "$summary"
+if [ "$status" -eq 0 ]; then echo "ALL PASSED ($n test files)"; else echo "TESTS FAILED"; fi
+
+echo "=== import ==="
+cat "$out/import.txt"
+n=0
+for f in $files; do
+  n=$((n + 1))
+  echo "=== $f ==="
+  cat "$out/$n.txt"
+done
+
+exit $status
