@@ -262,7 +262,7 @@ func test_real_input_pipeline() -> void:
 	check(looting != null and looting.open_bag(), "V3d: the bag panel opens")
 	if looting != null:
 		player.select_slot(0)
-		await create_timer(0.2).timeout
+		clk[0] += 200 # past the debounce window, so only the open panel can stop the wheel below (#221 review)
 		await frames(2)
 		send(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 		await frames(2)
