@@ -6,16 +6,23 @@ extends Node
 ##   <timestamp> frame=<ms>ms scene=<name> run=<pid>:<mode> phases=[process=.. render=.. os=.. physics=..]
 ##   mon=[nodes=.. objects=.. draw_calls=.. vmem=..MB] events=[...]
 ## phases (#175) splits the frame's wall time by where the main thread was, from SceneTree and RenderingServer signals:
-##   process = scripts' _process, timers, tweens, deferred calls and frees (SceneTree.process_frame to frame_pre_draw);
-##   render  = drawing every viewport, the GPU driver and the buffer swap / vsync wait (frame_pre_draw to frame_post_draw);
-##   os      = after drawing until the next frame: OS window and input events, joypad polling, the audio server update,
-##             the debugger and frame pacing (frame_post_draw to the next physics or process step);
-##   physics = _physics_process and the physics step (SceneTree.physics_frame to process_frame).
-## Headless runs draw nothing (no draw signals), so render and os stay 0 and their share lands in process. Code resumed from an await that
-## connected before this autoload (only a `godot -s` script's _initialize) counts toward the phase before it.
-## Phases need no engine profiler; GL Compatibility does not count pipeline (shader) compiles in Performance, so a
-## first-use shader compile shows up as a long render phase.
-## run tells the game apart from headless runs and `godot -s` test scripts, which share the same user:// log.
+##   process = scripts' _process, timers, tweens, deferred calls and frees (SceneTree.process_frame to
+##             frame_pre_draw);
+##   render  = drawing every viewport, the GPU driver and the buffer swap / vsync wait (frame_pre_draw to
+##             frame_post_draw);
+##   os      = after drawing until the next frame: OS window and input events (and _input handlers), joypad polling,
+##             the audio server update, the debugger and frame pacing (frame_post_draw to the next physics or process
+##             step), plus the first physics step's area/body callbacks, flushed before physics_frame;
+##   physics = _physics_process and the physics step (SceneTree.physics_frame to process_frame), plus multiplayer
+##             polling (RPC handlers), which runs just before process_frame.
+## So a long os or physics phase can still be our code: check the events and the input or network in play.
+## Headless runs draw nothing (no draw signals), so render and os stay 0 and their share lands in process.
+## Code resumed from an await that connected before this autoload (only a `godot -s` script's _initialize) counts
+## toward the phase before it. Assumes the default single-threaded render model (with a separate render thread,
+## frame_post_draw arrives deferred and os would swallow physics time).
+## GL Compatibility does not count pipeline (shader) compiles in Performance, so a first-use shader compile shows up
+## as a long render phase.
+## run tells the game apart from headless servers and `godot -s` scripts (which default to SCRIPT_LOG).
 ## The events are the last HitchLog notes.
 
 const THRESHOLD_MS := 100.0
@@ -64,8 +71,9 @@ func _on_process_frame() -> void:
 	_close_phase(now)
 	var ms := (now - _last_usec) / 1000.0 # wall time between frames, not the clamped delta
 	_last_usec = now
-	record_frame(ms, phase_ms())
-	_spent = PackedInt64Array([0, 0, 0, 0])
+	if ms > THRESHOLD_MS:
+		record_frame(ms, phase_ms())
+	_spent.fill(0)
 	_phase = Phase.PROCESS
 
 

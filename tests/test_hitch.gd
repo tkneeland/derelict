@@ -4,6 +4,7 @@ extends SceneTree
 
 const PATH := "user://hitches_test.log"
 const STALL_MS := 150
+const SCRIPT_LOG := "user://hitches_scripts.log" # docs/design.md names this path
 var _failures := 0
 
 
@@ -68,30 +69,37 @@ func _initialize() -> void:
 ## phase must land in that phase. render and os exist only when a window draws (no draw signals headless).
 func test_phase_attribution() -> void:
 	var hw := root.get_node("/root/HitchWatch") as HitchLogger
-	check(hw.log_path == HitchLogger.SCRIPT_LOG, "a `godot -s` run logs to %s, not the player's hitches.log (got %s)" % [HitchLogger.SCRIPT_LOG, hw.log_path])
+	check(hw.log_path == SCRIPT_LOG,
+		"a `godot -s` run logs to %s, not the player's hitches.log (got %s)" % [SCRIPT_LOG, hw.log_path])
 	var old_path := hw.log_path
 	hw.log_path = PATH
 	var staller := Staller.new()
 	root.add_child(staller)
-	var phases := ["process", "physics"]
+	var phases: Array[String] = ["process", "physics"]
 	if DisplayServer.get_name() != "headless":
 		phases.append_array(["render", "os"])
 	for phase in phases:
-		DirAccess.remove_absolute(PATH)
 		await frames(3)
+		DirAccess.remove_absolute(PATH) # after settling, so only frames from here on are read
+		var stall := OS.delay_msec.bind(STALL_MS)
+		var sig: Signal = RenderingServer.frame_post_draw # render and os stall from a one-shot connection here
 		if phase == "render":
-			RenderingServer.frame_pre_draw.connect(OS.delay_msec.bind(STALL_MS), CONNECT_ONE_SHOT)
-		elif phase == "os":
-			RenderingServer.frame_post_draw.connect(OS.delay_msec.bind(STALL_MS), CONNECT_ONE_SHOT)
+			sig = RenderingServer.frame_pre_draw
+		if phase in ["render", "os"]:
+			sig.connect(stall, CONNECT_ONE_SHOT)
 		else:
 			staller.where = phase
-		await frames(4)
-		var got := stalled_phases()
+		for i in 60: # until the stall has run (a physics step may not come every frame on a fast display)
+			if staller.where == "" and not sig.is_connected(stall):
+				break
+			await process_frame
+		await frames(2)
+		var got := stalled_phases(phase)
 		check(got.size() > 0, "a %d ms stall in %s is logged with phases" % [STALL_MS, phase])
 		if got.is_empty():
 			continue
 		var top := ""
-		for p in got:
+		for p: String in got:
 			if top == "" or got[p] > got[top]:
 				top = p
 		check(top == phase and got[phase] >= STALL_MS * 0.9,
@@ -102,19 +110,22 @@ func test_phase_attribution() -> void:
 	print("phase checks ran for: %s (%s)" % [", ".join(phases), DisplayServer.get_name()])
 
 
-## Phase ms from the first logged line's phases=[...], or {} when nothing was logged.
-func stalled_phases() -> Dictionary:
+## Phase ms from the logged line where `phase` took longest (other slow frames on a busy machine are skipped),
+## or {} when nothing was logged.
+func stalled_phases(phase: String) -> Dictionary:
 	if not FileAccess.file_exists(PATH):
 		return {}
-	var line := FileAccess.get_file_as_string(PATH).strip_edges().split("\n")[0]
-	var i := line.find("phases=[")
-	if i == -1:
-		return {}
-	var body := line.substr(i + 8, line.find("]", i) - i - 8)
-	var d := {}
-	for part in body.split(", ", false):
-		d[part.get_slice("=", 0)] = float(part.get_slice("=", 1))
-	return d
+	var best := {}
+	for line in FileAccess.get_file_as_string(PATH).strip_edges().split("\n"):
+		var i := line.find("phases=[")
+		if i == -1:
+			continue
+		var d := {}
+		for part in line.substr(i + 8, line.find("]", i) - i - 8).split(", ", false):
+			d[part.get_slice("=", 0)] = float(part.get_slice("=", 1))
+		if best.is_empty() or float(d.get(phase, 0.0)) > float(best.get(phase, 0.0)):
+			best = d
+	return best
 
 
 func frames(n: int) -> void:
