@@ -372,16 +372,16 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Armor:** a Mob-side soak (`Mob.soak`, `Mob.blast_soak`, 0 for every other mob): it takes **50%** of bullet and melee
     damage (`take_damage`) and **75%** of a grenade blast (`take_blast_damage`, called by `Grenade.explode`), i.e. soaks 25%.
   - **Charge:** seeing the player on its floor within 220 px, it winds up for **0.5 s** (still, trembling, red, warning bars
-    over its head, `boss_charge`; `is_telegraphing`), locks the direction, then runs straight at 260 px/s for up to **200 px**.
+    over its head, `boss_charge`; `is_telegraphing`), locks the direction (a hit cannot turn it during the wind-up or run), then runs straight at 260 px/s for up to **200 px**.
     Contact (centre within half its width + 8 px, and within a body's height vertically) deals **35** once per charge
-    and knocks the player back (240 px/s and a small hop); it then recovers for 0.5 s. A charge that ends on a wall, a ledge or
+    and knocks the player back (`Player.knockback`: 240 px/s held for 6 frames against input and friction, plus a small hop; simulation only); it then recovers for 0.5 s. A charge that ends on a wall, a ledge or
     its full distance **stuns** it for 1 s (`impact_wall` on a wall). Then a 1 s cooldown before the next wind-up. All decided
     in the simulation.
   - **Doors:** a closed door in its way (patrolling, walking toward you or charging) is smashed with `Door.break_open` and it
     carries on, no stun. The vault door refuses to break (see Doors), so there it is a wall: the charge stuns it and a patrol
     turns back. Crawlers still turn back at every closed door.
   - **Loot:** creature body (`LootTable.BRUTE`, see Loot).
-  - **Spawns:** 0-2 per map (`RoomLayout.brutes`, `Level.brute_spawns`; the count is a seeded roll), from `b` markers (14 normal
+  - **Spawns:** 0-2 per map (`RoomLayout.brutes`, `Level.brute_spawns`; the count is a seeded roll), from `b` markers (11 normal
     rooms) in rooms at least 3 rooms from the start (`RoomLayout.BRUTE_MIN_ROOMS`), spread over the floors; the last pick, so
     every earlier pick is unchanged. None on the fixed debug map or in the guided first raid.
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread

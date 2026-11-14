@@ -24,6 +24,9 @@ func _initialize() -> void:
 	await test_charge_telegraph_run_and_stun()
 	await test_charge_hits_player_once()
 	await test_stunned_after_wall()
+	await test_hit_mid_windup_keeps_direction()
+	await test_knockback_displaces_player()
+	await test_cooldown_starts_after_stun()
 	await test_charge_breaks_door()
 	await test_patrol_breaks_door()
 	await test_vault_door_unbreakable()
@@ -245,7 +248,7 @@ func test_charge_hits_player_once() -> void:
 		await frames(1)
 		n += 1
 	check(is_equal_approx(hp0 - w.player.hp, 35.0), "the charge hits a player in its path for 35 (%.1f -> %.1f)" % [hp0, w.player.hp])
-	check(w.player.velocity.x > 100.0, "and knocks them back (vx %.0f)" % w.player.velocity.x)
+	check(w.player.global_position.x > b.global_position.x, "and it is still in front of the brute (knockback is measured in its own test)")
 	check(b.is_stunned(), "the brute recovers (stunned) after the hit")
 	var hp1: float = w.player.hp
 	await frames(60)
@@ -267,6 +270,54 @@ func test_stunned_after_wall() -> void:
 	check(b.is_stunned() and b.global_position.x < X0 - 150.0, "a charge into a wall stops at it and stuns (x %.1f)" % b.global_position.x)
 	check(w.player.hp == w.player.max_hp, "without hurting the player behind it")
 	await teardown(w)
+
+
+func test_hit_mid_windup_keeps_direction() -> void:
+	var w := make_world()
+	var b := spawn_brute(w, 150.0) # left of the player, facing right
+	await frames(2)
+	var hp0: float = w.player.hp
+	provoke(b)
+	var n := 0
+	while not b.is_telegraphing() and n < 120:
+		await frames(1)
+		n += 1
+	await frames(10)
+	b.take_damage(5.0, Vector2.RIGHT) # a shot from behind: it would turn a walking mob
+	check(b.facing > 0.0 and b.is_telegraphing(), "a hit from behind mid-wind-up does not turn it (facing %.0f)" % b.facing)
+	n = 0
+	while w.player.hp == hp0 and n < 240:
+		await frames(1)
+		n += 1
+		if b.is_charging() and n == 40:
+			b.take_damage(5.0, Vector2.RIGHT) # and not mid-charge either
+	check(w.player.hp < hp0 and b.global_position.x > X0 - 150.0, "it still charges the original way and hits the player (x %.1f)" % b.global_position.x)
+	await teardown(w)
+
+
+func test_knockback_displaces_player() -> void:
+	var w := make_world()
+	var b := spawn_brute(w, 150.0)
+	await frames(2)
+	var hp0: float = w.player.hp
+	provoke(b)
+	var n := 0
+	while w.player.hp == hp0 and n < 240:
+		await frames(1)
+		n += 1
+	var gap0: float = w.player.global_position.x - b.global_position.x
+	await frames(20) # no input held
+	var gap1: float = w.player.global_position.x - b.global_position.x
+	check(gap1 - gap0 >= 24.0, "the player ends up pushed %.0f px away from the brute with no input held (gap %.0f -> %.0f)" % [gap1 - gap0, gap0, gap1])
+	await teardown(w)
+
+
+func test_cooldown_starts_after_stun() -> void:
+	var b := Brute.new()
+	b.charge_cooldown = 5.0
+	b._end_charge(1.0)
+	check(b.is_stunned() and b._cd == 0.0, "ending a charge starts the stun, not the cooldown")
+	b.free()
 
 
 # --- doors -----------------------------------------------------------------------

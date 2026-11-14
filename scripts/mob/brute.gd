@@ -28,6 +28,8 @@ enum Action { IDLE, WINDUP, CHARGE, STUN }
 @export var charge_damage := 35.0
 ## Horizontal speed given to the player on a hit (and a small hop).
 @export var charge_knockback := 240.0
+## Frames the push is held against input and friction (6 = 0.1 s, about 24 px before it decays).
+@export var knockback_frames := 6
 @export var knockback_hop := 120.0
 ## Stunned this long after a charge that missed or hit a wall.
 @export var stun_time := 1.0
@@ -43,6 +45,7 @@ var action := Action.IDLE
 
 var _action_left := 0.0
 var _run_from := 0.0
+var _charge_dir := 1.0
 var _hit := false
 var _cd := 0.0
 var _step := 0.0
@@ -98,6 +101,15 @@ func _enter_fight() -> void:
 	action = Action.IDLE
 
 
+## A hit does not turn it while it winds up or charges: the charge keeps its locked direction (_charge_dir).
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+	var locked := action == Action.WINDUP or action == Action.CHARGE
+	var keep := facing
+	super(amount, dir, at)
+	if locked and state != State.DEAD:
+		facing = keep
+
+
 func _die() -> void:
 	action = Action.IDLE
 	super()
@@ -119,6 +131,7 @@ func _fight(delta: float) -> void:
 			_action_left -= delta
 			if _action_left <= 0.0:
 				action = Action.IDLE
+				_cd = charge_cooldown # the cooldown runs from the end of the stun
 			return
 	if not _target_alive():
 		velocity.x = 0.0
@@ -158,7 +171,8 @@ func start_charge() -> void:
 	_action_left = charge_windup
 	velocity.x = 0.0
 	if _target_alive():
-		_face_target() # the run is straight: it locks the direction now
+		_face_target()
+	_charge_dir = facing # the run is straight: the direction is locked now, a hit cannot turn it
 	Sfx.play_at(&"boss_charge", centre_global())
 
 
@@ -169,21 +183,22 @@ func _begin_run() -> void:
 
 
 func _charge() -> void:
-	var door := _door_ahead(facing)
+	var door := _door_ahead(_charge_dir)
 	if door != null:
 		if not door.break_open(self):
 			_end_charge(stun_time) # the vault door: a wall
 			return
-	elif is_on_floor() and _blocked(global_position.x, facing):
+	elif is_on_floor() and _blocked(global_position.x, _charge_dir):
 		_end_charge(stun_time) # a wall or a ledge
 		return
-	velocity.x = facing * charge_speed
+	facing = _charge_dir
+	velocity.x = _charge_dir * charge_speed
 	if not _hit and _target_alive():
 		var d := target.global_position - global_position
 		if absf(d.x) <= body_size.x / 2.0 + 8.0 and absf(d.y) < body_size.y:
 			_hit = true # once per charge
-			target.take_damage(charge_damage, Vector2(facing, 0.0), centre_global())
-			target.velocity = Vector2(facing * charge_knockback, -knockback_hop)
+			target.take_damage(charge_damage, Vector2(_charge_dir, 0.0), centre_global())
+			target.knockback(Vector2(_charge_dir * charge_knockback, -knockback_hop), knockback_frames)
 			_end_charge(hit_recover_time)
 			return
 	if absf(global_position.x - _run_from) >= charge_distance:
@@ -193,7 +208,6 @@ func _charge() -> void:
 func _end_charge(stun: float) -> void:
 	action = Action.STUN
 	_action_left = stun
-	_cd = charge_cooldown
 	velocity.x = 0.0
 	if stun >= stun_time:
 		Sfx.play_at(&"impact_wall", centre_global())
