@@ -36,6 +36,7 @@ var _terrain := PackedByteArray() # RGBA8 per tile, every tile revealed
 var _bytes := PackedByteArray() # RGBA8 per tile, as uploaded
 var _known := PackedByteArray() # seen memory the image was last built from
 var _full := false # showing the whole level (no live, enabled fog)
+var _bounds_ready := false
 var _bounds := Rect2i() # real map bounds in tiles (placed rooms' bounding box)
 var _img: Image
 var _tex: ImageTexture
@@ -67,6 +68,7 @@ func setup(level: Level, player: Player, fog: FogOfWar, raid: Raid = null) -> vo
 	_bytes.resize(Level.W * Level.H * 4)
 	_full = false
 	_bounds = Rect2i()
+	_bounds_ready = false
 	_img = Image.create_from_data(Level.W, Level.H, false, Image.FORMAT_RGBA8, _bytes)
 	_tex = ImageTexture.create_from_image(_img)
 
@@ -118,10 +120,12 @@ func view_origin() -> Vector2i:
 
 ## Cached map bounds, computed once the level is built; also sizes the panel then.
 func _ensure_bounds() -> Rect2i:
-	if _bounds.size == Vector2i.ZERO and _level != null:
+	if not _bounds_ready and _level != null:
 		if not _level.is_built:
 			return map_bounds()
-		_ensure_bounds()
+		_bounds = map_bounds()
+		_bounds_ready = true
+		_apply_size()
 	return _bounds
 
 
@@ -216,8 +220,8 @@ func _refresh() -> void:
 			_img = Image.create_from_data(Level.W, Level.H, false, Image.FORMAT_RGBA8, _bytes)
 			_tex = ImageTexture.create_from_image(_img)
 		_terrain = _build_terrain()
-		_bounds = map_bounds()
-		_apply_size()
+		_bounds_ready = false
+		_ensure_bounds()
 	var live := _fog != null and is_instance_valid(_fog) and _fog.enabled
 	if not live:
 		if not _full:
