@@ -64,3 +64,32 @@ func is_valid() -> bool:
 
 func space_left() -> int:
 	return def.stack_limit() - count
+
+
+## Splits `n` units off into a new loose stack and lowers `count` by n (#179). Copies the per-instance fields. Does not
+## notify any grid: for a placed stack go through Inventory.split_stack. Returns null unless 1 <= n <= count.
+func split(n: int) -> ItemStack:
+	if n < 1 or n > count:
+		return null
+	var out := ItemStack.new(def, n)
+	out.mag = mag
+	out.perk = perk
+	out.durability = durability
+	out.max_durability = max_durability
+	count -= n
+	return out
+
+
+## Moves up to `limit` units (all of them when limit < 0) from `source` into this stack, never past the stack limit and
+## only when both are the same stackable item. Returns the number moved. Does not notify (Inventory.merge_stacks does).
+func merge_from(source: ItemStack, limit := -1) -> int:
+	if source == null or source == self or def == null or source.def != def or not def.stackable:
+		return 0
+	var n := mini(space_left(), source.count)
+	if limit >= 0:
+		n = mini(n, limit)
+	if n <= 0:
+		return 0
+	count += n
+	source.count -= n
+	return n

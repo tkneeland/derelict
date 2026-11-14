@@ -1,0 +1,73 @@
+PASS: left click picks up the whole stack of 4
+PASS: the grid is empty and the 4 are in hand
+PASS: left click on an empty cell places it
+PASS: count unchanged: 4
+PASS: left click on an empty cell with an empty hand does nothing
+PASS: left click on the same item merges
+PASS: merge stops at the limit (4), 2 stay in hand
+PASS: merge at the limit conserves units (6)
+PASS: a full same-item stack takes nothing more
+PASS: still 6
+PASS: left click on a different item swaps
+PASS: the 2 batteries are now in the grid
+PASS: swap conserves both items
+PASS: right-click on 4: 2 held, 2 left
+PASS: 4 conserved
+PASS: half of 5 rounds up: 3 held, 2 left
+PASS: the held half is a loose stack
+PASS: right-click on an empty cell places one
+PASS: the last held unit merges into the same item
+PASS: units conserved while placing one at a time (4)
+PASS: right-click on a full stack places nothing
+PASS: right-click on a 1-item stack picks it up whole
+PASS: right-click with a single held item places it whole
+PASS: right-click on a non-stackable item picks it up whole, like a left click
+PASS: and right-click places it whole
+PASS: nothing created or lost
+PASS: shift-click (quick-move) on the stash stack of 4 succeeds
+PASS: the whole stack of 4 moved to the loadout
+PASS: 4 conserved
+PASS: quick-move onto an existing stack conserves units (7)
+PASS: no stack passes the limit
+PASS: painting over 2 empty cells places something
+PASS: drag-paint 4 over 2 empty slots gives 2+2
+PASS: 4 conserved
+PASS: 7 over 3 slots: 2 each, the remainder 1 stays in hand
+PASS: 7 conserved
+PASS: painting spreads across two grids
+PASS: 4 conserved across grids
+PASS: right-drag over 2 cells (one crossed twice) drops one in each, 2 left in hand
+PASS: 4 conserved
+PASS: a stack with room is topped up to the limit; a full one is skipped
+PASS: the empty cell gets its share (2), the other item's cell is skipped, the unplaced 1 stays in hand
+PASS: 11 batteries conserved with limits in play
+PASS: painting with an empty hand does nothing
+PASS: release empties the hand
+PASS: the half merges back into its stack
+PASS: a stack whose cell was taken goes to the first fit
+PASS: fixture: a stack of 4 batteries in the stash
+PASS: stash: a real right-click event holds half (2 held, 2 left)
+PASS: stash: units conserved after the half pick-up
+PASS: stash: a left click places the held stack
+PASS: stash: dragging a held 2 across 2 empty cells gives 1+1
+PASS: stash: units conserved after the drag
+PASS: stash: shift-click quick-moves the stack to the loadout
+PASS: stash: shift-click holds nothing and conserves units
+PASS: fixture: holding a battery
+PASS: stash: release_held puts it back, nothing lost
+PASS: stash controls hint mentions right-click: Click: hold  Right-click: half  Drag: spread  Shift-click: move  Enter: start raid
+PASS: the hint (416 px at x=16) stops before the credits label at x=470
+PASS: stash controls hint mentions right-click: Click: hold  Right-click: half  Drag: spread  Shift-click: move  Undock to leave
+PASS: the hint (412 px at x=16) stops before the credits label at x=470
+PASS: loot panel: right-click holds half (2 held, 2 left)
+PASS: loot panel: right-click on an empty pouch cell places one
+PASS: loot panel: a left click places the held stack
+PASS: loot panel: 4 conserved
+PASS: loot panel: dragging a held 2 over a bag cell and a pouch cell gives 1+1
+PASS: loot panel: 4 conserved after the drag
+PASS: loot panel: shift-click quick-moves the stack
+PASS: fixture: holding a battery
+PASS: loot panel: closing returns the held stack, nothing lost
+PASS: loot panel controls hint mentions right-click
+stack split tests: 71 checks, 0 failed
+full suite: ALL PASSED (60 test files), 0 failures; bash tests/run_all.sh
