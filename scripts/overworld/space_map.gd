@@ -11,6 +11,7 @@ const FUEL_COLOR := Color(0.3, 0.8, 1.0)
 const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
 ## How long the first-undock hint stays up (#203).
 const UNDOCK_HINT_SECONDS := 12.0
+const UNDOCK_HINT_Y := 120.0
 
 signal docked(dock_id: StringName)
 
@@ -63,6 +64,8 @@ func _maybe_show_undock_hint() -> void:
 		return
 	_undock_hint_text.text = undock_hint_text()
 	_undock_hint.visible = true
+	# Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
+	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
 	_undock_hint_left = UNDOCK_HINT_SECONDS
 	profile.mark_undock_hint_seen()
 

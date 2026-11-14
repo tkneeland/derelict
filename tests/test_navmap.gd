@@ -29,6 +29,7 @@ func _initialize() -> void:
 	test_old_save_without_the_flag_loads_unseen()
 	await test_hud_wiring()
 	await test_hint_and_map_labels_fit()
+	await test_markers_never_cover_the_undock_hint()
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("navmap tests: %d checks, %d failed" % [_checks, _failures])
@@ -314,4 +315,31 @@ func test_hint_and_map_labels_fit() -> void:
 	check(NavMap.MAP_RECT.end.x <= 640.0 and NavMap.MAP_RECT.end.y <= 360.0, "the map rect is inside the viewport")
 	var yr := NavMap.ship_label_rect(NavMap.map_point(Vector2(4000, 3000)))
 	check(NavMap.MAP_RECT.encloses(yr), "the YOU tag stays inside the map even in the corner")
+	await finish(m)
+
+
+func test_markers_never_cover_the_undock_hint() -> void:
+	var m := make_space(true, false)
+	await process_frame
+	var r := Rect2(m._undock_hint.position, m._undock_hint.get_combined_minimum_size()).grow(2.0)
+	var edges := {"left": 0, "right": 0, "top": 0, "bottom": 0}
+	var bad := 0
+	var n := 0
+	for x in range(0, 4001, 100):
+		for y in range(0, 3001, 100):
+			for k in NavMarkers.layout(Vector2(x, y), 50.0):
+				n += 1
+				var tip: Vector2 = k.tip
+				if is_equal_approx(tip.x, NavMarkers.AREA.position.x):
+					edges.left += 1
+				if is_equal_approx(tip.x, NavMarkers.AREA.end.x):
+					edges.right += 1
+				if is_equal_approx(tip.y, NavMarkers.AREA.position.y):
+					edges.top += 1
+				if is_equal_approx(tip.y, NavMarkers.AREA.end.y):
+					edges.bottom += 1
+				if r.intersects(k.text_rect) or r.has_point(tip):
+					bad += 1
+	check(edges.left > 0 and edges.right > 0 and edges.top > 0 and edges.bottom > 0, "the sweep has markers on every screen edge %s" % [edges])
+	check(n > 0 and bad == 0, "no marker or arrow touches the undock hint panel %s over %d markers (%d bad)" % [r, n, bad])
 	await finish(m)

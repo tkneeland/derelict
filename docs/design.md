@@ -873,7 +873,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   Esc or Start closes it. The ship holds still while it is open, and E and B do nothing under it. It does not open over
   the tow screen. In a raid M is still the minimap: the two live in different scenes. Later it opens the planet card.
 - **First-undock hint:** the first time the space map opens after the guided raid is done, a short panel names the
-  derelicts to fly to and points at the arrows and M. It goes away after 12 s or when the map opens. The profile
+  derelicts to fly to and points at the arrows and M. It sits centred at y 120, in the band no edge marker can reach, and goes away after 12 s or when the map opens. The profile
   stores `undock_hint_seen` (saved the moment it is shown; missing in older saves = unseen, so existing players see it
   once). It is shown only once ever.
 - Every label is 8 px, except the map title (16 px), and is measured against 640x360 in `tests/test_navmap.gd`. The

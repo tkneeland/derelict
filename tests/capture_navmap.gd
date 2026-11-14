@@ -20,6 +20,7 @@ func _initialize() -> void:
 	for i in 10:
 		await process_frame
 	_save("navmap-markers")
+	_save("navmap-hint")
 	m._undock_hint.visible = false
 	m.ship.place(Vector2(2000, 1600), 1.2)
 	m.open_sector_map()
