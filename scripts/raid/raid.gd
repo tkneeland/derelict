@@ -344,6 +344,7 @@ func _end(o: Outcome) -> void:
 		stats.record_exit(extracted_at, extracted_kind, time_left)
 	elif o == Outcome.MIA:
 		stats.record_items(_lost_stacks())
+	stats.event_line = events.result_text() if events != null else ""
 	stats.finish(o, xp_earned, levels_gained, level_after)
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true

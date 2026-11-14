@@ -31,6 +31,8 @@ var level_after := 1
 var exit_name := ""
 var exit_kind := ""
 var exit_time_left := 0.0
+## The raid event this raid rolled (#107), as RaidEvents.result_text() gives it ("Event: Blackout"); "" = none.
+var event_line := ""
 
 var _item_values: Array[int] = [] # value of each entry of item_lines
 
@@ -188,6 +190,8 @@ func lines() -> Array[String]:
 	var exit := exit_line()
 	if exit != "":
 		out.append(exit)
+	if event_line != "":
+		out.append(event_line)
 	if not abandoned:
 		out.append("")
 		out.append(xp_line())

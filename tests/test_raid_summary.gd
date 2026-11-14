@@ -37,6 +37,7 @@ func _initialize() -> void:
 	test_mia_time_is_exact()
 	test_mia_lost_value()
 	test_exit_line_in_the_extract_summary()
+	test_event_line_in_the_summary()
 	await test_real_gunner_shot_kills_as_gunner()
 	await test_real_grenade_kills_as_grenade()
 	await test_boot_quit_mid_raid_summary()
@@ -387,6 +388,8 @@ func test_overflow_with_many_items() -> void:
 	s.elapsed = 600.0
 	s.kills_by_type = {"Gunner": 2, "Crawler": 3, "Scavenger": 1, "Captain (boss)": 1}
 	s.record_items(stacks)
+	s.record_exit("GROUND EAST", "smuggler", 605.0) # the longest exit line
+	s.event_line = "Event: Infestation surge"
 	s.finish(Raid.Outcome.EXTRACTED, 120, 1, 3)
 	var ui := RaidSummary.new()
 	root.add_child(ui)
@@ -498,6 +501,14 @@ func test_exit_line_in_the_extract_summary() -> void:
 	s.record_exit("GROUND EAST", "smuggler", 605.0)
 	check(s.exit_line() == "Exited via GROUND EAST, the smuggler (paid 250 cr), with 10:05 left. You keep everything.", "the exit line (got '%s')" % s.exit_line())
 	check("\n".join(s.lines()).contains(s.exit_line()), "the extract summary shows it")
+
+
+func test_event_line_in_the_summary() -> void:
+	var s := RaidStats.new()
+	s.finish(Raid.Outcome.KIA, 0, 0, 1)
+	check(not "\n".join(s.lines()).contains("Event:"), "no event, no event line")
+	s.event_line = "Event: Hull breach"
+	check(s.lines().has("Event: Hull breach"), "the raid event (#107) is on the summary")
 
 
 func test_mia_lost_value() -> void:
