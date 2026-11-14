@@ -100,17 +100,17 @@ func test_roll_rate_and_spread() -> void:
 
 func test_roll_is_deterministic() -> void:
 	check(RaidEvents.roll(12345) == RaidEvents.roll(12345), "the same seed rolls the same event")
-	check(RaidEvents.trigger_time(99, K.BLACKOUT, 1500.0) == RaidEvents.trigger_time(99, K.BLACKOUT, 1500.0), "trigger times are seeded")
+	check(RaidEvents.trigger_time(99, K.BLACKOUT, 1200.0) == RaidEvents.trigger_time(99, K.BLACKOUT, 1200.0), "trigger times are seeded")
 
 
 func test_trigger_times() -> void:
 	var ok := true
 	for s in 200:
-		var t := RaidEvents.trigger_time(s, K.BLACKOUT, 1500.0)
+		var t := RaidEvents.trigger_time(s, K.BLACKOUT, 1200.0)
 		ok = ok and t >= 180.0 and t <= 480.0
 	check(ok, "blackout lands 3-8 min in")
-	check(RaidEvents.trigger_time(5, K.SUPPLY, 1500.0) == 750.0, "the supply drop comes halfway")
-	check(RaidEvents.trigger_time(5, K.BREACH, 1500.0) == 0.0, "a breach is in effect from the start")
+	check(RaidEvents.trigger_time(5, K.SUPPLY, 1200.0) == 600.0, "the supply drop comes halfway")
+	check(RaidEvents.trigger_time(5, K.BREACH, 1200.0) == 0.0, "a breach is in effect from the start")
 
 
 func test_breach_always_leaves_an_open_extract() -> void:
