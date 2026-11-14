@@ -8,10 +8,17 @@ extends Control
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
+const ESC_HINT := "Esc: menu"
 const KBM_HELP := "Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid"
 const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
+const KBM_HELP_DOCKED := "Click: move stash/loadout, wear armor   Shift-click: pouch   Undock to leave"
+const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
+
 var profile: Profile
+var _start_btn: Button # #199: shown only while a raid may start from here
+var _undock_btn: Button
 var _notice: Label
 var _hint: Label
 var _credits_label: Label
@@ -26,6 +33,9 @@ var _xp_bar: ProgressBar
 ## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
 var _tip: ItemTooltip
 var _help: Label
+var quit_btn: Button
+## The Esc menu (#108); the Quit button (#186) goes through its quit_to_desktop, and tests swap in a spy.
+var pause_menu: PauseMenu
 ## Focusable only while the pad is active (#102): the grids and armor boxes.
 var _pad_nav: Array[Control] = []
 
@@ -33,7 +43,8 @@ var _pad_nav: Array[Control] = []
 func _ready() -> void:
 	MouseCapture.release() # menu screen: show the OS cursor (#55)
 	get_tree().paused = false
-	add_child(PauseMenu.new()) # Esc menu (#108)
+	pause_menu = PauseMenu.new() # Esc menu (#108)
+	add_child(pause_menu)
 	profile = Profile.get_current()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -59,6 +70,7 @@ func _ready() -> void:
 	btn.add_theme_font_size_override("font_size", 8)
 	btn.position = Vector2(16, 320)
 	btn.pressed.connect(start_raid)
+	btn.visible = can_start_raid() # #199: past the tutorial raids start by docking at a derelict
 	add_child(btn)
 	btn.size = Vector2(100, 24) # after add_child: the minimum size reflects the 8 px override, not the 16 px default
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
@@ -80,6 +92,16 @@ func _ready() -> void:
 	undock.focus_mode = Control.FOCUS_NONE
 	undock.pressed.connect(undock_to_space)
 	add_child(undock)
+	var esc_hint := _label(ESC_HINT, Vector2(572, 320)) # #186: Esc opens the menu with Quit
+	esc_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	quit_btn = Button.new() # #186: the stash is the first screen after boot, so this is also the title-screen quit
+	quit_btn.text = "Quit"
+	quit_btn.add_theme_font_size_override("font_size", 8)
+	quit_btn.position = Vector2(572, 336)
+	quit_btn.focus_mode = Control.FOCUS_NONE
+	quit_btn.pressed.connect(quit_game)
+	add_child(quit_btn)
+	quit_btn.size = Vector2(52, 18)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -116,6 +138,10 @@ func _ready() -> void:
 	_build_level_display()
 	_tip = ItemTooltip.attach(self)
 	_link_pad_focus(stash_grid, loadout_grid, pouch_grid, btn, tab)
+	_start_btn = btn
+	_undock_btn = undock
+	_pad_nav.append(quit_btn) # #186: pad A reaches Quit; appended last so the grids keep initial focus
+	_relink_exit_focus()
 	InputDevice.hub.device_changed.connect(_apply_device)
 	_apply_device(InputDevice.current, false)
 
@@ -146,7 +172,8 @@ func _link(a: Control, side: Side, b: Control) -> void:
 ## Space behave as before) when keyboard/mouse takes over.
 func _apply_device(_device: int, release := true) -> void:
 	var pad := InputDevice.is_pad()
-	_help.text = PAD_HELP if pad else KBM_HELP
+	refresh_raid_ui()
+	_help.text = (PAD_HELP if pad else KBM_HELP) if can_start_raid() else (PAD_HELP_DOCKED if pad else KBM_HELP_DOCKED)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	if pad and get_viewport().gui_get_focus_owner() == null:
@@ -158,8 +185,14 @@ func _apply_device(_device: int, release := true) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
-		get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled() # swallowed even when no raid starts: Enter must not leak to other UI
 		start_raid()
+
+
+## #186: quit to desktop from the stash. The profile is saved first, then the Esc menu's own quit path runs.
+func quit_game() -> void:
+	profile.save()
+	pause_menu.quit_to_desktop()
 
 
 func undock_to_space() -> void:
@@ -167,7 +200,47 @@ func undock_to_space() -> void:
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
 
+## #199: the hub stash starts a raid only for the guided first raid (tutorial pending) or in debug builds.
+static func raid_start_allowed(tutorial_done: bool, debug: bool) -> bool:
+	return debug or not tutorial_done
+
+
+## Tests set this to 0 (gate off) or 1 (gate on) to pin the debug gate; -1 reads DebugGate.
+var debug_gate_override := -1
+
+
+func can_start_raid() -> bool:
+	var debug := DebugGate.on() if not (OS.is_debug_build() and debug_gate_override >= 0) else debug_gate_override == 1
+	return raid_start_allowed(profile.tutorial_done, debug)
+
+
+## #199: recompute the Start Raid button and pad focus from the current route; runs on every device change too.
+func refresh_raid_ui() -> void:
+	if _start_btn != null:
+		_start_btn.visible = can_start_raid()
+		_relink_exit_focus()
+
+
+## With Start Raid hidden the pad's way down is Undock (it joins the pad focus set), never the hidden button.
+func _relink_exit_focus() -> void:
+	var exit: Control = _start_btn if _start_btn.visible else _undock_btn
+	if not _start_btn.visible and not _pad_nav.has(_undock_btn):
+		_pad_nav.append(_undock_btn)
+		_undock_btn.focus_mode = Control.FOCUS_ALL if InputDevice.is_pad() else Control.FOCUS_NONE
+	for c in _pad_nav:
+		if c is ArmorSlotView:
+			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
+	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]))
+
+
 func start_raid() -> void:
+	if not can_start_raid():
+		return
+	_enter_raid()
+
+
+## The raid hand-off; a seam so tests can spy on it without changing scene.
+func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
