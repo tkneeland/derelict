@@ -337,6 +337,9 @@ func test_stash_pad_focus_only_while_pad_active() -> void:
 
 
 func test_bag_pad_focus_only_while_pad_active() -> void:
+	# The previous test's A tap (press and release inside one frame) still reads as just_pressed("jump") until a
+	# physics frame passes, so a Player spawned right after would take it as a real jump. Drain it first.
+	await frames(2)
 	var w := make_world()
 	var p: Player = w.player
 	var lt: Looting = w.looting
