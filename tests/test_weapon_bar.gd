@@ -240,11 +240,13 @@ func test_real_input_pipeline() -> void:
 	root.get_node("/root/Debug").enabled = true # debug builds with no gun carried start with all three (#119 made the gate opt-in)
 	var main := await load_main()
 	var player: Player = main.get_node("Player")
+	var clk := [1000] # fake debounce clock (ms), advanced by hand instead of waiting (#221, same seam as #195)
+	player.debounce_clock = func() -> int: return clk[0]
 	check(player.guns.size() == 3 and player.slot == 0, "V3: main starts with three guns, slot 0 (%d guns)" % player.guns.size())
 	send(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	await frames(2)
 	check(player.slot == 1, "V3: wheel down through the viewport selects slot 1 (slot %d)" % player.slot)
-	await create_timer(0.2).timeout
+	clk[0] += 200
 	send(wheel_event(MOUSE_BUTTON_WHEEL_UP))
 	await frames(2)
 	check(player.slot == 0, "V3: wheel up selects slot 0 (slot %d)" % player.slot)
@@ -269,7 +271,7 @@ func test_real_input_pipeline() -> void:
 		await frames(2)
 		check(player.slot == 1, "V3d: key 2 still switches while the panel is open (slot %d)" % player.slot)
 		looting.close_bag()
-		await create_timer(0.2).timeout
+		clk[0] += 200
 		send(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 		await frames(2)
 		check(player.slot == 2, "V3d: the wheel works again once the panel closes (slot %d)" % player.slot)
