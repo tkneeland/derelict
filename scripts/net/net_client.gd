@@ -1,0 +1,190 @@
+class_name NetClient
+extends RefCounted
+## A client's side of a networked raid (#154, design.md "Networking"): sends input frames (N2, N3), predicts its own
+## avatar and reconciles it against the newest snapshot (N4), and draws the other players as puppets interpolated
+## INTERP_DELAY_TICKS in the past (N5). NetRaid owns the nodes and the RPCs and calls tick() once per physics tick.
+
+## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
+const SEND_FRAMES := 4
+## Remote avatars are drawn this far in the past: 100 ms, two snapshot intervals (a tunable default).
+const INTERP_DELAY_TICKS := 6.0
+## Reconciliation tolerance: a prediction within this of the server's (and with equal flags) is kept.
+const RECONCILE_EPSILON := 0.01
+## A correction moving the drawn avatar more than this is shown as a decaying offset; past SNAP_PX it snaps.
+const VISIBLE_CORRECTION_PX := 0.5
+const SNAP_PX := 64.0
+const CORRECTION_DECAY_SEC := 0.1
+## Ring buffer sizes (test record), about 10 s of ticks.
+const RECORD_TICKS := 600
+const MAX_SNAPSHOTS := 32
+
+var raid: NetRaid
+var local: Player
+var puppets := {} # peer id -> Player
+var seq := 0
+## Frames sent but not yet acked, oldest first.
+var pending: Array[NetInput] = []
+## seq -> predicted movement state after that frame (overwritten by replays), the last RECORD_TICKS frames.
+var predicted := {}
+## Tests: when set, used as this tick's input instead of the global Input. pause_sending stops the input packets.
+var input_override: NetInput
+var pause_sending := false
+## The newest snapshot not yet reconciled, stored by the RPC handler (older ones are dropped).
+var _newest: Array = []
+var newest_tick := -1
+## Snapshots kept for puppet interpolation: [server tick, {peer id: entry}], ascending.
+var _snaps: Array = []
+## Estimated current server tick, advanced each tick and pulled to the snapshots.
+var est_tick := -1.0
+var client_tick := 0
+var snapshots_seen := 0
+var corrections := 0
+var starved_ticks := 0
+## Per client tick: [client tick, rendered server tick, {peer id: drawn position}] (test record).
+var render_log: Array = []
+## Last reconciled own position and the snapshot tick it came from.
+var reconciled_tick := -1
+## seq the newest reconciled snapshot acked.
+var last_ack := 0
+## Per reconciled snapshot: [server tick, ack, matched, position error] (test record).
+var reconcile_log: Array = []
+
+
+func _init(owner: NetRaid, avatar: Player) -> void:
+	raid = owner
+	local = avatar
+
+
+## RPC handler side: keep only the newest snapshot for reconciliation, and every snapshot's puppet entries for
+## interpolation.
+func store_snapshot(s: Array) -> void:
+	var t: int = s[0]
+	if t <= newest_tick:
+		return
+	newest_tick = t
+	_newest = s
+	var entries := {}
+	for e: Variant in s[3]:
+		if typeof(e) == TYPE_ARRAY and (e as Array).size() == Player.PUPPET_FIELDS:
+			entries[int(e[0])] = e
+	_snaps.append([t, entries])
+	if _snaps.size() > MAX_SNAPSHOTS:
+		_snaps.pop_front()
+	snapshots_seen += 1
+
+
+## One client physics tick, in the N4 order: reconcile, sample input, step the local avatar, send; then the puppets.
+func tick(delta: float) -> void:
+	client_tick += 1
+	_reconcile()
+	var f := input_override.copy() if input_override != null else NetInput.sample_local(local)
+	seq += 1
+	f.seq = seq
+	local.step_movement(f, delta)
+	local.decay_draw_offset(delta)
+	predicted[seq] = local.get_move_state()
+	predicted.erase(seq - RECORD_TICKS)
+	pending.append(f)
+	if not pause_sending:
+		var packet := []
+		for g in pending.slice(maxi(pending.size() - SEND_FRAMES, 0)):
+			packet.append(g.encode())
+		raid.send_input(packet)
+	_update_puppets()
+
+
+func _reconcile() -> void:
+	if _newest.is_empty():
+		return
+	var s := _newest
+	_newest = []
+	var ack: int = s[1]
+	last_ack = ack
+	var server_state: Array = s[2]
+	while not pending.is_empty() and pending[0].seq <= ack:
+		pending.pop_front()
+	_pull_est(s[0])
+	var matched := predicted.has(ack) and Player.same_move_state(predicted[ack], server_state, RECONCILE_EPSILON)
+	var err := (predicted[ack][0] as Vector2).distance_to(server_state[0]) if predicted.has(ack) else INF
+	reconcile_log.append([s[0], ack, matched, err])
+	if reconcile_log.size() > RECORD_TICKS:
+		reconcile_log.pop_front()
+	if matched:
+		reconciled_tick = s[0]
+		return
+	# Mispredicted (or nothing predicted yet): restore the server's state, replay the unacked frames silently.
+	var before := local.global_position
+	local.set_move_state(server_state)
+	for f in pending:
+		local.replay_movement(f, get_physics_delta())
+		predicted[f.seq] = local.get_move_state()
+	corrections += 1
+	reconciled_tick = s[0]
+	var jump := before - local.global_position
+	if jump.length() > SNAP_PX:
+		local.set_draw_offset(Vector2.ZERO, 0.0)
+	elif jump.length() > VISIBLE_CORRECTION_PX:
+		local.set_draw_offset(local.draw_offset + jump, CORRECTION_DECAY_SEC)
+
+
+func get_physics_delta() -> float:
+	return 1.0 / Engine.physics_ticks_per_second
+
+
+func _pull_est(t: int) -> void:
+	if est_tick < 0.0 or t > est_tick or est_tick > t + 3:
+		est_tick = t
+
+
+## Puppets: interpolate every remote avatar at est_tick - INTERP_DELAY_TICKS between the two snapshots around it,
+## holding the last pose when starved.
+func _update_puppets() -> void:
+	if est_tick < 0.0 or _snaps.is_empty():
+		return
+	est_tick += 1.0
+	var render := est_tick - INTERP_DELAY_TICKS
+	var newest: Array = _snaps[_snaps.size() - 1]
+	var seen := {}
+	var drawn := {}
+	for e: Array in newest[1].values():
+		seen[int(e[0])] = true
+	for id: int in seen:
+		var entry := _entry_at(id, render)
+		if entry.is_empty():
+			continue
+		var p: Player = puppets.get(id)
+		if p == null:
+			p = raid.spawn_puppet(id)
+			puppets[id] = p
+		p.apply_puppet(entry)
+		drawn[id] = p.global_position
+	for id: int in puppets.keys():
+		if not seen.has(id):
+			raid.remove_puppet(puppets[id])
+			puppets.erase(id)
+	if render > float(newest[0]):
+		starved_ticks += 1
+	render_log.append([client_tick, render, drawn])
+	if render_log.size() > RECORD_TICKS:
+		render_log.pop_front()
+
+
+## Puppet entry for `id` at fractional server tick `t`: position lerped between the bracketing snapshots, the
+## discrete fields from the earlier one. Before the oldest snapshot, the oldest; past the newest, the newest.
+func _entry_at(id: int, t: float) -> Array:
+	var prev: Array = []
+	var prev_t := 0.0
+	for s: Array in _snaps:
+		if not s[1].has(id):
+			continue
+		var st := float(s[0])
+		var e: Array = s[1][id]
+		if st >= t:
+			if prev.is_empty() or st == t:
+				return e
+			var out := prev.duplicate()
+			out[1] = (prev[1] as Vector2).lerp(e[1], (t - prev_t) / (st - prev_t))
+			return out
+		prev = e
+		prev_t = st
+	return prev
