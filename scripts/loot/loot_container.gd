@@ -79,6 +79,14 @@ static func spitter_body(seed: int) -> LootContainer:
 	return c
 
 
+## A dead brute's body (#189): creature loot from LootTable.BRUTE, no gun.
+static func brute_body(seed: int) -> LootContainer:
+	var c := LootContainer.new()
+	c.kind = Kind.CREATURE_BODY
+	LootTable.fill_brute(c.inventory, seed)
+	return c
+
+
 ## A dead player's body: takes every stack out of the raid inventory `source` (same grid size, same
 ## places). The secure pouch is a separate Inventory and never passes through here.
 static func player_body(source: Inventory) -> LootContainer:

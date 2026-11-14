@@ -92,7 +92,7 @@ static func explode(world_node: Node, at: Vector2, camera: GameCamera = null) ->
 		if not space.intersect_ray(q).is_empty():
 			continue # full tile cover
 		var dmg := lerpf(DAMAGE_CENTRE, DAMAGE_EDGE, d / RADIUS)
-		t.call("take_damage", dmg, (c - at).normalized(), at)
+		t.call("take_blast_damage" if t.has_method("take_blast_damage") else "take_damage", dmg, (c - at).normalized(), at) # armored mobs soak blasts less (#189)
 
 
 func _draw() -> void:

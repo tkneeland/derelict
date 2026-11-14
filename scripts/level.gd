@@ -46,6 +46,8 @@ var crawler_spawns: Array[Vector2] = []
 var scav_spawns: Array[Vector2] = []
 ## Spitter spawns (#187): feet positions on `a` spots, spread over every floor (none on the fixed debug map).
 var spitter_spawns: Array[Vector2] = []
+## Brute spawns (#189): feet positions on `b` spots, at least 3 rooms from the start (none on the fixed debug map).
+var brute_spawns: Array[Vector2] = []
 ## Extract zones: {name, rect (pixels), conditional, kind (open, conditional, smuggler, oneshot), hidden}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
@@ -154,6 +156,7 @@ func _build_assembled() -> void:
 	crawler_spawns = _all_feet(l.crawlers)
 	scav_spawns = _all_feet(l.scavs)
 	spitter_spawns = _all_feet(l.spitters)
+	brute_spawns = _all_feet(l.brutes)
 	crate_spawns = _all_feet(l.crates)
 	door_spawns = _all_feet(l.doors)
 	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn
