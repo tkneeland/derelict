@@ -9,6 +9,8 @@ const SPACE_SCENE := "res://scenes/space_map.tscn"
 
 const FUEL_COLOR := Color(0.3, 0.8, 1.0)
 const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
+## How long the first-undock hint stays up (#203).
+const UNDOCK_HINT_SECONDS := 12.0
 
 signal docked(dock_id: StringName)
 
@@ -25,6 +27,11 @@ var _notice: Label
 var _tow_panel: PanelContainer
 var _tow_text: Label
 var _stars := PackedVector2Array()
+var _nav_markers: NavMarkers
+var _nav_map: NavMap
+var _undock_hint: PanelContainer
+var _undock_hint_text: Label
+var _undock_hint_left := 0.0
 
 
 func _ready() -> void:
@@ -46,6 +53,22 @@ func _ready() -> void:
 	for i in 260:
 		_stars.append(Vector2(rng.randf() * Sector.SIZE.x, rng.randf() * Sector.SIZE.y))
 	_build_hud()
+	_maybe_show_undock_hint()
+
+
+## The first-undock hint (#203): shown once after the tutorial, naming the derelicts to fly to, then saved in the profile.
+func _maybe_show_undock_hint() -> void:
+	var profile := Profile.get_current()
+	if not profile.tutorial_done or profile.undock_hint_seen:
+		return
+	_undock_hint_text.text = undock_hint_text()
+	_undock_hint.visible = true
+	_undock_hint_left = UNDOCK_HINT_SECONDS
+	profile.mark_undock_hint_seen()
+
+
+static func undock_hint_text() -> String:
+	return "Raids are at the derelicts:\n%s\nFollow the edge arrows. M: sector map." % " and ".join(NavInfo.derelict_titles())
 
 
 func _build_hud() -> void:
@@ -94,11 +117,26 @@ func _build_hud() -> void:
 	_hint.position = Vector2(8, 340)
 	_hint.add_theme_font_size_override("font_size", 8)
 	layer.add_child(_hint)
+	_nav_markers = NavMarkers.new()
+	layer.add_child(_nav_markers)
+	_undock_hint = PanelContainer.new()
+	_undock_hint.visible = false
+	_undock_hint.position = Vector2(120, 44)
+	layer.add_child(_undock_hint)
+	_undock_hint_text = Label.new()
+	_undock_hint_text.add_theme_font_size_override("font_size", 8)
+	_undock_hint.add_child(_undock_hint_text)
+	_nav_map = NavMap.new() # last: it covers the HUD
+	layer.add_child(_nav_map)
 
 
 func _physics_process(delta: float) -> void:
-	if not _tow_panel.visible: # the tow screen holds the ship still
+	if not _tow_panel.visible and not _nav_map.visible: # the tow screen and the sector map hold the ship still
 		ship.step(delta, Input.get_action_strength("move_up"), Input.get_axis("move_left", "move_right"))
+	if _undock_hint.visible:
+		_undock_hint_left -= delta
+		if _undock_hint_left <= 0.0:
+			_undock_hint.visible = false
 	camera.position = ship.position
 	_refresh_hud()
 	queue_redraw()
@@ -108,6 +146,7 @@ func _refresh_hud() -> void:
 	_fuel_bar.value = ship.fuel
 	_fuel_fill.bg_color = LOW_FUEL_COLOR if ship.is_low() else FUEL_COLOR
 	_credits.text = "CREDITS %d" % Profile.get_current().credits
+	_nav_markers.refresh(ship.position, ship.fuel)
 	var d := Sector.nearest_dock(ship.position)
 	_hint.text = "" if d == null else "E: dock at %s" % d.title
 	if not ship.has_fuel():
@@ -130,6 +169,17 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _nav_map.visible: # the sector map (#203) owns the keys: M or Esc closes it, E and B do nothing under it
+		if event.is_action_pressed("sector_map") or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			_nav_map.close()
+		elif event.is_action_pressed("interact") or event.is_action_pressed("distress_beacon"):
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("sector_map") and not _tow_panel.visible:
+		get_viewport().set_input_as_handled()
+		open_sector_map()
+		return
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
 		if _tow_panel.visible:
@@ -138,6 +188,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			dock()
 	elif event.is_action_pressed("distress_beacon") and not _tow_panel.visible and beacon():
 		get_viewport().set_input_as_handled() # only when it acted: B is also the battery swap in a raid
+
+
+func open_sector_map() -> void:
+	_undock_hint.visible = false
+	_nav_map.open(ship.position, ship.heading, ship.fuel)
 
 
 func _close_tow_panel() -> void:

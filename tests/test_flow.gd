@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_flag_cleared_on_extract()
 	test_flag_cleared_on_death()
 	test_normal_boot_changes_nothing()
+	test_undock_hint_flag_round_trips()
 	_cleanup()
 	print("flow tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -112,3 +113,15 @@ func test_normal_boot_changes_nothing() -> void:
 	p.save()
 	var q := Profile.load_profile()
 	check(not q.resolve_abandoned_raid() and count_id(q.loadout, &"rifle") == 1, "no raid in progress leaves the loadout alone")
+
+
+func test_undock_hint_flag_round_trips() -> void:
+	_cleanup()
+	var p := Profile.new()
+	check(not p.undock_hint_seen, "a new profile has not seen the first-undock hint (#203)")
+	p.mark_undock_hint_seen()
+	check(Profile.load_profile().undock_hint_seen, "the hint flag is saved the moment it is marked")
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string('{"version":1,"stash":[],"loadout":[],"pouch":[]}')
+	f.close()
+	check(not Profile.load_profile().undock_hint_seen, "a save from before the hint loads as unseen")

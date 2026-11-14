@@ -1,0 +1,52 @@
+class_name NavInfo
+extends RefCounted
+## Overworld navigation numbers (#203): distance and fuel cost from the ship to every dock in the sector. Pure data,
+## shared by the edge markers (NavMarkers) and the sector map (NavMap).
+
+## Display scale: one "km" on the HUD is this many sector pixels.
+const PX_PER_KM := 100.0
+
+
+## Fuel needed to cruise `dist` px to a dock point (the last DOCK_RADIUS is free: you dock from inside it), rounded
+## up. A straight burn at top speed; a real trip can differ a little (turning, coasting).
+static func fuel_cost(dist: float) -> int:
+	return ceili(maxf(0.0, dist - Sector.DOCK_RADIUS) * ShipState.FUEL_PER_SEC / ShipState.MAX_SPEED)
+
+
+static func km(dist: float) -> int:
+	return roundi(dist / PX_PER_KM)
+
+
+## One entry per dock in Sector, in Sector order: id, title, kind, position, distance (px from `from`), km, fuel.
+static func entries(from: Vector2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d in Sector.docks():
+		var dist := from.distance_to(d.position)
+		out.append({
+			"id": d.id,
+			"title": d.title,
+			"kind": d.kind,
+			"position": d.position,
+			"distance": dist,
+			"km": km(dist),
+			"fuel": fuel_cost(dist),
+		})
+	return out
+
+
+## "17 km  fuel 20": the second line of a marker and of a map row.
+static func detail(e: Dictionary) -> String:
+	return "%d km  fuel %d" % [e.km, e.fuel]
+
+
+static func dock_color(kind: StringName) -> Color:
+	return Color(0.3, 0.8, 1.0) if kind == Sector.HUB else Color(0.9, 0.5, 0.3)
+
+
+## Titles of the raid docks, for the first-undock hint.
+static func derelict_titles() -> PackedStringArray:
+	var out := PackedStringArray()
+	for d in Sector.docks():
+		if d.kind == Sector.DERELICT:
+			out.append(d.title)
+	return out

@@ -860,3 +860,21 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   (E or Continue closes it).
 - **HUD:** the fuel gauge turns red below 20%. The dry hint reads "Out of fuel: drifting | Distress beacon: B (tow N cr)".
   Credits show under the gauge.
+
+## Overworld navigation (#203)
+
+- **Edge markers:** every dock (hub and derelicts) that is off screen gets an arrow at the screen edge, on the line from
+  the ship to the dock, with its name and "N km  fuel F" (1 km = 100 px; fuel is the cost of a straight burn at top
+  speed, rounded up, with the last 48 px free). A dock on screen shows its name in the world instead, so it has no
+  marker; one within 24 px of the screen edge counts as off screen. The marker text is red when the tank cannot cover
+  the fuel. Arrows stay clear of the fuel gauge rows (y 34 to 326), and markers bunched on one edge stack inward.
+- **Sector map:** the `sector_map` action, M (pad: left-stick click), opens a full-screen overlay: each dock by name
+  with its distance and fuel cost from the ship, and the whole sector drawn at 0.08 with every dock and the ship. M,
+  Esc or Start closes it. The ship holds still while it is open, and E and B do nothing under it. It does not open over
+  the tow screen. In a raid M is still the minimap: the two live in different scenes. Later it opens the planet card.
+- **First-undock hint:** the first time the space map opens after the guided raid is done, a short panel names the
+  derelicts to fly to and points at the arrows and M. It goes away after 12 s or when the map opens. The profile
+  stores `undock_hint_seen` (saved the moment it is shown; missing in older saves = unseen, so existing players see it
+  once). It is shown only once ever.
+- Every label is 8 px, except the map title (16 px), and is measured against 640x360 in `tests/test_navmap.gd`. The
+  flight controls are not part of this (#201).
