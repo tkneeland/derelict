@@ -72,7 +72,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 696.0001), S: (704.0, 423.9999)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -104,8 +104,8 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=959 beyond_view=38 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 959 fog ticks checked
+U12: frames=120 ticks=960 beyond_view=38 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 960 fog ticks checked
 PASS: U12: the camera left the classified view rect on some frames (38)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
@@ -248,12 +248,9 @@ PASS: debug hurt key is inert when the gate is off
 PASS: debug short-timer key is inert when the gate is off
 PASS: debug hurt key works when the gate is on
 PASS: debug short-timer key works when the gate is on
-PASS: HUD keeps HP and ammo with the gate off
-PASS: HUD hides the controls hint with the gate off
-PASS: HUD keeps the plain WEIGHT readout with the gate off
-PASS: HUD hides the jump/climb multipliers with the gate off
-PASS: HUD hides the debug key hint with the gate off
-PASS: HUD shows hints and weight readout with the gate on
+PASS: HUD hides every dev readout with the gate off
+PASS: HUD dev readout follows the build flavour with the gate on
+PASS: HUD shows hints and the weight readout with the gate on
 PASS: resizing one player's shape leaves another's untouched
 PASS: grounded player crouches
 PASS: airborne player does not crouch
@@ -298,7 +295,7 @@ PASS: stashed pistol is no longer equipped
 PASS: the gun item remembers its magazine (3)
 PASS: picked-up pistol is equipped again
 PASS: picking the gun back up does not refill the magazine (got 3 of 12)
-player tests: 57 checks, 0 failed
+player tests: 54 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2641)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
@@ -407,7 +404,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (106)
+PASS: voices were really started on the audio driver (111)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -543,7 +540,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1184.383, 328.0205))
+PASS: it stays in world space over the target ((1184.056, 328.0305))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -723,9 +720,13 @@ PASS: toggle_minimap does not use Q or F
 PASS: toggle_shake does not use Q or F
 PASS: toggle_ambience does not use Q or F
 PASS: flashlight does not use Q or F
+PASS: aim_left does not use Q or F
+PASS: aim_right does not use Q or F
+PASS: aim_up does not use Q or F
+PASS: aim_down does not use Q or F
 PASS: melee does not use Q or F
 PASS: swap_battery does not use Q or F
-meds tests: 156 checks, 0 failed
+meds tests: 160 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crate has a 4x3 grid
@@ -810,7 +811,8 @@ PASS: debug build with a rifle in the bag: just the rifle
 equip tests: 15 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: saved profile boots to the stash screen
+PASS: saved profile with the tutorial done boots into space
+PASS: saved profile with the tutorial pending boots to the stash screen
 PASS: first launch goes straight into a raid
 PASS: headless runs use their own profile, never the player's
 PASS: windowed runs keep the normal profile path
@@ -827,7 +829,7 @@ PASS: extract clears the flag in the same save
 PASS: extract still banks the loot
 PASS: death clears the flag and the loadout in one save
 PASS: no raid in progress leaves the loadout alone
-flow tests: 17 checks, 0 failed
+flow tests: 18 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a crawler is a Mob (it shares the gunner's state machine)
@@ -865,14 +867,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1124.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1124.0, 271.9253) is below the top floor
+PASS: crawler at (868.0005, 271.9253) stands on a walkable floor
+PASS: crawler at (868.0005, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1156.0, 415.924) stands on a walkable floor
-PASS: crawler at (1156.0, 415.924) is below the top floor
+PASS: crawler at (1268.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1268.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (276.0003, 559.9252) stands on a walkable floor
-PASS: crawler at (276.0003, 559.9252) is below the top floor
+PASS: crawler at (1288.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1288.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1312,7 +1314,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 5 of 5)
+PASS: main spawns the level's doors (got 7 of 7)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1794,7 +1796,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(6, 0), (3, 0)])
+PASS: the raid map has empty hull cells ([(7, 1), (7, 0), (0, 1)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -1931,7 +1933,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (43)
+PASS: lights elsewhere on the map are untouched (44)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -2009,7 +2011,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.101943)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.730688)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2189,9 +2191,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (617.4995, 223.9253) stands on a floor
+PASS: scavenger at (1961.501, 559.9252) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (935.6673, 239.9253) stands on a floor
+PASS: scavenger at (1289.501, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2479,8 +2481,6 @@ PASS: closing recaptures the mouse in a raid
 PASS: the raid timer keeps ticking with the menu open (1499.967 -> 1499.467)
 PASS: the tree is not paused
 PASS: the true-pause option is offered only when the debug gate is on
-PASS: debug true pause pauses the tree
-PASS: closing the menu lifts a true pause
 PASS: the stash screen carries a pause menu
 PASS: Esc opens the menu on the stash screen
 PASS: stash menu does not claim a raid runs
@@ -2488,7 +2488,7 @@ PASS: Esc closes it again
 PASS: the master slider drives Settings
 PASS: the shake slider drives Settings
 PASS: slider changes are saved
-settings tests: 50 checks, 0 failed
+settings tests: 48 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: 60 s on drains 60/240 of a full charge (0.750)
@@ -2684,7 +2684,7 @@ PASS: control: the same font with antialiasing on does leave partial pixels (47)
 PASS: a Label uses the pixel font
 PASS: a Button uses the pixel font
 PASS: the theme default font is the pixel font
-PASS: text draw calls found (21)
+PASS: text draw calls found (27)
 PASS: every text draw uses ThemeDB.fallback_font (the pixel font) and no other font is loaded or set []
 PASS: every UI font size is a multiple of 8 []
 PASS: viewport is 640x360
@@ -2721,6 +2721,7 @@ PASS: trader tab 'Click item: sell (60%) / Click below: buy' ends at x 579 (box 
 PASS: trader tab 'Workbench' ends at x 589 (box x 604, bottom 41), inside 640x360
 PASS: trader tab 'Trader' ends at x 504 (box x 530, bottom 41), inside 640x360
 PASS: trader tab 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
+PASS: trader tab 'Undock' ends at x 161 (box x 206, bottom 325), inside 640x360
 PASS: trader tab 'Replay tutorial' ends at x 97 (box x 116, bottom 315), inside 640x360
 PASS: trader tab 'Guns in your loadout are the guns you raid with.' ends at x 528 (box x 528, bottom 337), inside 640x360
 PASS: trader tab 'Start Raid' ends at x 69 (box x 116, bottom 344), inside 640x360
@@ -2747,14 +2748,18 @@ PASS: trader row 'Frag Grenade  80  Lvl 2' keeps its 150x16 row (is 150x19)
 PASS: trader row 'Frag Grenade  80  Lvl 2' text ends at x 127, left of its icon at x 134
 PASS: trader row 'Battery  50' keeps its 150x16 row (is 150x19)
 PASS: trader row 'Battery  50' text ends at x 64, left of its icon at x 134
-PASS: trader false: the stash screen has 4 visible buttons
+PASS: trader false: the stash screen has 5 visible buttons
 PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader false: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
-PASS: trader true: the stash screen has 12 visible buttons
+PASS: trader true: the stash screen has 13 visible buttons
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
@@ -2764,6 +2769,7 @@ PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'SMG 
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Battery  50' [P: (470.0, 212.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] do not intersect
@@ -2774,6 +2780,7 @@ PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0
 PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 192.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] do not intersect
@@ -2783,6 +2790,7 @@ PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] an
 PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 172.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] do not intersect
@@ -2791,6 +2799,7 @@ PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'SMG 
 PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Bandage  40' [P: (470.0, 152.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] do not intersect
@@ -2798,28 +2807,36 @@ PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and
 PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 132.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 112.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] do not intersect
 PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 92.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
 PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Pistol  200' [P: (470.0, 72.0), S: (150.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
 PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
 PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: trader true: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Start Raid' [P: (16.0, 320.0), S: (100.0, 24.0)] do not intersect
 PASS: the pause menu main page panel [P: (276.5, 128.5), S: (87.0, 103.0)] is inside 640x360
 PASS: pause menu main 'Quit to desktop' ends at x 355 (box x 363, bottom 231), inside 640x360
@@ -2839,47 +2856,47 @@ PASS: pause menu settings 'SFX volume' ends at x 281 (box x 313, bottom 129), in
 PASS: pause menu settings 'Master volume' ends at x 298 (box x 313, bottom 109), inside 640x360
 PASS: pause menu settings 'Settings' ends at x 266 (box x 417, bottom 92), inside 640x360
 PASS: pause menu settings has visible text to check
-PASS: the pause menu controls page panel [P: (216.5, 20.5), S: (207.0, 319.0)] is inside 640x360
-PASS: pause menu controls 'Back' ends at x 240 (box x 423, bottom 339), inside 640x360
-PASS: pause menu controls 'R - Physical' ends at x 394 (box x 394, bottom 316), inside 640x360
-PASS: pause menu controls 'Restart (result)' ends at x 300 (box x 326, bottom 316), inside 640x360
-PASS: pause menu controls 'Equal - Physical' ends at x 416 (box x 416, bottom 301), inside 640x360
-PASS: pause menu controls 'SFX volume up' ends at x 290 (box x 326, bottom 301), inside 640x360
-PASS: pause menu controls 'Minus - Physical' ends at x 417 (box x 417, bottom 286), inside 640x360
-PASS: pause menu controls 'SFX volume down' ends at x 304 (box x 326, bottom 286), inside 640x360
-PASS: pause menu controls 'F9' ends at x 341 (box x 341, bottom 271), inside 640x360
-PASS: pause menu controls 'Ambience' ends at x 261 (box x 326, bottom 271), inside 640x360
-PASS: pause menu controls 'F8' ends at x 341 (box x 341, bottom 256), inside 640x360
-PASS: pause menu controls 'Screen shake' ends at x 284 (box x 326, bottom 256), inside 640x360
-PASS: pause menu controls 'M - Physical' ends at x 395 (box x 395, bottom 241), inside 640x360
-PASS: pause menu controls 'Minimap' ends at x 255 (box x 326, bottom 241), inside 640x360
-PASS: pause menu controls 'V - Physical' ends at x 395 (box x 395, bottom 226), inside 640x360
-PASS: pause menu controls 'Flashlight' ends at x 269 (box x 326, bottom 226), inside 640x360
-PASS: pause menu controls 'Tab' ends at x 347 (box x 347, bottom 211), inside 640x360
-PASS: pause menu controls 'Inventory' ends at x 269 (box x 326, bottom 211), inside 640x360
-PASS: pause menu controls 'E - Physical' ends at x 393 (box x 393, bottom 196), inside 640x360
-PASS: pause menu controls 'Interact / loot' ends at x 294 (box x 326, bottom 196), inside 640x360
-PASS: pause menu controls 'Q - Physical' ends at x 394 (box x 394, bottom 181), inside 640x360
-PASS: pause menu controls 'Throw grenade' ends at x 291 (box x 326, bottom 181), inside 640x360
-PASS: pause menu controls 'F - Physical' ends at x 393 (box x 393, bottom 166), inside 640x360
-PASS: pause menu controls 'Use med' ends at x 255 (box x 326, bottom 166), inside 640x360
-PASS: pause menu controls 'R - Physical' ends at x 394 (box x 394, bottom 151), inside 640x360
-PASS: pause menu controls 'Reload' ends at x 250 (box x 326, bottom 151), inside 640x360
-PASS: pause menu controls 'Left Mouse Button' ends at x 423 (box x 423, bottom 136), inside 640x360
-PASS: pause menu controls 'Fire' ends at x 235 (box x 326, bottom 136), inside 640x360
-PASS: pause menu controls 'Space - Physical' ends at x 417 (box x 417, bottom 121), inside 640x360
-PASS: pause menu controls 'Jump' ends at x 241 (box x 326, bottom 121), inside 640x360
-PASS: pause menu controls 'S - Physical' ends at x 394 (box x 394, bottom 106), inside 640x360
-PASS: pause menu controls 'Move down (ladder)' ends at x 317 (box x 326, bottom 106), inside 640x360
-PASS: pause menu controls 'W - Physical' ends at x 395 (box x 395, bottom 91), inside 640x360
-PASS: pause menu controls 'Move up (ladder)' ends at x 303 (box x 326, bottom 91), inside 640x360
-PASS: pause menu controls 'D - Physical' ends at x 394 (box x 394, bottom 76), inside 640x360
-PASS: pause menu controls 'Move right' ends at x 271 (box x 326, bottom 76), inside 640x360
-PASS: pause menu controls 'A - Physical' ends at x 394 (box x 394, bottom 61), inside 640x360
-PASS: pause menu controls 'Move left' ends at x 265 (box x 326, bottom 61), inside 640x360
-PASS: pause menu controls 'Esc' ends at x 347 (box x 347, bottom 46), inside 640x360
-PASS: pause menu controls 'Menu / release mouse' ends at x 326 (box x 326, bottom 46), inside 640x360
-PASS: pause menu controls 'Controls' ends at x 263 (box x 423, bottom 31), inside 640x360
+PASS: the pause menu controls page panel [P: (215.5, 20.5), S: (209.0, 319.0)] is inside 640x360
+PASS: pause menu controls 'Back' ends at x 239 (box x 424, bottom 339), inside 640x360
+PASS: pause menu controls 'R / Pad Start' ends at x 398 (box x 398, bottom 316), inside 640x360
+PASS: pause menu controls 'Restart (result)' ends at x 299 (box x 325, bottom 316), inside 640x360
+PASS: pause menu controls 'Equal' ends at x 357 (box x 357, bottom 301), inside 640x360
+PASS: pause menu controls 'SFX volume up' ends at x 289 (box x 325, bottom 301), inside 640x360
+PASS: pause menu controls 'Minus' ends at x 358 (box x 358, bottom 286), inside 640x360
+PASS: pause menu controls 'SFX volume down' ends at x 303 (box x 325, bottom 286), inside 640x360
+PASS: pause menu controls 'F9' ends at x 340 (box x 340, bottom 271), inside 640x360
+PASS: pause menu controls 'Ambience' ends at x 260 (box x 325, bottom 271), inside 640x360
+PASS: pause menu controls 'F8' ends at x 340 (box x 340, bottom 256), inside 640x360
+PASS: pause menu controls 'Screen shake' ends at x 283 (box x 325, bottom 256), inside 640x360
+PASS: pause menu controls 'M' ends at x 336 (box x 336, bottom 241), inside 640x360
+PASS: pause menu controls 'Minimap' ends at x 254 (box x 325, bottom 241), inside 640x360
+PASS: pause menu controls 'V / Pad R3' ends at x 383 (box x 383, bottom 226), inside 640x360
+PASS: pause menu controls 'Flashlight' ends at x 268 (box x 325, bottom 226), inside 640x360
+PASS: pause menu controls 'Tab / Pad Back' ends at x 405 (box x 405, bottom 211), inside 640x360
+PASS: pause menu controls 'Inventory' ends at x 268 (box x 325, bottom 211), inside 640x360
+PASS: pause menu controls 'E / Pad X' ends at x 376 (box x 376, bottom 196), inside 640x360
+PASS: pause menu controls 'Interact / loot' ends at x 293 (box x 325, bottom 196), inside 640x360
+PASS: pause menu controls 'Q / Pad LB' ends at x 381 (box x 381, bottom 181), inside 640x360
+PASS: pause menu controls 'Throw grenade' ends at x 290 (box x 325, bottom 181), inside 640x360
+PASS: pause menu controls 'F / Pad D-Down' ends at x 406 (box x 406, bottom 166), inside 640x360
+PASS: pause menu controls 'Use med' ends at x 254 (box x 325, bottom 166), inside 640x360
+PASS: pause menu controls 'R / Pad Y' ends at x 377 (box x 377, bottom 151), inside 640x360
+PASS: pause menu controls 'Reload' ends at x 249 (box x 325, bottom 151), inside 640x360
+PASS: pause menu controls 'Mouse L / Pad RB' ends at x 415 (box x 415, bottom 136), inside 640x360
+PASS: pause menu controls 'Fire' ends at x 234 (box x 325, bottom 136), inside 640x360
+PASS: pause menu controls 'Space / Pad A' ends at x 399 (box x 399, bottom 121), inside 640x360
+PASS: pause menu controls 'Jump' ends at x 240 (box x 325, bottom 121), inside 640x360
+PASS: pause menu controls 'S / L Stick / Pad B' ends at x 424 (box x 424, bottom 106), inside 640x360
+PASS: pause menu controls 'Move down (ladder)' ends at x 316 (box x 325, bottom 106), inside 640x360
+PASS: pause menu controls 'W / L Stick' ends at x 384 (box x 384, bottom 91), inside 640x360
+PASS: pause menu controls 'Move up (ladder)' ends at x 302 (box x 325, bottom 91), inside 640x360
+PASS: pause menu controls 'D / L Stick' ends at x 383 (box x 383, bottom 76), inside 640x360
+PASS: pause menu controls 'Move right' ends at x 270 (box x 325, bottom 76), inside 640x360
+PASS: pause menu controls 'A / L Stick' ends at x 383 (box x 383, bottom 61), inside 640x360
+PASS: pause menu controls 'Move left' ends at x 264 (box x 325, bottom 61), inside 640x360
+PASS: pause menu controls 'Esc' ends at x 346 (box x 346, bottom 46), inside 640x360
+PASS: pause menu controls 'Menu / release mouse' ends at x 325 (box x 325, bottom 46), inside 640x360
+PASS: pause menu controls 'Controls' ends at x 262 (box x 424, bottom 31), inside 640x360
 PASS: pause menu controls has visible text to check
 PASS: tutorial prompt 'move' is 150 px wide (with outline), inside 640
 PASS: tutorial prompt 'ladder' is 125 px wide (with outline), inside 640
@@ -2887,7 +2904,124 @@ PASS: tutorial prompt 'crate' is 191 px wide (with outline), inside 640
 PASS: tutorial prompt 'enemy' is 211 px wide (with outline), inside 640
 PASS: tutorial prompt 'low_hp' is 124 px wide (with outline), inside 640
 PASS: tutorial prompt 'extract' is 150 px wide (with outline), inside 640
-font tests: 223 checks, 0 failed
+font tests: 240 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: coasting burns no fuel
+PASS: a second of thrust burns FUEL_PER_SEC
+PASS: turning is free
+PASS: refuel fills the tank
+PASS: fuel clamps at zero
+PASS: no thrust with an empty tank
+PASS: thrust at heading 0 flies up
+PASS: turning right raises the heading
+PASS: the ship stays inside the sector
+PASS: the sector has the hub and 2 derelicts
+PASS: open space has nothing to dock at
+PASS: near the hub finds the hub
+PASS: docking in open space does nothing
+PASS: no scene change in open space
+PASS: docking at the hub opens the stash screen
+PASS: the hub refills the tank for free
+PASS: a hub dock is not a raid
+PASS: docking at derelict_a starts a raid
+PASS: the raid from derelict_a returns to space
+PASS: docking at derelict_b starts a raid
+PASS: the raid from derelict_b returns to space
+PASS: extracting lands you next to that derelict
+PASS: fuel carries through the raid
+PASS: you come back at rest
+PASS: a finished-tutorial save boots into space
+PASS: a first launch is still the guided raid
+overworld tests: 26 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: full HP fills the bar
+PASS: fill matches hp/max_hp after damage (0.70)
+PASS: 70 of 100 HP is 0.7
+PASS: fill matches hp/max_hp after a heal (0.90)
+PASS: segments fill whole, partly, then empty
+PASS: no animation at rest
+PASS: damage starts the flash and leaves a ghost over the lost HP
+PASS: the flash ends and the ghost drains to the HP
+PASS: a heal starts the heal tick
+PASS: the heal tick ends
+PASS: an empty hint is invisible
+PASS: a new hint shows fully
+PASS: it stays until its timeout
+PASS: it fades after the timeout (0.60)
+PASS: it is gone after the fade
+PASS: the same hint does not reappear
+PASS: a changed hint reappears
+PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, ESCAPE POD)
+PASS: the top-left text holds no HP or weight readout
+PASS: the hint fades out after its timeout
+PASS: weight is hidden under the limit
+PASS: weight shows once over the limit
+PASS: ammo reads on the weapon bar (AMMO 0)
+PASS: the ammo line clears the weapon bar cells
+PASS: no debug text with the gate off
+PASS: no visible HUD label carries dev text with the gate off
+hud tests: 26 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: left stick moves
+PASS: right stick aims
+PASS: A jumps
+PASS: B crouches / drops
+PASS: X interacts
+PASS: Y reloads
+PASS: RB fires
+PASS: LB throws a grenade
+PASS: d-pad down uses a med
+PASS: right stick click toggles the flashlight
+PASS: Back opens the bag
+PASS: Start is the menu button (closes panels, continues from the result screen)
+PASS: A accepts and B backs out in menus
+PASS: Esc still cancels
+PASS: Space still accepts
+PASS: d-pad left / up / right pick weapons 1 / 2 / 3
+PASS: the d-pad is not bound to movement
+PASS: a key press makes keyboard/mouse the active device
+PASS: a pad button makes the pad the active device
+PASS: device_changed fires once with PAD
+PASS: a second pad press does not re-fire device_changed
+PASS: a key press switches back to KBM
+PASS: stick drift below the deadzone does not switch to the pad
+PASS: a stick pushed past the deadzone switches to the pad
+PASS: a mouse event with no movement does not switch
+PASS: moving the mouse switches back to KBM
+PASS: keyboard/mouse: the mouse aims
+PASS: precondition: the mouse is not straight below the player
+PASS: the right stick makes the pad active
+PASS: the right stick aims straight down over a still mouse
+PASS: the stick aim point sits at a fixed radius below the player
+PASS: a released stick keeps its aim; the still mouse stays ignored
+PASS: stick movement inside the 0.25 deadzone does not aim
+PASS: the stick pushed left aims and faces left
+PASS: precondition: aiming down with the stick
+PASS: moving the mouse makes keyboard/mouse active
+PASS: moving the mouse takes the aim back to the cursor
+PASS: the aim point is the cursor again
+PASS: pad B (ui_cancel) does not release the mouse in a raid
+PASS: precondition: slot 1 selected
+PASS: d-pad up selects weapon 2
+PASS: d-pad left selects weapon 1
+PASS: keyboard/mouse: the stash screen grants no focus
+PASS: the pad becoming active focuses the stash grid
+PASS: A on the focused stash cell moves the item to the loadout
+PASS: d-pad right walks the stash cells, then its focus neighbour is the loadout
+PASS: precondition: the loadout's first cell holds an item
+PASS: A on the loadout's first cell moves its item to the stash
+PASS: a key press takes the pad focus away
+PASS: keyboard/mouse: the bag opens without pad focus
+PASS: pad: the bag takes focus when it opens
+PASS: A moves the item under the pad cursor to the pouch
+PASS: A in the bag does not make the player jump
+PASS: a key press takes the pad focus away from the bag
+PASS: the pad becoming active again focuses the open bag
+PASS: B closes the bag without releasing the mouse
+pad tests: 56 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: a stalker rolls in about 1 raid in 8 (0.129 over 4000 seeds)
@@ -2910,7 +3044,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((1968.867, 127.9253))
+PASS: main's stalker starts outside the start room ((432.8663, 559.9252))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
