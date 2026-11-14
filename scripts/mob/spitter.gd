@@ -10,6 +10,9 @@ const SPITTER_SIZE := Vector2(14, 22) # collision box, feet at the origin
 const SPITTER_EYE := Vector2(0, -18)
 const COLOR := Color(0.7, 0.8, 0.25) # green-yellow
 const MOUTH := Vector2(6, -16)
+## Flatter (shorter-flight) fallbacks tried when the normal lob would hit a low ceiling.
+const FLAT_FLIGHTS: Array[float] = [0.6, 0.45, 0.33, 0.25, 0.18]
+const RECHECK := 0.25 # seconds before it looks for a clear arc again
 enum Kite { HOLD, BACK, APPROACH }
 
 @export_group("Kiting")
@@ -88,23 +91,61 @@ func _fight(delta: float) -> void:
 		if not _blocked(global_position.x, dir): # a wall or ledge: it stands and keeps spitting
 			velocity.x = dir * kite_speed
 	if _cooldown <= 0.0:
-		spit()
-		_cooldown = spit_cooldown
+		# A blocked arc wastes no spit: it holds fire and looks again shortly.
+		_cooldown = spit_cooldown if spit() != null else RECHECK
 
 
-## Lobs one glob from its mouth at the target's body; null when there is no live target.
+## Lobs one glob from its mouth at the target's body. It picks the highest lob whose arc is clear of the world,
+## else a flatter, faster shot (low ceilings); with no clear arc it does not spit and returns null (as it does with
+## no live target). The clearance check is the same stepped physics the glob flies, so a clear arc is not clipped.
 func spit() -> AcidSpit:
 	if not _target_alive():
 		return null
 	var origin := global_position + Vector2(facing * MOUTH.x, MOUTH.y)
 	var aim := target.global_position + Vector2(0, -14)
+	var v := _clear_launch(origin, aim)
+	if v == Vector2.ZERO:
+		return null
 	var s := AcidSpit.new()
 	s.hit_mask = BULLET_MASK
 	s.gravity = spit_gravity
-	s.setup(origin, origin, AcidSpit.launch_velocity(origin, aim, spit_speed, spit_gravity), spit_damage, [get_rid()])
+	s.setup(origin, origin, v, spit_damage, [get_rid()])
 	get_parent().add_child(s)
 	Sfx.play_at(&"boss_spit", origin)
 	return s
+
+
+## Launch velocity of the first clear arc (the normal lob, then flatter and faster ones), or ZERO when all are blocked.
+func _clear_launch(origin: Vector2, aim: Vector2) -> Vector2:
+	var lob := AcidSpit.launch_velocity(origin, aim, spit_speed, spit_gravity)
+	var t0 := maxf(absf(aim.x - origin.x) / spit_speed, AcidSpit.MIN_FLIGHT)
+	var flights: Array[float] = [t0]
+	for f in FLAT_FLIGHTS:
+		if f < t0:
+			flights.append(f)
+	for t in flights:
+		var d := aim - origin
+		var v := lob if t == t0 else Vector2(d.x / t, (d.y - 0.5 * spit_gravity * t * t) / t)
+		if _arc_clear(origin, v, t):
+			return v
+	return Vector2.ZERO
+
+
+## True when a glob launched with `v` flies `flight` seconds without touching the world (stepped like AcidSpit).
+func _arc_clear(origin: Vector2, v: Vector2, flight: float) -> bool:
+	var space := get_world_2d().direct_space_state
+	var p := origin
+	var vel := v
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var exclude: Array[RID] = [get_rid()]
+	for i in ceili(flight / dt):
+		vel.y += spit_gravity * dt
+		var n := p + vel * dt
+		var q := PhysicsRayQueryParameters2D.create(p, n, Layers.WORLD, exclude)
+		if not space.intersect_ray(q).is_empty():
+			return false
+		p = n
+	return true
 
 
 func _make_body() -> LootContainer:

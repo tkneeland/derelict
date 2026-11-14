@@ -354,6 +354,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     arcing glob, parameters per spawn) from its mouth at the player's body: 10 damage, every 2.0 s (the first 0.5 s
     after it notices), 140 px/s on a 400 px/s^2 arc. The glob hits world and player only (never mobs), so it clears a
     1-tile obstacle and stops at a wall. Sound: `boss_spit`, positional (muffled through the fog, not map-wide).
+  - **Arc clearance:** before spitting it steps the arc against the world tiles; under a low ceiling it falls back to a
+    flatter, faster shot (flights 0.6 to 0.18 s). With no clear arc it holds fire (no wasted glob, cooldown not spent) and
+    looks again after 0.25 s.
   - **Loot:** creature body, 1-2 rolls of scrap (60) or alien alloy (40), never a gun (`LootTable.SPITTER`, seed
     index 600 + its spawn index).
   - **Spawns:** 3 per map (`RoomLayout.spitters`, `Level.spitter_spawns`), from `a` markers (never the start room),

@@ -25,6 +25,9 @@ func _initialize() -> void:
 	await test_spit_lands_on_standing_player()
 	await test_spit_arcs_over_one_tile_obstacle()
 	await test_spit_blocked_by_wall()
+	await test_low_ceiling_flat_shot_not_clipped()
+	await test_low_ceiling_fight_no_wasted_spits()
+	await test_sealed_arc_holds_fire()
 	await test_no_friendly_fire()
 	await test_spit_cooldown_and_sound()
 	await test_death_drops_creature_body()
@@ -225,9 +228,62 @@ func test_spit_blocked_by_wall() -> void:
 	await frames(2)
 	var hp0: float = w.player.hp
 	var g := s.spit()
-	await run_until_gone(g)
+	check(g == null, "no clear arc past a wall: it does not spit (#187)")
+	await frames(30)
 	check(w.player.hp == hp0, "a wall blocks the spit (HP %.1f -> %.1f)" % [hp0, w.player.hp])
-	check(not is_instance_valid(g) or g.is_queued_for_deletion(), "the glob is gone after the wall")
+	check(globs(w).is_empty(), "no glob was spawned behind the wall")
+	await teardown(w)
+
+
+## A low ceiling over the whole arena (bottom 44 px above the floor): the normal lob would hit it.
+func test_low_ceiling_flat_shot_not_clipped() -> void:
+	var w := make_world()
+	add_solid(w, Rect2(X0 - 400.0, SLAB_TOP - 44.0 - 16.0, 800, 16))
+	var s := spawn_spitter(w, 190.0)
+	await frames(2)
+	var hp0: float = w.player.hp
+	var g := s.spit()
+	check(g != null, "under a low ceiling it falls back to a flatter shot")
+	if g != null:
+		var min_y := 0.0
+		var n := 0
+		while is_instance_valid(g) and not g.is_queued_for_deletion() and n < 240:
+			min_y = minf(min_y, g.global_position.y - SLAB_TOP)
+			await physics_frame
+			n += 1
+		check(min_y > -44.0, "the flat glob stays under the ceiling (highest %.1f)" % min_y)
+	check(is_equal_approx(hp0 - w.player.hp, 10.0), "the flat shot lands on the player (%.1f -> %.1f)" % [hp0, w.player.hp])
+	await teardown(w)
+
+
+## In a real fight under the low ceiling every glob spawned lands: none is wasted on the ceiling or clipped.
+func test_low_ceiling_fight_no_wasted_spits() -> void:
+	var w := make_world()
+	add_solid(w, Rect2(X0 - 400.0, SLAB_TOP - 44.0 - 16.0, 800, 16))
+	var sink: Array = []
+	Sfx.sink = sink
+	var s := spawn_spitter(w, 190.0)
+	await frames(2)
+	var hp0: float = w.player.hp
+	provoke(s)
+	for i in 420: # 7 s
+		await frames(1)
+	await frames(60) # let the last glob land
+	var spat := sink.filter(func(e: Dictionary) -> bool: return e.name == &"boss_spit").size()
+	check(spat >= 2, "it keeps spitting under the low ceiling (%d spits)" % spat)
+	check(is_equal_approx(hp0 - w.player.hp, 10.0 * spat), "every spit hit the player: %d spits, %.1f damage" % [spat, hp0 - w.player.hp])
+	await teardown(w)
+
+
+## No arc at all (a post under a low ceiling): it holds fire, wastes nothing, and does not spend its cooldown.
+func test_sealed_arc_holds_fire() -> void:
+	var w := make_world()
+	var s := spawn_spitter(w, 190.0)
+	add_solid(w, Rect2(X0 - 400.0, SLAB_TOP - 44.0 - 16.0, 800, 16)) # low ceiling...
+	add_solid(w, Rect2(X0 - 95.0 - 3.0, SLAB_TOP - 44.0, 6, 44)) # ...over a floor-to-ceiling post: no flat or lob arc
+	await frames(2)
+	check(s.spit() == null, "a post under a low ceiling blocks every arc: no spit")
+	check(globs(w).is_empty(), "and no glob was spawned")
 	await teardown(w)
 
 
