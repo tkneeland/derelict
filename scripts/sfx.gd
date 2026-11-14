@@ -69,6 +69,7 @@ const SOUNDS := {
 	&"boss_swipe": [2, 0.05],
 	&"boss_charge": [1, 0.0],
 	&"boss_spit": [2, 0.06],
+	&"stalker_breath": [1, 0.0], # looped by StalkerDread on its own player (#141)
 }
 
 ## Test sink: when an Array, every call appends

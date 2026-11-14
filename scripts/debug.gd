@@ -10,3 +10,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		enabled = not enabled
 		get_viewport().set_input_as_handled()
+
+
+## Forces a stalker into every raid (#141). Only read while `enabled`; `-- --stalker` on the command line sets it too.
+var force_stalker := false
