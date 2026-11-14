@@ -136,7 +136,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   `T` = crate spots; the layout keeps 2-3 `T`). E at the door (`Looting.toggle_door`) makes the simulation check the
   player's bag and secure pouch for the captain's ID card (`captain_id`); a client never decides. With the card the door
   opens and stays open (nothing toggles it again; mobs can't open it) and the card is **not** used up (it stays a
-  quest item for a later NPC hook). Without it a floating "LOCKED — captain's ID" shows above the door for 1.5 s. The
+  quest item for a later NPC hook). Without it a floating "LOCKED — captain's ID" shows above the door for 1.5 s (#181: a black-outlined `WorldLabel`, `scripts/fx/world_label.gd`; in a dark raid it is moved onto the untinted `Darkness.TOP_GROUP` layer, like damage numbers, so the tint does not dim it, and it registers with the fog so it only shows while the door or the air beside it is in sight. The power switch's "[E] POWER" prompt does the same, and an extract's name gets an outlined untinted copy over its dim in-place text while the zone is in sight; `tests/test_labels.gd`). The
   crates (`Looting.spawn_vault_crates`, `LootContainer.vault_crate`) roll 3-4 times from `LootTable.VAULT` (rifle, medkit,
   alien alloy, helmet, plate carrier, greaves, combat boots; none of the common crate items). The door gap is air, so the
   reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
