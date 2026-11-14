@@ -8,6 +8,7 @@ const SIZE := Vector2(24, 32)
 
 var is_on := false
 var _player_near := false
+var _prompt: WorldLabel # "[E] POWER", above the dark raid tint (#181)
 
 
 func _ready() -> void:
@@ -22,11 +23,13 @@ func _ready() -> void:
 	add_child(cs)
 	body_entered.connect(_on_body.bind(true))
 	body_exited.connect(_on_body.bind(false))
+	_prompt = WorldLabel.attach(self, Vector2(-4, -30), "[E] POWER", Color(1, 1, 1), 60.0)
 
 
 func _on_body(body: Node2D, entered: bool) -> void:
 	if body is Player and _player_near != entered:
 		_player_near = entered
+		_sync_prompt()
 		queue_redraw()
 
 
@@ -39,6 +42,7 @@ func try_flip() -> bool:
 	if is_on or not _player_near:
 		return false
 	is_on = true
+	_sync_prompt()
 	Sfx.play(&"power_switch")
 	flipped.emit()
 	queue_redraw()
@@ -54,5 +58,12 @@ func _draw() -> void:
 	# lever: up = on
 	var tip := Vector2(3, -21) if is_on else Vector2(3, -11)
 	draw_line(Vector2(0, -16), tip, Color(0.85, 0.75, 0.3), 2.0)
-	if _player_near and not is_on:
-		draw_string(ThemeDB.fallback_font, Vector2(-26, -30), "[E] POWER", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))
+
+
+func _sync_prompt() -> void:
+	var on := _player_near and not is_on
+	if on and is_instance_valid(_prompt):
+		_prompt.lift_above_darkness()
+	if is_instance_valid(_prompt):
+		_prompt.shown = on
+	queue_redraw()
