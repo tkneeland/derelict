@@ -681,10 +681,10 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   - **XP sources** (decided in the simulation: `Mob.xp_reward` tallied by `Raid`, banked by `Profile.award_xp`): a gunner
     kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
     give the kill XP only.
-  - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
+  - **Levels**: level N needs 100 x N XP to reach level N+1; no level cap (#158: the number keeps climbing, so a player can show off a big level). Rewards stop at level 20 (`Profile.REWARD_MAX_LEVEL`, `reward_level()`); past it a level is only the number, never fair-fight power. Old saves clamped at the former cap of 10 keep their XP and level.
     Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
   - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage, battery. Level 2: SMG, frag. Level 3:
-    medkit. Level 4: rifle. Levels 5-10 only show progress for now. `Profile.buy` refuses a locked item; the stash screen
+    medkit. Level 4: rifle. Levels 5 and up only show progress for now (unlock checks use `reward_level()`, held at 20). `Profile.buy` refuses a locked item; the stash screen
     shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
   - The raid result screen shows the XP earned and a level-up banner.
 

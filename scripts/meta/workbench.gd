@@ -37,7 +37,7 @@ static func have(profile: Profile, id: StringName) -> int:
 ## OK, or why the recipe can't be crafted right now: LOCKED (level), MISSING (inputs) or FULL (the result won't fit
 ## even after the inputs are taken out). Changes nothing.
 static func status(profile: Profile, recipe: Dictionary) -> StringName:
-	if profile.level() < unlock_level(recipe):
+	if profile.reward_level() < unlock_level(recipe):
 		return LOCKED
 	for pair in recipe.inputs:
 		if have(profile, pair[0]) < pair[1]:

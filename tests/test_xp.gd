@@ -129,9 +129,29 @@ func test_award_multi_level() -> void:
 func test_level_cap() -> void:
 	var p := Profile.new()
 	p.award_xp(1_000_000)
-	check(p.level() == Profile.MAX_LEVEL and p.xp == 4500, "XP stops at the level 10 threshold (4500)")
-	check(p.award_xp(500) == 0 and p.level() == 10 and p.xp == 4500, "more XP at the cap changes nothing")
-	check(p.level_progress() == Vector2i(0, 0), "no progress to show at the cap")
+	check(p.level() > 10 and p.xp == 1_000_000, "no cap: a million XP is far past level 10 (#158)")
+	var q := Profile.new()
+	q.award_xp(Profile.xp_for_level(25))
+	check(q.level() == 25, "enough XP for level 25 gives level 25")
+	check(q.award_xp(2500) == 1 and q.level() == 26, "XP keeps counting past 25")
+	check(q.level_progress().y == 2600, "level 26 needs 2600 XP to reach 27")
+	check(Profile.xp_for_level(10) == 4500 and Profile.level_for_xp(4499) == 9 and Profile.level_for_xp(4500) == 10, "levels 1-10 are unchanged")
+	# Rewards stop rising at level 20: the reward level is the real level held at 20.
+	var r := Profile.new()
+	r.xp = Profile.xp_for_level(19)
+	check(r.reward_level() == 19, "reward level follows the level up to 19")
+	r.xp = Profile.xp_for_level(20)
+	check(r.reward_level() == 20, "reward level reaches 20 at level 20")
+	r.xp = Profile.xp_for_level(25)
+	check(r.level() == 25 and r.reward_level() == 20, "past level 20 the reward level stays 20")
+	check(r.is_unlocked(&"rifle"), "trader stock stays unlocked past level 20")
+	# An old save clamped at the former cap keeps its XP and level.
+	Profile.save_path = TMP
+	var old := Profile.new()
+	old.xp = 4500
+	old.save()
+	var back := Profile.load_profile()
+	check(back.xp == 4500 and back.level() == 10, "a save at the old cap loads with the same XP and level")
 
 
 func test_negative_award_ignored() -> void:
@@ -276,7 +296,9 @@ func test_v1_and_old_v2_migration() -> void:
 	var b := Profile.load_profile()
 	check(b.xp == 0 and b.level() == 1 and b.credits == 77, "a v2 file without xp loads at 0 XP and keeps credits")
 	write_json({"version": 2, "stash": [], "loadout": [], "pouch": [], "credits": 1, "xp": 99999})
-	check(Profile.load_profile().xp == 4500, "an out-of-range saved xp is clamped to the cap")
+	check(Profile.load_profile().xp == 99999, "a saved xp past the old cap is kept (#158)")
+	write_json({"version": 3, "stash": [], "loadout": [], "pouch": [], "credits": 1, "xp": -5})
+	check(Profile.load_profile().xp == 0, "a negative saved xp loads as 0")
 	_cleanup()
 
 
