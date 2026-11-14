@@ -50,3 +50,18 @@ static func derelict_titles() -> PackedStringArray:
 		if d.kind == Sector.DERELICT:
 			out.append(d.title)
 	return out
+
+
+## The 640x360 viewport every overworld label has to fit.
+const VIEW := Vector2(640, 360)
+const FONT_SIZE := 8
+## Text colour for a dock the tank cannot reach.
+const LOW_COLOR := Color(0.95, 0.35, 0.3)
+
+
+## Pixel width of the widest line of `text` in the project's pixel font.
+static func text_width(text: String, size := FONT_SIZE) -> float:
+	var w := 0.0
+	for line in text.split("\n"):
+		w = maxf(w, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	return w

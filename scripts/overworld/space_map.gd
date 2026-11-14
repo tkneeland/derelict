@@ -33,6 +33,7 @@ var _nav_map: NavMap
 var _undock_hint: PanelContainer
 var _undock_hint_text: Label
 var _undock_hint_left := 0.0
+var _undock_hint_active := false
 
 
 func _ready() -> void:
@@ -67,7 +68,22 @@ func _maybe_show_undock_hint() -> void:
 	# Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
 	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
 	_undock_hint_left = UNDOCK_HINT_SECONDS
-	profile.mark_undock_hint_seen()
+	_undock_hint_active = true
+
+
+## The hint hides while the sector map or the tow screen covers the HUD, and its clock stops with it. It counts as
+## seen (and is saved) only after it has been on screen for its full time, so it is never lost unread.
+func _tick_undock_hint(delta: float) -> void:
+	if not _undock_hint_active:
+		return
+	_undock_hint.visible = not _nav_map.visible and not _tow_panel.visible
+	if not _undock_hint.visible:
+		return
+	_undock_hint_left -= delta
+	if _undock_hint_left <= 0.0:
+		_undock_hint.visible = false
+		_undock_hint_active = false
+		Profile.get_current().mark_undock_hint_seen()
 
 
 static func undock_hint_text() -> String:
@@ -136,10 +152,7 @@ func _build_hud() -> void:
 func _physics_process(delta: float) -> void:
 	if not _tow_panel.visible and not _nav_map.visible: # the tow screen and the sector map hold the ship still
 		ship.step(delta, Input.get_action_strength("move_up"), Input.get_axis("move_left", "move_right"))
-	if _undock_hint.visible:
-		_undock_hint_left -= delta
-		if _undock_hint_left <= 0.0:
-			_undock_hint.visible = false
+	_tick_undock_hint(delta)
 	camera.position = ship.position
 	_refresh_hud()
 	queue_redraw()
@@ -194,8 +207,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open_sector_map() -> void:
-	_undock_hint.visible = false
 	_nav_map.open(ship.position, ship.heading, ship.fuel)
+	_tick_undock_hint(0.0) # hides the hint now, not next frame
 
 
 func _close_tow_panel() -> void:

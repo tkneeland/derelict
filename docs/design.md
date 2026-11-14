@@ -889,11 +889,11 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   the fuel. Arrows stay clear of the fuel gauge rows (y 34 to 326), and markers bunched on one edge stack inward.
 - **Sector map:** the `sector_map` action, M (pad: left-stick click), opens a full-screen overlay: each dock by name
   with its distance and fuel cost from the ship, and the whole sector drawn at 0.08 with every dock and the ship. M,
-  Esc or Start closes it. The ship holds still while it is open, and E and B do nothing under it. It does not open over
+  Esc closes it, and on a pad so do B and Start (both are `ui_cancel`). The ship holds still while it is open, and E and the beacon key (B) do nothing under it. It does not open over
   the tow screen. In a raid M is still the minimap: the two live in different scenes. Later it opens the planet card.
 - **First-undock hint:** the first time the space map opens after the guided raid is done, a short panel names the
-  derelicts to fly to and points at the arrows and M. It sits centred at y 120, in the band no edge marker can reach, and goes away after 12 s or when the map opens. The profile
-  stores `undock_hint_seen` (saved the moment it is shown; missing in older saves = unseen, so existing players see it
+  derelicts to fly to and points at the arrows and M. It sits centred at y 120, in the band no edge marker can reach, and goes away after 12 s on screen. It hides while the sector map or the tow screen is open, and its clock stops with it. The profile
+  stores `undock_hint_seen` (saved once it has been on screen for its full 12 s, so it is never lost unread; missing in older saves = unseen, so existing players see it
   once). It is shown only once ever.
 - Every label is 8 px, except the map title (16 px), and is measured against 640x360 in `tests/test_navmap.gd`. The
   flight controls are not part of this (#201).

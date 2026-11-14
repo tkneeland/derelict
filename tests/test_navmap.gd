@@ -22,10 +22,13 @@ func _initialize() -> void:
 	test_every_off_screen_dock_gets_a_marker()
 	test_marker_unreachable_is_flagged()
 	test_markers_and_labels_fit_everywhere()
+	test_markers_do_not_overlap_each_other()
 	test_sector_map_binding()
 	await test_m_opens_and_closes_the_sector_map()
 	await test_sector_map_lists_every_dock()
 	await test_first_undock_hint_shows_once_and_is_saved()
+	await test_hint_survives_the_map_and_tow_screen()
+	await test_pad_opens_and_closes_the_sector_map()
 	test_old_save_without_the_flag_loads_unseen()
 	await test_hud_wiring()
 	await test_hint_and_map_labels_fit()
@@ -45,17 +48,13 @@ func check(cond: bool, msg: String) -> void:
 		printerr("FAIL: " + msg)
 
 
-func width(text: String, size := 8) -> float:
-	var w := 0.0
-	for line in text.split("\n"):
-		w = maxf(w, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-	return w
-
 
 func make_space(tutorial_done := true, seen := true) -> SpaceMap:
 	ShipState.snapshot = {}
 	ShipState.raid_from_space = false
 	_went = ""
+	if FileAccess.file_exists(TMP):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP)) # nothing saved yet
 	Profile.current = Profile.new()
 	Profile.current.tutorial_done = tutorial_done
 	Profile.current.undock_hint_seen = seen
@@ -144,7 +143,7 @@ func test_every_off_screen_dock_gets_a_marker() -> void:
 func test_marker_unreachable_is_flagged() -> void:
 	var ms := NavMarkers.layout(Vector2(0, 3000), 1.0)
 	var m := marker_for(ms, &"derelict_b")
-	check(not m.reachable and m.color == NavMarkers.LOW_COLOR, "a dock beyond the tank is flagged red")
+	check(not m.reachable and m.color == NavInfo.LOW_COLOR, "a dock beyond the tank is flagged red")
 	ms = NavMarkers.layout(Vector2(0, 3000), ShipState.MAX_FUEL)
 	check(marker_for(ms, &"hub").reachable, "a dock within the tank is not")
 
@@ -165,7 +164,7 @@ func test_markers_and_labels_fit_everywhere() -> void:
 	check(n > 0 and bad == 0, "all %d markers across the sector sit inside 640x360 and clear of the HUD rows (%d bad)" % [n, bad])
 	check(worst <= 140.0, "the widest marker text is %d px" % worst)
 	for d in Sector.docks():
-		check(width(d.title) + 8.0 <= 640.0, "'%s' fits (%d px)" % [d.title, width(d.title)])
+		check(NavInfo.text_width(d.title) + 8.0 <= 640.0, "'%s' fits (%d px)" % [d.title, NavInfo.text_width(d.title)])
 
 
 func test_sector_map_binding() -> void:
@@ -242,15 +241,24 @@ func test_sector_map_lists_every_dock() -> void:
 	await finish(m)
 
 
+func saved_seen() -> bool:
+	return Profile.load_profile().undock_hint_seen
+
+
 func test_first_undock_hint_shows_once_and_is_saved() -> void:
 	var m := make_space(true, false)
 	await process_frame
 	check(m._undock_hint.visible, "the first time in space after the tutorial shows the hint")
 	for title in NavInfo.derelict_titles():
 		check(m._undock_hint_text.text.contains(title), "the hint names '%s'" % title)
-	check(Profile.load_profile().undock_hint_seen, "the flag is saved in the profile at once")
+	check(not saved_seen(), "it is not saved as seen while it is still unread")
+	m._physics_process(SpaceMap.UNDOCK_HINT_SECONDS - 1.0)
+	check(m._undock_hint.visible and not saved_seen(), "still up, still unsaved, just before its time is out")
+	m._physics_process(1.5)
+	check(not m._undock_hint.visible, "the hint goes away after its time on screen")
+	check(saved_seen(), "now it is saved in the profile as seen")
 	await finish(m)
-	var second := make_space(true, Profile.load_profile().undock_hint_seen)
+	var second := make_space(true, saved_seen())
 	await process_frame
 	check(not second._undock_hint.visible, "it never shows again once saved")
 	await finish(second)
@@ -258,17 +266,52 @@ func test_first_undock_hint_shows_once_and_is_saved() -> void:
 	await process_frame
 	check(not pending._undock_hint.visible, "it waits for the tutorial to be done")
 	await finish(pending)
-	# It goes away on its own, and when the map opens.
-	var t := make_space(true, false)
-	await process_frame
-	t._physics_process(SpaceMap.UNDOCK_HINT_SECONDS + 1.0)
-	check(not t._undock_hint.visible, "the hint times out")
-	await finish(t)
+
+
+func test_hint_survives_the_map_and_tow_screen() -> void:
 	var o := make_space(true, false)
 	await process_frame
+	o._physics_process(1.0)
 	o._unhandled_input(action_event(&"sector_map"))
-	check(not o._undock_hint.visible, "opening the map dismisses it")
+	check(not o._undock_hint.visible, "opening the map hides the hint")
+	o._physics_process(SpaceMap.UNDOCK_HINT_SECONDS * 2.0) # a long look at the map: the hint's clock is stopped
+	check(not saved_seen(), "time spent on the map does not use the hint up or save it as seen")
+	o._unhandled_input(action_event(&"ui_cancel"))
+	o._physics_process(0.1)
+	check(o._undock_hint.visible, "closing the map brings the hint back")
+	check(not saved_seen(), "and it is still not saved as seen")
+	check(o._undock_hint_left > SpaceMap.UNDOCK_HINT_SECONDS - 1.2, "with its time left (%.1f s)" % o._undock_hint_left)
+	o.ship.fuel = 0.0
+	o.beacon(1.0)
+	o._physics_process(SpaceMap.UNDOCK_HINT_SECONDS * 2.0)
+	check(not o._undock_hint.visible and not saved_seen(), "the tow screen hides it without using it up either")
+	o._close_tow_panel()
+	o._physics_process(SpaceMap.UNDOCK_HINT_SECONDS + 1.0)
+	check(not o._undock_hint.visible and saved_seen(), "once it has had its full time it goes and is saved")
 	await finish(o)
+
+
+func pad_event(button: JoyButton) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	return ev
+
+
+func test_pad_opens_and_closes_the_sector_map() -> void:
+	var m := make_space()
+	await process_frame
+	m._unhandled_input(pad_event(JOY_BUTTON_LEFT_STICK))
+	check(m._nav_map.visible, "the left-stick click opens the sector map")
+	m._unhandled_input(pad_event(JOY_BUTTON_LEFT_STICK))
+	check(not m._nav_map.visible, "the left-stick click closes it")
+	m._unhandled_input(pad_event(JOY_BUTTON_LEFT_STICK))
+	m._unhandled_input(pad_event(JOY_BUTTON_START))
+	check(not m._nav_map.visible, "Start closes it")
+	m._unhandled_input(pad_event(JOY_BUTTON_LEFT_STICK))
+	m._unhandled_input(pad_event(JOY_BUTTON_B))
+	check(not m._nav_map.visible, "B closes it")
+	await finish(m)
 
 
 func test_old_save_without_the_flag_loads_unseen() -> void:
@@ -296,22 +339,22 @@ func test_hint_and_map_labels_fit() -> void:
 	var r := Rect2(m._undock_hint.position, m._undock_hint.get_combined_minimum_size())
 	check(VIEW.encloses(r), "the undock hint panel (%s) sits inside the viewport" % [r])
 	for line in SpaceMap.undock_hint_text().split("\n"):
-		check(width(line) + 16.0 <= 640.0, "hint line '%s' is %d px" % [line, width(line)])
+		check(NavInfo.text_width(line) + 16.0 <= 640.0, "hint line '%s' is %d px" % [line, NavInfo.text_width(line)])
 	m._unhandled_input(action_event(&"sector_map"))
 	var map: NavMap = m._nav_map
 	var ok := true
 	for i in map.entries.size():
 		var e: Dictionary = map.entries[i]
-		var row_right := NavMap.LIST_X + maxf(width(e.title), width(NavInfo.detail(e)))
+		var row_right := NavMap.LIST_X + maxf(NavInfo.text_width(e.title), NavInfo.text_width(NavInfo.detail(e)))
 		ok = ok and row_right < NavMap.MAP_RECT.position.x
 		var lr := NavMap.label_rect(e.title, NavMap.map_point(e.position))
 		ok = ok and NavMap.MAP_RECT.encloses(lr)
 		check(NavMap.LIST_Y + NavMap.ROW_H * i + 20.0 <= 340.0, "row %d is above the footer" % i)
 	check(ok, "every map row stays left of the map and every dock label stays inside it")
 	var worst := NavMap.header_text(ShipState.MAX_FUEL)
-	check(NavMap.LIST_X + width(worst) <= 640.0, "the map header is %d px" % width(worst))
-	check(NavMap.LIST_X + width(NavMap.FOOTER) <= 640.0, "the map footer fits")
-	check(NavMap.LIST_X + width("SECTOR MAP", 16) <= 640.0, "the 16 px title fits (%d px)" % width("SECTOR MAP", 16))
+	check(NavMap.LIST_X + NavInfo.text_width(worst) <= 640.0, "the map header is %d px" % NavInfo.text_width(worst))
+	check(NavMap.LIST_X + NavInfo.text_width(NavMap.FOOTER) <= 640.0, "the map footer fits")
+	check(NavMap.LIST_X + NavInfo.text_width("SECTOR MAP", 16) <= 640.0, "the 16 px title fits (%d px)" % NavInfo.text_width("SECTOR MAP", 16))
 	check(NavMap.MAP_RECT.end.x <= 640.0 and NavMap.MAP_RECT.end.y <= 360.0, "the map rect is inside the viewport")
 	var yr := NavMap.ship_label_rect(NavMap.map_point(Vector2(4000, 3000)))
 	check(NavMap.MAP_RECT.encloses(yr), "the YOU tag stays inside the map even in the corner")
@@ -343,3 +386,17 @@ func test_markers_never_cover_the_undock_hint() -> void:
 	check(edges.left > 0 and edges.right > 0 and edges.top > 0 and edges.bottom > 0, "the sweep has markers on every screen edge %s" % [edges])
 	check(n > 0 and bad == 0, "no marker or arrow touches the undock hint panel %s over %d markers (%d bad)" % [r, n, bad])
 	await finish(m)
+
+
+func test_markers_do_not_overlap_each_other() -> void:
+	var pairs := 0
+	var bad := []
+	for x in range(0, 4001, 50):
+		for y in range(0, 3001, 50):
+			var ms := NavMarkers.layout(Vector2(x, y), 50.0)
+			for i in ms.size():
+				for j in range(i + 1, ms.size()):
+					pairs += 1
+					if ms[i].text_rect.intersects(ms[j].text_rect):
+						bad.append(Vector2(x, y))
+	check(pairs > 0 and bad.is_empty(), "no two marker texts overlap anywhere in the sector (%d pairs, %d overlapping, first at %s)" % [pairs, bad.size(), bad[0] if not bad.is_empty() else "-"])
