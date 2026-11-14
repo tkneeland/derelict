@@ -14,6 +14,7 @@ func _initialize() -> void:
 	await process_frame
 	await test_dark_raid_labels_are_outlined_and_above_the_tint()
 	await test_a_lit_level_keeps_the_label_on_the_door()
+	await test_a_lit_level_draws_one_power_prompt()
 	await test_the_raised_label_still_obeys_the_fog()
 	await test_the_extract_name_gets_an_untinted_copy()
 	print("label tests: %d failed" % _failures)
@@ -138,4 +139,22 @@ func test_the_extract_name_gets_an_untinted_copy() -> void:
 	var top: WorldLabel = z._top
 	check(top != null and top.is_raised() and top.outline, "the extract name has an outlined copy above the darkness")
 	check(top != null and top.text == z.label() and top.shown, "it says what the zone says (%s)" % z.label())
+	await teardown(w)
+
+
+## Lit level: the prompt is drawn once, by its WorldLabel child (no legacy in-place string as well).
+func test_a_lit_level_draws_one_power_prompt() -> void:
+	var w := await make_world(false)
+	var sw := PowerSwitch.new()
+	w.root.add_child(sw)
+	sw.global_position = feet_on(80, 22)
+	await step()
+	sw._on_body(w.player, true)
+	var shown := 0
+	for c in sw.get_children():
+		if c is WorldLabel and c.shown and c.text == "[E] POWER":
+			shown += 1
+	check(shown == 1, "exactly one [E] POWER label is shown in a lit level (%d)" % shown)
+	check(not (sw.get_script() as GDScript).source_code.contains("draw_string"), "PowerSwitch draws no prompt text of its own")
+	check(not sw._prompt.is_raised(), "and it is not lifted (there is no darkness layer)")
 	await teardown(w)

@@ -58,13 +58,12 @@ func _draw() -> void:
 	# lever: up = on
 	var tip := Vector2(3, -21) if is_on else Vector2(3, -11)
 	draw_line(Vector2(0, -16), tip, Color(0.85, 0.75, 0.3), 2.0)
-	if _player_near and not is_on and not _prompt.is_raised():
-		draw_string(ThemeDB.fallback_font, Vector2(-26, -30), "[E] POWER", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))
 
 
 func _sync_prompt() -> void:
 	var on := _player_near and not is_on
-	if on:
-		_prompt.raise()
-	_prompt.shown = on
+	if on and is_instance_valid(_prompt):
+		_prompt.lift_above_darkness()
+	if is_instance_valid(_prompt):
+		_prompt.shown = on
 	queue_redraw()

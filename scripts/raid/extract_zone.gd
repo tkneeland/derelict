@@ -133,14 +133,17 @@ func _draw() -> void:
 ## outlined on the untinted layer, over the dim one. The fog hides that copy when the zone is out of sight, so the
 ## dim in-place name (remembered terrain) is all that shows there, as before.
 func _sync_top_label() -> void:
+	if _top != null and not is_instance_valid(_top):
+		_top = null
 	if _top == null:
 		if get_tree().get_first_node_in_group(Darkness.TOP_GROUP) == null:
 			return
 		_top = WorldLabel.attach(self, Vector2(0, -3), "", Color.WHITE, 120.0)
 		_top.centered = false
 		_top.fog_extra = PackedVector2Array([size / 2.0])
-		_top.raise()
+		_top.lift_above_darkness()
 		if not _top.is_raised():
+			_top.free() # no darkness layer: nothing to lift onto, and no new child per frame
 			_top = null
 			return
 	_top.text = label()
@@ -149,4 +152,4 @@ func _sync_top_label() -> void:
 		col = Color(1.0, 0.8, 0.25)
 	_top.color = Color(col, 0.95)
 	_top.shown = revealed
-	_top.queue_redraw()
+

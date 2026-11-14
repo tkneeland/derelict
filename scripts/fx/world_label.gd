@@ -2,7 +2,7 @@ class_name WorldLabel
 extends Node2D
 ## A floating world-space interaction label (#181): the vault door's LOCKED text, the power switch's "[E] POWER" prompt,
 ## an extract's name. Drawn with a black outline. In a dark raid the world canvas sits under a CanvasModulate tint, so
-## text drawn there is dimmed with the terrain; `raise()` moves the label onto the untinted world-space layer
+## text drawn there is dimmed with the terrain; `lift_above_darkness()` moves the label onto the untinted world-space layer
 ## (`Darkness.TOP_GROUP`, the one damage numbers use) so it reads at full brightness. Presentation only. Fog hiding is
 ## unchanged: once raised the label registers with the fog, which shows it only while its source is in sight, so it
 ## reveals nothing the fog hides. It follows `source` (it is no longer its child once raised).
@@ -10,8 +10,16 @@ extends Node2D
 const FONT_SIZE := 8
 const OUTLINE := 3
 
-var text := ""
-var color := Color.WHITE
+var text := "":
+	set(v):
+		if v != text:
+			text = v
+			queue_redraw()
+var color := Color.WHITE:
+	set(v):
+		if v != color:
+			color = v
+			queue_redraw()
 ## Text width box (centred in it), baseline offset from the source origin.
 var width := 120.0
 var at := Vector2.ZERO
@@ -27,7 +35,7 @@ var source: Node2D
 var _raised := false
 
 
-## Creates a hidden label under `p_source`; call raise() when it is about to show.
+## Creates a hidden label under `p_source`; call lift_above_darkness() when it is about to show.
 static func attach(p_source: Node2D, p_at: Vector2, p_text: String, p_color: Color, p_width := 120.0) -> WorldLabel:
 	var l := WorldLabel.new()
 	l.source = p_source
@@ -50,7 +58,7 @@ func is_raised() -> bool:
 
 
 ## Moves onto the untinted layer when the raid is dark (no-op in a lit level or when already there).
-func raise() -> void:
+func lift_above_darkness() -> void:
 	if _raised or not is_inside_tree():
 		return
 	var layer := get_tree().get_first_node_in_group(Darkness.TOP_GROUP)

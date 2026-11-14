@@ -1,6 +1,6 @@
 extends SceneTree
 ## Windowed capture for readable world labels (#181). Needs a display (lights only render in a real window):
-##   godot --path . -s tests/capture_labels.gd -- before   (or: after)
+##   godot --path . -s tests/capture_labels.gd -- before   (or: after, or lit for a lit level)
 ## Builds the fixed level dark, with a vault door the player cannot open (no card) and a power switch beside it, the
 ## flashlight aimed away so both sit in the ambient dark, then presses E at the door and saves
 ## test-results/labels-<mode>/screenshot.png. Prints the brightest luma over the "LOCKED" label rect; run with
@@ -44,6 +44,7 @@ func _initialize() -> void:
 	host.add_child(cam)
 	cam.global_position = Vector2((DOOR_COL - 2) * TILE, GROUND * TILE - 40)
 	cam.make_current()
+	level.dark = mode != "lit"
 	var tint := Darkness.apply(host, level)
 	player.add_child(Flashlight.new())
 	await _settle(5)
@@ -58,7 +59,7 @@ func _initialize() -> void:
 	var rect := Rect2(door.global_position + Vector2(-60, -VaultDoor.SIZE.y - 16), Vector2(120, 12))
 	var peak := _peak_luma(img, xf, rect)
 	var prompt_peak := _peak_luma(img, xf, Rect2(sw.global_position + Vector2(-26, -40), Vector2(60, 12)))
-	print("labels-%s: locked label peak luma %.3f, [E] POWER peak luma %.3f, tint %s" % [mode, peak, prompt_peak, tint.color])
+	print("labels-%s: locked label peak luma %.3f, [E] POWER peak luma %.3f, tint %s" % [mode, peak, prompt_peak, tint.color if tint != null else "lit"])
 	if mode == "after":
 		check(peak > 0.35, "the LOCKED label is drawn at full brightness in the dark (peak %.3f)" % peak)
 		check(prompt_peak > 0.6, "the [E] POWER prompt is drawn at full brightness in the dark (peak %.3f)" % prompt_peak)

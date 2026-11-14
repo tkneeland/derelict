@@ -36,11 +36,11 @@ func is_locked() -> bool:
 
 
 func message_text() -> String:
-	return _label.text
+	return _label.text if is_instance_valid(_label) else LOCKED_TEXT
 
 
 func message_visible() -> bool:
-	return _label.shown
+	return is_instance_valid(_label) and _label.shown
 
 
 ## True when any of `inventories` (the bag, the pouch; nulls skipped) holds the captain's ID card.
@@ -57,12 +57,16 @@ func interact(by: Node, inventories: Array) -> void:
 		return
 	if carries_key(inventories):
 		unlocked = true
-		_label.shown = false
+		if is_instance_valid(_label):
+			_label.shown = false
 		_msg_left = 0.0
 		super.toggle(by)
 		queue_redraw()
 		return
-	_label.raise() # above the dark raid tint, outlined (#181)
+	if not is_instance_valid(_label):
+		_msg_left = MESSAGE_TIME
+		return
+	_label.lift_above_darkness() # above the dark raid tint, outlined (#181)
 	_label.shown = true
 	_msg_left = MESSAGE_TIME
 
@@ -76,7 +80,8 @@ func _process(delta: float) -> void:
 	if _msg_left > 0.0:
 		_msg_left -= delta
 		if _msg_left <= 0.0:
-			_label.shown = false
+			if is_instance_valid(_label):
+				_label.shown = false
 
 
 func _draw() -> void:
