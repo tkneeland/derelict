@@ -30,10 +30,10 @@ CONF=$HIVE_STATE/msg.conf
 INBOX=$HIVE_STATE/msg-inbox.log
 WAKE=$HIVE_STATE/msg-wake.txt
 ASK_OPEN=$HIVE_STATE/ask-open.txt
-# 0 when <answer text> starts with the [q<id>] of a hive-ask.sh question from <account> that timed out: the
-# question is closed so it wakes once. Open questions older than 24h are dropped.
 # ask_for_me <rest-of-ASK>: true for a broadcast (no leading @) or an ASK addressed @<me> followed by end, space, : or ,
 ask_for_me() { case $1 in "@$HIVE_ACCOUNT"|"@$HIVE_ACCOUNT"[\ :,]*) return 0;; @*) return 1;; esac; return 0; }
+# 0 when <answer text> starts with the [q<id>] of a hive-ask.sh question from <account> that timed out: the
+# question is closed so it wakes once. Open questions older than 24h are dropped.
 
 late_answer() {  # late_answer <account> <answer text>
   local id hit t; t=$(date -u +%s)
