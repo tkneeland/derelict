@@ -427,6 +427,11 @@ func _update_aim() -> void:
 		facing = signf(to_mouse.x)
 
 
+## Aim from the local mouse or pad (a PREDICTED avatar, before its input frame is sampled).
+func update_local_aim() -> void:
+	_update_aim()
+
+
 ## Where the aim points: the cursor, or a point PAD_AIM_RADIUS out along a stick aim.
 func aim_target() -> Vector2:
 	if pad_aiming:
@@ -657,17 +662,17 @@ func set_move_state(s: Array) -> void:
 		return
 	var pos: Vector2 = s[0]
 	var vel: Vector2 = s[1]
-	_floor = s[2]
-	on_ladder = s[3]
-	_ladder_x = s[4]
+	_floor = bool(s[2])
+	on_ladder = bool(s[3])
+	_ladder_x = float(s[4])
 	if crouching != bool(s[5]):
 		_set_crouch(s[5])
-	_coyote = s[6]
-	_jump_buffer = s[7]
-	_ladder_jump_buffer = s[8]
-	_jumping = s[9]
-	_drop_timer = s[10]
-	_collide_platforms(s[11])
+	_coyote = float(s[6])
+	_jump_buffer = float(s[7])
+	_ladder_jump_buffer = float(s[8])
+	_jumping = bool(s[9])
+	_drop_timer = float(s[10])
+	_collide_platforms(bool(s[11]))
 	global_position = pos
 	if _floor:
 		apply_floor_snap()
@@ -717,6 +722,7 @@ func set_draw_offset(offset: Vector2, decay_sec: float) -> void:
 	queue_redraw()
 
 
+## Shrink the correction offset toward zero (once per client tick).
 func decay_draw_offset(delta: float) -> void:
 	if draw_offset != Vector2.ZERO:
 		draw_offset = draw_offset.move_toward(Vector2.ZERO, _draw_offset_speed * delta)

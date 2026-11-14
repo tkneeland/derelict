@@ -17,6 +17,10 @@ const CORRECTION_DECAY_SEC := 0.1
 ## Ring buffer sizes (test record), about 10 s of ticks.
 const RECORD_TICKS := 600
 const MAX_SNAPSHOTS := 32
+## Unacked frames kept (and replayed) at most; older ones are dropped if acks stop.
+const MAX_PENDING := 120
+## The estimated server tick is pulled back when it runs this far ahead of the newest snapshot.
+const EST_MAX_LEAD := 3
 
 var raid: NetRaid
 var local: Player
@@ -85,6 +89,8 @@ func tick(delta: float) -> void:
 	predicted[seq] = local.get_move_state()
 	predicted.erase(seq - RECORD_TICKS)
 	pending.append(f)
+	if pending.size() > MAX_PENDING:
+		pending.pop_front()
 	if not pause_sending:
 		var packet := []
 		for g in pending.slice(maxi(pending.size() - SEND_FRAMES, 0)):
@@ -116,23 +122,23 @@ func _reconcile() -> void:
 	var before := local.global_position
 	local.set_move_state(server_state)
 	for f in pending:
-		local.replay_movement(f, get_physics_delta())
+		local.replay_movement(f, _physics_delta())
 		predicted[f.seq] = local.get_move_state()
 	corrections += 1
 	reconciled_tick = s[0]
-	var jump := before - local.global_position
-	if jump.length() > SNAP_PX:
+	var correction := before - local.global_position
+	if correction.length() > SNAP_PX:
 		local.set_draw_offset(Vector2.ZERO, 0.0)
-	elif jump.length() > VISIBLE_CORRECTION_PX:
-		local.set_draw_offset(local.draw_offset + jump, CORRECTION_DECAY_SEC)
+	elif correction.length() > VISIBLE_CORRECTION_PX:
+		local.set_draw_offset(local.draw_offset + correction, CORRECTION_DECAY_SEC)
 
 
-func get_physics_delta() -> float:
+func _physics_delta() -> float:
 	return 1.0 / Engine.physics_ticks_per_second
 
 
 func _pull_est(t: int) -> void:
-	if est_tick < 0.0 or t > est_tick or est_tick > t + 3:
+	if est_tick < 0.0 or t > est_tick or est_tick > t + EST_MAX_LEAD:
 		est_tick = t
 
 

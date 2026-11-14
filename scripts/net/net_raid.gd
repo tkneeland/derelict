@@ -10,9 +10,12 @@ extends Node2D
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
 const PROTOCOL_VERSION := 1
 const MAX_PEERS := 8
+## A client that has not joined (connected and received raid_info) within this fails.
 const CONNECT_TIMEOUT_SEC := 10.0
 ## SERVER and headless CLIENT processes cap their frame rate so a headless process does not spin a full core.
 const HEADLESS_MAX_FPS := 120
+## Debug autopilot: start once another avatar has been seen for this many consecutive ticks.
+const AUTOPILOT_WAIT_TICKS := 30
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 
 signal level_ready
@@ -32,7 +35,7 @@ var camera: GameCamera
 var report: FileAccess
 var autopilot_phase := "wait"
 var _autopilot_left := 0
-var _two_seen_ticks := 0
+var _peer_seen_ticks := 0
 var _connect_timer := 0.0
 
 
@@ -126,7 +129,7 @@ func _server_disconnected() -> void:
 
 
 func _process(delta: float) -> void:
-	if mode != NetLaunch.Mode.CLIENT or connected or multiplayer.multiplayer_peer == null:
+	if mode != NetLaunch.Mode.CLIENT or client != null or multiplayer.multiplayer_peer == null:
 		return
 	_connect_timer += delta
 	if _connect_timer >= CONNECT_TIMEOUT_SEC:
@@ -136,9 +139,8 @@ func _process(delta: float) -> void:
 
 
 func _on_raid_info(info: Variant) -> void:
-	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 6:
-		return
-	if int(info[0]) != PROTOCOL_VERSION:
+	if typeof(info) != TYPE_ARRAY or (info as Array).is_empty() or typeof(info[0]) != TYPE_INT \
+			or int(info[0]) != PROTOCOL_VERSION or (info as Array).size() != 6:
 		_refuse("NET: protocol mismatch")
 		return
 	var token: String = config.get("token", "") if OS.is_debug_build() else ""
@@ -231,7 +233,7 @@ func _physics_process(delta: float) -> void:
 	elif client != null:
 		_autopilot()
 		if client.input_override == null:
-			client.local._update_aim()
+			client.local.update_local_aim()
 		client.tick(delta)
 		_report_tick()
 
@@ -241,8 +243,8 @@ func _autopilot() -> void:
 		return
 	match autopilot_phase:
 		"wait":
-			_two_seen_ticks = _two_seen_ticks + 1 if client.puppets.size() >= 1 else 0
-			if _two_seen_ticks >= 30:
+			_peer_seen_ticks = _peer_seen_ticks + 1 if client.puppets.size() >= 1 else 0
+			if _peer_seen_ticks >= AUTOPILOT_WAIT_TICKS:
 				autopilot_phase = "run"
 				client.input_override.move_x = 1.0
 				_autopilot_left -= 1 # this tick is the first of the run

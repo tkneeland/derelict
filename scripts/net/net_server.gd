@@ -13,6 +13,11 @@ const TRIM_AFTER := 10
 const TRIM_TO := 2
 ## Ticks of position history kept per avatar (test record), about 10 s.
 const HISTORY_TICKS := 600
+## Hard cap on one peer's input buffer: frames past it are dropped on arrival (counted in dropped_frames), so a flood
+## cannot build an unbounded backlog before the trim runs.
+const MAX_BUFFER := 32
+## Snapshots kept per peer in the `sent` test record.
+const SENT_RECORD := 200
 
 
 ## Per-peer input state.
@@ -38,6 +43,7 @@ class Peer:
 	var history := {}
 
 
+## The raid this server runs (null in unit tests).
 var raid: NetRaid
 var tick := 0
 var peers := {} # peer id -> Peer
@@ -77,9 +83,22 @@ func receive(sender: int, packet: Variant) -> void:
 		rejected += 1
 		return
 	for f in frames:
-		if f.seq > p.highest_received:
+		if f.seq <= p.highest_received:
+			continue
+		p.highest_received = f.seq
+		if p.buffer.size() >= MAX_BUFFER:
+			p.buffer[-1].merge_edges(f) # keep its "pressed" edges, drop the frame
+			_note(p.dropped_at, tick)
+			p.dropped_frames += 1
+		else:
 			p.buffer.append(f)
-			p.highest_received = f.seq
+
+
+## Append a server tick to a bounded test record.
+func _note(record: Array[int], at: int) -> void:
+	record.append(at)
+	if record.size() > HISTORY_TICKS:
+		record.pop_front()
 
 
 ## The frame `p` applies this tick: the oldest buffered one, else the held controls repeated (edges cleared).
@@ -93,12 +112,12 @@ func next_frame(p: Peer) -> NetInput:
 		while p.buffer.size() > TRIM_TO:
 			folded.merge_edges(p.buffer.pop_front())
 			p.dropped_frames += 1
-			p.dropped_at.append(tick)
+			_note(p.dropped_at, tick)
 		p.buffer[0].merge_edges(folded)
 		p.over_ticks = 0
 	if p.buffer.is_empty():
 		p.repeated_ticks += 1
-		p.repeated_at.append(tick)
+		_note(p.repeated_at, tick)
 		p.held = p.held.held()
 		return p.held
 	var f: NetInput = p.buffer.pop_front()
@@ -132,7 +151,7 @@ func snapshot_for(viewer: int) -> Array:
 			others.append(p.avatar.puppet_entry(p.id))
 	var s := [tick, me.ack, me.avatar.get_move_state(), others]
 	me.sent.append([tick, me.ack, s[2]])
-	if me.sent.size() > 200:
+	if me.sent.size() > SENT_RECORD:
 		me.sent.pop_front()
 	return s
 

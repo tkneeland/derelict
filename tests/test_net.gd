@@ -167,16 +167,18 @@ func test_server_buffer_units() -> void:
 	for t in NetServer.TRIM_AFTER:
 		seq += 1
 		srv2.receive(5, [_frame(seq).encode()])
-		if t == 2:
-			q.buffer[1].buttons |= NetInput.JUMP_PRESSED # a press deep in the backlog, dropped by the trim
+		if t == NetServer.TRIM_AFTER - 2:
+			q.buffer[2].buttons |= NetInput.JUMP_PRESSED # a press deep in the backlog, dropped by next tick's trim
+			check(q.buffer.size() > NetServer.TRIM_TO + 3, "fixture: the marked frame is inside the range the trim drops")
 		applied.append(srv2.next_frame(q))
 		srv2.tick += 1
 	check(q.dropped_frames > 0 and q.buffer.size() <= NetServer.TRIM_TO, "a backlog above %d for %d ticks trims to %d (%d dropped)"
 		% [NetServer.TRIM_ABOVE, NetServer.TRIM_AFTER, NetServer.TRIM_TO, q.dropped_frames])
-	var pressed := false
-	for a in applied:
-		pressed = pressed or a.jump_pressed()
-	check(pressed, "a jump press in the dropped frames is folded into the next applied frame")
+	var pressed_before := false
+	for a in applied.slice(0, NetServer.TRIM_AFTER - 1):
+		pressed_before = pressed_before or a.jump_pressed()
+	check(not pressed_before and applied[-1].jump_pressed(),
+		"a jump press in the dropped frames is folded into the frame applied at the trim (seq %d)" % applied[-1].seq)
 	srv2.receive(5, [_frame(seq + 1, 1.0).encode(), _frame(seq + 2, 1.0).encode()])
 	check(q.buffer.size() <= NetServer.TRIM_TO + 2, "the trimmed buffer keeps accepting frames")
 
@@ -532,19 +534,18 @@ func scenario_forged_position_ignored() -> void:
 	check((S.multiplayer as SceneMultiplayer).server_relay == false and (A.multiplayer as SceneMultiplayer).server_relay == false
 		and (B.multiplayer as SceneMultiplayer).server_relay == false, "server_relay is off on every peer")
 
-	# (4) one frame with move_x = 50, then idle frames: no faster than run_speed.
+	# (4) move_x = 50 frames (one per tick for 30 ticks), then idle frames: no faster than run_speed. Unclamped,
+	# the target speed would be 50x and B would keep accelerating (about 175 px in 30 ticks).
 	var b1 := _server_pos(b_id)
-	B._net_input.rpc_id(1, [[seq, 50, 0.0, 0, 0.0]])
-	seq += 1
 	var ticks := 0
-	for i in 30:
+	for i in 40:
+		B._net_input.rpc_id(1, [[seq, 50 if i < 30 else 0, 0.0, 0, 0.0]])
+		seq += 1
 		await physics_frame
 		ticks += 1
-		B._net_input.rpc_id(1, [_frame(seq).encode()])
-		seq += 1
 	var moved := _server_pos(b_id).distance_to(b1)
 	var bound := sp.avatar.run_speed * ticks / 60.0 + 1.0
-	check(moved > 0.0 and moved <= bound, "(4) move_x = 50 moves B %.2f px in %d ticks (<= %.1f)" % [moved, ticks, bound])
+	check(moved > 30.0 and moved <= bound, "(4) move_x = 50 for 30 ticks moves B %.2f px in %d ticks (<= %.1f)" % [moved, ticks, bound])
 
 	# (5) 8 valid move_x = 1 frames in one packet in one tick, vs a control avatar fed the same frames one per tick.
 	await _ticks(20)

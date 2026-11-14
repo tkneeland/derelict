@@ -697,7 +697,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Multiplayer and PvP
 
-- Single-player first, structured for the server. Sectors become shared once #36 lands.
+- Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid (see Networking). Single-player
+  stays for dev and offline tests. Sectors become shared once #36 lands.
 - Safe zones. Attacking a player flags you Wanted: a bounty, and friendly towns refuse docking.
 - There is a player-pirate career.
 

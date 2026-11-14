@@ -1,8 +1,7 @@
 # Technical plan: #154 Server slice 1 (networking plan, headless server, 2 clients in one raid, movement)
 
-Status: DRAFT rev 3, **unreviewed**. Red-team cycle 1 (rev 1) and cycle 2 (rev 2) both returned FAIL. Rev 3 applies
-every cycle-2 finding (see §12) but has not been re-reviewed: the planning skill stops after two unsuccessful cycles
-and asks a human for direction. Not approved for implementation.
+Status: rev 3, **approved by the owner as is** (H7), with the defaults for H1-H6. Red-team cycles 1 and 2 returned
+FAIL; rev 3 applies every cycle-2 finding (see §12) and was approved without a third cycle.
 
 Work package: `tkneeland/derelict#154` (p1, `ready-for-agent`, `needs-plan`, assigned to schans2). Parent epic #36.
 Owner decisions behind it: #1 grill rounds 11 and 12 (online-only at launch; server track in parallel with the
