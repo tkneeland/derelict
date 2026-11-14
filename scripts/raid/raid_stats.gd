@@ -173,7 +173,7 @@ func xp_line() -> String:
 
 
 func level_up_line() -> String:
-	return "Level up! → Lvl %d" % level_after if levels_gained > 0 else ""
+	return "Level up! Now Lvl %d" % level_after if levels_gained > 0 else ""
 
 
 ## The body of the summary, one entry per line (blank "" entries are gaps). Everything of fixed size comes first and the

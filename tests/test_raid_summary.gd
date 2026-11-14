@@ -168,7 +168,7 @@ func test_level_up_line() -> void:
 	extract(w)
 	var s: RaidStats = w.raid.stats
 	check(s.levels_gained == 1 and s.level_after == 2, "level-up recorded")
-	check("\n".join(s.lines()).contains("Level up! → Lvl 2"), "the text shows the level up")
+	check("\n".join(s.lines()).contains("Level up! Now Lvl 2"), "the text shows the level up")
 	teardown(w)
 	var w2 := make_world()
 	extract(w2)
@@ -397,7 +397,7 @@ func test_overflow_with_many_items() -> void:
 	check(ItemRegistry.all().size() > 9, "fixture: more item types than fit (%d)" % ItemRegistry.all().size())
 	check(bottom < ui.continue_button.position.y, "the text ends above Continue (bottom %f, button %f)" % [bottom, ui.continue_button.position.y])
 	var text := "\n".join(s.lines())
-	check(text.contains("+120 XP") and text.contains("Level up! → Lvl 3"), "the XP and level-up lines are still there")
+	check(text.contains("+120 XP") and text.contains("Level up! Now Lvl 3"), "the XP and level-up lines are still there")
 	ui.queue_free()
 
 
