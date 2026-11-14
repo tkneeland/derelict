@@ -7,6 +7,7 @@ const STASH_SCENE := "res://scenes/stash_screen.tscn"
 const RAID_SCENE := "res://scenes/main.tscn"
 const SPACE_SCENE := "res://scenes/space_map.tscn"
 const HEADLESS_PROFILE := "user://profile_headless.json"
+const NET_SCENE := "res://scenes/net_raid.tscn"
 
 
 static func route(profile_existed: bool, tutorial_done := true) -> String:
@@ -21,6 +22,15 @@ static func profile_path_for(display_server: String) -> String:
 
 
 func _ready() -> void:
+	# Networked raid (#154): --server / --connect skip the profile entirely; no flag keeps the single-player path.
+	var net := NetLaunch.current()
+	if net.error != "":
+		print("NET: bad launch flags: %s" % net.error)
+		get_tree().quit(1)
+		return
+	if net.mode != NetLaunch.Mode.OFFLINE:
+		get_tree().change_scene_to_file.call_deferred(NET_SCENE)
+		return
 	MouseCapture.release() # non-raid screen: show the OS cursor; the raid HUD recaptures (#55)
 	Profile.save_path = profile_path_for(DisplayServer.get_name())
 	var existed := FileAccess.file_exists(Profile.save_path)

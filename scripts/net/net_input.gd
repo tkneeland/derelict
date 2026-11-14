@@ -1,0 +1,146 @@
+class_name NetInput
+extends RefCounted
+## One input frame (#154, design.md "Networking" N3): the only gameplay message a client sends the server.
+## Movement reads a NetInput instead of the global Input, so the server can drive an avatar from a peer's frames
+## and a client can replay its unacked frames. An OFFLINE Player samples one per physics tick (sample_local).
+## Wire form: [seq: int, move_x: float, move_y: float, buttons: int, aim: float].
+
+const JUMP_HELD := 1
+const UP_HELD := 2
+const DOWN_HELD := 4
+const JUMP_PRESSED := 8
+const UP_PRESSED := 16
+const ALL_BUTTONS := JUMP_HELD | UP_HELD | DOWN_HELD | JUMP_PRESSED | UP_PRESSED
+## "Pressed this tick" edges: cleared when the server repeats a held frame, folded forward when it drops frames.
+const PRESSED_MASK := JUMP_PRESSED | UP_PRESSED
+const FIELDS := 5
+## A packet holds 1..MAX_FRAMES frames; anything else is rejected whole.
+const MAX_FRAMES := 8
+
+var seq := 0
+## Left/right axis, -1..1 (analog on a pad).
+var move_x := 0.0
+## Up/down axis, -1..1 (the ladder climbs by it; up is negative).
+var move_y := 0.0
+var buttons := 0
+## Shoulder-relative aim angle (radians). Used only by network roles; OFFLINE aim stays Player._update_aim.
+var aim := 0.0
+
+
+func jump_held() -> bool:
+	return buttons & JUMP_HELD != 0
+
+
+func up_held() -> bool:
+	return buttons & UP_HELD != 0
+
+
+func down_held() -> bool:
+	return buttons & DOWN_HELD != 0
+
+
+func jump_pressed() -> bool:
+	return buttons & JUMP_PRESSED != 0
+
+
+func up_pressed() -> bool:
+	return buttons & UP_PRESSED != 0
+
+
+func encode() -> Array:
+	return [seq, move_x, move_y, buttons, aim]
+
+
+func copy() -> NetInput:
+	var f := NetInput.new()
+	f.seq = seq
+	f.move_x = move_x
+	f.move_y = move_y
+	f.buttons = buttons
+	f.aim = aim
+	return f
+
+
+## This frame held one more tick: the same axes and held buttons, no "pressed this tick" edges.
+func held() -> NetInput:
+	var f := copy()
+	f.buttons &= ~PRESSED_MASK
+	return f
+
+
+## Fold the "pressed" edges of a dropped (older) frame into this one, so a trimmed jump press still jumps.
+func merge_edges(older: NetInput) -> void:
+	buttons |= older.buttons & PRESSED_MASK
+
+
+## A frame from the wire, or null when malformed. Numbers must be finite; move axes are clamped to -1..1, unknown
+## button bits are masked and aim is wrapped to -PI..PI.
+static func decode(v: Variant) -> NetInput:
+	if typeof(v) != TYPE_ARRAY:
+		return null
+	var a: Array = v
+	if a.size() != FIELDS or typeof(a[0]) != TYPE_INT or typeof(a[3]) != TYPE_INT:
+		return null
+	for i in [1, 2, 4]:
+		if not _is_finite_number(a[i]):
+			return null
+	if int(a[0]) < 0:
+		return null
+	var f := NetInput.new()
+	f.seq = a[0]
+	f.move_x = clampf(float(a[1]), -1.0, 1.0)
+	f.move_y = clampf(float(a[2]), -1.0, 1.0)
+	f.buttons = int(a[3]) & ALL_BUTTONS
+	f.aim = wrapf(float(a[4]), -PI, PI)
+	return f
+
+
+## The frames of one input packet (oldest first), or an empty array when the packet is malformed: not an Array of
+## 1..MAX_FRAMES frames, or any frame bad. A malformed packet is rejected whole.
+static func decode_packet(v: Variant) -> Array[NetInput]:
+	var out: Array[NetInput] = []
+	if typeof(v) != TYPE_ARRAY:
+		return out
+	var a: Array = v
+	if a.is_empty() or a.size() > MAX_FRAMES:
+		return out
+	for item: Variant in a:
+		var f := decode(item)
+		if f == null:
+			out.clear()
+			return out
+		out.append(f)
+	return out
+
+
+static func _is_finite_number(x: Variant) -> bool:
+	if typeof(x) == TYPE_INT:
+		return true
+	return typeof(x) == TYPE_FLOAT and is_finite(float(x))
+
+
+## The local player's input this physics tick, read from the global Input once (keyboard or pad). `player` is the
+## Player whose shoulder the aim is measured from.
+static func sample_local(player: Player) -> NetInput:
+	var f := NetInput.new()
+	f.move_x = Input.get_axis("move_left", "move_right")
+	f.move_y = Input.get_axis("move_up", "move_down")
+	if Input.is_action_pressed("jump"):
+		f.buttons |= JUMP_HELD
+	if Input.is_action_pressed("move_up"):
+		f.buttons |= UP_HELD
+	if Input.is_action_pressed("move_down"):
+		f.buttons |= DOWN_HELD
+	if Input.is_action_just_pressed("jump"):
+		f.buttons |= JUMP_PRESSED
+	if Input.is_action_just_pressed("move_up"):
+		f.buttons |= UP_PRESSED
+	f.aim = aim_toward(player.aim_target(), player.global_position + player.shoulder_local(), player.aim_angle)
+	return f
+
+
+## The aim angle from `shoulder` toward `target`, as Player._update_aim computes it: unchanged (`current`) when the
+## target is within 1 px of the shoulder.
+static func aim_toward(target: Vector2, shoulder: Vector2, current: float) -> float:
+	var to := target - shoulder
+	return to.angle() if to.length_squared() > 1.0 else current

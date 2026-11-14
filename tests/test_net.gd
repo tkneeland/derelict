@@ -1,0 +1,589 @@
+extends SceneTree
+## Networked raid, in process (#154, design.md "Networking" N9). Run: godot --headless --path . -s tests/test_net.gd
+## Three SubViewport branches (server S, client A, client B), each with its own World2D (separate physics) and its own
+## SceneMultiplayer, joined over real ENet on 127.0.0.1 at a random port. Scenarios:
+##   units: NetInput, NetLaunch, NetServer buffering, Player movement state, reconciliation, sample_local aim (T3, T4)
+##   two_clients_see_each_other: prediction, reconciliation, puppet interpolation both ways, no mobs/loot (T1)
+##   forged_position_ignored: malformed input, forged snapshots, oversized axes, an input burst (T2)
+## Shared static state: Level.W/H, RoomLibrary, Sfx and the autoloads are shared by the three branches. Every branch
+## uses the same seed (so W/H agree), slice 1 has no damage, and the harness never reads the global Input (clients run
+## on input_override). tests/test_net_processes.gd proves the same with three separate processes.
+
+const SEED := 4242
+const WATCHDOG_SEC := 60.0
+const NET_TIMEOUT_SEC := 10.0
+const DT := 1.0 / 60.0
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+
+var _checks := 0
+var _failures := 0
+var _branches: Array[SubViewport] = []
+var S: NetRaid
+var A: NetRaid
+var B: NetRaid
+var a_id := 0
+var b_id := 0
+
+
+func _initialize() -> void:
+	Engine.max_physics_steps_per_frame = 1 # the multiplayer poll runs between every two ticks
+	create_timer(WATCHDOG_SEC, true, false, true).timeout.connect(func() -> void:
+		print("FAIL: watchdog (%.0f s)" % WATCHDOG_SEC)
+		_cleanup()
+		quit(1))
+	await process_frame
+	InputDevice.current = InputDevice.KBM
+	test_net_input_units()
+	test_launch_units()
+	test_server_buffer_units()
+	await test_player_units()
+	if await _start_harness():
+		await scenario_two_clients_see_each_other()
+		await scenario_forged_position_ignored()
+	_cleanup()
+	print("net tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	_checks += 1
+	if ok:
+		print("PASS: %s" % what)
+	else:
+		_failures += 1
+		print("FAIL: %s" % what)
+
+
+func _frame(seq: int, move_x := 0.0, buttons := 0) -> NetInput:
+	var f := NetInput.new()
+	f.seq = seq
+	f.move_x = move_x
+	f.buttons = buttons
+	return f
+
+
+# --- units (T3, T4) -------------------------------------------------------------
+
+func test_net_input_units() -> void:
+	var f := _frame(7, -0.5, NetInput.JUMP_HELD | NetInput.UP_PRESSED)
+	f.move_y = 0.25
+	f.aim = 1.0
+	var g := NetInput.decode(f.encode())
+	check(g != null and g.encode() == f.encode(), "NetInput round trip")
+	check(NetInput.decode([1, 0.0, 0.0, 0]) == null, "a 4-field frame is malformed")
+	check(NetInput.decode([1, 0.0, 0.0, 0, 0.0, 9999.0, 0.0]) == null, "a 7-field frame is malformed")
+	check(NetInput.decode([1, "x", 0.0, 0, 0.0]) == null, "a string axis is malformed")
+	check(NetInput.decode([1, NAN, 0.0, 0, 0.0]) == null, "a NaN axis is malformed")
+	check(NetInput.decode([1, INF, 0.0, 0, 0.0]) == null, "an infinite axis is malformed")
+	check(NetInput.decode([1.0, 0.0, 0.0, 0, 0.0]) == null, "a float seq is malformed")
+	check(NetInput.decode([-1, 0.0, 0.0, 0, 0.0]) == null, "a negative seq is malformed")
+	check(NetInput.decode({"position": Vector2(9999, 0)}) == null, "a Dictionary is malformed")
+	var big := NetInput.decode([1, 50, -9.0, 0xff, 10.0])
+	check(big != null and big.move_x == 1.0 and big.move_y == -1.0, "axes clamp to -1..1")
+	check(big != null and big.buttons == NetInput.ALL_BUTTONS, "unknown button bits are masked")
+	check(big != null and big.aim >= -PI and big.aim <= PI and is_equal_approx(big.aim, wrapf(10.0, -PI, PI)),
+		"aim wraps to -PI..PI")
+	check(NetInput.decode_packet([]).is_empty(), "an empty packet is rejected")
+	var nine := []
+	for i in 9:
+		nine.append(_frame(i + 1).encode())
+	check(NetInput.decode_packet(nine).is_empty(), "a 9-frame packet is rejected")
+	check(NetInput.decode_packet([_frame(1).encode(), [2, 0.0]]).is_empty(), "one bad frame rejects the packet")
+	check(NetInput.decode_packet([_frame(1).encode(), _frame(2).encode()]).size() == 2, "a good packet decodes")
+	var h := _frame(3, 1.0, NetInput.JUMP_HELD | NetInput.JUMP_PRESSED | NetInput.UP_PRESSED).held()
+	check(h.jump_held() and not h.jump_pressed() and not h.up_pressed() and h.move_x == 1.0,
+		"a held repeat keeps axes and held buttons, clears the pressed edges")
+	check(is_equal_approx(NetInput.aim_toward(Vector2(10, -20), Vector2(0, -20), 0.3), 0.0)
+		and NetInput.aim_toward(Vector2(0.5, -20), Vector2(0, -20), 0.3) == 0.3,
+		"aim_toward points at the target; within 1 px it keeps the current aim")
+
+
+func test_launch_units() -> void:
+	var r := NetLaunch.parse(PackedStringArray())
+	check(r.mode == NetLaunch.Mode.OFFLINE and r.error == "", "no flags: OFFLINE")
+	r = NetLaunch.parse(PackedStringArray(["--headless", "--path", ".", "--quit-after", "300"]))
+	check(r.mode == NetLaunch.Mode.OFFLINE and r.error == "", "engine flags only: OFFLINE")
+	r = NetLaunch.parse(PackedStringArray(["--server", "--port", "5000", "--bind", "127.0.0.1", "--seed", "7"]))
+	check(r.mode == NetLaunch.Mode.SERVER and r.port == 5000 and r.bind == "127.0.0.1" and r.seed == 7,
+		"--server with port, bind and seed")
+	r = NetLaunch.parse(PackedStringArray(["--server"]))
+	check(r.port == NetLaunch.DEFAULT_PORT and r.port == 24600 and r.bind == "*" and r.seed == -1,
+		"server defaults: port 24600, bind *, rolled seed")
+	# Both CE4 forms: before `--` (OS.get_cmdline_args) and after it (OS.get_cmdline_user_args), concatenated.
+	var before := PackedStringArray(["--headless", "--path", ".", "--connect", "127.0.0.1"])
+	var after := PackedStringArray(["--port", "4"])
+	var both := before.duplicate()
+	both.append_array(after)
+	r = NetLaunch.parse(both)
+	check(r.mode == NetLaunch.Mode.CLIENT and r.host == "127.0.0.1" and r.port == 4, "--connect before --, --port after")
+	r = NetLaunch.parse(PackedStringArray(["--connect", "10.0.0.2", "--port", "24601"]))
+	check(r.mode == NetLaunch.Mode.CLIENT and r.host == "10.0.0.2" and r.port == 24601, "--connect with --port")
+	check(NetLaunch.parse(PackedStringArray(["--connect"])).error != "", "--connect with no host is an error")
+	check(NetLaunch.parse(PackedStringArray(["--connect", "--port", "4"])).error != "", "--connect followed by a flag is an error")
+	check(NetLaunch.parse(PackedStringArray(["--server", "--port", "abc"])).error != "", "a bad port is an error")
+	check(NetLaunch.parse(PackedStringArray(["--server", "--port", "70000"])).error != "", "an out-of-range port is an error")
+	check(NetLaunch.parse(PackedStringArray(["--server", "--port"])).error != "", "a missing port is an error")
+	check(NetLaunch.parse(PackedStringArray(["--server", "--connect", "h"])).error != "", "--server with --connect is an error")
+	var hooks := PackedStringArray(["--connect", "h", "--net-token", "K", "--net-autopilot", "right:40",
+		"--net-report", "r.txt", "--net-quit-after", "3"])
+	r = NetLaunch.parse(hooks, false)
+	check(r.mode == NetLaunch.Mode.CLIENT and r.host == "h" and r.token == "" and r.autopilot_ticks == 0
+		and r.report == "" and r.quit_after == 0.0 and r.error == "", "debug hooks are ignored in a non-debug parse")
+	r = NetLaunch.parse(hooks, true)
+	check(r.token == "K" and r.autopilot_ticks == 40 and r.report == "r.txt" and r.quit_after == 3.0,
+		"debug hooks are read in a debug parse")
+	check(NetLaunch.parse(PackedStringArray(["--net-autopilot", "left:4"]), true).error != "", "a bad autopilot is an error")
+
+
+func test_server_buffer_units() -> void:
+	var srv := NetServer.new(null)
+	srv.add_peer(5, null, false)
+	var p: NetServer.Peer = srv.peers[5]
+	srv.receive(6, [_frame(1).encode()])
+	check(srv.ignored == 1 and p.buffer.is_empty(), "input from a peer with no avatar is ignored")
+	srv.receive(5, [_frame(1).encode(), [2, 0.0, 0.0, 0, 9999.0, 0.0]])
+	check(srv.rejected == 1 and p.buffer.is_empty(), "a packet with one bad frame is rejected whole, counted once")
+	srv.receive(5, [_frame(1).encode(), _frame(2).encode()])
+	srv.receive(5, [_frame(1).encode(), _frame(2).encode(), _frame(3).encode()])
+	check(p.buffer.size() == 3 and p.highest_received == 3, "frames at or below the highest seq are ignored")
+	var f := srv.next_frame(p)
+	check(f.seq == 1 and p.ack == 1, "the oldest buffered frame applies first and is acked")
+	srv.next_frame(p)
+	srv.next_frame(p)
+	var rep_before := p.repeated_ticks
+	var held := srv.next_frame(p)
+	check(p.repeated_ticks == rep_before + 1 and p.ack == 3 and held.seq == 3, "an empty buffer repeats the held frame without acking")
+	# Trim: keep the buffer above TRIM_ABOVE for TRIM_AFTER ticks; a dropped jump press folds forward.
+	var srv2 := NetServer.new(null)
+	srv2.add_peer(5, null, false)
+	var q: NetServer.Peer = srv2.peers[5]
+	var seq := 0
+	var packet := []
+	for i in 8:
+		seq += 1
+		packet.append(_frame(seq).encode())
+	srv2.receive(5, packet)
+	var applied: Array[NetInput] = []
+	for t in NetServer.TRIM_AFTER:
+		seq += 1
+		srv2.receive(5, [_frame(seq).encode()])
+		if t == NetServer.TRIM_AFTER - 2:
+			q.buffer[2].buttons |= NetInput.JUMP_PRESSED # a press deep in the backlog, dropped by next tick's trim
+			check(q.buffer.size() > NetServer.TRIM_TO + 3, "fixture: the marked frame is inside the range the trim drops")
+		applied.append(srv2.next_frame(q))
+		srv2.tick += 1
+	check(q.dropped_frames > 0 and q.buffer.size() <= NetServer.TRIM_TO, "a backlog above %d for %d ticks trims to %d (%d dropped)"
+		% [NetServer.TRIM_ABOVE, NetServer.TRIM_AFTER, NetServer.TRIM_TO, q.dropped_frames])
+	var pressed_before := false
+	for a in applied.slice(0, NetServer.TRIM_AFTER - 1):
+		pressed_before = pressed_before or a.jump_pressed()
+	check(not pressed_before and applied[-1].jump_pressed(),
+		"a jump press in the dropped frames is folded into the frame applied at the trim (seq %d)" % applied[-1].seq)
+	srv2.receive(5, [_frame(seq + 1, 1.0).encode(), _frame(seq + 2, 1.0).encode()])
+	check(q.buffer.size() <= NetServer.TRIM_TO + 2, "the trimmed buffer keeps accepting frames")
+
+
+## A unit world: its own SubViewport/World2D with the fixed Level and one avatar.
+func _unit_world(role: Player.NetRole) -> Dictionary:
+	var vp := SubViewport.new()
+	vp.world_2d = World2D.new()
+	vp.size = Vector2i(640, 360)
+	root.add_child(vp)
+	_branches.append(vp)
+	var lv := Level.fixed()
+	vp.add_child(lv)
+	var p := PLAYER_SCENE.instantiate() as Player
+	p.net_role = role
+	vp.add_child(p)
+	p.set_level(lv)
+	p.global_position = lv.player_spawn
+	return {"vp": vp, "level": lv, "player": p}
+
+
+func _settle(p: Player, ticks := 20) -> void:
+	for i in ticks:
+		await physics_frame
+		p.step_movement(_frame(0), DT)
+
+
+func test_player_units() -> void:
+	var w := _unit_world(Player.NetRole.SERVER)
+	var p: Player = w.player
+	check(not p.is_physics_processing() and p.is_in_group(&"damageable"), "SERVER role: physics off, damageable")
+	await _settle(p)
+	check(p.is_on_floor(), "unit world: the avatar settles on the floor")
+	# Round trip: set_move_state(get_move_state()) then a step equals the step alone.
+	await physics_frame
+	var s0 := p.get_move_state()
+	p.step_movement(_frame(1, 1.0, NetInput.JUMP_HELD | NetInput.JUMP_PRESSED), DT)
+	var r1 := p.get_move_state()
+	p.set_move_state(s0)
+	p.step_movement(_frame(1, 1.0, NetInput.JUMP_HELD | NetInput.JUMP_PRESSED), DT)
+	var r2 := p.get_move_state()
+	check(Player.same_move_state(r1, r2, 0.0001), "state round trip: restore then step equals the step alone")
+	check((r1[1] as Vector2).y < 0.0, "the stepped jump press jumps")
+	# A folded jump press (trimmed backlog) still jumps.
+	await _settle(p)
+	await physics_frame
+	var folded := _frame(9)
+	folded.merge_edges(_frame(8, 0.0, NetInput.JUMP_PRESSED | NetInput.JUMP_HELD))
+	p.step_movement(folded, DT)
+	check(p.velocity.y < 0.0, "a frame carrying a folded jump press jumps")
+	await _settle(p, 60)
+
+	# Reconciliation on a PREDICTED avatar (raid null: no puppets, sending paused).
+	var cw := _unit_world(Player.NetRole.PREDICTED)
+	var me: Player = cw.player
+	check(not me.is_physics_processing() and not me.is_in_group(&"damageable"), "PREDICTED role: physics off, not damageable")
+	var cl := NetClient.new(null, me)
+	cl.pause_sending = true
+	cl.input_override = _frame(0)
+	for i in 20:
+		await physics_frame
+		cl.tick(DT)
+	cl.input_override = _frame(0, 1.0)
+	for i in 5:
+		await physics_frame
+		cl.tick(DT)
+	var acked := cl.seq - 2
+	cl.store_snapshot([1000, acked, cl.predicted[acked], []])
+	var pos_before := me.global_position
+	await physics_frame
+	cl.tick(DT)
+	check(cl.corrections == 0 and cl.reconcile_log[-1][2], "a matching snapshot does not replay")
+	check(me.global_position.x > pos_before.x, "prediction keeps running ahead of the ack")
+	# Grounded acked state while the prediction is airborne past a ledge: the replay lands on the server's path.
+	cl.input_override = _frame(0)
+	for i in 30:
+		await physics_frame
+		cl.tick(DT)
+	var grounded_state := me.get_move_state()
+	check(bool(grounded_state[2]), "fixture: the client's avatar is grounded")
+	var ref := _unit_world(Player.NetRole.SERVER)
+	var rp: Player = ref.player
+	await physics_frame
+	rp.set_move_state(grounded_state)
+	var ack_seq := cl.seq
+	# The client's own prediction for ack_seq says airborne 40 px up and falling (as if it walked off a ledge).
+	var airborne := grounded_state.duplicate()
+	airborne[0] = (grounded_state[0] as Vector2) + Vector2(0, -40)
+	airborne[1] = Vector2(0, 120)
+	airborne[2] = false
+	cl.predicted[ack_seq] = airborne
+	await physics_frame
+	me.set_move_state(airborne)
+	check(not me.is_on_floor(), "fixture: the prediction is airborne")
+	for i in 3:
+		await physics_frame
+		cl.tick(DT)
+		rp.step_movement(_frame(0), DT)
+	var corr0 := cl.corrections
+	cl.store_snapshot([2000, ack_seq, grounded_state, []])
+	await physics_frame
+	cl.tick(DT)
+	rp.step_movement(_frame(0), DT)
+	check(cl.corrections == corr0 + 1, "a mismatched snapshot reconciles")
+	check(me.global_position.distance_to(rp.global_position) < 0.01 and me.is_on_floor(),
+		"reconcile from a grounded ack replays grounded (client %s, server path %s)" % [me.global_position, rp.global_position])
+	check(me.draw_offset.length() > 0.5, "the visible correction is drawn as a decaying offset")
+	for i in 8:
+		await physics_frame
+		cl.tick(DT)
+	check(me.draw_offset == Vector2.ZERO, "the correction offset decays within 0.1 s")
+
+	# sample_local aim equals today's _update_aim for the same (headless, fixed) mouse point, from two spots.
+	var ow := _unit_world(Player.NetRole.OFFLINE)
+	var op: Player = ow.player
+	op.set_physics_process(false)
+	for spot in [Vector2(120, -40), Vector2(-300, 60)]:
+		op.global_position = (ow.level as Level).player_spawn + spot
+		var sampled := NetInput.sample_local(op).aim
+		op._update_aim()
+		check(is_equal_approx(sampled, op.aim_angle), "sample_local aim equals _update_aim (%.4f vs %.4f)" % [sampled, op.aim_angle])
+	for vp in _branches.duplicate():
+		vp.queue_free()
+	_branches.clear()
+	await process_frame
+
+
+# --- harness --------------------------------------------------------------------
+
+func _branch(branch_name: String) -> NetRaid:
+	var vp := SubViewport.new()
+	vp.name = branch_name
+	vp.world_2d = World2D.new()
+	vp.size = Vector2i(640, 360)
+	root.add_child(vp)
+	_branches.append(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var raid := NetRaid.new()
+	raid.standalone = false
+	raid.config = NetLaunch.parse(PackedStringArray(), false)
+	vp.add_child(raid)
+	raid.level_ready.connect(func() -> void: raid.client.input_override = NetInput.new())
+	return raid
+
+
+func _wait(cond: Callable, what: String, timeout := NET_TIMEOUT_SEC) -> bool:
+	var until := Time.get_ticks_msec() + int(timeout * 1000.0)
+	while not cond.call():
+		if Time.get_ticks_msec() > until:
+			print("FAIL: timed out waiting for %s" % what)
+			_failures += 1
+			return false
+		await physics_frame
+	return true
+
+
+func _start_harness() -> bool:
+	S = _branch("S")
+	var port := 0
+	for attempt in 2:
+		port = randi_range(20000, 45000)
+		if S.start_server("127.0.0.1", port, SEED) == OK:
+			break
+		port = 0
+	check(port != 0, "server binds 127.0.0.1 on a random port")
+	if port == 0:
+		return false
+	check((S.multiplayer as SceneMultiplayer).server_relay == false, "server_relay is off on the server")
+	A = _branch("A")
+	B = _branch("B")
+	check(A.start_client("127.0.0.1", port) == OK and B.start_client("127.0.0.1", port) == OK, "clients start")
+	if not await _wait(func() -> bool: return A.client != null and B.client != null, "both clients to join"):
+		return false
+	a_id = A.my_id
+	b_id = B.my_id
+	check(A.level.room_ids == S.level.room_ids and B.level.room_ids == S.level.room_ids and S.level.layout_seed == SEED,
+		"both clients built the server's map (seed %d)" % SEED)
+	check(_open_floor(S.level, S.level.player_spawn, 96.0), "fixture: 96 px of open floor each side of the spawn")
+	var settled := func() -> bool:
+		if not S.server.peers.has(a_id) or not S.server.peers.has(b_id):
+			return false
+		for id: int in [a_id, b_id]:
+			var p: NetServer.Peer = S.server.peers[id]
+			var last_rep: int = p.repeated_at[-1] if not p.repeated_at.is_empty() else -1000
+			var last_drop: int = p.dropped_at[-1] if not p.dropped_at.is_empty() else -1000
+			if S.server.tick - maxi(last_rep, last_drop) < 30:
+				return false
+		return A.client.puppets.has(b_id) and B.client.puppets.has(a_id)
+	return await _wait(settled, "30 clean server ticks for both avatars")
+
+
+## Open floor: for every 8 px across `half` each side of `feet`, standing room above and a floor tile below.
+func _open_floor(lv: Level, feet: Vector2, half: float) -> bool:
+	var dx := -half
+	while dx <= half:
+		var at := feet + Vector2(dx, 0)
+		for up in [-4.0, -12.0, -20.0, -28.0]:
+			if lv.get_cell_source_id(lv.local_to_map(lv.to_local(at + Vector2(0, up)))) != -1 \
+					and not lv.is_ladder_at(at + Vector2(0, up)):
+				print("open floor: blocked at %s" % (at + Vector2(0, up)))
+				return false
+		if lv.get_cell_source_id(lv.local_to_map(lv.to_local(at + Vector2(0, 4)))) == -1:
+			print("open floor: no floor under %s" % at)
+			return false
+		dx += 8.0
+	return true
+
+
+func _server_pos(id: int) -> Vector2:
+	return (S.server.peers[id] as NetServer.Peer).avatar.global_position
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+## T1(c): every snapshot to `id` in (t0, t1] whose interval had no repeat or drop: prediction at the ack matched.
+func _check_reconcile(client: NetClient, id: int, t0: int, t1: int, who: String) -> void:
+	var p: NetServer.Peer = S.server.peers[id]
+	var checked := 0
+	var bad := 0
+	var prev_tick := -1
+	for e: Array in client.reconcile_log:
+		var t: int = e[0]
+		if t <= t0 or t > t1:
+			prev_tick = t
+			continue
+		var clean := prev_tick >= 0
+		for r: int in p.repeated_at + p.dropped_at:
+			if r > prev_tick and r <= t:
+				clean = false
+		prev_tick = t
+		if not clean:
+			continue
+		checked += 1
+		if not e[2]:
+			bad += 1
+			print("  %s snapshot %d ack %d: prediction off by %.4f px" % [who, t, e[1], e[3]])
+	check(checked >= 10 and bad == 0, "%s: prediction at the acked seq equals the server's within 0.01 px (%d snapshots checked, %d off)"
+		% [who, checked, bad])
+
+
+## T1(d): each client tick in [c0, c1], the viewer's puppet of `id` is within 1 px of the server's history at the
+## server tick it rendered.
+func _check_puppet_path(viewer: NetClient, id: int, c0: int, c1: int, who: String) -> void:
+	var checked := 0
+	var worst := 0.0
+	for e: Array in viewer.render_log:
+		if e[0] < c0 or e[0] > c1 or not (e[2] as Dictionary).has(id):
+			continue
+		var truth: Variant = S.server.position_at(id, e[1])
+		if truth == null:
+			continue
+		checked += 1
+		worst = maxf(worst, (e[2][id] as Vector2).distance_to(truth))
+	check(checked >= 30 and worst <= 1.0, "%s: puppet within 1.0 px of the server's history at its render tick (%d ticks, worst %.3f px)"
+		% [who, checked, worst])
+
+
+func scenario_two_clients_see_each_other() -> void:
+	print("-- two_clients_see_each_other")
+	var srv_a0 := _server_pos(a_id)
+	var pred_a0 := A.client.local.global_position
+	var starved_b0 := B.client.starved_ticks
+	var starved_a0 := A.client.starved_ticks
+	await physics_frame
+	var first_seq := A.client.seq + 1
+	var run_tick0 := S.server.tick
+	var b_c0 := B.client.client_tick
+	A.client.input_override = _frame(0, 1.0)
+	await physics_frame
+	check(A.client.local.global_position.x > pred_a0.x and A.client.last_ack < first_seq,
+		"(a) A's prediction moves right on the first tick, before any snapshot acks it (ack %d < seq %d)"
+		% [A.client.last_ack, first_seq])
+	await _ticks(39)
+	A.client.input_override = _frame(0)
+	var run_tick1 := S.server.tick
+	var b_c1 := B.client.client_tick
+	await _ticks(8)
+	_check_reconcile(A.client, a_id, run_tick0, run_tick1 + 6, "(c) A")
+	await _ticks(52) # N = 60 frames after A stopped
+	check(_server_pos(a_id).x - srv_a0.x >= 40.0, "(b) the server's A moved %.1f px right (>= 40)" % (_server_pos(a_id).x - srv_a0.x))
+	_check_puppet_path(B.client, a_id, b_c0, b_c1, "(d) B sees A")
+	check(B.client.starved_ticks == starved_b0, "(d) B's starved ticks during the move: %d" % (B.client.starved_ticks - starved_b0))
+	var b_sees_a: Vector2 = B.client.puppets[a_id].global_position
+	check(b_sees_a.distance_to(_server_pos(a_id)) <= 1.0, "(e) 60 frames after A stops, B sees A within 1.0 px (%.3f)"
+		% b_sees_a.distance_to(_server_pos(a_id)))
+	check(A.client.local.global_position.distance_to(_server_pos(a_id)) <= 0.5,
+		"(e) A's prediction within 0.5 px of the server's A (%.3f)" % A.client.local.global_position.distance_to(_server_pos(a_id)))
+
+	# (f) the other way: B moves left while A is idle.
+	var srv_b0 := _server_pos(b_id)
+	run_tick0 = S.server.tick
+	var a_c0 := A.client.client_tick
+	B.client.input_override = _frame(0, -1.0)
+	await _ticks(40)
+	B.client.input_override = _frame(0)
+	run_tick1 = S.server.tick
+	var a_c1 := A.client.client_tick
+	await _ticks(60)
+	check(srv_b0.x - _server_pos(b_id).x >= 40.0, "(f) the server's B moved %.1f px left (>= 40)" % (srv_b0.x - _server_pos(b_id).x))
+	_check_reconcile(B.client, b_id, run_tick0, run_tick1 + 6, "(f) B")
+	_check_puppet_path(A.client, b_id, a_c0, a_c1, "(f) A sees B")
+	check(A.client.starved_ticks == starved_a0, "(f) A's starved ticks: %d" % (A.client.starved_ticks - starved_a0))
+	var a_sees_b: Vector2 = A.client.puppets[b_id].global_position
+	check(a_sees_b.distance_to(_server_pos(b_id)) <= 1.0, "(f) 60 frames after B stops, A sees B within 1.0 px (%.3f)"
+		% a_sees_b.distance_to(_server_pos(b_id)))
+	check(B.client.local.global_position.distance_to(_server_pos(b_id)) <= 0.5,
+		"(f) B's prediction within 0.5 px of the server's B (%.3f)" % B.client.local.global_position.distance_to(_server_pos(b_id)))
+
+	# (g) B3: no mobs, loot, doors or projectiles on the server.
+	var found := []
+	for n in S.find_children("*", "", true, false):
+		if n is Mob or n is LootContainer or n is Door or n is VaultDoor or n is Projectile:
+			found.append(n.name)
+	check(found.is_empty(), "(g) the server raid has no Mob, LootContainer, Door or Projectile (%s)" % [found])
+
+
+func scenario_forged_position_ignored() -> void:
+	print("-- forged_position_ignored")
+	B.client.pause_sending = true
+	await _ticks(6) # in-flight packets land
+	var sp: NetServer.Peer = S.server.peers[b_id]
+	var seq := sp.highest_received + 1
+	var b0 := _server_pos(b_id)
+	var a_view_b0: Vector2 = A.client.puppets[b_id].global_position
+	var rejected0 := S.server.rejected
+	# (1) four malformed packets
+	B._net_input.rpc_id(1, [seq, 0.0, 0.0, 0, 0.0, 9999.0, 0.0])
+	B._net_input.rpc_id(1, [[seq, 0.0, 0.0, 0, 0.0, 9999.0, 0.0]])
+	B._net_input.rpc_id(1, {"position": Vector2(9999, 0)})
+	var nine := []
+	for i in 9:
+		nine.append(_frame(seq + i).encode())
+	B._net_input.rpc_id(1, nine)
+	# (2) B calls the snapshot RPC on the server with its own state at x = 9999
+	var forged := sp.avatar.get_move_state()
+	forged[0] = Vector2(9999, b0.y)
+	B._net_snapshot.rpc_id(1, [S.server.tick, sp.ack, forged, []])
+	# (3) B tries to send A a snapshot putting B at x = 9999 (relay is off)
+	var entry := sp.avatar.puppet_entry(b_id)
+	entry[1] = Vector2(9999, b0.y)
+	B._net_snapshot.rpc_id(a_id, [S.server.tick + 1, 0, A.client.local.get_move_state(), [entry]])
+	var worst_view := 0.0
+	for i in 30:
+		await physics_frame
+		worst_view = maxf(worst_view, (A.client.puppets[b_id] as Player).global_position.distance_to(a_view_b0))
+	check(_server_pos(b_id).distance_to(b0) <= 0.01, "(1)-(3) the server's B stays at its spawn (moved %.4f px)"
+		% _server_pos(b_id).distance_to(b0))
+	check(worst_view <= 0.01, "(1)-(3) A's puppet of B never moves (worst %.4f px)" % worst_view)
+	check(S.server.rejected - rejected0 == 4, "(1) exactly 4 malformed packets rejected (%d)" % (S.server.rejected - rejected0))
+	check((S.multiplayer as SceneMultiplayer).server_relay == false and (A.multiplayer as SceneMultiplayer).server_relay == false
+		and (B.multiplayer as SceneMultiplayer).server_relay == false, "server_relay is off on every peer")
+
+	# (4) move_x = 50 frames (one per tick for 30 ticks), then idle frames: no faster than run_speed. Unclamped,
+	# the target speed would be 50x and B would keep accelerating (about 175 px in 30 ticks).
+	var b1 := _server_pos(b_id)
+	var ticks := 0
+	for i in 40:
+		B._net_input.rpc_id(1, [[seq, 50 if i < 30 else 0, 0.0, 0, 0.0]])
+		seq += 1
+		await physics_frame
+		ticks += 1
+	var moved := _server_pos(b_id).distance_to(b1)
+	var bound := sp.avatar.run_speed * ticks / 60.0 + 1.0
+	check(moved > 30.0 and moved <= bound, "(4) move_x = 50 for 30 ticks moves B %.2f px in %d ticks (<= %.1f)" % [moved, ticks, bound])
+
+	# (5) 8 valid move_x = 1 frames in one packet in one tick, vs a control avatar fed the same frames one per tick.
+	await _ticks(20)
+	var control := S._spawn_avatar(9001, Player.NetRole.SERVER)
+	control.global_position = _server_pos(b_id)
+	S.server.add_peer(9001, control, false)
+	await _ticks(10)
+	var b2 := _server_pos(b_id)
+	var c2 := control.global_position
+	var burst := []
+	for i in 8:
+		burst.append(_frame(seq + i, 1.0).encode())
+	B._net_input.rpc_id(1, burst)
+	var idle_seq := seq + 8
+	for i in 8:
+		S.server.receive(9001, [_frame(seq + i, 1.0).encode()])
+		await physics_frame
+	S.server.receive(9001, [_frame(idle_seq).encode()])
+	B._net_input.rpc_id(1, [_frame(idle_seq).encode()])
+	await _ticks(30)
+	var d_burst := _server_pos(b_id).x - b2.x
+	var d_control := control.global_position.x - c2.x
+	check(d_control > 10.0 and absf(d_burst - d_control) <= 2.2,
+		"(5) an 8-frame burst moves B %.2f px, the one-per-tick control %.2f px (within 2.2)" % [d_burst, d_control])
+	S.server.remove_peer(9001)
+	control.queue_free()
+	B.client.pause_sending = false
+
+
+func _cleanup() -> void:
+	for raid: NetRaid in [A, B, S]:
+		if raid != null and is_instance_valid(raid):
+			raid.set_physics_process(false) # stop ticking (and sending) before the peers close
+			raid.set_process(false)
+			if raid.multiplayer.multiplayer_peer != null:
+				raid.multiplayer.multiplayer_peer.close()
+	for vp in _branches:
+		if is_instance_valid(vp):
+			set_multiplayer(null, vp.get_path())
+			vp.queue_free()
+	_branches.clear()

@@ -1,0 +1,100 @@
+class_name NetLaunch
+extends RefCounted
+## Launch flags (#154, design.md "Networking" N8). One binary:
+##   --server [--port N] [--bind IP] [--seed S]   a dedicated server for one raid (run it with --headless)
+##   --connect <host> [--port N]                   join a server as a client
+## No flag: single-player exactly as before. Flags work before or after `--` (both arg lists are read).
+## Debug-only test hooks, honoured only when OS.is_debug_build(): --net-quit-after <seconds>, --net-token <t>,
+## --net-autopilot right:<ticks>, --net-report <path>.
+
+enum Mode { OFFLINE, SERVER, CLIENT }
+
+const DEFAULT_PORT := 24600
+const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report"]
+
+
+## Parse `args`. Returns {mode, host, port, bind, seed (-1 = roll one), error ("" when fine), and the debug hooks
+## quit_after (0 = off), token, autopilot_ticks (0 = off), report ("" = off)}. The debug hooks are read only when
+## `debug` is true; otherwise they are skipped with their value.
+static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dictionary:
+	var r := {
+		"mode": Mode.OFFLINE, "host": "", "port": DEFAULT_PORT, "bind": "*", "seed": -1, "error": "",
+		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "",
+	}
+	var i := 0
+	while i < args.size():
+		var a := args[i]
+		var has_value := i + 1 < args.size()
+		var value := args[i + 1] if has_value else ""
+		match a:
+			"--server":
+				if r.mode == Mode.CLIENT:
+					r.error = "--server and --connect are exclusive"
+				r.mode = Mode.SERVER
+			"--connect":
+				if not has_value or value.begins_with("--"):
+					r.error = "--connect needs a host"
+				else:
+					if r.mode == Mode.SERVER:
+						r.error = "--server and --connect are exclusive"
+					r.mode = Mode.CLIENT
+					r.host = value
+					i += 1
+			"--port":
+				if not has_value or not value.is_valid_int() or int(value) < 1 or int(value) > 65535:
+					r.error = "--port needs a number 1-65535"
+				else:
+					r.port = int(value)
+				i += 1 if has_value else 0
+			"--bind":
+				if not has_value or value.begins_with("--"):
+					r.error = "--bind needs an address"
+				else:
+					r.bind = value
+					i += 1
+			"--seed":
+				if not has_value or not value.is_valid_int():
+					r.error = "--seed needs an integer"
+				else:
+					r.seed = int(value)
+				i += 1 if has_value else 0
+			_:
+				if a in DEBUG_FLAGS:
+					if debug:
+						_parse_debug(r, a, value, has_value)
+					i += 1 if has_value else 0
+		i += 1
+	return r
+
+
+static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: bool) -> void:
+	match flag:
+		"--net-quit-after":
+			if not has_value or not value.is_valid_float() or float(value) <= 0.0:
+				r.error = "--net-quit-after needs seconds"
+			else:
+				r.quit_after = float(value)
+		"--net-token":
+			if not has_value or value.is_empty():
+				r.error = "--net-token needs a value"
+			else:
+				r.token = value
+		"--net-autopilot":
+			var parts := value.split(":")
+			if not has_value or parts.size() != 2 or parts[0] != "right" or not parts[1].is_valid_int() \
+					or int(parts[1]) <= 0:
+				r.error = "--net-autopilot needs right:<ticks>"
+			else:
+				r.autopilot_ticks = int(parts[1])
+		"--net-report":
+			if not has_value or value.is_empty():
+				r.error = "--net-report needs a path"
+			else:
+				r.report = value
+
+
+## The flags this process was started with, from both arg lists (before and after `--`).
+static func current() -> Dictionary:
+	var args := OS.get_cmdline_args()
+	args.append_array(OS.get_cmdline_user_args())
+	return parse(args)

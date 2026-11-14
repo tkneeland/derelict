@@ -1,0 +1,5 @@
+# commit 5cf7ed3, Godot 4.6.2.stable.official.71f334935, 2026-11-14T02:58:28Z
+# $ godot --headless --path . --quit-after 300
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+exit=0
