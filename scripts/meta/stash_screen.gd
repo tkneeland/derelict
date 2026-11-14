@@ -8,6 +8,8 @@ extends Control
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
+const ESC_HINT := "Esc: menu"
 const KBM_HELP := "Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid"
 const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
@@ -31,6 +33,9 @@ var _xp_bar: ProgressBar
 ## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
 var _tip: ItemTooltip
 var _help: Label
+var quit_btn: Button
+## The Esc menu (#108); the Quit button (#186) goes through its quit_to_desktop, and tests swap in a spy.
+var pause_menu: PauseMenu
 ## Focusable only while the pad is active (#102): the grids and armor boxes.
 var _pad_nav: Array[Control] = []
 
@@ -38,7 +43,8 @@ var _pad_nav: Array[Control] = []
 func _ready() -> void:
 	MouseCapture.release() # menu screen: show the OS cursor (#55)
 	get_tree().paused = false
-	add_child(PauseMenu.new()) # Esc menu (#108)
+	pause_menu = PauseMenu.new() # Esc menu (#108)
+	add_child(pause_menu)
 	profile = Profile.get_current()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -86,6 +92,16 @@ func _ready() -> void:
 	undock.focus_mode = Control.FOCUS_NONE
 	undock.pressed.connect(undock_to_space)
 	add_child(undock)
+	var esc_hint := _label(ESC_HINT, Vector2(572, 320)) # #186: Esc opens the menu with Quit
+	esc_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	quit_btn = Button.new() # #186: the stash is the first screen after boot, so this is also the title-screen quit
+	quit_btn.text = "Quit"
+	quit_btn.add_theme_font_size_override("font_size", 8)
+	quit_btn.position = Vector2(572, 336)
+	quit_btn.focus_mode = Control.FOCUS_NONE
+	quit_btn.pressed.connect(quit_game)
+	add_child(quit_btn)
+	quit_btn.size = Vector2(52, 18)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -170,6 +186,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled() # swallowed even when no raid starts: Enter must not leak to other UI
 		start_raid()
+
+
+## #186: quit to desktop from the stash. The profile is saved first, then the Esc menu's own quit path runs.
+func quit_game() -> void:
+	profile.save()
+	pause_menu.quit_to_desktop()
 
 
 func undock_to_space() -> void:

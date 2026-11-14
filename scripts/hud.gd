@@ -5,6 +5,7 @@ extends CanvasLayer
 ## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
 
 const SFX_TOAST_TIME := 1.5
+const ESC_HINT := "Esc: menu"
 
 @export var player_path: NodePath
 @export var raid_path: NodePath
@@ -22,6 +23,8 @@ var _vignette: Control
 var hint := HintFeed.new()
 var _weight_label: Label
 var _debug_label: Label
+## "Esc: menu" (#186): sits under the controls hints and is gated like them.
+var _esc_hint: Label
 var _health_bar: HealthBar
 
 
@@ -57,6 +60,8 @@ func _ready() -> void:
 		move_child(gauge, _crosshair.get_index())
 	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
+	_esc_hint = _make_label(90.0, Color(0.6, 0.65, 0.7))
+	_esc_hint.text = ESC_HINT
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -126,6 +131,7 @@ func _process(delta: float) -> void:
 	_update_hint_label()
 	_update_weight_label(_player)
 	_update_debug_label(_player)
+	_esc_hint.visible = OS.is_debug_build() and DebugGate.on()
 	_crosshair.visible = MouseCapture.captured
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
