@@ -1,0 +1,20 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ring buffer keeps the last 8 events
+PASS: oldest events drop first
+PASS: normal frame ignored
+PASS: frame at threshold ignored
+PASS: no log file for normal frames
+PASS: long frame recorded
+PASS: second long frame recorded
+PASS: one line per hitch (appended)
+PASS: line carries frame ms
+PASS: line carries scene and events
+PASS: line carries the newest event
+FAIL: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T22:37:35 frame=450.0ms scene=none events=[ev2@1684, ev3@1684, ev4@1684, ev5@1684, ev6@1684, ev7@1684, ev8@1684, ev9@1684])
+FAIL: line carries engine monitors
+FAIL: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches.log)
+FAIL: a 150 ms stall in process is logged with phases
+FAIL: a 150 ms stall in physics is logged with phases
+phase checks ran for: process, physics (headless)
+hitch tests: 5 failed

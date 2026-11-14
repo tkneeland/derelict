@@ -1,0 +1,60 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: V1: next x3 from slot 0 goes 1, 2, 0 (got [1, 2, 0])
+PASS: V1b: previous from slot 0 wraps to slot 2
+PASS: V2: next from the last held gun wraps to 0, not the empty slot 2
+PASS: V2: previous from slot 0 lands on the last held gun, never slot 2
+PASS: V2b: one gun, the wheel does nothing
+PASS: V2b: no guns, the wheel does nothing
+PASS: V2c: a wheel step cancels a reload and starts the switch timer
+PASS: V4: bar text matches guns for 0 guns
+PASS: V4: bar text matches guns for 1 guns
+PASS: V4: bar text follows the magazine after firing
+PASS: V4: slot 1 shows 7 rounds
+PASS: V4: bar text matches guns for 2 guns
+PASS: V4: bar text follows the magazine after firing
+PASS: V4: slot 1 shows 7 rounds
+PASS: V4: bar text matches guns for 3 guns
+PASS: V4: bar text follows the magazine after firing
+PASS: V4: slot 1 shows 7 rounds
+PASS: V4: pistol cell reads '1 PST 12/12' (got '1 PST 12/12')
+PASS: V4: empty cell reads '3 -'
+PASS: V4c: pistol picked up, smg stays current
+PASS: V4c: rifle picked up, smg stays current
+PASS: V4b: 0 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 1 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 2 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 2 guns, slot 1: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 3 guns, slot 0: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 3 guns, slot 1: highlight on the gun in hand, empty slots dimmed
+PASS: V4b: 3 guns, slot 2: highlight on the gun in hand, empty slots dimmed
+PASS: V3b: two wheel events back to back make one step (slot 1)
+PASS: V3b: after the repeat window another step lands
+PASS: V3e: a 0.8 pan does not step yet
+PASS: V3e: pan reaching 1.2 steps once (slot 1)
+PASS: V3e: momentum right after a pan step is dropped (slot 1)
+PASS: V3e: an upward pan steps back (slot 0)
+PASS: V3e: a stale partial pan is forgotten (slot 0)
+PASS: V3: main starts with three guns, slot 0 (3 guns)
+PASS: V3: wheel down through the viewport selects slot 1 (slot 1)
+PASS: V3: wheel up selects slot 0 (slot 0)
+PASS: V3c: key 3 still selects slot 2 (slot 2)
+PASS: V3d: the bag panel opens
+PASS: V3d: wheel does nothing while the panel is open (slot 0)
+PASS: V3d: key 2 still switches while the panel is open (slot 1)
+PASS: V3d: the wheel works again once the panel closes (slot 2)
+PASS: V5: the HUD has exactly one WeaponBar
+PASS: V5: the bar ignores the mouse
+PASS: V5: the bar draws below the crosshair
+PASS: V5: the bar is horizontally centred
+PASS: V5: the bar sits at the bottom, inside the viewport
+PASS: V5: the bar clears the extract bar
+PASS: V6: the stash screen has the hint label
+PASS: V6: hint text is the specified sentence
+PASS: V6: the hint is visible and on screen ([P: (270.0, 326.0), S: (187.0, 12.0)])
+PASS: V6: the hint overlaps no button, grid, label or bar
+weapon bar tests: 53 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)

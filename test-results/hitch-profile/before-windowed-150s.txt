@@ -1,0 +1,76 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (ANGLE 2.1.1 git hash: aaebda1c5a40) - Compatibility - Using Device: Google Inc. (AMD) - ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 5300M, Version 15.7.7 (Build 24G720))
+raid load: load=395.9ms instantiate=8.6ms add_child(_ready chain)=112.7ms
+t=5s fps=12 nodes=183 objects=2457 draw_calls=33 proc=60.5ms phys=6.9ms mem=44MB
+t=20s fps=13 nodes=188 objects=2490 draw_calls=33 proc=58.3ms phys=8.7ms mem=44MB
+t=35s fps=12 nodes=188 objects=2511 draw_calls=33 proc=60.0ms phys=8.0ms mem=45MB
+t=50s fps=15 nodes=188 objects=2529 draw_calls=33 proc=55.7ms phys=7.4ms mem=45MB
+t=65s fps=16 nodes=189 objects=2531 draw_calls=33 proc=46.3ms phys=5.2ms mem=45MB
+t=80s fps=15 nodes=191 objects=2536 draw_calls=35 proc=48.8ms phys=5.4ms mem=45MB
+t=95s fps=11 nodes=192 objects=2543 draw_calls=35 proc=69.8ms phys=8.3ms mem=45MB
+t=110s fps=13 nodes=192 objects=2542 draw_calls=35 proc=56.8ms phys=5.6ms mem=45MB
+t=125s fps=13 nodes=192 objects=2542 draw_calls=33 proc=52.9ms phys=5.7ms mem=45MB
+t=140s fps=13 nodes=194 objects=2544 draw_calls=33 proc=52.4ms phys=5.8ms mem=46MB
+frames=2044 avg=73.39ms p50=72.90 p99=103.20 p99.9=163.84 max=409.44ms reloads=0
+frames over 100ms: 23; over 50ms: 2044
+  slow frame 409.4ms at t=0.4s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 196.3ms at t=7.9s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 163.8ms at t=8.1s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 145.7ms at t=8.3s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 126.1ms at t=9.0s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 122.6ms at t=7.5s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 118.7ms at t=92.8s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 116.2ms at t=113.4s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 114.8ms at t=0.5s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 114.6ms at t=7.7s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 110.4ms at t=47.6s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 110.4ms at t=8.9s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 110.1ms at t=93.5s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 109.6ms at t=0.7s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+  slow frame 107.6ms at t=84.8s events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+--- user://hitches.log ---
+2026-11-13T10:53:47 frame=617.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:47 frame=312.3ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:47 frame=312.2ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:48 frame=114.8ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:48 frame=114.9ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:48 frame=109.6ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:48 frame=110.3ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:48 frame=104.3ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:48 frame=104.0ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=122.6ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=123.2ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=114.6ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=115.2ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=196.3ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=196.6ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=163.8ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=163.7ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=145.7ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=146.0ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=101.6ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:55 frame=101.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:56 frame=110.4ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:56 frame=111.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:56 frame=126.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:56 frame=126.0ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:59 frame=107.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:53:59 frame=107.5ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:54:35 frame=110.4ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:54:35 frame=110.8ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:54:35 frame=101.4ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:54:35 frame=101.3ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:54:35 frame=106.5ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:12 frame=107.7ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:12 frame=108.0ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:20 frame=118.7ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:20 frame=119.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:21 frame=110.1ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:21 frame=110.4ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:21 frame=103.2ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:21 frame=103.7ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:21 frame=104.0ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:40 frame=107.0ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:40 frame=107.8ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:40 frame=116.2ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]
+2026-11-13T10:55:40 frame=115.8ms scene=Main events=[level build@3606, level built@3656, spawn mobs 11@3659, spawn crates/doors@3661]

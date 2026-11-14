@@ -1,0 +1,33 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (ANGLE 2.1.1 git hash: aaebda1c5a40) - Compatibility - Using Device: Google Inc. (AMD) - ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 5300M, Version 15.7.7 (Build 24G720))
+raid load: load=382.5ms instantiate=8.3ms add_child(_ready chain)=92.2ms
+t=5s fps=24 nodes=180 objects=2441 draw_calls=40 proc=46.9ms phys=6.3ms mem=44MB
+t=20s fps=32 nodes=182 objects=2466 draw_calls=44 proc=24.5ms phys=5.5ms mem=44MB
+t=35s fps=34 nodes=182 objects=2484 draw_calls=42 proc=22.2ms phys=5.8ms mem=44MB
+t=50s fps=30 nodes=182 objects=2501 draw_calls=42 proc=26.8ms phys=7.2ms mem=44MB
+t=65s fps=33 nodes=183 objects=2507 draw_calls=42 proc=22.8ms phys=6.1ms mem=44MB
+t=80s fps=27 nodes=185 objects=2510 draw_calls=42 proc=32.1ms phys=8.8ms mem=44MB
+t=95s fps=28 nodes=185 objects=2510 draw_calls=42 proc=34.2ms phys=8.1ms mem=44MB
+t=110s fps=35 nodes=185 objects=2510 draw_calls=42 proc=21.8ms phys=5.3ms mem=44MB
+t=125s fps=26 nodes=186 objects=2515 draw_calls=42 proc=36.7ms phys=5.8ms mem=44MB
+t=140s fps=32 nodes=186 objects=2516 draw_calls=42 proc=25.6ms phys=5.2ms mem=45MB
+frames=4702 avg=31.90ms p50=31.36 p99=46.84 p99.9=56.97 max=324.81ms reloads=0
+frames over 100ms: 1; over 50ms: 20
+  slow frame 324.8ms at t=0.3s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 84.9ms at t=0.6s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 63.9ms at t=12.1s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 62.2ms at t=52.7s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 57.0ms at t=4.3s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 54.9ms at t=0.5s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 54.7ms at t=49.7s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 54.1ms at t=71.5s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 53.4ms at t=0.4s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 53.3ms at t=101.0s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 52.8ms at t=100.9s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 52.5ms at t=22.8s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 52.3ms at t=124.0s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 52.1ms at t=100.7s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+  slow frame 52.1ms at t=8.5s events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+--- user://hitches.log ---
+2026-11-13T11:02:13 frame=578.6ms scene=Main events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]
+2026-11-13T11:02:13 frame=232.7ms scene=Main events=[level build@3446, level built@3492, spawn mobs 11@3495, spawn crates/doors@3495]

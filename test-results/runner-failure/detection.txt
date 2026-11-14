@@ -1,0 +1,2 @@
+tests/test_aaa_tmpfail.gd godot_exit=0 grep_hit=1
+tests/test_zzz_tmpparse.gd godot_exit=1 grep_hit=1
