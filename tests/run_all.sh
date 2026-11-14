@@ -12,7 +12,12 @@
 
 cd "$(dirname "$0")/.." || exit 1
 
-if [ "$1" = "--list" ]; then ls tests/test_*.gd | LC_ALL=C sort; exit 0; fi
+# The test files, one per line, sorted. Computed here, not by re-running "$0", so it works from any start directory.
+list_tests() {
+  for f in tests/test_*.gd; do [ -f "$f" ] && echo "$f"; done | LC_ALL=C sort
+}
+
+if [ "$1" = "--list" ]; then list_tests; exit 0; fi
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/derelict-tests.XXXXXX") || exit 1
 trap 'rm -rf "$out"' EXIT
@@ -35,8 +40,17 @@ check() {
 
 godot --headless --path . --import --quit </dev/null >"$out/import.txt" 2>&1
 check "import" "$out/import.txt" $?
+if [ "$status" -ne 0 ]; then # a failed import leaves a stale class cache: every test after it would mislead
+  printf '%s' "$summary"; echo "TESTS FAILED (import failed; no tests run)"
+  echo "=== import ==="; cat "$out/import.txt"
+  exit 1
+fi
 
-files=$(bash "$0" --list)
+files=$(list_tests)
+if [ -z "$files" ]; then # zero tests is never a pass: the gate must not go green vacuously
+  echo "TESTS FAILED (no tests/test_*.gd found from $(pwd))"
+  exit 1
+fi
 n=0
 for f in $files; do
   n=$((n + 1))

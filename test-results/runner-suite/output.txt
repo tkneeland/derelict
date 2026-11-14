@@ -427,7 +427,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (40)
+PASS: lights elsewhere on the map are untouched (46)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -924,7 +924,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(7, 1)])
+PASS: the raid map has empty hull cells ([(2, 0), (0, 2), (0, 1), (0, 0)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -967,14 +967,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1148.857, 271.924) stands on a walkable floor
-PASS: crawler at (1148.857, 271.924) is below the top floor
+PASS: crawler at (264.0596, 271.9253) stands on a walkable floor
+PASS: crawler at (264.0596, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (116.0, 415.9253) stands on a walkable floor
-PASS: crawler at (116.0, 415.9253) is below the top floor
+PASS: crawler at (1764.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1764.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1972.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1972.0, 559.9252) is below the top floor
+PASS: crawler at (1780.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1780.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 === tests/test_dark.gd ===
@@ -1086,7 +1086,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 7 of 7)
+PASS: main spawns the level's doors (got 3 of 3)
 door tests: 35 checks, 0 failed
 === tests/test_durability.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1125,7 +1125,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.926735)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.926188)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -1248,7 +1248,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1185.712, 328.0331))
+PASS: it stays in world space over the target ((1182.939, 328.034))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -1354,8 +1354,8 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=795 beyond_view=39 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 795 fog ticks checked
+U12: frames=120 ticks=813 beyond_view=39 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 813 fog ticks checked
 PASS: U12: the camera left the classified view rect on some frames (39)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
@@ -1760,13 +1760,13 @@ PASS: one line per hitch (appended)
 PASS: line carries frame ms
 PASS: line carries scene and events
 PASS: line carries the newest event
-PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T23:58:35 frame=450.0ms scene=none run=7380:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1569 draw_calls=0 vmem=0MB] events=[ev2@525, ev3@525, ev4@525, ev5@525, ev6@525, ev7@525, ev8@525, ev9@525])
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-14T00:07:02 frame=450.0ms scene=none run=3652:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1569 draw_calls=0 vmem=0MB] events=[ev2@450, ev3@450, ev4@450, ev5@450, ev6@450, ev7@450, ev8@450, ev9@450])
 PASS: line carries engine monitors
 PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
 PASS: a 150 ms stall in process is logged with phases
-PASS: a stall in process is attributed to process (got { "process": 150.5, "render": 0.0, "os": 0.0, "physics": 0.0 })
+PASS: a stall in process is attributed to process (got { "process": 150.6, "render": 0.0, "os": 0.0, "physics": 0.0 })
 PASS: a 150 ms stall in physics is logged with phases
-PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.3 })
+PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.6 })
 phase checks ran for: process, physics (headless)
 hitch tests: 0 failed
 === tests/test_hud.gd ===
@@ -1789,7 +1789,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, CARGO HATCH)
+PASS: the objective hint shows at raid start (EXTRACT: SERVICE HATCH, CARGO HATCH)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -2824,7 +2824,7 @@ PASS: it does not fire from cover
 PASS: it peeks out and fires
 PASS: it fires from a spot where it sees the player
 PASS: after a burst it ducks back into cover
-PASS: its bullets hurt the player (2 shots fired)
+PASS: its bullets hurt the player (4 shots fired)
 PASS: it fires its last round (got 1 shots)
 PASS: an empty magazine sends it to reload (tactic RELOAD)
 PASS: it retreats away from the player to reload (1386 -> 1399)
@@ -2865,9 +2865,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (633.4995, 127.9253) stands on a floor
+PASS: scavenger at (1575.168, 559.9252) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1129.501, 271.9253) stands on a floor
+PASS: scavenger at (1977.501, 271.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 === tests/test_settings.gd ===
@@ -3027,7 +3027,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (110)
+PASS: voices were really started on the audio driver (111)
 sfx tests: 103 checks, 0 failed
 === tests/test_shadow_budget.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -3083,11 +3083,11 @@ PASS: every map has 3 spitters (20 seeds)
 PASS: no spitter spawns in the start room (20 seeds)
 PASS: gunner, crawler, scavenger, crate and door picks are the same with or without spitter markers
 PASS: main spawns 3 spitters (got 3)
-PASS: spitter at (934.0003, 127.9253) stands on a walkable floor
+PASS: spitter at (1398.0, 271.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (934.0002, 271.9253) stands on a walkable floor
+PASS: spitter at (117.9998, 415.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (1910.0, 415.9253) stands on a walkable floor
+PASS: spitter at (118.0002, 559.9252) stands on a walkable floor
 PASS: spawned spitter hunts the player
 spitter tests: 49 checks, 0 failed
 === tests/test_stalker.gd ===
@@ -3113,7 +3113,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((1200.867, 415.9253))
+PASS: main's stalker starts outside the start room ((1344.867, 239.9253))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
