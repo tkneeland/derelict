@@ -271,14 +271,30 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
     with the fog like bullets, so they are hidden when unseen.
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades (see Armor), heals that take time (see Meds).
 - **Meds** (#32): `bandage` (1x1, +20 HP, 2 s) and `medkit` (1x2, +60 HP, 5 s); `ItemDef.heal` / `use_time` mark an item
-  as a med. F (`use_med`, the consumable slot) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
-  largest carried. It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
+  as a med. F (`use_med`, the Heal quick key, see Quick-use keys) uses the selected med; on **Auto** (the default) that is `best_med()`: the
+  smallest whose heal covers the HP you are missing, else the largest carried (20 missing: bandage; 30 or 70 missing: medkit). It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
   using a med you move at 50% speed; pulling the trigger, jumping or taking damage cancels the use and keeps the item.
   The item is consumed, and the HP added (capped at max), only when the use completes. The heal lives in the player
   simulation (`Player.start_med` / `cancel_med`); the HUD only reads `med_using` / `med_progress` and draws a green ring
   (radius 12) around the crosshair. Sounds: `med_start`, `med_done`, `med_cancel`.
+- **Quick-use keys** (#182, `scripts/inventory/quick_slots.gd`; a starting point, easy to change): three keys, **Heal** (F,
+  pad d-pad down), **Throw** (Q, pad LB) and **Use** (X, pad LT; for future non-HP consumables such as stims, empty for now;
+  G and H were rejected as not ergonomic, #60). A **tap** uses the selected item of the key's category and acts on **release**
+  (a press cannot yet tell a tap from a hold). A **hold** (`QuickSlots.HOLD_TIME`, 0.25 s) opens a radial wheel of that
+  category's items from the bag: aim with the mouse (relative motion past a 10 px deadzone) or the right stick (past 0.5; back
+  at centre keeps the entry), release to **select** (release does not use the item; a release with nothing lit keeps the old
+  selection). The wheel is centred on the 640x360 view, freezes aim and the gun while open, closes without committing on death
+  or when a loot panel opens, and the cursor is warped back on close. The category comes from `ItemDef.quick_category`
+  (`QUICK_HEAL` / `QUICK_THROW` / `QUICK_USE`), never from item ids, so new throwables and consumables just set it (a throw still spawns a frag `Grenade`; per-item throw behaviour is future work). The Heal
+  wheel's first entry is **Auto** (today's `best_med()`); entries follow `ItemRegistry` order, one per item id. A selection is an
+  item id held in memory for the raid (no save data); one no longer in the bag falls back to Auto (Throw and Use: the first
+  item). A small HUD cell per key (right of the weapon bar) shows the key and the icon of what a tap would use now (Auto shows
+  the med it would pick, marked A); the consuming code stays in `Player.start_med` / `throw_grenade`, which re-check the stack
+  is in the bag, so this is client intent only (online quick-use would send the item id and the server would re-validate).
+  **Open decision H2 (#183 wants hold-Q to charge the throw):** `QuickSlots.HOLD_OPENS_WHEEL` (default true) is the single
+  switch; set it false and holding a key opens no wheel (a hold is a slow tap), freeing the hold for #183.
 - **Frag grenades** (#42, `scripts/weapons/grenade.gd`): item `frag` (1x1, 0.4 kg, stacks to 3), found in crates at weight 6.
-  Q (`throw_grenade`, the throwable slot) throws one along the aim; strength is the cursor's distance from the shoulder clamped to
+  Q (`throw_grenade`, the Throw quick key, see Quick-use keys) throws one of the selected throwable (the first listed by default) along the aim; strength is the cursor's distance from the shoulder clamped to
   120..320 px/s. Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
   deterministic kinematic arc (gravity 600, a ray per tick against solid tiles only, so one-way platforms are
   ignored) that bounces with restitution 0.4 and explodes 2.0 s after the throw. `Grenade.explode(world, at)` damages
@@ -831,7 +847,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end to end. Placeholder or asset-pack art until the
 loop is fun. Movement and shooting feel come first.
 
-- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the keyboard bindings.
+- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the keyboard bindings (Heal, Throw and Use item are listed as "hold: pick", #182).
 - Discoverable quit (#186): the stash screen (the first screen after boot, so also the title-screen quit) has a **Quit** button at the bottom right and a small dim "Esc: menu" hint above it. Quit saves the profile and then runs the Esc menu's `quit_to_desktop` (the stash screen holds its PauseMenu as `pause_menu`, which tests swap for a spy). The raid HUD shows the same "Esc: menu" hint under the controls hints, gated like them (debug build with the debug gate on). No confirmation dialog and no real title screen.
 - Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.
 
@@ -873,8 +889,8 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   no input or drawing; `SpaceMap` only feeds it input. Ship state is saved in the profile (slice 2 below).
 - Controller (#102, slice 1 of #82; keyboard and mouse stay primary): every gameplay action has a pad binding. Left
   stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
-  through; X interacts; Y reloads; RB fires; LB throws a grenade; d-pad left / up / right pick weapons 1 / 2 / 3
-  (the d-pad does not move); d-pad down uses a med; right-stick click toggles the flashlight; Back opens the bag;
+  through; X interacts; Y reloads; RB fires; LB throws a grenade (hold: pick the throwable); LT uses an item (#182); d-pad left / up / right pick weapons 1 / 2 / 3
+  (the d-pad does not move); d-pad down uses a med (hold: pick the med, right stick aims the wheel); right-stick click toggles the flashlight; Back opens the bag;
   Start is the menu button (closes panels, continues from the raid result screen). In menus A accepts and B backs out.
 - Last-used device: a pad button or a stick past 0.25 makes the pad active; a key, a mouse click or mouse movement
   makes keyboard/mouse active. The active device picks the aim source, the button hints and whether pad UI focus exists.
