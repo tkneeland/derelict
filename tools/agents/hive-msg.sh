@@ -30,8 +30,11 @@ CONF=$HIVE_STATE/msg.conf
 INBOX=$HIVE_STATE/msg-inbox.log
 WAKE=$HIVE_STATE/msg-wake.txt
 ASK_OPEN=$HIVE_STATE/ask-open.txt
+# ask_for_me <rest-of-ASK>: true for a broadcast (no leading @) or an ASK addressed @<me> followed by end, space, : or ,
+ask_for_me() { case $1 in "@$HIVE_ACCOUNT"|"@$HIVE_ACCOUNT"[\ :,]*) return 0;; @*) return 1;; esac; return 0; }
 # 0 when <answer text> starts with the [q<id>] of a hive-ask.sh question from <account> that timed out: the
 # question is closed so it wakes once. Open questions older than 24h are dropped.
+
 late_answer() {  # late_answer <account> <answer text>
   local id hit t; t=$(date -u +%s)
   case $2 in "[q"*"]"*) id=${2#[}; id=${id%%]*};; *) return 1;; esac
@@ -131,7 +134,10 @@ EOT
           [ "$from" = "$HIVE_ACCOUNT" ] && continue
           echo "$t|$from|$type|$rest" >> "$INBOX"
           # wake only for fresh events: a reconnect replaying older history must not re-wake the triage watcher
-          case $type in CLAIM|ASK|FIRE) [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && echo "MSG $type $from $rest" > "$WAKE";;
+          case $type in
+            # an ASK addressed `@other` is not ours to wake on; `@me ...` and an unaddressed broadcast are
+            ASK) ask_for_me "$rest" && [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && echo "MSG $type $from $rest" > "$WAKE";;
+            CLAIM|FIRE) [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && echo "MSG $type $from $rest" > "$WAKE";;
             ANSWER) [ $(( $(date -u +%s) - ${t%.*} )) -le 600 ] && late_answer "$from" "$rest" && echo "MSG $type $from $rest" > "$WAKE";; esac
           n=$((n+1))
           if [ $((n % 100)) -eq 0 ] && [ "$(wc -l < "$INBOX")" -gt 2000 ]; then
@@ -176,7 +182,7 @@ EOT
       u=$(awk -F'|' -v p="$peer" '$2==p && $3=="USAGE" {l=$4} END {print l}' "$INBOX")
       nl=$(hive_mtime "$HIVE_STATE/.msg-usage-nudge-$peer" || true); nl=${nl:-0}
       if [ -z "${HIVE_MSG_NOSEND:-}" ] && { [[ "$u" == *1970-01-01* ]] || [[ "$u" == *"?%"* ]]; } && [ $(( $(date -u +%s) - nl )) -gt 21600 ]; then
-        send ASK "$peer: your USAGE reports no real numbers ($u). Point your Claude statusLine at tools/agents/statusline.sh with HIVE_ACCOUNT=$peer (Windows: the Git Bash command in tools/agents/windows/README.md), restart Claude, then reply ANSWER." \
+        send ASK "@$peer your USAGE reports no real numbers ($u). Point your Claude statusLine at tools/agents/statusline.sh with HIVE_ACCOUNT=$peer (Windows: the Git Bash command in tools/agents/windows/README.md), restart Claude, then reply ANSWER." \
           && touch "$HIVE_STATE/.msg-usage-nudge-$peer"
       fi
       # silent = no message of any type for 2 h (HELLO goes out only after an hour with no other send)

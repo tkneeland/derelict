@@ -116,5 +116,19 @@ ask nobody "who?" >/dev/null 2>&1; check "unknown account: exit" "$?" 2
 ask bob "x" soon >/dev/null 2>&1; check "bad timeout: exit" "$?" 2
 check "errors sent nothing" "$(grep -c SEND "$HIVE_TEST_LOG")" 0
 
+# 7 an ASK wakes only its addressee: `@other` does not, `@me` does, a broadcast does
+wake_for() { # <id> <message>: run the listener over one fresh ASK, print the wake it wrote
+  rm -f "$WAKE" "$T/state/.msg-last-id"
+  echo "{\"id\":\"$1\",\"time\":$(date -u +%s),\"event\":\"message\",\"message\":\"$2\"}" > "$HIVE_TEST_STREAM"
+  listen_until "$1"; cat "$WAKE" 2>/dev/null
+}
+check "ask to other: no wake" "$(wake_for w1 'bob ASK @alice [q1] hello?')" ""
+check "ask to me: wake" "$(wake_for w2 'bob ASK @carol [q2] hello?')" "MSG ASK bob @carol [q2] hello?"
+check "ask to me, bare: wake" "$(wake_for w3 'bob ASK @carol')" "MSG ASK bob @carol"
+check "ask to me with colon: wake" "$(wake_for w7 'bob ASK @carol: hello')" "MSG ASK bob @carol: hello"
+check "ask to carolyn: no wake" "$(wake_for w4 'bob ASK @carolyn hi')" ""
+check "broadcast ask: wake" "$(wake_for w5 'bob ASK anyone up?')" "MSG ASK bob anyone up?"
+check "fire: wake" "$(wake_for w6 'bob FIRE peer-silent alice')" "MSG FIRE bob peer-silent alice"
+
 echo "ask: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
