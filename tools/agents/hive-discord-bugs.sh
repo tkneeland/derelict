@@ -22,6 +22,7 @@
 . "$(dirname "$0")/hive-env.sh" || exit 1
 . "$(dirname "$0")/hive-discord-env.sh"
 if [ "${1:-}" = --dev ]; then shift; CH=$HIVE_DISCORD_DEV; K=dev; else CH=$HIVE_DISCORD_BUGS; K=bugs; fi
+# The header ends at the first non-comment line: keep every header line a '#' comment and put no code before the end of it.
 usage() { sed -n '2,/^[^#]/{/^#/p}' "$0"; }   # the header comment block, so it cannot drift from the code
 [ -n "${1:-}" ] || { usage; exit 2; }
 LAST=$HIVE_STATE/.discord-$K-last
@@ -96,10 +97,17 @@ case "${1:-}" in
     [ -n "$dev" ] || { echo "hive-discord-bugs: no $DISCORD_DEV_ROLE role on the server (DISCORD_DEV_ROLE in hive.conf)" >&2; exit 2; }
     # Never the bot's own reactions (whatever roles it holds). Only a "Discord message: <id>" that is the FIRST line of a
     # body written by a hive account counts: the reporter's quoted text comes after it, and a stranger's issue is skipped.
-    # The id is cached after a good lookup and reused when a later lookup fails; with neither, approvals fail closed.
-    me=$(dcurl "/users/@me" | jq -r '.id // empty' 2>/dev/null | tr -d '\r')
-    case $me in ""|*[!0-9]*) me=$(tr -d '\r' < "$HIVE_STATE/discord-bot-id" 2>/dev/null);; *) echo "$me" > "$HIVE_STATE/discord-bot-id";; esac
-    case $me in ""|*[!0-9]*) echo "hive-discord-bugs: could not read the bot's own id from /users/@me" >&2; exit 2;; esac
+    # The id is cached next to a hash of the token (never the token) after a good lookup, and reused when a later lookup
+    # fails only if the hash matches the current token: after a rotation to another bot, approvals fail closed.
+    tokhash=$( { printf '%s' "$HIVE_DISCORD_TOKEN" | sha256sum 2>/dev/null || printf '%s' "$HIVE_DISCORD_TOKEN" | shasum -a 256 2>/dev/null       || printf '%s' "$HIVE_DISCORD_TOKEN" | openssl dgst -sha256 2>/dev/null; } | grep -Eo '[0-9a-f]{64}' | head -1)
+    cache=$HIVE_STATE/discord-bot-id
+    me=$(dcurl "/users/@me" | jq -r '.id // empty' 2>/dev/null | tr -d '')
+    case $me in
+      ""|*[!0-9]*) me=; [ -n "$tokhash" ] && { read -r cid chash < "$cache" 2>/dev/null; [ "${chash:-}" = "$tokhash" ] && me=${cid:-}; } ;;
+      *) [ -n "$tokhash" ] && { printf '%s %s
+' "$me" "$tokhash" > "$cache.tmp.$$" 2>/dev/null && mv -f "$cache.tmp.$$" "$cache" 2>/dev/null || rm -f "$cache.tmp.$$" 2>/dev/null; } ;;
+    esac
+    case $me in ""|*[!0-9]*) echo "hive-discord-bugs: could not read the bot's own id from /users/@me (and no cached id for this token)" >&2; exit 2;; esac
     handles=" $(hive_handles | tr '\n' ' ') "
     gh issue list -R "$REPO" --state open --label needs-triage -L 200 --json number,author,body \
       -q '.[] | "\(.number) \(.author.login // "-") \((.body // "") | split("\n")[0] | rtrimstr("\r") | capture("^Discord message: (?<id>[0-9]+)$").id // "")"' 2>/dev/null | tr -d '\r' |   # jq.exe on Windows ends lines with CRLF

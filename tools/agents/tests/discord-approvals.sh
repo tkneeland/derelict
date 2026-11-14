@@ -19,8 +19,9 @@ q=""; while [ $# -gt 0 ]; do [ "$1" = -q ] && { q=$2; shift; }; shift; done
 jq -r "$q" "$GH_ISSUES"
 EOF2
 chmod +x "$T/bin/curl" "$T/bin/gh"; export PATH=$T/bin:$PATH GH_ISSUES=$T/issues.json
-printf 'HIVE_DISCORD_TOKEN="tok123"\n' > "$HIVE_STATE_DIR/discord.conf"
+printf 'HIVE_DISCORD_TOKEN="tokA"\n' > "$HIVE_STATE_DIR/discord.conf"
 pass=0; fail=0
+CACHE=$HIVE_STATE_DIR/discord-bot-id   # the script resolves HIVE_STATE=$HIVE_STATE_DIR in hive-env.sh
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $1: got '$2', want '$3'"; fi; }
 D="$AG/hive-discord-bugs.sh"; G=$HIVE_FIX_GUILD; B=$HIVE_FIX_BUGS
 R="channels_${B}_messages"
@@ -49,7 +50,7 @@ check "genuine hive line" "$(run 3 alice "Discord message: 6000${NL}text")" "3 d
 check "genuine hive line, CRLF" "$(run 3 bob "Discord message: 6000"$'\r'"${NL}text")" "3 devhuman"
 # 5 fail closed: /users/@me gives {} or an error and there is no cached id -> exit 2, no approval line
 runx() { echo "[$(issue "$1" "$2" "$3")]" > "$T/issues.json"; out=$(bash "$D" approvals 2>/dev/null); rc=$?; }
-react 5000 '[{"id":"42"}]'; B1="Discord message: 5000${NL}text"; rm -f "$HIVE_STATE_DIR/discord-bot-id"
+react 5000 '[{"id":"42"}]'; B1="Discord message: 5000${NL}text"; rm -f "$CACHE"
 echo '{}' > "$T/r/users__me"; runx 1 alice "$B1"
 check "empty /users/@me, no cache: exit" "$rc" 2; check "empty /users/@me, no cache: no approval" "$out" ""
 echo '{"message":"401: Unauthorized","code":0}' > "$T/r/users__me"; runx 1 alice "$B1"
@@ -57,13 +58,21 @@ check "error /users/@me, no cache: exit" "$rc" 2; check "error /users/@me, no ca
 # 6 a good lookup is cached; a later failed lookup uses the cache
 echo '{"id":"900","username":"HiveBot"}' > "$T/r/users__me"; runx 1 alice "$B1"
 check "good lookup: exit" "$rc" 0; check "good lookup: approved" "$out" "1 devhuman"
-check "good lookup caches the bot id" "$(cat "$HIVE_STATE_DIR/discord-bot-id" 2>/dev/null)" "900"
+check "good lookup caches the bot id" "$(cut -d" " -f1 "$CACHE" 2>/dev/null)" "900"
 echo '{}' > "$T/r/users__me"; runx 1 alice "$B1"
 check "failed lookup uses cache: exit" "$rc" 0; check "failed lookup uses cache: approved" "$out" "1 devhuman"
 react 5000 '[{"id":"900"}]'; runx 1 alice "$B1"
 check "cached id still ignores the bot's reaction" "$out" ""
-# 7 no args prints the whole header (every leading comment line, none of the code)
-hdr=$(bash "$D" 2>/dev/null); want=$(sed -n '2,/^[^#]/{/^#/p}' "$D")
-check "usage is the full header" "$hdr" "$want"
-check "usage ends on the last header line" "$(echo "$hdr" | tail -1)" "$(awk 'NR>1 && !/^#/{print prev; exit} {prev=$0}' "$D")"
+check "cache holds a token hash, not the token" "$(grep -c tokA "$CACHE")" 0
+# 6b the token rotates to another bot and the lookup fails: the old id is not reused (exit 2, no approval)
+printf 'HIVE_DISCORD_TOKEN="tokB"\n' > "$HIVE_STATE_DIR/discord.conf"; react 5000 '[{"id":"42"}]'
+echo '{}' > "$T/r/users__me"; runx 1 alice "$B1"
+check "rotated token, failed lookup: exit" "$rc" 2; check "rotated token, failed lookup: no approval" "$out" ""
+printf 'HIVE_DISCORD_TOKEN="tokA"\n' > "$HIVE_STATE_DIR/discord.conf"; runx 1 alice "$B1"
+check "same token, failed lookup: cache used" "$out" "1 devhuman"
+# 7 no args prints the whole header (every leading comment line, none of the code), checked against literals
+hdr=$(bash "$D" 2>/dev/null)
+check "usage header line count" "$(echo "$hdr" | wc -l | tr -d ' ')" 20
+check "usage first line" "$(echo "$hdr" | head -1 | cut -c1-40)" "# The project Discord server's report ch"
+check "usage ends on the last header line" "$(echo "$hdr" | tail -1 | cut -c1-61)" "# Discord ids are 64-bit; they are compared as strings (lengt"
 echo "discord-approvals: $pass passed, $fail failed"; [ "$fail" = 0 ]
