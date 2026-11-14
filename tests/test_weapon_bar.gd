@@ -234,6 +234,7 @@ func load_main() -> Node:
 
 
 func test_real_input_pipeline() -> void:
+	root.get_node("/root/Debug").enabled = true # debug builds with no gun carried start with all three (#119 made the gate opt-in)
 	var main := await load_main()
 	var player: Player = main.get_node("Player")
 	check(player.guns.size() == 3 and player.slot == 0, "V3: main starts with three guns, slot 0 (%d guns)" % player.guns.size())
@@ -270,6 +271,7 @@ func test_real_input_pipeline() -> void:
 		await frames(2)
 		check(player.slot == 2, "V3d: the wheel works again once the panel closes (slot %d)" % player.slot)
 	main.queue_free()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build() and "--dev" in OS.get_cmdline_user_args()
 	await frames(2)
 
 

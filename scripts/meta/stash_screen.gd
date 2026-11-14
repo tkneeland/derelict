@@ -2,10 +2,14 @@ class_name StashScreen
 extends Control
 ## Between-raid screen (640x360): stash, loadout and pouch grids. Click quick-moves an item between stash and
 ## loadout, shift-click moves it to the pouch. Start Raid / Enter begins the next raid with the loadout.
+## Pad (#102): while the pad is the active device the grids and armor boxes take focus; the d-pad moves a cell
+## cursor and focus neighbours link the panels; A clicks, Y shift-clicks. No pad focus while keyboard/mouse is active.
 
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+const KBM_HELP := "Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid"
+const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
 
 var profile: Profile
 var _notice: Label
@@ -21,6 +25,9 @@ var _level_label: Label
 var _xp_bar: ProgressBar
 ## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
 var _tip: ItemTooltip
+var _help: Label
+## Focusable only while the pad is active (#102): the grids and armor boxes.
+var _pad_nav: Array[Control] = []
 
 
 func _ready() -> void:
@@ -34,12 +41,12 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	_add_grid("STASH", profile.stash, Vector2(16, 40))
-	_add_grid("LOADOUT", profile.loadout, Vector2(250, 40))
-	_add_grid("POUCH (kept on death)", profile.pouch, Vector2(250, 190))
+	var stash_grid := _add_grid("STASH", profile.stash, Vector2(16, 40))
+	var loadout_grid := _add_grid("LOADOUT", profile.loadout, Vector2(250, 40))
+	var pouch_grid := _add_grid("POUCH (kept on death)", profile.pouch, Vector2(250, 190))
 	_add_armor_slots(Vector2(16, 228))
-	var help := _label("Click: move stash/loadout, wear armor   Shift-click: pouch   Enter: start raid", Vector2(16, 8))
-	help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	_help = _label(KBM_HELP, Vector2(16, 8))
+	_help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	if profile.begin_raid():
@@ -62,6 +69,14 @@ func _ready() -> void:
 	replay.pressed.connect(replay_tutorial)
 	add_child(replay)
 	replay.size = Vector2(100, 18)
+	var undock := Button.new() # #157: back out to the space map
+	undock.text = "Undock"
+	undock.add_theme_font_size_override("font_size", 8)
+	undock.position = Vector2(124, 296)
+	undock.size = Vector2(60, 18)
+	undock.focus_mode = Control.FOCUS_NONE
+	undock.pressed.connect(undock_to_space)
+	add_child(undock)
 	_credits_label = _label("", Vector2(470, 8))
 	_credits_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
 	var tab := Button.new()
@@ -97,6 +112,44 @@ func _ready() -> void:
 	_update_credits()
 	_build_level_display()
 	_tip = ItemTooltip.attach(self)
+	_link_pad_focus(stash_grid, loadout_grid, pouch_grid, btn, tab)
+	InputDevice.hub.device_changed.connect(_apply_device)
+	_apply_device(InputDevice.current, false)
+
+
+## Explicit focus neighbours for pad navigation (#102); anything not linked falls back to Godot's nearest control.
+func _link_pad_focus(stash_grid: Control, loadout_grid: Control, pouch_grid: Control, start: Control, trader_tab: Control) -> void:
+	var armor := _pad_nav.filter(func(c: Control) -> bool: return c is ArmorSlotView)
+	_link(stash_grid, SIDE_RIGHT, loadout_grid)
+	_link(stash_grid, SIDE_BOTTOM, armor[0])
+	_link(loadout_grid, SIDE_BOTTOM, pouch_grid)
+	_link(loadout_grid, SIDE_RIGHT, trader_tab)
+	_link(pouch_grid, SIDE_LEFT, armor[armor.size() - 1])
+	for i in armor.size():
+		armor[i].set_focus_neighbor(SIDE_TOP, armor[i].get_path_to(stash_grid))
+		armor[i].set_focus_neighbor(SIDE_BOTTOM, armor[i].get_path_to(start))
+		if i > 0:
+			_link(armor[i - 1], SIDE_RIGHT, armor[i])
+	start.set_focus_neighbor(SIDE_TOP, start.get_path_to(armor[0]))
+
+
+## a's neighbour on `side` is b, and b's on the opposite side is a.
+func _link(a: Control, side: Side, b: Control) -> void:
+	a.set_focus_neighbor(side, a.get_path_to(b))
+	b.set_focus_neighbor((side + 2) % 4 as Side, b.get_path_to(a))
+
+
+## Pad focus follows the active device (#102): focusable and focused while the pad is active; released (so Tab and
+## Space behave as before) when keyboard/mouse takes over.
+func _apply_device(_device: int, release := true) -> void:
+	var pad := InputDevice.is_pad()
+	_help.text = PAD_HELP if pad else KBM_HELP
+	for c in _pad_nav:
+		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
+	if pad and get_viewport().gui_get_focus_owner() == null:
+		_pad_nav[0].grab_focus()
+	elif not pad and release:
+		get_viewport().gui_release_focus()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -106,7 +159,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		start_raid()
 
 
+func undock_to_space() -> void:
+	ShipState.raid_from_space = false
+	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
+
+
 func start_raid() -> void:
+	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)
@@ -147,7 +206,7 @@ func _label(text: String, pos: Vector2) -> Label:
 	return l
 
 
-func _add_grid(title: String, inv: Inventory, pos: Vector2) -> void:
+func _add_grid(title: String, inv: Inventory, pos: Vector2) -> GridView:
 	_label(title, pos - Vector2(0, 12))
 	var g := GridView.new()
 	g.inv = inv
@@ -158,6 +217,11 @@ func _add_grid(title: String, inv: Inventory, pos: Vector2) -> void:
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
 	inv.changed.connect(g.fit) # pockets add a row (#14); bound to g so it disconnects when the screen is freed
+	g.focus_mode = Control.FOCUS_NONE
+	g.focus_entered.connect(g.queue_redraw)
+	g.focus_exited.connect(g.queue_redraw)
+	_pad_nav.append(g)
+	return g
 
 
 func on_item_clicked(stack: ItemStack, shift: bool) -> void:
@@ -325,6 +389,8 @@ class IconView extends Control:
 class GridView extends Control:
 	var inv: Inventory
 	var screen: StashScreen
+	## Pad cell cursor (#102), drawn while focused.
+	var cursor := Vector2i.ZERO
 
 	func fit() -> void:
 		size = Vector2(inv.width, inv.height) * CELL
@@ -346,6 +412,8 @@ class GridView extends Control:
 			if screen._trader_on and inv != screen.profile.loadout: # the stack's total sell price (#100)
 				draw_string_outline(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, 2, Color.BLACK)
 				draw_string(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color(0.5, 1.0, 0.6))
+		if has_focus(): # pad cell cursor (#102)
+			draw_rect(Rect2(Vector2(cursor) * CELL, Vector2(CELL, CELL) - Vector2.ONE), Color(1, 0.85, 0.3), false, 1.0)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_MOUSE_EXIT:
@@ -359,6 +427,26 @@ class GridView extends Control:
 			var s := inv.item_at(cell)
 			if s != null:
 				screen.on_item_clicked(s, event.shift_pressed)
+		elif has_focus() and event is InputEventJoypadButton:
+			_pad_input(event)
+
+	## D-pad moves the cursor (off the edge, focus moves to the neighbour); A clicks, Y shift-clicks (#102).
+	func _pad_input(event: InputEvent) -> void:
+		cursor = cursor.clamp(Vector2i.ZERO, Vector2i(inv.width - 1, inv.height - 1))
+		var step := InputDevice.nav_step(event)
+		if step != Vector2i.ZERO:
+			var c := cursor + step
+			if c.x >= 0 and c.y >= 0 and c.x < inv.width and c.y < inv.height:
+				cursor = c
+				accept_event()
+				queue_redraw()
+			return
+		var shift := event.is_action_pressed(&"ui_select")
+		if shift or event.is_action_pressed(&"ui_accept"):
+			accept_event()
+			var s := inv.item_at(cursor)
+			if s != null:
+				screen.on_item_clicked(s, shift)
 
 
 # --- armor (#14) ----------------------------------------------------------
@@ -374,8 +462,12 @@ func _add_armor_slots(pos: Vector2) -> void:
 		v.position = pos + Vector2(i * (ArmorSlotView.BOX + 8), 0)
 		v.size = Vector2(ArmorSlotView.BOX, ArmorSlotView.BOX + 10)
 		v.mouse_filter = Control.MOUSE_FILTER_STOP
+		v.focus_mode = Control.FOCUS_NONE
 		add_child(v)
 		profile.armor.changed.connect(v.queue_redraw)
+		v.focus_entered.connect(v.queue_redraw)
+		v.focus_exited.connect(v.queue_redraw)
+		_pad_nav.append(v)
 
 
 func on_armor_slot_clicked(slot: StringName) -> void:
@@ -393,6 +485,8 @@ class ArmorSlotView extends Control:
 		var font := ThemeDB.fallback_font
 		draw_rect(Rect2(0, 0, BOX, BOX), Color(0.14, 0.16, 0.2))
 		draw_string(font, Vector2(0, BOX + 9), String(slot).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, BOX, 8, Color(0.6, 0.65, 0.7))
+		if has_focus():
+			draw_rect(Rect2(0, 0, BOX, BOX), Color(1, 0.85, 0.3), false, 1.0)
 		var s := screen.profile.armor.piece(slot)
 		if s == null:
 			return
@@ -415,4 +509,7 @@ class ArmorSlotView extends Control:
 			screen.show_tip(screen.profile.armor.piece(slot), position + event.position)
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			screen.hide_tip()
+			screen.on_armor_slot_clicked(slot)
+		elif has_focus() and event is InputEventJoypadButton and event.is_action_pressed(&"ui_accept"):
+			accept_event() # pad A (#102)
 			screen.on_armor_slot_clicked(slot)

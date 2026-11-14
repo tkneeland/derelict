@@ -92,6 +92,13 @@ func step() -> void:
 	await physics_frame
 
 
+## Real reserve ammo for reload tests: the debug gate (infinite reserve) is off by default since #119.
+func stock_reserve(p: Player, n := 60) -> void:
+	var inv := Inventory.new()
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), n))
+	p.inventory = inv
+
+
 ## Level + real Player (+ optional FogOfWar) under a fresh root.
 func make_world(player_at: Vector2, with_fog := true) -> Dictionary:
 	var root_node := Node2D.new()
@@ -150,7 +157,7 @@ func test_every_sound_has_a_stream() -> void:
 	for s: StringName in Sfx.SOUNDS:
 		if Sfx.stream(s) == null:
 			missing.append(s)
-	check(Sfx.SOUNDS.size() == 45 and missing.is_empty(), "all 45 sounds load a stream (missing %s)" % [missing])
+	check(Sfx.SOUNDS.size() == 46 and missing.is_empty(), "all 46 sounds load a stream (missing %s)" % [missing])
 
 
 ## Fog rule: sound from something you can't see still plays, quieter and muffled.
@@ -195,6 +202,7 @@ func test_gun_sounds() -> void:
 	await frames(10) # let the fire cooldown expire
 	sink.clear()
 	p.ammo = 0
+	stock_reserve(p)
 	p.gun.reload_time = 0.1
 	await press(&"fire")
 	await frames(1)
@@ -507,6 +515,7 @@ func test_empty_click_on_every_trigger_pull_with_one_reload_start() -> void:
 	var w := await make_world(feet_on(20, 66), false)
 	var p: Player = w.player
 	p.ammo = 1
+	stock_reserve(p)
 	p.gun.reload_time = 0.5
 	var sink := record()
 	await press(&"fire")

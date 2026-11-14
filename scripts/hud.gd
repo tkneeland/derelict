@@ -1,6 +1,7 @@
 extends CanvasLayer
-## Debug HUD: HP / ammo / weight readout and a code-drawn crosshair
-## (the OS cursor is hidden), plus the raid timer and extract progress bar.
+## HUD (#119): HP bar, a fading objective hint, an over-the-limit weight warning, a compact raid timer and extract
+## progress bar, and a code-drawn crosshair (the OS cursor is hidden). Ammo lives on the weapon bar; dev text only
+## shows in debug builds with the debug gate on.
 ## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
 
 const SFX_TOAST_TIME := 1.5
@@ -17,6 +18,11 @@ var _toast_left := 0.0
 @onready var _label: Label = $Label
 @onready var _crosshair: Control = $Crosshair
 var _vignette: Control
+## Fading objective/extract hint (drawn by the scene's Label), the weight warning and the dev text.
+var hint := HintFeed.new()
+var _weight_label: Label
+var _debug_label: Label
+var _health_bar: HealthBar
 
 
 func _ready() -> void:
@@ -37,6 +43,10 @@ func _ready() -> void:
 	move_child(_raid_panel, _crosshair.get_index())
 	_raid_panel.draw.connect(_draw_raid)
 	if _player != null:
+		_health_bar = HealthBar.new()
+		_health_bar.player = _player
+		add_child(_health_bar)
+		move_child(_health_bar, _crosshair.get_index())
 		var bar := WeaponBar.new()
 		bar.player = _player
 		add_child(bar)
@@ -45,6 +55,8 @@ func _ready() -> void:
 		gauge.player = _player
 		add_child(gauge)
 		move_child(gauge, _crosshair.get_index())
+	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
+	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -87,19 +99,17 @@ func _show_toast(text: String) -> void:
 	_toast_left = SFX_TOAST_TIME
 
 
-## "PISTOL 12/12  [ammo 60]"; the mag reads RELOADING mid-reload; debug builds with an empty bag show an infinite reserve.
-func _gun_text(p: Player) -> String:
-	var g := p.gun
-	if g == null:
-		return "NO GUN"
-	var mag := "RELOADING" if p.reloading else "%d/%d" % [p.ammo, g.magazine_size]
-	var reserve := p.reserve_ammo()
-	var reserve_text := "inf" if reserve <= 0 and DebugGate.on() else str(reserve)
-	var text := "%s %s  [ammo %s]" % [g.name.to_upper(), mag, reserve_text]
-	var st := p.gun_stack()
-	if st != null and st.max_durability > 0.0:
-		text += "  JAMMED" if st.jammed() else "  DUR %d%%" % roundi(st.durability / st.max_durability * 100.0)
-	return text
+func _make_label(top: float, color: Color) -> Label:
+	var l := Label.new()
+	l.position = Vector2(6.0, top)
+	l.add_theme_font_size_override("font_size", 8)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.visible = false
+	add_child(l)
+	return l
 
 
 func _process(delta: float) -> void:
@@ -111,19 +121,51 @@ func _process(delta: float) -> void:
 			sfx_toast.visible = false
 	if _player == null:
 		return
-	var p := _player
-	var text := "HP %d/%d   %s   WEIGHT %.2f" % [p.hp, p.max_hp, _gun_text(p), p.weight]
-	if p.armor != null and not p.armor.pieces().is_empty():
-		text += "   ARMOR %d%%" % roundi(p.armor.soak() * 100.0) # worn soak (#14); 0% once every piece is broken
-	if DebugGate.on():
-		text += "  (jump x%.2f, climb x%.2f)\n%s\ndebug: K hurt 10  T timer->30s" % [
-			lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight),
-			"A/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable",
-		]
-	_label.text = text
+	hint.set_text(_objective_hint())
+	hint.tick(delta)
+	_update_hint_label()
+	_update_weight_label(_player)
+	_update_debug_label(_player)
 	_crosshair.visible = MouseCapture.captured
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
+
+
+## The current objective / extract hint; "" while extracting (the progress bar says it) or once the raid is over.
+func _objective_hint() -> String:
+	if _raid == null or _raid.is_over() or _raid.current_zone != null:
+		return ""
+	var names := _raid.revealed_extracts()
+	return "EXTRACT: " + ", ".join(names) if not names.is_empty() else "FIND AN EXTRACT"
+
+
+func _update_hint_label() -> void:
+	_label.text = hint.text
+	_label.modulate.a = hint.alpha()
+	_label.visible = hint.alpha() > 0.0
+
+
+## True when the player carries as much as they can: only then is weight worth the screen space.
+static func over_weight_limit(p: Player) -> bool:
+	return p.weight >= 1.0
+
+
+func _update_weight_label(p: Player) -> void:
+	_weight_label.visible = over_weight_limit(p)
+	if _weight_label.visible:
+		_weight_label.text = "OVERLOADED  %.1f/%.1f kg" % [p.carried_kg(), p.carry_capacity()] if p.carry_capacity() > 0.0 else "OVERLOADED"
+
+
+## Dev readouts: debug builds only, and only with the debug gate on.
+func _update_debug_label(p: Player) -> void:
+	var show := OS.is_debug_build() and DebugGate.on()
+	_debug_label.visible = show
+	if not show:
+		_debug_label.text = ""
+		return
+	var armor := "  ARMOR %d%%" % roundi(p.armor.soak() * 100.0) if p.armor != null and not p.armor.pieces().is_empty() else ""
+	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable\ndebug: K hurt 10  T timer->30s" % [
+		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 
 func _draw_raid() -> void:
@@ -131,12 +173,12 @@ func _draw_raid() -> void:
 		return
 	var font := ThemeDB.fallback_font
 	var vp := _raid_panel.size
-	# Raid timer, top right. Turns red in the last minute.
+	# Raid timer, compact, top right. Turns red in the last minute.
 	var t := Raid.format_time(_raid.time_left)
 	var tcol := Color(1, 0.35, 0.3) if _raid.time_left <= 60.0 else Color(0.9, 0.95, 1)
 	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
-	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
+	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)
+	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
 	# Extract progress bar, lower centre, while standing in an open zone.
 	if _raid.current_zone != null and not _raid.is_over():
 		var w := 160.0
@@ -151,6 +193,9 @@ func _draw_raid() -> void:
 
 func _draw_crosshair() -> void:
 	var m := _crosshair.get_local_mouse_position().round()
+	if _player and _player.pad_aiming: # right-stick aim (#102): the crosshair sits on the stick's aim point
+		var screen := _player.get_viewport().get_canvas_transform() * _player.aim_target()
+		m = (_crosshair.get_global_transform_with_canvas().affine_inverse() * screen).round()
 	var c := Color(1, 1, 1, 0.9)
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_crosshair.draw_line(m + d * 3.0, m + d * 6.0, c, 1.0)

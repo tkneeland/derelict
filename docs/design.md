@@ -422,7 +422,7 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **UI**: the stash screen shows four armor boxes (head, chest, legs, boots) under the stash, each with the piece,
   its perk and a durability bar. Clicking armor in the stash or loadout wears it in its own slot (the piece there goes
   back to where the new one came from, else the stash); shift-click still sends it to the pouch; clicking a box takes
-  the piece off into the stash. The HUD adds `ARMOR n%` (current soak) after HP while anything is worn.
+  the piece off into the stash. The HUD shows worn armor as a thin strip under the HP bar (its soak).
 
 ## Audio
 
@@ -476,7 +476,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   and does not wear.
 - **Worn spread**: under 30% of max the spread grows linearly from x1 at 30% to x1.5 at 0 (`ItemStack.spread_mult`).
 - **Jam**: at 0 the gun will not fire until repaired. The trigger plays the existing `empty_click` and no ammo is
-  spent. The HUD reads `DUR n%` after the ammo, `JAMMED` at 0. Stash cells draw a durability bar.
+  spent. The weapon bar's ammo line reads `DUR n%` after the ammo, `JAMMED` at 0. Stash cells draw a durability bar.
 - **Repair** (trader tab, a Repair section under the stock; stash items only): `Profile.repair(stack)` restores the
   item to its current max. Cost = `missing / current max x 40% of value`, rounded up, minimum 5 cr
   (`Profile.repair_cost`). Each repair then lowers max durability by 5% of the original max, floor 50% of the
@@ -528,6 +528,15 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
   reload carries on), and with no guns left you are unarmed and the HUD reads `NO GUN`. Debug builds with no gun in the
   bag keep all three guns.
+- **HUD declutter (#119)**: HP is a 10-segment bar top-left (`scripts/hud/health_bar.gd`) with a small number; damage
+  flashes the bar and leaves a pale ghost over the lost HP that drains, a heal lights the regained part green (heal tick).
+  There is no stamina in the game, so no stamina bar. The top-left text is trimmed to a fading objective/extract hint
+  (`scripts/hud/hint_feed.gd`: shown 6 s, fades over 1 s, reappears only when the text changes), an amber `OVERLOADED`
+  line only at the weight limit, and dev text (controls, jump/climb multipliers) only when `OS.is_debug_build()` and the
+  debug gate are both on. The raid timer is compact (10 px) top-right above the minimap. Ammo (`AMMO n`, `DUR`, `JAMMED`,
+  `RELOADING`, `NO GUN`) is a line centred just above the weapon bar. Tests: `tests/test_hud.gd`; captures:
+  `tests/capture_hud.gd` -> `test-results/hud-*`.
+- **Debug gate off by default (#119)**: the `Debug` autoload starts disabled even in debug builds, so a playtest run with `godot --path .` shows the real HUD and rules (no controls text, no infinite reserve). Start with `godot --path . -- --dev` or press F3 (debug builds only) to toggle it. Headless `-s` tests have no autoload and still fall back to the build flavour.
 - **Weapon bar and wheel (#59)**: a HUD bar at the bottom centre shows one cell per slot as `N SHORT mag/size` (e.g.
   `1 PST 12/12`; short names are `ItemDef.short`: PST, SMG, RFL), with an amber border on the gun in hand; empty slots
   are dimmed and read `N -`. The mouse wheel cycles the held guns: wheel down = next, wheel up = previous (a trackpad
@@ -620,6 +629,13 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   `silent` makes it 0 (gunfire, melee and doors still carry). It runs in the simulation, never on a client. Mobs
   already fighting or retreating are unaffected, as for any heard sound.
 - **Stalker:** an unkillable hunter, much rarer than 1 in 5. It may live on one specific raid planet.
+  Slice 1 (#141): about 1 raid in 8 (seeded from the layout seed), at most one, never in the start room; a debug flag
+  (`Debug.force_stalker` or `-- --stalker`) forces it. Hits only stagger it (knockback, flinch): no HP, no bar, no death.
+  It hunts by sound only (gunfire, doors, grenades; footsteps with #131), never by sight: it walks to the last heard
+  spot, searches a few seconds, drifts off and vents to another room (it also vents to reach a noise on another storey,
+  only while the player can't see it). On reaching the player it lands one heavy hit (60% of max HP, never a one-shot
+  from full), then retreats out of sight and ignores sounds for 25 s. Dread cue: a low drone and breathing that grows
+  as it nears, heard through walls, and emergency lights near it flicker.
 - **Style:** mostly dread, with only a few cheap ambushes.
 
 ### Towns (streets, buildings, cantina/speakeasy, lawless rules)
@@ -780,3 +796,30 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - **Atomic:** the fit check runs after the inputs are taken out, so freed cells count. If the output still doesn't fit, nothing
   is consumed and the button is disabled. A successful craft saves the profile.
 - Not in slice 1: crafting in a raid, ship modules, crafting timers.
+## Overworld slice 1 (#157)
+
+- One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
+  E docks within 48 px. A crossing takes about 30 s at top speed.
+- Hub dock: refuels for free and opens the stash screen (Undock button returns to space). Derelict dock: starts a raid;
+  its result screen (extract or death) returns you to space beside that derelict, fuel kept.
+- Fuel: 100 units, 1.5/s while thrusting, turning and coasting are free. Empty means no thrust; drifting, the distress
+  beacon and tows come later.
+- Boot goes into space for a saved profile whose guided first raid (#103) is done.
+- Server-authoritative in shape: ship state (fuel, position, heading, velocity, flight sim) is a node, `ShipState`, with
+  no input or drawing; `SpaceMap` only feeds it input. Ship state is not yet saved in the profile.
+- Controller (#102, slice 1 of #82; keyboard and mouse stay primary): every gameplay action has a pad binding. Left
+  stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
+  through; X interacts; Y reloads; RB fires; LB throws a grenade; d-pad left / up / right pick weapons 1 / 2 / 3
+  (the d-pad does not move); d-pad down uses a med; right-stick click toggles the flashlight; Back opens the bag;
+  Start is the menu button (closes panels, continues from the raid result screen). In menus A accepts and B backs out.
+- Last-used device: a pad button or a stick past 0.25 makes the pad active; a key, a mouse click or mouse movement
+  makes keyboard/mouse active. The active device picks the aim source, the button hints and whether pad UI focus exists.
+- Right-stick aim: past a 0.25 deadzone the stick aims, the crosshair sits 80 px out along it (also the grenade
+  throw distance), and the camera leads toward it. A released stick keeps its aim; the still mouse is ignored until the
+  keyboard/mouse is used again. Aim is input only, as before.
+- Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
+- Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
+  a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy, Start Raid) and Y
+  shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
+  the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
+  as before, since a key press takes the pad focus away.

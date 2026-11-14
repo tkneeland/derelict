@@ -39,6 +39,27 @@ static func slot_text(p: Player, i: int) -> String:
 	return "%d %s %d/%d" % [i + 1, short_name(g), p.mag(i), g.magazine_size]
 
 
+## The line above the bar: reserve ammo, gun wear, RELOADING / NO GUN. "ammo 60  DUR 80%"; debug builds with an empty
+## bag show an infinite reserve.
+static func ammo_text(p: Player) -> String:
+	var g := p.gun
+	if g == null:
+		return "NO GUN"
+	if p.reloading:
+		return "RELOADING"
+	var reserve := p.reserve_ammo()
+	var text := "AMMO %s" % ("inf" if reserve <= 0 and DebugGate.on() else str(reserve))
+	var st := p.gun_stack()
+	if st != null and st.max_durability > 0.0:
+		text += "  JAMMED" if st.jammed() else "  DUR %d%%" % roundi(st.durability / st.max_durability * 100.0)
+	return text
+
+
+## Where ammo_text sits: centred just above the cells.
+static func ammo_pos(vp: Vector2, text_w: float) -> Vector2:
+	return Vector2(floorf((vp.x - text_w) / 2.0), vp.y - BOTTOM - CELL.y - 3.0)
+
+
 static func cell_rect(i: int, vp: Vector2) -> Rect2:
 	var total := Player.MAX_SLOTS * CELL.x + (Player.MAX_SLOTS - 1) * GAP
 	var x := floorf((vp.x - total) / 2.0) + i * (CELL.x + GAP)
@@ -74,3 +95,8 @@ func _draw() -> void:
 		var pos := Vector2(r.position.x + floorf((r.size.x - tw) / 2.0), r.position.y + 10.0)
 		draw_string_outline(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
 		draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, fg)
+	var at := ammo_text(player)
+	var aw := font.get_string_size(at, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var ap := ammo_pos(size, aw)
+	draw_string_outline(font, ap, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
+	draw_string(font, ap, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.9, 0.6) if player.reloading or player.gun == null else Color(0.9, 0.95, 1))

@@ -1,0 +1,374 @@
+extends SceneTree
+## Headless gamepad tests (#102): InputMap pad bindings, last-used device switching, right-stick aim and pad
+## focus in the stash and bag. Run: godot --headless --path . -s tests/test_pad.gd. Exits 1 on any failed check.
+## Pad and keyboard events go through Input.parse_input_event so they reach the game like real ones.
+
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const TILE := 16
+const GROUND := 66
+const TMP := "user://test_pad_tmp.json"
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	await process_frame
+	Profile.save_path = TMP
+	_cleanup()
+	test_gameplay_actions_have_pad_bindings()
+	test_dpad_is_weapon_switching_not_movement()
+	test_device_switching()
+	await test_stick_aim_beats_a_still_mouse()
+	await test_mouse_movement_takes_aim_back()
+	await test_pad_b_does_not_release_the_mouse()
+	await test_dpad_selects_a_weapon()
+	await test_stash_pad_focus_only_while_pad_active()
+	await test_bag_pad_focus_only_while_pad_active()
+	_cleanup()
+	Sfx.sink = null
+	print("pad tests: %d checks, %d failed" % [_checks, _failures])
+	Input.flush_buffered_events()
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _cleanup() -> void:
+	if FileAccess.file_exists(TMP):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+
+
+# --- input helpers ----------------------------------------------------------
+
+func _send(e: InputEvent) -> void:
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func pad_button(b: JoyButton, pressed := true) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 0
+	e.button_index = b
+	e.pressed = pressed
+	_send(e)
+
+
+func pad_tap(b: JoyButton) -> void:
+	pad_button(b, true)
+	pad_button(b, false)
+
+
+func pad_axis(axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = axis
+	e.axis_value = value
+	_send(e)
+
+
+func key_tap(k: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = pressed
+		_send(e)
+
+
+func mouse_move(relative: Vector2, at := Vector2(40, 40)) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	e.relative = relative
+	_send(e)
+
+
+## Wakes the pad without triggering any gameplay action (Guide is unbound).
+func use_pad() -> void:
+	pad_tap(JOY_BUTTON_GUIDE)
+
+
+func use_keyboard() -> void:
+	key_tap(KEY_SHIFT)
+
+
+func has_button(action: StringName, b: JoyButton) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton and e.button_index == b:
+			return true
+	return false
+
+
+func has_axis(action: StringName, axis: JoyAxis, sign_: float) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadMotion and e.axis == axis and signf(e.axis_value) == sign_:
+			return true
+	return false
+
+
+# --- worlds -----------------------------------------------------------------
+
+func make_world() -> Dictionary:
+	var root_node := Node2D.new()
+	var level := Level.fixed()
+	level.name = "Level"
+	root_node.add_child(level)
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	player.level_path = NodePath("../Level")
+	player.inventory = Inventory.new(10, 6)
+	root_node.add_child(player)
+	var looting := Looting.new()
+	looting.setup(player)
+	looting.pouch = Inventory.secure_pouch(4, 3)
+	root_node.add_child(looting)
+	var hud := CanvasLayer.new()
+	var panel := LootPanel.new()
+	panel.setup(looting, player)
+	hud.add_child(panel)
+	root_node.add_child(hud)
+	root.add_child(root_node)
+	player.global_position = Vector2(20 * TILE + 8, GROUND * TILE)
+	MouseCapture.reset()
+	return {"root": root_node, "player": player, "looting": looting, "panel": panel}
+
+
+func teardown(w: Dictionary) -> void:
+	pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	w.root.queue_free()
+	MouseCapture.reset()
+	use_keyboard()
+	await frames(1)
+
+
+func mouse_angle(p: Player) -> float:
+	return (p.get_global_mouse_position() - (p.global_position + p.shoulder_local())).angle()
+
+
+# --- bindings -----------------------------------------------------------------
+
+func test_gameplay_actions_have_pad_bindings() -> void:
+	check(has_axis(&"move_left", JOY_AXIS_LEFT_X, -1.0) and has_axis(&"move_right", JOY_AXIS_LEFT_X, 1.0)
+			and has_axis(&"move_up", JOY_AXIS_LEFT_Y, -1.0) and has_axis(&"move_down", JOY_AXIS_LEFT_Y, 1.0),
+			"left stick moves")
+	check(has_axis(&"aim_left", JOY_AXIS_RIGHT_X, -1.0) and has_axis(&"aim_right", JOY_AXIS_RIGHT_X, 1.0)
+			and has_axis(&"aim_up", JOY_AXIS_RIGHT_Y, -1.0) and has_axis(&"aim_down", JOY_AXIS_RIGHT_Y, 1.0),
+			"right stick aims")
+	check(has_button(&"jump", JOY_BUTTON_A), "A jumps")
+	check(has_button(&"move_down", JOY_BUTTON_B), "B crouches / drops")
+	check(has_button(&"interact", JOY_BUTTON_X), "X interacts")
+	check(has_button(&"reload", JOY_BUTTON_Y), "Y reloads")
+	check(has_button(&"fire", JOY_BUTTON_RIGHT_SHOULDER), "RB fires")
+	check(has_button(&"throw_grenade", JOY_BUTTON_LEFT_SHOULDER), "LB throws a grenade")
+	check(has_button(&"use_med", JOY_BUTTON_DPAD_DOWN), "d-pad down uses a med")
+	check(has_button(&"flashlight", JOY_BUTTON_RIGHT_STICK), "right stick click toggles the flashlight")
+	check(has_button(&"inventory", JOY_BUTTON_BACK), "Back opens the bag")
+	check(has_button(&"restart", JOY_BUTTON_START) and has_button(&"ui_cancel", JOY_BUTTON_START),
+			"Start is the menu button (closes panels, continues from the result screen)")
+	check(has_button(&"ui_accept", JOY_BUTTON_A) and has_button(&"ui_cancel", JOY_BUTTON_B),
+			"A accepts and B backs out in menus")
+	check(InputMap.action_get_events(&"ui_cancel").any(func(e: InputEvent) -> bool:
+			return e is InputEventKey and e.keycode == KEY_ESCAPE), "Esc still cancels")
+	check(InputMap.action_get_events(&"ui_accept").any(func(e: InputEvent) -> bool:
+			return e is InputEventKey and e.keycode == KEY_SPACE), "Space still accepts")
+
+
+func test_dpad_is_weapon_switching_not_movement() -> void:
+	check(has_button(&"weapon_1", JOY_BUTTON_DPAD_LEFT) and has_button(&"weapon_2", JOY_BUTTON_DPAD_UP)
+			and has_button(&"weapon_3", JOY_BUTTON_DPAD_RIGHT), "d-pad left / up / right pick weapons 1 / 2 / 3")
+	var dpad := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]
+	var moves := false
+	for a in [&"move_left", &"move_right", &"move_up", &"move_down"]:
+		for b in dpad:
+			moves = moves or has_button(a, b)
+	check(not moves, "the d-pad is not bound to movement")
+
+
+# --- device switching ----------------------------------------------------------
+
+func test_device_switching() -> void:
+	use_keyboard()
+	check(not InputDevice.is_pad(), "a key press makes keyboard/mouse the active device")
+	var seen: Array = []
+	var rec := func(d: int) -> void: seen.append(d)
+	InputDevice.hub.device_changed.connect(rec)
+	use_pad()
+	check(InputDevice.is_pad(), "a pad button makes the pad the active device")
+	check(seen == [InputDevice.PAD], "device_changed fires once with PAD")
+	use_pad()
+	check(seen.size() == 1, "a second pad press does not re-fire device_changed")
+	use_keyboard()
+	check(not InputDevice.is_pad() and seen == [InputDevice.PAD, InputDevice.KBM], "a key press switches back to KBM")
+	pad_axis(JOY_AXIS_LEFT_X, 0.1)
+	check(not InputDevice.is_pad(), "stick drift below the deadzone does not switch to the pad")
+	pad_axis(JOY_AXIS_LEFT_X, 0.8)
+	check(InputDevice.is_pad(), "a stick pushed past the deadzone switches to the pad")
+	pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	mouse_move(Vector2.ZERO)
+	check(InputDevice.is_pad(), "a mouse event with no movement does not switch")
+	mouse_move(Vector2(6, 0))
+	check(not InputDevice.is_pad(), "moving the mouse switches back to KBM")
+	InputDevice.hub.device_changed.disconnect(rec)
+
+
+# --- aim ------------------------------------------------------------------------
+
+func test_stick_aim_beats_a_still_mouse() -> void:
+	var w := make_world()
+	var p: Player = w.player
+	use_keyboard()
+	await frames(2)
+	var m := mouse_angle(p)
+	check(is_equal_approx(p.aim_angle, m), "keyboard/mouse: the mouse aims")
+	check(absf(angle_difference(m, PI / 2.0)) > 0.2, "precondition: the mouse is not straight below the player")
+	pad_axis(JOY_AXIS_RIGHT_Y, 1.0) # straight down
+	await frames(2)
+	check(InputDevice.is_pad(), "the right stick makes the pad active")
+	check(is_equal_approx(p.aim_angle, PI / 2.0), "the right stick aims straight down over a still mouse")
+	var shoulder := p.global_position + p.shoulder_local()
+	check(is_equal_approx(p.aim_target().distance_to(shoulder), Player.PAD_AIM_RADIUS)
+			and p.aim_target().y > shoulder.y, "the stick aim point sits at a fixed radius below the player")
+	pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	await frames(2)
+	check(is_equal_approx(p.aim_angle, PI / 2.0), "a released stick keeps its aim; the still mouse stays ignored")
+	pad_axis(JOY_AXIS_RIGHT_X, -0.2)
+	await frames(2)
+	check(is_equal_approx(p.aim_angle, PI / 2.0), "stick movement inside the 0.25 deadzone does not aim")
+	pad_axis(JOY_AXIS_RIGHT_X, -1.0)
+	await frames(2)
+	check(is_equal_approx(absf(p.aim_angle), PI) and p.facing < 0.0, "the stick pushed left aims and faces left")
+	await teardown(w)
+
+
+func test_mouse_movement_takes_aim_back() -> void:
+	var w := make_world()
+	var p: Player = w.player
+	await frames(1)
+	pad_axis(JOY_AXIS_RIGHT_Y, 1.0)
+	await frames(2)
+	pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	await frames(1)
+	check(is_equal_approx(p.aim_angle, PI / 2.0), "precondition: aiming down with the stick")
+	mouse_move(Vector2(8, 0))
+	await frames(2)
+	check(not InputDevice.is_pad(), "moving the mouse makes keyboard/mouse active")
+	check(is_equal_approx(p.aim_angle, mouse_angle(p)) and not is_equal_approx(p.aim_angle, PI / 2.0),
+			"moving the mouse takes the aim back to the cursor")
+	check(p.aim_target() == p.get_global_mouse_position(), "the aim point is the cursor again")
+	await teardown(w)
+
+
+func test_pad_b_does_not_release_the_mouse() -> void:
+	var w := make_world()
+	await frames(1)
+	pad_button(JOY_BUTTON_B)
+	await frames(1)
+	pad_button(JOY_BUTTON_B, false)
+	check(MouseCapture.captured, "pad B (ui_cancel) does not release the mouse in a raid")
+	await teardown(w)
+
+
+func test_dpad_selects_a_weapon() -> void:
+	var w := make_world()
+	var p: Player = w.player
+	p.equip([GunRegistry.get_def(&"smg"), GunRegistry.get_def(&"pistol")])
+	await frames(1)
+	check(p.slot == 0, "precondition: slot 1 selected")
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	await frames(1)
+	check(p.slot == 1, "d-pad up selects weapon 2")
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	await frames(1)
+	check(p.slot == 0, "d-pad left selects weapon 1")
+	await teardown(w)
+
+
+# --- pad UI focus ------------------------------------------------------------------
+
+func test_stash_pad_focus_only_while_pad_active() -> void:
+	var profile := Profile.new()
+	Profile.current = profile
+	var scrap := ItemStack.new(ItemRegistry.get_def(&"scrap"))
+	profile.stash.place(scrap, Vector2i.ZERO)
+	use_keyboard()
+	var screen := StashScreen.new()
+	root.add_child(screen)
+	await process_frame
+	var vp := screen.get_viewport()
+	check(vp.gui_get_focus_owner() == null, "keyboard/mouse: the stash screen grants no focus")
+	use_pad()
+	await process_frame
+	var f := vp.gui_get_focus_owner()
+	check(f is StashScreen.GridView and (f as StashScreen.GridView).inv == profile.stash,
+			"the pad becoming active focuses the stash grid")
+	pad_button(JOY_BUTTON_A)
+	pad_button(JOY_BUTTON_A, false)
+	check(scrap.owner_inventory == profile.loadout, "A on the focused stash cell moves the item to the loadout")
+	for i in Profile.STASH_SIZE.x:
+		pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	f = vp.gui_get_focus_owner()
+	check(f is StashScreen.GridView and (f as StashScreen.GridView).inv == profile.loadout,
+			"d-pad right walks the stash cells, then its focus neighbour is the loadout")
+	var first := profile.loadout.item_at(Vector2i.ZERO)
+	check(first != null, "precondition: the loadout's first cell holds an item")
+	pad_button(JOY_BUTTON_A)
+	pad_button(JOY_BUTTON_A, false)
+	check(first != null and first.owner_inventory == profile.stash, "A on the loadout's first cell moves its item to the stash")
+	use_keyboard()
+	await process_frame
+	check(vp.gui_get_focus_owner() == null, "a key press takes the pad focus away")
+	screen.queue_free()
+	Profile.current = null
+	await process_frame
+
+
+func test_bag_pad_focus_only_while_pad_active() -> void:
+	# The previous test's A tap (press and release inside one frame) still reads as just_pressed("jump") until a
+	# physics frame passes, so a Player spawned right after would take it as a real jump. Drain it first.
+	await frames(2)
+	var w := make_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var panel: LootPanel = w.panel
+	var med := ItemStack.new(ItemRegistry.get_def(&"medkit"))
+	p.inventory.place(med, Vector2i.ZERO)
+	await frames(10) # settle on the floor
+	use_keyboard()
+	lt.open_bag()
+	await process_frame
+	check(not panel.has_focus(), "keyboard/mouse: the bag opens without pad focus")
+	lt.close_bag()
+	use_pad()
+	lt.open_bag()
+	await process_frame
+	check(panel.has_focus(), "pad: the bag takes focus when it opens")
+	var y0 := p.global_position.y
+	pad_button(JOY_BUTTON_A)
+	await frames(6)
+	pad_button(JOY_BUTTON_A, false)
+	check(med.owner_inventory == lt.pouch, "A moves the item under the pad cursor to the pouch")
+	check(p.global_position.y >= y0 - 0.5, "A in the bag does not make the player jump")
+	use_keyboard()
+	await process_frame
+	check(lt.bag_open and not panel.has_focus(), "a key press takes the pad focus away from the bag")
+	use_pad()
+	await process_frame
+	check(panel.has_focus(), "the pad becoming active again focuses the open bag")
+	pad_tap(JOY_BUTTON_B)
+	await frames(1)
+	check(not lt.bag_open and MouseCapture.captured, "B closes the bag without releasing the mouse")
+	await teardown(w)

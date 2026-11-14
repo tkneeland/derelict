@@ -15,6 +15,7 @@ func check(cond: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	await process_frame
+	root.get_node("/root/Debug").enabled = true # HitchLog notes only with the debug gate on, and #119 made it opt-in
 	DirAccess.remove_absolute(PATH)
 	HitchLog.clear()
 	var lg := HitchLogger.new()
@@ -37,5 +38,6 @@ func _initialize() -> void:
 	check(lines[0].contains("ev9@"), "line carries the newest event")
 	DirAccess.remove_absolute(PATH)
 	HitchLog.clear()
+	root.get_node("/root/Debug").enabled = OS.is_debug_build() and "--dev" in OS.get_cmdline_user_args()
 	print("hitch tests: %d failed" % _failures)
 	quit(1 if _failures > 0 else 0)
