@@ -5,6 +5,7 @@ extends CanvasLayer
 ## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
 
 const SFX_TOAST_TIME := 1.5
+const ESC_HINT := "Esc: menu"
 
 @export var player_path: NodePath
 @export var raid_path: NodePath
@@ -22,6 +23,8 @@ var _vignette: Control
 var hint := HintFeed.new()
 var _weight_label: Label
 var _debug_label: Label
+## "Esc: menu" (#186): sits under the controls hints and is gated like them.
+var _esc_hint: Label
 var _health_bar: HealthBar
 
 
@@ -57,6 +60,8 @@ func _ready() -> void:
 		move_child(gauge, _crosshair.get_index())
 	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
+	_esc_hint = _make_label(90.0, Color(0.6, 0.65, 0.7))
+	_esc_hint.text = ESC_HINT
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -119,6 +124,7 @@ func _process(delta: float) -> void:
 		_toast_left -= delta
 		if _toast_left <= 0.0:
 			sfx_toast.visible = false
+	_esc_hint.visible = _debug_hints_on() # before the player gate: the hint must not depend on a player
 	if _player == null:
 		return
 	hint.set_text(_objective_hint())
@@ -156,9 +162,14 @@ func _update_weight_label(p: Player) -> void:
 		_weight_label.text = "OVERLOADED  %.1f/%.1f kg" % [p.carried_kg(), p.carry_capacity()] if p.carry_capacity() > 0.0 else "OVERLOADED"
 
 
+## Debug builds only, and only with the debug gate on.
+func _debug_hints_on() -> bool:
+	return OS.is_debug_build() and DebugGate.on()
+
+
 ## Dev readouts: debug builds only, and only with the debug gate on.
 func _update_debug_label(p: Player) -> void:
-	var show := OS.is_debug_build() and DebugGate.on()
+	var show := _debug_hints_on()
 	_debug_label.visible = show
 	if not show:
 		_debug_label.text = ""
