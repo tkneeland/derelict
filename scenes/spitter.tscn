@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/mob/spitter.gd" id="1_spitter"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_spitter"]
+size = Vector2(14, 22)
+
+[node name="Spitter" type="CharacterBody2D"]
+floor_snap_length = 4.0
+script = ExtResource("1_spitter")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -11)
+shape = SubResource("RectangleShape2D_spitter")

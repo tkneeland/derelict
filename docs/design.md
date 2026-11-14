@@ -170,7 +170,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
-    2 scavengers (on leftover `m` spots), 3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    2 scavengers (on leftover `m` spots), 3 crawlers, 3 spitters and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
     per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
   - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
     `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
@@ -182,7 +182,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -343,6 +343,22 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Spawns:** 2 per map (`RoomLayout.scavs`, `Level.scav_spawns`), on the `m` spots the 6 gunners did not take
     (never the start room): each leftover spot has a 30% roll in seeded order until 2 are placed, then the rest top
     up to 2. They are picked after every other seeded pick, so gunners, crawlers and crates are unchanged.
+- **Spitter** (#187, `scripts/mob/spitter.gd`, `scenes/spitter.tscn`, `class_name Spitter extends Mob`): a slow ranged
+  mob that keeps its distance. 40 HP, a 14x22 body (16x24 green-yellow placeholder, eye 18 px up), patrols at 0.8x the
+  gunner's speed (28 px/s), notices like the gunner (220 px, flashlight rule) after a 0.5 s reaction, fights out to
+  320 px. Never retreats (kiting is its retreat), never opens doors, never walks off a ledge. 15 XP a kill.
+  - **Kiting** (horizontal distance `dx` to the seen target, it always faces it): closer than 120 px it backs off at
+    40 px/s until 160 px; farther than 220 px it closes in at 40 px/s until 200 px; in between it holds still. A wall or
+    ledge behind or ahead stops it, and it keeps spitting. Out of sight it stands, and patrols again after 4 s.
+  - **Spit:** whenever the target is seen within 320 px and the cooldown is done, it lobs an `AcidSpit` (the captain's
+    arcing glob, parameters per spawn) from its mouth at the player's body: 10 damage, every 2.0 s (the first 0.5 s
+    after it notices), 140 px/s on a 400 px/s^2 arc. The glob hits world and player only (never mobs), so it clears a
+    1-tile obstacle and stops at a wall. Sound: `boss_spit`, positional (muffled through the fog, not map-wide).
+  - **Loot:** creature body, 1-2 rolls of scrap (60) or alien alloy (40), never a gun (`LootTable.SPITTER`, seed
+    index 600 + its spawn index).
+  - **Spawns:** 3 per map (`RoomLayout.spitters`, `Level.spitter_spawns`), from `a` markers (never the start room),
+    spread over every floor; picked after the scavengers so every earlier pick is unchanged. None on the fixed debug
+    map or in the guided first raid.
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
