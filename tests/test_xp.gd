@@ -127,6 +127,18 @@ func test_award_multi_level() -> void:
 
 
 func test_level_cap() -> void:
+	# The closed-form level matches the definition (largest L with xp_for_level(L) <= xp) at every boundary we care about.
+	var closed_form_ok := true
+	for lvl in range(1, 600):
+		var need := Profile.xp_for_level(lvl)
+		if Profile.level_for_xp(need) != lvl or (lvl > 1 and Profile.level_for_xp(need - 1) != lvl - 1):
+			closed_form_ok = false
+	check(closed_form_ok, "level_for_xp is exact on every threshold for levels 1-599")
+	check(Profile.level_for_xp(0) == 1 and Profile.level_for_xp(-50) == 1, "zero or negative xp is level 1")
+	check(Profile.level_for_xp(Profile.MAX_XP) == 9999 and Profile.level_for_xp(Profile.MAX_XP - 1) == 9998, "the sanity bound is exactly level 9999")
+	var hr := Profile.new()
+	hr.xp = Profile.xp_for_level(3)
+	check(hr.has_reward_level(3) and not hr.has_reward_level(4), "has_reward_level compares the reward level")
 	var p := Profile.new()
 	p.award_xp(1_000_000)
 	check(p.level() > 10 and p.xp == 1_000_000, "no cap: a million XP is far past level 10 (#158)")
@@ -299,6 +311,15 @@ func test_v1_and_old_v2_migration() -> void:
 	check(Profile.load_profile().xp == 99999, "a saved xp past the old cap is kept (#158)")
 	write_json({"version": 3, "stash": [], "loadout": [], "pouch": [], "credits": 1, "xp": -5})
 	check(Profile.load_profile().xp == 0, "a negative saved xp loads as 0")
+	# A corrupt or hand-edited save cannot freeze or overflow the level math (#158 review).
+	write_json({"version": 3, "stash": [], "loadout": [], "pouch": [], "credits": 1, "xp": 1000000000000000})
+	var huge := Profile.load_profile()
+	check(huge.xp == Profile.MAX_XP and huge.level() == 9999, "a 1e15 saved xp clamps to the level 9999 bound")
+	var t0 := Time.get_ticks_msec()
+	for i in 1000:
+		huge.level()
+	check(Time.get_ticks_msec() - t0 < 200, "level() on a huge xp is fast (closed form, not a per-level loop)")
+	check(huge.award_xp(9_000_000_000_000_000_000) == 0 and huge.xp == Profile.MAX_XP, "an absurd award cannot overflow past the bound")
 	_cleanup()
 
 

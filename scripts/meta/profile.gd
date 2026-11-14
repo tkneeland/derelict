@@ -17,6 +17,9 @@ const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &
 ## Levels unlock trader stock only, never raw HP or damage (docs/design.md, Risk and progression).
 const XP_PER_LEVEL := 100
 const REWARD_MAX_LEVEL := 20
+## Sanity bound on stored XP, not a designed cap: the XP for level 9999 (50 * 9998 * 9999). A corrupt or hand-edited save
+## cannot push level math or the stash screen past it (#158 review).
+const MAX_XP := 4998500100
 ## XP for extracting, plus 10% of the extracted bag's value (credits, rounded down).
 const EXTRACT_XP := 50
 const EXTRACT_LOOT_PERCENT := 10
@@ -89,7 +92,7 @@ static func load_profile() -> Profile:
 		return p
 	# v1 files have no credits: migrate with the starting balance. v2 stores them.
 	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
-	loaded.xp = maxi(int(data.get("xp", 0)), 0) # missing in older v2 and v1 files = 0
+	loaded.xp = clampi(int(data.get("xp", 0)), 0, MAX_XP) # missing in older v2 and v1 files = 0
 	loaded.battery_charge = clampf(float(data.get("battery", 1.0)), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	var ship_data = data.get("ship", {})
@@ -103,7 +106,7 @@ static func load_profile() -> Profile:
 	if int(data["version"]) < VERSION:
 		# One-time migration (#100): a save from before XP maps its past play onto a level by stash value. Never
 		# lowers XP; saving at once stamps the new version so it is never granted twice.
-		loaded.xp = maxi(loaded.xp, bag_value(loaded.stash) * MIGRATION_XP_PERCENT / 100)
+		loaded.xp = clampi(maxi(loaded.xp, bag_value(loaded.stash) * MIGRATION_XP_PERCENT / 100), 0, MAX_XP)
 		loaded.save()
 	loaded.tutorial_done = bool(data.get("tutorial_done", true)) # missing in saves from before #103 = done
 	var seen = data.get("tutorial_seen", [])
@@ -177,12 +180,16 @@ static func xp_for_level(level: int) -> int:
 	return XP_PER_LEVEL * n * (n + 1) / 2
 
 
-## Level for a total XP, 1 and up (no cap).
+## Level for a total XP, 1 and up (no designed cap; MAX_XP is only a sanity bound). Closed form, the inverse of
+## xp_for_level: n(n + 1) <= xp / 50 with n = level - 1. sqrt can be off by one near a boundary, so nudge to exact.
 static func level_for_xp(total_xp: int) -> int:
-	var l := 1
-	while total_xp >= xp_for_level(l + 1):
-		l += 1
-	return l
+	var xp_now := clampi(total_xp, 0, MAX_XP)
+	var n := int((sqrt(1.0 + 4.0 * float(xp_now) / (XP_PER_LEVEL / 2.0)) - 1.0) / 2.0)
+	while xp_for_level(n + 2) <= xp_now:
+		n += 1
+	while n > 0 and xp_for_level(n + 1) > xp_now:
+		n -= 1
+	return n + 1
 
 
 ## Total trader-item value of a bag (credits, value * count).
@@ -220,14 +227,19 @@ static func unlock_level(item_id: StringName) -> int:
 	return int(UNLOCK_LEVEL.get(item_id, 1))
 
 
+## True when the reward level reaches `needed` (trader stock, workbench recipes). The one place that compares it.
+func has_reward_level(needed: int) -> bool:
+	return reward_level() >= needed
+
+
 func is_unlocked(item_id: StringName) -> bool:
-	return reward_level() >= unlock_level(item_id)
+	return has_reward_level(unlock_level(item_id))
 
 
 ## Adds XP (never negative) and saves. Returns the levels gained.
 func award_xp(amount: int) -> int:
 	var before := level()
-	xp += maxi(amount, 0)
+	xp = clampi(xp + clampi(amount, 0, MAX_XP), 0, MAX_XP)
 	save()
 	return level() - before
 
