@@ -70,7 +70,7 @@ hive_dev_waiting() {
 # whose Claude session is idle with work waiting, else nothing (exit 1). Stamp $HIVE_STATE/.dev-idle-<h>: "<epoch of wake> <stage 1|2>".
 hive_dev_idle_check() {
   local h now ca idle st t stage ok
-  now=$(date +%s)
+  now=${HIVE_NOW:-$(date +%s)}   # HIVE_NOW pins the clock (tests)
   for h in $(hive_handles); do
     [ "$h" = "$HIVE_ACCOUNT" ] && continue
     # live: any channel message from it under HIVE_PEER_LIVE_SECS old (HELLO and USAGE only go out hourly when idle)
