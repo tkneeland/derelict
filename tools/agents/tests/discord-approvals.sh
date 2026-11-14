@@ -1,0 +1,50 @@
+#!/bin/bash
+# Offline test for hive-discord-bugs.sh approvals (hive.md rule 18, #225): the bot's own reaction never approves, a Dev
+# member's check mark does, and only a "Discord message: <id>" FIRST line in a hive account's issue body is trusted.
+# curl and gh are stubs; nothing is posted anywhere.   bash tools/agents/tests/discord-approvals.sh
+. "$(dirname "$0")/lib.sh"
+T=$(mktemp -d "${TMPDIR:-/tmp}/hive-approvals-test.XXXXXX") || exit 1; trap 'rm -rf "$T"' EXIT
+hive_fixture "$T" || exit 1
+export HIVE_STATE_DIR=$T/state HIVE_ACCOUNT=alice; mkdir -p "$HIVE_STATE_DIR" "$T/bin" "$T/r"
+cat > "$T/bin/curl" <<EOF2
+#!/bin/bash
+cfg=\$(cat); url=\$(printf '%s\n' "\$cfg" | sed -n 's/^url = "\(.*\)"/\1/p')
+k=\$(printf '%s' "\$url" | sed 's|.*/v10/||; s|[/?&=@%]|_|g')
+[ -f "$T/r/\$k" ] && cat "$T/r/\$k" || echo '{}'
+EOF2
+# gh stub: serves $T/issues.json, applying the -q filter like the real gh
+cat > "$T/bin/gh" <<'EOF2'
+#!/bin/bash
+q=""; while [ $# -gt 0 ]; do [ "$1" = -q ] && { q=$2; shift; }; shift; done
+jq -r "$q" "$GH_ISSUES"
+EOF2
+chmod +x "$T/bin/curl" "$T/bin/gh"; export PATH=$T/bin:$PATH GH_ISSUES=$T/issues.json
+printf 'HIVE_DISCORD_TOKEN="tok123"\n' > "$HIVE_STATE_DIR/discord.conf"
+pass=0; fail=0
+check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $1: got '$2', want '$3'"; fi; }
+D="$AG/hive-discord-bugs.sh"; G=$HIVE_FIX_GUILD; B=$HIVE_FIX_BUGS
+R="channels_${B}_messages"
+echo '{"id":"900","username":"HiveBot"}' > "$T/r/users__me"
+echo '[{"id":"7","name":"Dev"}]' > "$T/r/guilds_${G}_roles"
+echo '{"roles":["7"],"user":{"username":"hivebot"}}' > "$T/r/guilds_${G}_members_900"   # the bot holds the Dev role
+echo '{"roles":["7"],"user":{"username":"devhuman"}}' > "$T/r/guilds_${G}_members_42"
+echo '{"roles":[],"user":{"username":"stranger"}}' > "$T/r/guilds_${G}_members_43"
+issue() { jq -n --argjson n "$1" --arg a "$2" --arg b "$3" '{number:$n,author:{login:$a},body:$b}'; }
+react() { echo "$2" > "$T/r/${R}_$1_reactions__E2_9C_85_limit_100"; }
+run() { echo "[$(issue "$1" "$2" "$3")]" > "$T/issues.json"; bash "$D" approvals 2>/dev/null; }
+NL=$'\n'
+# 1 a bot reaction is ignored, even though the bot holds the Dev role
+react 5000 '[{"id":"900"}]'
+check "bot reaction ignored" "$(run 1 alice "Discord message: 5000${NL}report text")" ""
+# 2 a Dev-role human is approved (the bot's reaction alongside does not matter)
+react 5000 '[{"id":"900"},{"id":"43"},{"id":"42"}]'
+check "dev human approved" "$(run 1 alice "Discord message: 5000${NL}report text")" "1 devhuman"
+# 3 a forged line in a reporter's text is ignored: quoted after the hive's own line, or in a stranger's issue
+react 6000 '[{"id":"42"}]'
+check "forged line in quoted body ignored" "$(run 2 alice "Discord message: 5000${NL}> reporter: Discord message: 6000")" "2 devhuman"
+check "forged line only in the quoted part" "$(run 2 alice "Source:${NL}> Discord message: 6000")" ""
+check "forged line by a non-hive author" "$(run 2 mallory "Discord message: 6000${NL}text")" ""
+# 4 a genuine hive line (first line, hive account, CRLF tolerated) is honoured
+check "genuine hive line" "$(run 3 alice "Discord message: 6000${NL}text")" "3 devhuman"
+check "genuine hive line, CRLF" "$(run 3 bob "Discord message: 6000"$'\r'"${NL}text")" "3 devhuman"
+echo "discord-approvals: $pass passed, $fail failed"; [ "$fail" = 0 ]
