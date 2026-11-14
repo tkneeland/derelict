@@ -737,8 +737,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   `user://hitches_scripts.log` instead, because headless tests on a busy machine have multi-second frames (a level built in one
   frame) that read like game freezes (#175). `phases` splits the frame's wall time into `process` (scripts, timers, tweens,
   deferred calls), `render` (viewports, GPU driver, buffer swap/vsync), `os` (OS and input events, joypads, audio server update,
-  debugger, frame pacing) and `physics`, so a freeze names where the main thread was. `mon` carries node, object, draw-call and
-  video-memory counts. The events are the last 8
+  debugger, frame pacing; also `_input` handlers and the first physics step's area/body callbacks) and `physics` (also
+  multiplayer RPC handlers), so a freeze names where the main thread was; the comment in `hitch_logger.gd` has the detail. `mon`
+  carries node, object, draw-call and video-memory counts. The events are the last 8
   tags from `HitchLog.note("...")` (profile/settings saves, level build, mob spawns, power/raid end, scene changes); add a
   note at any new heavy point. The events ring is only filled with the debug gate on. Freezes with an empty events list and a
   quiet log usually mean CPU contention (background Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted
