@@ -12,7 +12,8 @@ export PATH="$T/bin:$PATH" HIVE_STATE_DIR=$T/state HIVE_ACCOUNT=alice HIVE_TEST_
 export HIVE_DRY_RUN=1   # hive.sh --cached starts no background refresh (no network)
 : > "$T/calls.log"; fails=0
 ok() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
-run() { bash "$AG/hive-join.sh"; }
+# Pin the OS the unix cases exercise; uname is MINGW on Git Bash, which would take the windows path. Windows cases set HIVE_JOIN_OS=windows.
+run() { HIVE_JOIN_OS=${HIVE_JOIN_OS:-unix} bash "$AG/hive-join.sh"; }
 echo "HIVE_MSG_TOPIC=x" > "$T/state/msg.conf"
 
 echo '{}' > "$T/state/msg-status.json"
