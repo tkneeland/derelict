@@ -125,7 +125,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   feet toggles it, but a container in range always takes E first (`Looting.interact` tries a door only when no
   container is in range). The panel slides up over 0.25 s and the collision changes only when the slide finishes; a
   door that finishes closing on a body in the doorway slides back open. A patrolling mob blocked by a closed door
-  opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back. Gunners don't chase
+  opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back; **brutes break them** (#189, `Door.break_open`: the door is open for good at once, never closes again, and the smash is heard like a toggle; `VaultDoor.break_open` refuses, so the vault door stays locked and is a wall to a brute). Gunners don't chase
   (they fight standing), so patrol is their only door path. Opening or closing plays a positional `door_open` /
   `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. Doors (`Level.door_spawns`, spawned
   by Main) stand in 3-tile wall gaps: about a third of the used side sockets between rooms (by seed) and every `D`
@@ -172,7 +172,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
-    2 scavengers (on leftover `m` spots), 3 crawlers, 3 spitters and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    2 scavengers (on leftover `m` spots), 3 crawlers, 3 spitters, 0-2 brutes and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
     per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
   - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
     `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
@@ -184,7 +184,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -364,6 +364,26 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Spawns:** 3 per map (`RoomLayout.spitters`, `Level.spitter_spawns`), from `a` markers (never the start room),
     spread over every floor; picked after the scavengers so every earlier pick is unchanged. None on the fixed debug
     map or in the guided first raid.
+- **Brute** (#189, `scripts/mob/brute.gd`, `scenes/brute.tscn`, `class_name Brute extends Mob`): a slow, armored mob that charges
+  and breaks doors, so you must move, use cover or spend a grenade. It reuses the gunner's patrol, notice (220 px, flashlight
+  rule, 0.5 s reaction), hearing, death and loot from `Mob`. 250 HP, a 28x32 body drawn as a 2x2-tile placeholder (red-brown
+  hide, grey plates), patrols at 0.6x the gunner's speed (21 px/s) and walks toward you at 40 px/s. Never retreats, hops,
+  climbs or drops down a ledge. 60 XP a kill.
+  - **Armor:** a Mob-side soak (`Mob.soak`, `Mob.blast_soak`, 0 for every other mob): it takes **50%** of bullet and melee
+    damage (`take_damage`) and **75%** of a grenade blast (`take_blast_damage`, called by `Grenade.explode`), i.e. soaks 25%.
+  - **Charge:** seeing the player on its floor within 220 px, it winds up for **0.5 s** (still, trembling, red, warning bars
+    over its head, `boss_charge`; `is_telegraphing`), locks the direction (a hit cannot turn it during the wind-up or run), then runs straight at 260 px/s for up to **200 px**.
+    Contact (centre within half its width + 8 px, and within a body's height vertically) deals **35** once per charge
+    and knocks the player back (`Player.knockback`: 240 px/s held for 6 frames against input and friction, plus a small hop; simulation only); it then recovers for 0.5 s. A charge that ends on a wall, a ledge or
+    its full distance **stuns** it for 1 s (`impact_wall` on a wall). Then a 1 s cooldown before the next wind-up. All decided
+    in the simulation.
+  - **Doors:** a closed door in its way (patrolling, walking toward you or charging) is smashed with `Door.break_open` and it
+    carries on, no stun. The vault door refuses to break (see Doors), so there it is a wall: the charge stuns it and a patrol
+    turns back. Crawlers still turn back at every closed door.
+  - **Loot:** creature body (`LootTable.BRUTE`, see Loot).
+  - **Spawns:** 0-2 per map (`RoomLayout.brutes`, `Level.brute_spawns`; the count is a seeded roll), from `b` markers (11 normal
+    rooms) in rooms at least 3 rooms from the start (`RoomLayout.BRUTE_MIN_ROOMS`), spread over the floors; the last pick, so
+    every earlier pick is unchanged. None on the fixed debug map or in the guided first raid.
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
@@ -548,7 +568,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
   level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
   rifle 15) plus 15-45 ammo, rolled at death. A **dead crawler** is a creature body: 1-2 rolls of scrap (70) or alien
-  alloy (30), never a gun (`LootTable.CRAWLER`, seed index 200 + its spawn index). A **dead player** leaves a body in the level holding the raid inventory
+  alloy (30), never a gun (`LootTable.CRAWLER`, seed index 200 + its spawn index). A **dead brute** is a creature body too: 2-3 rolls of alien alloy (45), scrap (35), vest (10) or plate (10), never a gun (`LootTable.BRUTE`, seed index 700 + its spawn index). A **dead player** leaves a body in the level holding the raid inventory
   (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
   the simulation (`Looting`), never by the UI.
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
@@ -718,7 +738,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Gear first, with a light capped XP layer (#53). Account XP unlocks horizontal things only and never raw HP or damage.
   - **XP sources** (decided in the simulation: `Mob.xp_reward` tallied by `Raid`, banked by `Profile.award_xp`): a gunner
-    kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
+    kill 25, a crawler kill 10, a brute kill 60; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
     give the kill XP only.
   - **Levels**: level N needs 100 x N XP to reach level N+1; cap level 10 (XP stops at the level-10 threshold, 4500).
     Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
@@ -775,7 +795,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   its first raid is the guided one; saves from before #103 load as done, so existing players never get it. The map
   is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 11 (10 until #118 changed the room picks) and six hand-picked rooms
   (airlock start, the generator, the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
-  (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, no boss and no vault.
+  (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, spitters or brutes, no boss and no vault.
   `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
   ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
   (meds, jumps the queue) and the extract (stay in the zone). A prompt goes when you press one of its actions or

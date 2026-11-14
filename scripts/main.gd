@@ -7,6 +7,7 @@ const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const SPITTER_SCENE := preload("res://scenes/spitter.tscn")
+const BRUTE_SCENE := preload("res://scenes/brute.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 const STALKER_SCENE := preload("res://scenes/stalker.tscn")
 
@@ -147,7 +148,7 @@ static func raid_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
-	HitchLog.note("spawn mobs %d" % (level.mob_spawns.size() + level.crawler_spawns.size() + level.scav_spawns.size() + level.spitter_spawns.size()))
+	HitchLog.note("spawn mobs %d" % (level.mob_spawns.size() + level.crawler_spawns.size() + level.scav_spawns.size() + level.spitter_spawns.size() + level.brute_spawns.size()))
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()
@@ -176,6 +177,12 @@ func _spawn_mobs() -> void:
 		add_child(sp)
 		sp.global_position = level.spitter_spawns[i]
 		sp.target = player
+	for i in level.brute_spawns.size(): # #189: slow, armored, charges, breaks doors
+		var br: Brute = BRUTE_SCENE.instantiate()
+		br.loot_seed = LootTable.seed_for(level.loot_seed, 700 + i)
+		add_child(br)
+		br.global_position = level.brute_spawns[i]
+		br.target = player
 	if level.has_lair(): # #34: the captain spawns every raid for now
 		captain = CAPTAIN_SCENE.instantiate()
 		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)

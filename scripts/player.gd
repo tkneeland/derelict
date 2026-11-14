@@ -128,6 +128,8 @@ var facing := 1.0
 
 var _level: Level
 var _coyote := 0.0
+var _knock_vx := 0.0
+var _knock_frames := 0
 var _jump_buffer := 0.0
 var _ladder_jump_buffer := 0.0 # Space only (W climbs); one press feeds one jump (#13)
 var _jumping := false # rising from a jump, eligible for jump cut
@@ -499,7 +501,11 @@ func _normal_physics(delta: float) -> void:
 		accel = ground_accel if dir != 0.0 else ground_decel
 	else:
 		accel = air_accel if dir != 0.0 else air_decel
-	velocity.x = move_toward(velocity.x, target, accel * delta)
+	if _knock_frames > 0: # a knockback (#189) overrides input and friction for its frames
+		_knock_frames -= 1
+		velocity.x = _knock_vx
+	else:
+		velocity.x = move_toward(velocity.x, target, accel * delta)
 
 	# Jump (buffered + coyote)
 	if _jump_buffer > 0.0 and _coyote > 0.0:
@@ -1279,3 +1285,11 @@ func _draw_slash() -> void:
 	draw_arc(Vector2.ZERO, MELEE_RANGE - 6.0, -arc, end, 10, c, 2.0)
 	draw_arc(Vector2.ZERO, MELEE_RANGE - 10.0, -arc * 0.6, end * 0.6, 8, Color(c, c.a * 0.5), 1.0)
 	draw_set_transform(Vector2.ZERO)
+
+
+## A shove from a mob (#189, a brute's charge): horizontal speed `v.x` held for `frames` physics frames (input and
+## friction cannot cancel it), and the vertical speed `v.y` applied at once. Simulation only: mobs call it server-side.
+func knockback(v: Vector2, frames: int) -> void:
+	_knock_vx = v.x
+	_knock_frames = frames
+	velocity.y = v.y

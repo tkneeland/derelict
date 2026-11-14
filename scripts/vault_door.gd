@@ -71,6 +71,11 @@ func interact(by: Node, inventories: Array) -> void:
 	_msg_left = MESSAGE_TIME
 
 
+## The vault door is never broken, not even by a brute (#189): only the captain's card opens it.
+func break_open(_by: Node = null) -> bool:
+	return false
+
+
 ## Doors toggled by anything else (mobs, a stray call) never move a vault door.
 func toggle(_by: Node = null) -> void:
 	pass
