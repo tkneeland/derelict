@@ -128,25 +128,57 @@ func test_undock_hint_flag_round_trips() -> void:
 	check(not Profile.load_profile().undock_hint_seen, "a save from before the hint loads as unseen")
 
 
-## #199: past the tutorial the stash cannot start a raid (button hidden, Enter inert); Undock stays.
+class SpyStash extends StashScreen:
+	var raids := 0
+
+	func _enter_raid() -> void:
+		raids += 1
+
+
+func _enter_event(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	return ev
+
+
+func _spy_stash(tutorial_done: bool, gate: int) -> SpyStash:
+	Profile.current = Profile.new()
+	Profile.current.tutorial_done = tutorial_done
+	var s := SpyStash.new()
+	s.debug_gate_override = gate
+	root.add_child(s)
+	return s
+
+
+func _stash_button(s: Control, text: String) -> Button:
+	return s.get_children().filter(func(n: Node) -> bool: return n is Button and n.text == text)[0]
+
+
+## #199: past the tutorial (gate off) Enter and the button start no raid and Undock shows; the guided first raid and
+## the debug gate still start one. The gate is pinned per screen, so this holds in debug builds too.
 func test_hub_no_raid_start() -> void:
 	check(not StashScreen.raid_start_allowed(true, false), "past the tutorial, release build: no direct raid start")
 	check(StashScreen.raid_start_allowed(false, false), "guided first raid still starts from the stash")
 	check(StashScreen.raid_start_allowed(true, true), "debug still starts a raid")
-	Profile.current = Profile.new()
-	Profile.current.tutorial_done = true
-	var s := StashScreen.new()
-	root.add_child(s)
+	var s := _spy_stash(true, 0)
 	await process_frame
-	var buttons := s.get_children().filter(func(n: Node) -> bool: return n is Button)
-	var raid_btn: Button = buttons.filter(func(b: Button) -> bool: return b.text == "Start Raid")[0]
-	var undock_btn: Button = buttons.filter(func(b: Button) -> bool: return b.text == "Undock")[0]
-	check(undock_btn.visible, "Undock is shown")
-	check(raid_btn.visible == DebugGate.on(), "Start Raid button visible only in debug when past the tutorial")
-	if not DebugGate.on():
-		var ev := InputEventKey.new()
-		ev.keycode = KEY_ENTER
-		ev.pressed = true
-		s._unhandled_key_input(ev)
-		check(current_scene == null, "Enter does not start a raid past the tutorial")
+	check(_stash_button(s, "Undock").visible, "past the tutorial: Undock is shown")
+	check(not _stash_button(s, "Start Raid").visible, "past the tutorial: Start Raid button is hidden")
+	s._unhandled_key_input(_enter_event(KEY_ENTER))
+	s._unhandled_key_input(_enter_event(KEY_KP_ENTER))
+	s.start_raid()
+	check(s.raids == 0, "past the tutorial: Enter, KP Enter and start_raid start no raid")
 	s.queue_free()
+	var g := _spy_stash(false, 0)
+	await process_frame
+	check(_stash_button(g, "Start Raid").visible, "guided first raid: Start Raid button is shown")
+	g._unhandled_key_input(_enter_event(KEY_ENTER))
+	check(g.raids == 1, "guided first raid: Enter starts the raid")
+	g.queue_free()
+	var d := _spy_stash(true, 1)
+	await process_frame
+	check(_stash_button(d, "Start Raid").visible, "debug gate on: Start Raid button is shown past the tutorial")
+	d._unhandled_key_input(_enter_event(KEY_ENTER))
+	check(d.raids == 1, "debug gate on: Enter starts the raid")
+	d.queue_free()

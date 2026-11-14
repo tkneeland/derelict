@@ -176,13 +176,23 @@ static func raid_start_allowed(tutorial_done: bool, debug: bool) -> bool:
 	return debug or not tutorial_done
 
 
+## Tests set this to 0 (gate off) or 1 (gate on) to pin the debug gate; -1 reads DebugGate.
+var debug_gate_override := -1
+
+
 func can_start_raid() -> bool:
-	return raid_start_allowed(profile.tutorial_done, DebugGate.on())
+	var debug := DebugGate.on() if debug_gate_override < 0 else debug_gate_override == 1
+	return raid_start_allowed(profile.tutorial_done, debug)
 
 
 func start_raid() -> void:
 	if not can_start_raid():
 		return
+	_enter_raid()
+
+
+## The raid hand-off; a seam so tests can spy on it without changing scene.
+func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
