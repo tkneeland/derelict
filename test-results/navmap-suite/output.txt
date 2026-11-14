@@ -9,12 +9,20 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (5 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
-[  16% ] [90m[1mupdate_scripts_classes[22m | NavMarkers[39m[0m
-[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (13 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | LootContainer[39m[0m
+[   7% ] [90m[1mupdate_scripts_classes[22m | LootTable[39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | Spitter[39m[0m
+[  21% ] [90m[1mupdate_scripts_classes[22m | SpaceMap[39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | RoomChunk[39m[0m
+[  35% ] [90m[1mupdate_scripts_classes[22m | RoomLayout[39m[0m
+[  42% ] [90m[1mupdate_scripts_classes[22m | GuidedRaid[39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
+[  57% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
+[  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  85% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
@@ -112,9 +120,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=853 beyond_view=39 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 853 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (39)
+U12: frames=120 ticks=884 beyond_view=40 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 884 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (40)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -412,7 +420,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (114)
+PASS: voices were really started on the audio driver (112)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -548,7 +556,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1187.261, 328.0302))
+PASS: it stays in world space over the target ((1184.989, 327.9006))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -882,14 +890,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1380.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1380.0, 271.9253) is below the top floor
+PASS: crawler at (1460.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1460.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (387.9996, 415.924) stands on a walkable floor
-PASS: crawler at (387.9996, 415.924) is below the top floor
+PASS: crawler at (580.0005, 415.9253) stands on a walkable floor
+PASS: crawler at (580.0005, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (216.0, 559.9252) stands on a walkable floor
-PASS: crawler at (216.0, 559.9252) is below the top floor
+PASS: crawler at (1412.076, 559.9252) stands on a walkable floor
+PASS: crawler at (1412.076, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1329,7 +1337,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 6 of 6)
+PASS: main spawns the level's doors (got 3 of 3)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1811,7 +1819,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(2, 0), (0, 2), (1, 0), (7, 2)])
+PASS: the raid map has empty hull cells ([(3, 0), (7, 2)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -1948,9 +1956,9 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (38)
+PASS: lights elsewhere on the map are untouched (41)
 PASS: there is a light away from the captain to move next to it
-PASS: a light near the enraged captain fades (0.41 of 1.00)
+PASS: a light near the enraged captain fades (0.40 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
 boss tests: 133 checks, 0 failed
@@ -2026,7 +2034,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.073120)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.990686)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2206,9 +2214,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (1607.665, 239.9253) stands on a floor
+PASS: scavenger at (1289.501, 207.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (857.4993, 271.9253) stands on a floor
+PASS: scavenger at (1913.501, 559.9252) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2330,13 +2338,13 @@ PASS: one line per hitch (appended)
 PASS: line carries frame ms
 PASS: line carries scene and events
 PASS: line carries the newest event
-PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T23:18:27 frame=450.0ms scene=none run=2780:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1569 draw_calls=0 vmem=0MB] events=[ev2@470, ev3@470, ev4@470, ev5@470, ev6@470, ev7@470, ev8@470, ev9@470])
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T23:25:41 frame=450.0ms scene=none run=36800:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1569 draw_calls=0 vmem=0MB] events=[ev2@456, ev3@456, ev4@456, ev5@456, ev6@456, ev7@456, ev8@456, ev9@456])
 PASS: line carries engine monitors
 PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
 PASS: a 150 ms stall in process is logged with phases
-PASS: a stall in process is attributed to process (got { "process": 150.6, "render": 0.0, "os": 0.0, "physics": 0.0 })
+PASS: a stall in process is attributed to process (got { "process": 151.4, "render": 0.0, "os": 0.0, "physics": 0.0 })
 PASS: a 150 ms stall in physics is logged with phases
-PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 151.0 })
+PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.6 })
 phase checks ran for: process, physics (headless)
 hitch tests: 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2976,7 +2984,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: ESCAPE POD, SHUTTLE DOCK, SERVICE HATCH)
+PASS: the objective hint shows at raid start (EXTRACT: CARGO HATCH, SERVICE HATCH)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -3067,7 +3075,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((352.8668, 271.9253))
+PASS: main's stalker starts outside the start room ((160.8668, 559.9252))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -3257,6 +3265,58 @@ PASS: it says what the zone says (EXTRACT: ALPHA)
 label tests: 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
+PASS: a spitter is a Mob
+PASS: a spitter has 40 HP (got 40)
+PASS: a spitter does not open doors
+PASS: a spitter patrols slower than the gunner (28.0 vs 35.0)
+PASS: a spitter never retreats
+PASS: a spitter kill is worth 15 XP
+PASS: a spitter with the player at 60 px moves away (60 -> 100)
+PASS: its velocity points away from the player (-40.0)
+PASS: a spitter 300 px away closes in and ends within 160-220 px (200)
+PASS: it has stopped for the last 0.5 s (max |vx| 0.00)
+PASS: cornered against a wall it stops at the wall (x 3540.0)
+PASS: it keeps fighting
+PASS: and still spits (player HP 100 -> 80)
+PASS: spit() returns a glob
+PASS: a spit lands on a standing player for exactly 10 (100.0 -> 90.0)
+PASS: a spit arcs over a 1-tile obstacle and hits (100.0 -> 90.0)
+PASS: no clear arc past a wall: it does not spit (#187)
+PASS: a wall blocks the spit (HP 100.0 -> 100.0)
+PASS: no glob was spawned behind the wall
+PASS: under a low ceiling it falls back to a flatter shot
+PASS: the flat glob stays under the ceiling (highest -32.1)
+PASS: the flat shot lands on the player (100.0 -> 90.0)
+PASS: it keeps spitting under the low ceiling (4 spits)
+PASS: every spit hit the player: 4 spits, 40.0 damage
+PASS: a post under a low ceiling blocks every arc: no spit
+PASS: and no glob was spawned
+PASS: the glob hits world and player only
+PASS: mobs in its path and at the landing spot are unhurt (30, 30)
+PASS: a seen target is spat at repeatedly (4 spits in 7 s)
+PASS: spits are at least 2.0 s apart (closest 121 frames)
+PASS: the spit is a positional world sound
+PASS: a spitter at 0 HP dies once
+PASS: its body becomes a loot container
+PASS: it is a creature body
+PASS: the body holds 1-2 rolls (1)
+PASS: scrap or alien alloy only, no gun ([&"alien_alloy"])
+PASS: the same seed rolls the same spitter body
+PASS: the same seed gives the same spitter spawns (20 seeds)
+PASS: different seeds give different spitter spawns (20 distinct of 20)
+PASS: every map has 3 spitters (20 seeds)
+PASS: no spitter spawns in the start room (20 seeds)
+PASS: gunner, crawler, scavenger, crate and door picks are the same with or without spitter markers
+PASS: main spawns 3 spitters (got 3)
+PASS: spitter at (1654.0, 127.9253) stands on a walkable floor
+PASS: spawned spitter hunts the player
+PASS: spitter at (1446.0, 271.9253) stands on a walkable floor
+PASS: spawned spitter hunts the player
+PASS: spitter at (1958.0, 415.9253) stands on a walkable floor
+PASS: spawned spitter hunts the player
+spitter tests: 49 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
 PASS: docking range costs no fuel
 PASS: 1000 px costs 11 fuel (a straight burn at top speed, rounded up)
 PASS: one entry per dock in Sector
@@ -3308,7 +3368,7 @@ PASS: the hint times out
 PASS: opening the map dismisses it
 PASS: a save from before the hint loads as unseen
 PASS: the live HUD marks both derelicts from the hub: [&"derelict_a", &"derelict_b"]
-PASS: the undock hint panel ([P: (120.0, 44.0), S: (202.0, 39.0)]) sits inside the viewport
+PASS: the undock hint panel ([P: (219.0, 120.0), S: (202.0, 39.0)]) sits inside the viewport
 PASS: hint line 'Raids are at the derelicts:' is 137 px
 PASS: hint line 'Derelict Freighter and Derelict Cruiser' is 202 px
 PASS: hint line 'Follow the edge arrows. M: sector map.' is 202 px
@@ -3321,4 +3381,6 @@ PASS: the map footer fits
 PASS: the 16 px title fits (114 px)
 PASS: the map rect is inside the viewport
 PASS: the YOU tag stays inside the map even in the corner
-navmap tests: 64 checks, 0 failed
+PASS: the sweep has markers on every screen edge { "left": 564, "right": 765, "top": 1207, "bottom": 1232 }
+PASS: no marker or arrow touches the undock hint panel [P: (217.0, 118.0), S: (206.0, 43.0)] over 3768 markers (0 bad)
+navmap tests: 66 checks, 0 failed

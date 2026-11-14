@@ -51,7 +51,7 @@ PASS: the hint times out
 PASS: opening the map dismisses it
 PASS: a save from before the hint loads as unseen
 PASS: the live HUD marks both derelicts from the hub: [&"derelict_a", &"derelict_b"]
-PASS: the undock hint panel ([P: (120.0, 44.0), S: (202.0, 39.0)]) sits inside the viewport
+PASS: the undock hint panel ([P: (219.0, 120.0), S: (202.0, 39.0)]) sits inside the viewport
 PASS: hint line 'Raids are at the derelicts:' is 137 px
 PASS: hint line 'Derelict Freighter and Derelict Cruiser' is 202 px
 PASS: hint line 'Follow the edge arrows. M: sector map.' is 202 px
@@ -64,4 +64,6 @@ PASS: the map footer fits
 PASS: the 16 px title fits (114 px)
 PASS: the map rect is inside the viewport
 PASS: the YOU tag stays inside the map even in the corner
-navmap tests: 64 checks, 0 failed
+PASS: the sweep has markers on every screen edge { "left": 564, "right": 765, "top": 1207, "bottom": 1232 }
+PASS: no marker or arrow touches the undock hint panel [P: (217.0, 118.0), S: (206.0, 43.0)] over 3768 markers (0 bad)
+navmap tests: 66 checks, 0 failed
