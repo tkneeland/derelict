@@ -47,4 +47,23 @@ check "forged line by a non-hive author" "$(run 2 mallory "Discord message: 6000
 # 4 a genuine hive line (first line, hive account, CRLF tolerated) is honoured
 check "genuine hive line" "$(run 3 alice "Discord message: 6000${NL}text")" "3 devhuman"
 check "genuine hive line, CRLF" "$(run 3 bob "Discord message: 6000"$'\r'"${NL}text")" "3 devhuman"
+# 5 fail closed: /users/@me gives {} or an error and there is no cached id -> exit 2, no approval line
+runx() { echo "[$(issue "$1" "$2" "$3")]" > "$T/issues.json"; out=$(bash "$D" approvals 2>/dev/null); rc=$?; }
+react 5000 '[{"id":"42"}]'; B1="Discord message: 5000${NL}text"; rm -f "$HIVE_STATE_DIR/discord-bot-id"
+echo '{}' > "$T/r/users__me"; runx 1 alice "$B1"
+check "empty /users/@me, no cache: exit" "$rc" 2; check "empty /users/@me, no cache: no approval" "$out" ""
+echo '{"message":"401: Unauthorized","code":0}' > "$T/r/users__me"; runx 1 alice "$B1"
+check "error /users/@me, no cache: exit" "$rc" 2; check "error /users/@me, no cache: no approval" "$out" ""
+# 6 a good lookup is cached; a later failed lookup uses the cache
+echo '{"id":"900","username":"HiveBot"}' > "$T/r/users__me"; runx 1 alice "$B1"
+check "good lookup: exit" "$rc" 0; check "good lookup: approved" "$out" "1 devhuman"
+check "good lookup caches the bot id" "$(cat "$HIVE_STATE_DIR/discord-bot-id" 2>/dev/null)" "900"
+echo '{}' > "$T/r/users__me"; runx 1 alice "$B1"
+check "failed lookup uses cache: exit" "$rc" 0; check "failed lookup uses cache: approved" "$out" "1 devhuman"
+react 5000 '[{"id":"900"}]'; runx 1 alice "$B1"
+check "cached id still ignores the bot's reaction" "$out" ""
+# 7 no args prints the whole header (every leading comment line, none of the code)
+hdr=$(bash "$D" 2>/dev/null); want=$(sed -n '2,/^[^#]/{/^#/p}' "$D")
+check "usage is the full header" "$hdr" "$want"
+check "usage ends on the last header line" "$(echo "$hdr" | tail -1)" "$(awk 'NR>1 && !/^#/{print prev; exit} {prev=$0}' "$D")"
 echo "discord-approvals: $pass passed, $fail failed"; [ "$fail" = 0 ]

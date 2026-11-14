@@ -22,7 +22,8 @@
 . "$(dirname "$0")/hive-env.sh" || exit 1
 . "$(dirname "$0")/hive-discord-env.sh"
 if [ "${1:-}" = --dev ]; then shift; CH=$HIVE_DISCORD_DEV; K=dev; else CH=$HIVE_DISCORD_BUGS; K=bugs; fi
-[ -n "${1:-}" ] || { sed -n '2,19p' "$0"; exit 2; }
+usage() { sed -n '2,/^[^#]/{/^#/p}' "$0"; }   # the header comment block, so it cannot drift from the code
+[ -n "${1:-}" ] || { usage; exit 2; }
 LAST=$HIVE_STATE/.discord-$K-last
 HANDLED=$HIVE_STATE/.discord-$K-handled   # ids handled after the marker, one per line
 hive_discord_need_token hive-discord-bugs
@@ -95,8 +96,10 @@ case "${1:-}" in
     [ -n "$dev" ] || { echo "hive-discord-bugs: no $DISCORD_DEV_ROLE role on the server (DISCORD_DEV_ROLE in hive.conf)" >&2; exit 2; }
     # Never the bot's own reactions (whatever roles it holds). Only a "Discord message: <id>" that is the FIRST line of a
     # body written by a hive account counts: the reporter's quoted text comes after it, and a stranger's issue is skipped.
-    me=$(dcurl "/users/@me" | jq -r '.id // empty' 2>/dev/null)
-    [ -n "$me" ] || { echo "hive-discord-bugs: could not read the bot's own id from /users/@me" >&2; exit 2; }
+    # The id is cached after a good lookup and reused when a later lookup fails; with neither, approvals fail closed.
+    me=$(dcurl "/users/@me" | jq -r '.id // empty' 2>/dev/null | tr -d '\r')
+    case $me in ""|*[!0-9]*) me=$(tr -d '\r' < "$HIVE_STATE/discord-bot-id" 2>/dev/null);; *) echo "$me" > "$HIVE_STATE/discord-bot-id";; esac
+    case $me in ""|*[!0-9]*) echo "hive-discord-bugs: could not read the bot's own id from /users/@me" >&2; exit 2;; esac
     handles=" $(hive_handles | tr '\n' ' ') "
     gh issue list -R "$REPO" --state open --label needs-triage -L 200 --json number,author,body \
       -q '.[] | "\(.number) \(.author.login // "-") \((.body // "") | split("\n")[0] | rtrimstr("\r") | capture("^Discord message: (?<id>[0-9]+)$").id // "")"' 2>/dev/null | tr -d '\r' |   # jq.exe on Windows ends lines with CRLF
@@ -142,5 +145,5 @@ case "${1:-}" in
     if [ -f "$LAST" ]; then n=$(bash "$0" check 2>/dev/null); echo "INFO unread reports: ${n:-0}"
     else echo "INFO no handled marker yet: the first read shows the channel's newest 50"; fi
     exit 0 ;;
-  *) sed -n '2,19p' "$0"; exit 2 ;;
+  *) usage; exit 2 ;;
 esac
