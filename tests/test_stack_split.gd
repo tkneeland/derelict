@@ -27,6 +27,8 @@ func _initialize() -> void:
 	await test_stash_hint_fits_and_mentions_right_click()
 	await test_loot_panel_gestures()
 	await test_loot_panel_never_loses_a_held_stack()
+	await test_freed_container_closes_panel()
+	await test_transfer_with_freed_current()
 	await test_stash_save_while_holding()
 	test_failed_pick_keeps_origin()
 	if FileAccess.file_exists(TMP):
@@ -495,6 +497,84 @@ func test_loot_panel_never_loses_a_held_stack() -> void:
 	w.root.queue_free()
 	if w.has("crate") and not w.crate.is_inside_tree():
 		w.crate.free()
+	await process_frame
+
+
+## #231: a container that is freed (not just removed) while its panel is open closes the panel, conserving items.
+## Units per item id across the cursor, player, pouch and every container.
+func world_counts(looting: Looting, panel: LootPanel) -> Dictionary:
+	var d := {}
+	var invs: Array = [looting.player.inventory, looting.pouch]
+	for c in looting.get_tree().get_nodes_in_group(LootContainer.GROUP):
+		invs.append((c as LootContainer).inventory)
+	for inv: Inventory in invs:
+		for s in inv.items():
+			d[s.def.id] = d.get(s.def.id, 0) + s.count
+	if panel.cursor.held != null:
+		d[panel.cursor.held.def.id] = d.get(panel.cursor.held.def.id, 0) + panel.cursor.held.count
+	return d
+
+
+func crate_counts(crate: LootContainer) -> Dictionary:
+	var d := {}
+	for s in crate.inventory.items():
+		d[s.def.id] = d.get(s.def.id, 0) + s.count
+	return d
+
+
+func test_freed_container_closes_panel() -> void:
+	for held in [true, false]:
+		for full in [false, true]:
+			for how in ["free+tick", "free+close", "queue_free+tick", "queue_free+close"]:
+				var via_tick: bool = how.ends_with("tick")
+				var tag := "freed container (held %s, full %s, %s)" % [held, full, how]
+				var w: Dictionary = await panel_world(false, full, false)
+				var looting: Looting = w.looting
+				var panel: LootPanel = w.panel
+				if not held:
+					panel.cursor.release() # back into the crate: the cursor is empty
+				check(looting.is_open() and panel.visible, tag + ": fixture: panel open")
+				var before := world_counts(looting, panel)
+				var crate: LootContainer = w.crate
+				var gone := crate_counts(crate) # a freed crate takes exactly its own contents with it
+				var closed_hits := [0]
+				looting.closed.connect(func(_c: LootContainer) -> void: closed_hits[0] += 1)
+				if how.begins_with("free"):
+					crate.free()
+				else:
+					crate.queue_free()
+					await process_frame
+				check(not is_instance_valid(crate), tag + ": fixture: crate freed")
+				if via_tick:
+					looting._physics_process(0.016)
+					check(not looting.is_open() and not panel.visible, tag + ": panel closed within one physics tick")
+				else:
+					looting.close()
+				await process_frame
+				check(not looting.is_open() and not panel.visible, tag + ": panel closed")
+				check(closed_hits[0] == 1, tag + ": closed emitted once")
+				check(not panel.cursor.is_holding(), tag + ": hand empty")
+				var after := world_counts(looting, panel)
+				var ids := {}
+				for id in before:
+					ids[id] = true
+				for id in after:
+					ids[id] = true
+				for id in ids:
+					check(after.get(id, 0) == before.get(id, 0) - gone.get(id, 0), tag + ": %s conserved per id (%d - %d -> %d)" % [id, before.get(id, 0), gone.get(id, 0), after.get(id, 0)])
+				w.root.queue_free()
+				await process_frame
+
+
+func test_transfer_with_freed_current() -> void:
+	var w: Dictionary = await panel_world(false, false, false)
+	var looting: Looting = w.looting
+	var s := stack(&"battery", 1)
+	looting.player.inventory.place(s, Vector2i(9, 5))
+	w.crate.free()
+	check(not looting.transfer(s), "transfer with a freed current returns false")
+	check(looting.player.inventory.item_at(Vector2i(9, 5)) == s, "the stack stays put")
+	w.root.queue_free()
 	await process_frame
 
 

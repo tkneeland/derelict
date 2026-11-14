@@ -49,7 +49,7 @@ func spawn_vault_crates(level: Level) -> Array[LootContainer]:
 
 
 func open_bag() -> bool:
-	if bag_open or current != null or player == null or player.hp <= 0.0:
+	if bag_open or _has_current() or player == null or player.hp <= 0.0:
 		return false
 	bag_open = true
 	player.looting = true
@@ -103,7 +103,7 @@ func nearest_door() -> Door:
 
 ## Toggles the nearest door in range. Returns true if one toggled.
 func toggle_door() -> bool:
-	if current != null or bag_open or player == null or player.hp <= 0.0:
+	if _has_current() or bag_open or player == null or player.hp <= 0.0:
 		return false
 	var d := nearest_door()
 	if d == null:
@@ -226,8 +226,14 @@ func drop_loose(stack: ItemStack) -> bool:
 	return true
 
 
+## True while a container was opened and not yet closed, even if it has since been freed (a freed Node
+## compares equal to null, so `current == null` would miss it, #231).
+func _has_current() -> bool:
+	return not is_same(current, null)
+
+
 func is_open() -> bool:
-	return current != null
+	return _has_current()
 
 
 ## Nearest container within OPEN_RANGE of the player's feet, or null.
@@ -247,7 +253,7 @@ func nearest() -> LootContainer:
 
 ## Opens the nearest container in range. Returns true if one opened.
 func try_open() -> bool:
-	if current != null or bag_open or player == null or player.hp <= 0.0:
+	if _has_current() or bag_open or player == null or player.hp <= 0.0:
 		return false
 	var c := nearest()
 	if c == null:
@@ -260,7 +266,7 @@ func try_open() -> bool:
 
 
 func close() -> void:
-	if current == null:
+	if not _has_current():
 		return
 	var c: LootContainer = current if is_instance_valid(current) else null # a freed container still closes the panel (#179)
 	current = null
@@ -273,7 +279,7 @@ func close() -> void:
 ## Quick-move: a stack in the open container goes to the player, a stack the player carries goes to the
 ## container. Returns true when the whole stack moved; on false it stays where it was (merges aside).
 func transfer(stack: ItemStack) -> bool:
-	if current == null or stack == null or player == null or player.inventory == null:
+	if not is_instance_valid(current) or stack == null or player == null or player.inventory == null:
 		return false
 	var src := stack.owner_inventory
 	if src == current.inventory:
@@ -284,16 +290,16 @@ func transfer(stack: ItemStack) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if current == null and event.is_action_pressed("interact") and interact():
+	if not _has_current() and event.is_action_pressed("interact") and interact():
 		get_viewport().set_input_as_handled()
-	elif current == null and not bag_open and event.is_action_pressed("inventory") and open_bag():
+	elif not _has_current() and not bag_open and event.is_action_pressed("inventory") and open_bag():
 		get_viewport().set_input_as_handled()
 
 
 func _physics_process(_delta: float) -> void:
 	if bag_open and player.hp <= 0.0:
 		close_bag()
-	if current == null:
+	if not _has_current():
 		return
 	if not is_instance_valid(current) or not current.is_inside_tree() or player.hp <= 0.0 \
 			or current.global_position.distance_to(player.global_position) > CLOSE_RANGE:
