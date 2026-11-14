@@ -18,7 +18,7 @@ This note holds no secrets. The server and channel ids are public in `hive.conf`
 - Give a new dev the role once they have joined: `bash tools/agents/hive-discord.sh role-add <user id> Dev`. Needs the
   user's yes (rule 20).
 - The bot has the role too, so it sees `#hive`. It never reacts ✅; its "handled" reaction is ☑️, which is not an approval.
-- Private channels go behind the role (`hive-discord.sh create text <name> "" private`), never per person. Never add or
+- Private channels go behind the role (`hive-discord.sh create text <name> private`, or `create text <name> <category> private`), never per person. Never add or
   change a per-user overwrite, and never touch `@everyone`, the `Dev` role itself or Administrator rights without the user's
   explicit yes for that action.
 - The bot needs View Channel, Send Messages and Read Message History in both channels; Add Reactions is also wanted, so
@@ -46,7 +46,8 @@ Run these on each machine, with `HIVE_ACCOUNT=<you>`:
 1. `bash tools/agents/hive-discord-bugs.sh status` checks `#change-requests`: token valid, bot sees the channel, can read
    history, may read and reply, message text visible (Message Content on), and the unread count.
 2. `bash tools/agents/hive-discord-bugs.sh --dev status` runs the same checks on `#hive`.
-3. `bash tools/agents/hive-tm-check.sh` prints the Discord lines (the same `status` output) among the triagemaster duties.
+3. `bash tools/agents/hive-tm-check.sh` prints the Discord lines among the triagemaster duties. It runs only the
+   `#change-requests` status (step 1), not `--dev`, so `#hive` is verified by step 2 alone.
 
 Every line should be PASS or INFO; a FAIL names the fix. If the bot was removed from the server, the owner adds it again.
 
