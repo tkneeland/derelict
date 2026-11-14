@@ -240,8 +240,7 @@ func test_text_does_not_run_into_the_minimap_timer_or_credits() -> void:
 ## Widest line of `text` at `size`, in px.
 func _text_width(text: String, size: int) -> float:
 	var w := 0.0
-	for line in text.split("
-"):
+	for line in text.split("\n"): # an escape, not a raw line break: a Windows checkout turns that into \r\n
 		w = maxf(w, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 	return w
 
@@ -260,8 +259,7 @@ func _check_text_inside_viewport(tag: String, node: Node) -> void:
 		var fs: int = n.get_theme_font_size("font_size")
 		var text_end := r.position.x + _text_width(n.text, fs)
 		check(text_end <= 640.0 and r.end.x <= 640.0 and r.end.y <= 360.0,
-				"%s '%s' ends at x %d (box x %d, bottom %d), inside 640x360" % [tag, n.text.replace("
-", " / "), text_end, r.end.x, r.end.y])
+				"%s '%s' ends at x %d (box x %d, bottom %d), inside 640x360" % [tag, n.text.replace("\n", " / "), text_end, r.end.x, r.end.y])
 	check(seen > 0, tag + " has visible text to check")
 
 
