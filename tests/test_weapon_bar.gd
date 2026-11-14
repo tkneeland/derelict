@@ -191,22 +191,25 @@ func test_bar_highlight_and_dim() -> void:
 
 
 func test_wheel_debounce_and_pan_gesture() -> void:
+	var clk := [1000] # fake debounce clock (ms), advanced by hand instead of waiting (#195)
 	var p := await make_player([gun(&"pistol"), gun(&"smg"), gun(&"rifle")])
+	p.debounce_clock = func() -> int: return clk[0]
 	p._unhandled_input(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	p._unhandled_input(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	check(p.slot == 1, "V3b: two wheel events back to back make one step (slot %d)" % p.slot)
-	await create_timer(0.2).timeout
+	clk[0] += 200
 	p._unhandled_input(wheel_event(MOUSE_BUTTON_WHEEL_DOWN))
 	check(p.slot == 2, "V3b: after the repeat window another step lands")
 	await free_player(p)
 
 	p = await make_player([gun(&"pistol"), gun(&"smg"), gun(&"rifle")])
+	p.debounce_clock = func() -> int: return clk[0]
 	var pan := InputEventPanGesture.new()
 	pan.delta = Vector2(0, 0.4)
 	p._unhandled_input(pan)
 	p._unhandled_input(pan)
 	check(p.slot == 0, "V3e: a 0.8 pan does not step yet")
-	await create_timer(0.2).timeout
+	clk[0] += 200
 	p._unhandled_input(pan)
 	check(p.slot == 1, "V3e: pan reaching 1.2 steps once (slot %d)" % p.slot)
 	# Momentum tail (review): deltas right after a pan step are dropped, so a flick steps once.
@@ -215,12 +218,12 @@ func test_wheel_debounce_and_pan_gesture() -> void:
 	check(p.slot == 1, "V3e: momentum right after a pan step is dropped (slot %d)" % p.slot)
 	var back := InputEventPanGesture.new()
 	back.delta = Vector2(0, -1.0)
-	await create_timer(0.35).timeout
+	clk[0] += 350
 	p._unhandled_input(back)
 	check(p.slot == 0, "V3e: an upward pan steps back (slot %d)" % p.slot)
-	await create_timer(0.35).timeout
+	clk[0] += 350
 	p._unhandled_input(pan)
-	await create_timer(0.4).timeout
+	clk[0] += 400
 	p._unhandled_input(pan)
 	check(p.slot == 0, "V3e: a stale partial pan is forgotten (slot %d)" % p.slot)
 	await free_player(p)
