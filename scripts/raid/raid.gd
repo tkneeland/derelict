@@ -29,6 +29,8 @@ var extracted_kind := ""
 var fog: FogOfWar
 var zones: Array[ExtractZone] = []
 var power_switch: PowerSwitch
+## Seeded raid event (#107); built with the extracts.
+var events: RaidEvents
 
 ## XP decided here, in the simulation (#53): kills so far, then the total once the raid ends.
 var kill_xp := 0
@@ -68,6 +70,10 @@ func _build_extracts() -> void:
 	power_switch.position = _level.power_switch_pos
 	_level.add_child(power_switch)
 	power_switch.flipped.connect(_on_power_flipped)
+	events = RaidEvents.new()
+	events.name = "RaidEvents"
+	add_child(events)
+	events.setup(self, _level, _player)
 
 
 ## A mob died: tally its XP (called by Mob through the "raid" group).
@@ -158,6 +164,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_interact()
 	elif not DebugGate.on():
 		return
+	elif event.is_action_pressed("debug_event"):
+		events.force((events.kind % 4 + 1) as RaidEvents.Kind) # cycles blackout, surge, breach, supply
 	elif event.is_action_pressed("debug_damage"):
 		_player.take_damage(debug_damage)
 	elif event.is_action_pressed("debug_short_timer"):
@@ -176,6 +184,8 @@ func _physics_process(delta: float) -> void:
 	var before := time_left
 	time_left = maxf(time_left - delta, 0.0)
 	_timer_sounds(before, time_left)
+	if events != null:
+		events.tick(delta)
 	if time_left <= 0.0:
 		return
 
@@ -278,6 +288,7 @@ func _on_power_flipped() -> void:
 	for z in zones:
 		if z.conditional:
 			z.open()
+	events.restore_power()
 
 
 func _end(o: Outcome) -> void:
@@ -346,6 +357,9 @@ func _show_result() -> void:
 	label.add_theme_color_override("font_color", col)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 3)
+	var event_line := events.result_text() if events != null else ""
+	if event_line != "":
+		detail += "\n" + event_line
 	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
 	_result_layer.add_child(label)
 
