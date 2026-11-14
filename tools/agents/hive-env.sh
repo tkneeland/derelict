@@ -65,7 +65,7 @@ export HIVE_ACCOUNT HIVE_DIR
 [ "$PRIVATE" = 1 ] && SINGLE_ACCOUNT=1 && DECISIONS_ISSUE= && DISCORD=0
 if [ "$TRACKER" = local ]; then
   TRACKER_DIR=${TRACKER_DIR:-$HIVE_ROOT/.scratch}
-  case $TRACKER_DIR in /*) ;; *) TRACKER_DIR=$HIVE_ROOT/$TRACKER_DIR;; esac
+  case $TRACKER_DIR in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; *) TRACKER_DIR=$HIVE_ROOT/$TRACKER_DIR;; esac
   [ -d "$TRACKER_DIR" ] || { echo "hive-env: TRACKER_DIR $TRACKER_DIR does not exist" >&2; return 1 2>/dev/null || exit 1; }
   export TRACKER_DIR
 elif [ -z "${REPO:-}" ]; then echo "hive-env: REPO is not set in $HIVE_CONF" >&2; return 1 2>/dev/null || exit 1; fi
