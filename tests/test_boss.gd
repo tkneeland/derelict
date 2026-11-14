@@ -524,9 +524,23 @@ func test_main_spawns_one_captain_in_the_lair() -> void:
 func test_lair_lights_die_in_phase_3() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+	# About 1 raid in 8 (by layout seed) also spawns a stalker, and StalkerDread dims any emergency light within its
+	# flicker radius as it roams: a light the stalker passes is not "untouched" by the captain's lights (#235). This
+	# check is about the captain alone, so take the stalker out before any frame runs (nothing has dimmed yet).
+	var stalker: Node = main.get("stalker")
+	var dread: Node = main.get_node_or_null("StalkerDread")
+	if dread != null:
+		dread.free()
+	if stalker != null:
+		stalker.free()
 	await frames(5)
 	var lv: Level = main.get_node("Level")
 	var c := _captain_in(main)
+	# Pin the captain: LairLights fades by distance to it, and an enraged captain that walks or dashes during the
+	# awaited frames (how many physics ticks pass per process frame depends on load) would carry its fade radius over
+	# a light that `far` was computed as out of reach of (#235). Its phase logic is driven by take_damage, not physics.
+	c.set_physics_process(false)
+	c.velocity = Vector2.ZERO
 	var lights: Array = main.get_children().filter(func(n: Node) -> bool: return n is PointLight2D)
 	var lair := lights.filter(func(l: PointLight2D) -> bool: return lv.lair_rect.has_point(l.global_position))
 	var far := lights.filter(func(l: PointLight2D) -> bool:
