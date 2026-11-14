@@ -134,6 +134,8 @@ var _jump_buffer := 0.0
 var _ladder_jump_buffer := 0.0 # Space only (W climbs); one press feeds one jump (#13)
 var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
+## Clock for the wheel / pan debounce (ms); a test swaps it for a fake so the checks do not depend on wall-clock timing (#195).
+var debounce_clock := Callable(Time, "get_ticks_msec")
 var _fire_cd := 0.0
 var _switch_timer := 0.0
 var _last_wheel_msec := -WHEEL_REPEAT_MSEC
@@ -327,7 +329,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var pg := event as InputEventPanGesture
 	if pg != null and pg.delta.y != 0.0:
-		var now := Time.get_ticks_msec()
+		var now: int = debounce_clock.call()
 		if now - _last_pan_msec > PAN_RESET_MSEC: # a new scroll: forget a stale partial one
 			_pan_accum = 0.0
 		_last_pan_msec = now
@@ -363,7 +365,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _wheel_step(dir: int) -> void:
 	if looting: # the loot / bag panel is open: the wheel is free for it (keys 1-3 still switch)
 		return
-	var now := Time.get_ticks_msec()
+	var now: int = debounce_clock.call()
 	if now - _last_wheel_msec < WHEEL_REPEAT_MSEC:
 		return
 	_last_wheel_msec = now
