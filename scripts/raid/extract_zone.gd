@@ -17,6 +17,8 @@ var sealed := false
 ## The player's credits, kept current by the Raid so the smuggler label can show them.
 var credits_have := 0
 var is_open := true
+## Hull breach (#107): closed for the whole raid; the power switch cannot reopen it.
+var breached := false
 var progress := 0.0: # 0..1, set by the Raid for drawing
 	set(value):
 		if value == progress:
@@ -56,7 +58,7 @@ func _on_body(body: Node2D, entered: bool) -> void:
 
 
 func open() -> void:
-	if sealed:
+	if sealed or breached: # a breached zone stays shut all raid (#107)
 		return
 	is_open = true
 	queue_redraw()
@@ -74,12 +76,21 @@ func reveal() -> void:
 	visible = true
 
 
+func breach() -> void:
+	breached = true
+	is_open = false
+	progress = 0.0
+	queue_redraw()
+
+
 func has_player() -> bool:
 	return _player_inside
 
 
 ## What the zone says: its kind, the smuggler's price and the player's balance, or SEALED.
 func label() -> String:
+	if breached:
+		return zone_name + " (BREACHED)"
 	if sealed:
 		return "SEALED"
 	match kind:

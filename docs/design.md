@@ -211,6 +211,17 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
     seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
   - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
+- **Raid events** (#107, first slice of #78; `RaidEvents`, `scripts/raid/raid_events.gd`, owned by `Raid`): about 40% of
+  raids roll one event from the level's `layout_seed` (evenly among four), decided in the simulation; lights, sounds and
+  the HUD line only present it. The roll is announced at raid start ("EVENT: ...", top-centre HUD) and again when it
+  triggers; the result screen carries "Event: ...". **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
+  the ambience drone drops 12 dB; flipping the power switch restores them early. **Infestation surge:** 3-12 min in, a
+  map-wide crawler screech, then 3 extra crawlers 3 s later at out-of-sight room spawn points 128-640 px from the player
+  (Main instantiates them). **Hull breach:** from the start one extract (`ExtractZone.breach()`, labelled BREACHED, not
+  reopened by the power switch) is closed for the whole raid; at least one non-conditional extract always stays open.
+  **Supply drop:** halfway through, a `LootTable.VAULT` crate appears in a far crate spot with a cyan beacon light and a
+  map-wide beacon sound (existing `timer_warning`; no new sfx). Debug key **Y** forces the next event (cycles
+  blackout, surge, breach, supply) at once. Tests: `tests/test_events.gd`.
 
 ## Movement and combat
 
