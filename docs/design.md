@@ -285,7 +285,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   at centre keeps the entry), release to **select** (release does not use the item; a release with nothing lit keeps the old
   selection). The wheel is centred on the 640x360 view, freezes aim and the gun while open, closes without committing on death
   or when a loot panel opens, and the cursor is warped back on close. The category comes from `ItemDef.quick_category`
-  (`QUICK_HEAL` / `QUICK_THROW` / `QUICK_USE`), never from item ids, so new throwables and consumables just set it. The Heal
+  (`QUICK_HEAL` / `QUICK_THROW` / `QUICK_USE`), never from item ids, so new throwables and consumables just set it (a throw still spawns a frag `Grenade`; per-item throw behaviour is future work). The Heal
   wheel's first entry is **Auto** (today's `best_med()`); entries follow `ItemRegistry` order, one per item id. A selection is an
   item id held in memory for the raid (no save data); one no longer in the bag falls back to Auto (Throw and Use: the first
   item). A small HUD cell per key (right of the weapon bar) shows the key and the icon of what a tap would use now (Auto shows

@@ -28,6 +28,7 @@ func _initialize() -> void:
 	await test_stack_checks()
 	await test_looting_and_other_keys()
 	await test_hud_helpers()
+	await test_hold_switch_off()
 	test_input_map_and_controls()
 	print("quick keys tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
@@ -157,7 +158,7 @@ func test_categories_and_entries() -> void:
 	inv2.auto_place(ItemStack.new(ItemRegistry.get_def(&"frag")))
 	q2.select(THROW, &"gone")
 	check(q2.effective_id(THROW, inv2) == &"frag", "Throw falls back to the first available item")
-	check(typeof(QuickSlots.HOLD_OPENS_WHEEL) == TYPE_BOOL and QuickSlots.HOLD_OPENS_WHEEL, "HOLD_OPENS_WHEEL (the H2 switch) exists and defaults to true")
+	check(QuickSlots.HOLD_OPENS_WHEEL, "HOLD_OPENS_WHEEL (the H2 switch) exists and defaults to true")
 
 
 func test_index_for() -> void:
@@ -443,10 +444,10 @@ func test_hud_helpers() -> void:
 	check(QuickWheel.entry_label(w.player, QuickSlots.AUTO) == "AUTO: Bandage", "the Auto entry names the med it would pick")
 	check(QuickWheel.entry_label(w.player, &"medkit") == "Medkit", "an item entry shows its name")
 	check(QuickKeyBar.item_def(w.player, THROW) == null and QuickKeyBar.item_def(w.player, USE) == null, "empty cells have no item")
-	var hud_scene: Node = w.player.get_parent()
+	var world_root: Node = w.player.get_parent()
 	var wheel := QuickWheel.new()
 	wheel.player = w.player
-	hud_scene.add_child(wheel)
+	world_root.add_child(wheel)
 	await process_frame
 	await process_frame
 	check(not wheel.visible, "the wheel is hidden while closed")
@@ -455,6 +456,21 @@ func test_hud_helpers() -> void:
 	await process_frame
 	check(wheel.visible, "the wheel shows while a quick key is held")
 	Input.action_release("use_med")
+	await teardown(w)
+
+
+func test_hold_switch_off() -> void:
+	QuickSlots.HOLD_OPENS_WHEEL = false
+	var w := make_world([&"bandage", &"medkit"], 50.0)
+	var p: Player = w.player
+	await frames(2)
+	Input.action_press("use_med")
+	await frames(20)
+	check(not p.quick.is_open(), "HOLD_OPENS_WHEEL off: a hold opens no wheel")
+	Input.action_release("use_med")
+	await frames(2)
+	check(p.med_using, "HOLD_OPENS_WHEEL off: the hold acts as a tap on release")
+	QuickSlots.HOLD_OPENS_WHEEL = true
 	await teardown(w)
 
 

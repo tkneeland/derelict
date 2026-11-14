@@ -91,6 +91,8 @@ PASS: an item entry shows its name
 PASS: empty cells have no item
 PASS: the wheel is hidden while closed
 PASS: the wheel shows while a quick key is held
+PASS: HOLD_OPENS_WHEEL off: a hold opens no wheel
+PASS: HOLD_OPENS_WHEEL off: the hold acts as a tap on release
 PASS: use_item is in the input map
 PASS: use_item is bound to X and the left trigger
 PASS: no other action is bound to X
@@ -98,4 +100,4 @@ PASS: Controls lists Heal on F
 PASS: Controls lists Throw on Q
 PASS: Controls lists Use item on X
 PASS: Controls shows the pad trigger for Use item
-quick keys tests: 98 checks, 0 failed
+quick keys tests: 100 checks, 0 failed

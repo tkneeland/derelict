@@ -1039,23 +1039,12 @@ func _update_med(delta: float) -> void:
 
 
 # --- grenades (#42) -----------------------------------------------------
-# Simulation-side: the throw consumes the frag here. G (throw_grenade) throws along the aim, harder the farther
+# Simulation-side: the throw consumes the thrown item here. Q (throw_grenade) throws along the aim, harder the farther
 # the cursor is (120..320 px/s).
 
-const FRAG := &"frag"
-
-
-func frag_stack() -> ItemStack:
-	if inventory == null:
-		return null
-	for s in inventory.items():
-		if s.def.id == FRAG:
-			return s
-	return null
-
-
-## Throw one frag along aim_angle at `speed` (default: from the aim point distance). Refused while looting, using a
-## med, reloading or dead, or with no frag. Returns the grenade, or null.
+## Throw one of `stack` (default: the Throw quick key's selection) along aim_angle at `speed` (default: from the aim
+## point distance). Always spawns a frag Grenade for now. Refused while looting, using a med, reloading or dead, or
+## with no throwable. Returns the grenade, or null.
 func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 	if hp <= 0.0 or looting or med_using or reloading:
 		return null
@@ -1082,6 +1071,7 @@ func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 # The selection is intent only; start_med / throw_grenade re-check the stack, so consuming stays in the simulation.
 
 var quick := QuickSlots.new()
+var _wheel_mouse_origin := Vector2.ZERO
 
 
 ## The stack a quick key would use now: the selected item's first stack; Heal falls back to best_med() (Auto), the
@@ -1109,12 +1099,10 @@ func _update_quick_keys(delta: float) -> void:
 	for cat in quick.tick(delta, self):
 		use_quick(cat)
 	if was_open and not quick.is_open() and quick.mouse_used:
-		Input.warp_mouse(_wheel_mouse_origin) # the cursor flicked during the pick; put it back so the aim does not jump
+		get_viewport().warp_mouse(_wheel_mouse_origin) # the cursor flicked during the pick; put it back so the aim does not jump
 	if quick.is_open() and not was_open:
 		_wheel_mouse_origin = warp_to
 
-
-var _wheel_mouse_origin := Vector2.ZERO
 
 
 # --- melee (#136) ---------------------------------------------------------

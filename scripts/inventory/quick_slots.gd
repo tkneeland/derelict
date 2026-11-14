@@ -18,7 +18,7 @@ const CATEGORIES: Array[StringName] = [ItemDef.QUICK_HEAL, ItemDef.QUICK_THROW, 
 const HOLD_TIME := 0.25
 ## THE H2 SWITCH (#182 vs #183, owner undecided): true = holding a quick key opens its wheel. Set false and a hold
 ## is just a slow tap (the wheel never opens); #183's hold-Q-to-charge can then use the hold instead.
-const HOLD_OPENS_WHEEL := true
+static var HOLD_OPENS_WHEEL := true
 ## Mouse: relative motion since the wheel opened, clamped to WHEEL_RADIUS px; inside MOUSE_DEADZONE nothing is lit.
 const WHEEL_RADIUS := 40.0
 const MOUSE_DEADZONE := 10.0
@@ -215,9 +215,11 @@ func tick(delta: float, p: Player) -> Array[StringName]:
 			tapped.append(cat) # pressed and released inside one tick
 		if down:
 			_held[cat] = float(_held.get(cat, 0.0)) + delta
-			if HOLD_OPENS_WHEEL and _held[cat] >= HOLD_TIME and not _suppress.get(cat, false) \
-					and p.hp > 0.0 and not p.looting and open(cat, p.inventory):
-				_suppress[cat] = true
+			if HOLD_OPENS_WHEEL and _held[cat] >= HOLD_TIME and not _suppress.get(cat, false):
+				if p.hp <= 0.0 or p.looting:
+					_held[cat] = 0.0 # a key held through a loot panel is not a hold when the panel closes
+				elif open(cat, p.inventory):
+					_suppress[cat] = true
 		elif was:
 			if _suppress.get(cat, false):
 				_suppress[cat] = false

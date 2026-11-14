@@ -58,7 +58,7 @@ func _draw() -> void:
 		if id == QuickSlots.AUTO:
 			draw_string(font, (pos + Vector2(-4, 3)).floor(), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.5, 1, 0.6))
 		else:
-			ItemIcons.draw(self, ItemRegistry.get_def(id), box)
+			ItemIcons.draw(self, QuickSlots.stack_of(player.inventory, id).def, box)
 	var label := entry_label(player, q.open_entries[q.highlight]) if q.highlight >= 0 else ""
 	if label != "":
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
