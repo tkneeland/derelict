@@ -3,7 +3,8 @@ extends Door
 ## The captain's vault door (#93): a Door that only opens for a player carrying the captain's ID card (`captain_id`) in
 ## the bag or the secure pouch. Simulation side: interact() decides, never a client. The card is only checked, never
 ## used up. Once open it stays open; toggle() does nothing, so mobs can't open it and nothing closes it. Without the
-## card it shows LOCKED_TEXT as a floating message above the door for MESSAGE_TIME.
+## card it shows LOCKED_TEXT as a floating outlined message above the door for MESSAGE_TIME (a WorldLabel, drawn above the
+## dark raid tint so it stays readable, #181).
 
 const KEY_ID := &"captain_id"
 const LOCKED_TEXT := "LOCKED — captain's ID"
@@ -11,23 +12,13 @@ const MESSAGE_TIME := 1.5
 
 var unlocked := false
 
-var _label: Label
+var _label: WorldLabel
 var _msg_left := 0.0
 
 
 func _ready() -> void:
-	_label = Label.new()
-	_label.text = LOCKED_TEXT
-	_label.position = Vector2(-60, -SIZE.y - 16)
-	_label.size = Vector2(120, 12)
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.add_theme_font_size_override("font_size", 8)
-	_label.add_theme_color_override("font_color", Color(1, 0.4, 0.35))
-	_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_label.add_theme_constant_override("outline_size", 2)
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label.visible = false
-	add_child(_label)
+	_label = WorldLabel.attach(self, Vector2(0, -SIZE.y - 7), LOCKED_TEXT, Color(1, 0.4, 0.35))
+	_label.fog_extra = PackedVector2Array([Vector2(0, -SIZE.y / 2.0), Vector2(-SIZE.x, -SIZE.y / 2.0), Vector2(SIZE.x, -SIZE.y / 2.0)]) # the door and the air beside it
 
 
 ## Places the vault door at level.vault_door_spawn (nothing on a map with no vault).
@@ -45,11 +36,11 @@ func is_locked() -> bool:
 
 
 func message_text() -> String:
-	return _label.text
+	return _label.text if is_instance_valid(_label) else LOCKED_TEXT
 
 
 func message_visible() -> bool:
-	return _label.visible
+	return is_instance_valid(_label) and _label.shown
 
 
 ## True when any of `inventories` (the bag, the pouch; nulls skipped) holds the captain's ID card.
@@ -66,12 +57,17 @@ func interact(by: Node, inventories: Array) -> void:
 		return
 	if carries_key(inventories):
 		unlocked = true
-		_label.visible = false
+		if is_instance_valid(_label):
+			_label.shown = false
 		_msg_left = 0.0
 		super.toggle(by)
 		queue_redraw()
 		return
-	_label.visible = true
+	if not is_instance_valid(_label):
+		_msg_left = MESSAGE_TIME
+		return
+	_label.lift_above_darkness() # above the dark raid tint, outlined (#181)
+	_label.shown = true
 	_msg_left = MESSAGE_TIME
 
 
@@ -84,7 +80,8 @@ func _process(delta: float) -> void:
 	if _msg_left > 0.0:
 		_msg_left -= delta
 		if _msg_left <= 0.0:
-			_label.visible = false
+			if is_instance_valid(_label):
+				_label.shown = false
 
 
 func _draw() -> void:
