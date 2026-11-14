@@ -1,0 +1,22 @@
+test_battery run 1: exit 0, failures 0 PASS
+test_battery run 2: exit 0, failures 0 PASS
+test_battery run 3: exit 0, failures 0 PASS
+test_battery run 4: exit 0, failures 0 PASS
+test_battery run 5: exit 0, failures 0 PASS
+test_battery run 6: exit 0, failures 0 PASS
+test_battery run 7: exit 0, failures 0 PASS
+test_battery run 8: exit 0, failures 0 PASS
+test_battery run 9: exit 0, failures 0 PASS
+test_battery run 10: exit 0, failures 0 PASS
+test_net run 1: exit 0, failures 0 PASS
+test_net run 2: exit 0, failures 0 PASS
+test_net run 3: exit 0, failures 0 PASS
+test_net run 4: exit 0, failures 0 PASS
+test_net run 5: exit 0, failures 0 PASS
+test_net run 6: exit 0, failures 0 PASS
+test_net run 7: exit 0, failures 0 PASS
+test_net run 8: exit 0, failures 0 PASS
+test_net run 9: exit 0, failures 0 PASS
+test_net run 10: exit 0, failures 0 PASS
+parallel full suite during the 20 runs: exit 0
+full suite alone (tests/run_all.sh): 59 test files PASS, 0 FAIL; tail: xp tests: 80 checks, 0 failed

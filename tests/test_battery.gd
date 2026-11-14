@@ -177,6 +177,11 @@ func test_low_charge_fades_and_flickers() -> void:
 	p.battery.charge = 0.0001
 	await process_frame
 	check(light.beam_range() < LightTuning.FLASHLIGHT_RANGE * 0.61, "near empty: range near 60%% (%.1f)" % light.beam_range())
+	# Reseed right before the roll: the real frames awaited above also consume draws, a load-dependent number of them.
+	# And a slow frame can drain the near-empty charge (0.0001) and switch the light off, so switch it back on.
+	p.flashlight_on = true
+	light._rng.seed = 143
+	light._flicker_left = 0.0
 	var seen := 0
 	for i in 600:
 		p.battery.charge = 0.1

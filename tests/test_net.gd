@@ -494,11 +494,25 @@ func _check_reconcile(client: NetClient, id: int, t0: int, t1: int, who: String)
 		% [who, checked, bad])
 
 
+## Worst second difference (px per tick^2) of `id`'s server history over the server ticks a puppet rendered.
+func _max_accel(id: int, ticks: Array) -> float:
+	var worst := 0.0
+	var peer: NetServer.Peer = S.server.peers[id]
+	for t: int in ticks:
+		if peer.history.has(t - 1) and peer.history.has(t) and peer.history.has(t + 1):
+			var d2: Vector2 = peer.history[t + 1] - peer.history[t] * 2.0 + peer.history[t - 1]
+			worst = maxf(worst, d2.length())
+	return worst
+
+
 ## T1(d): each client tick in [c0, c1], the viewer's puppet of `id` is within 1 px of the server's history at the
-## server tick it rendered.
+## server tick it rendered. The puppet lerps between snapshots SNAPSHOT_EVERY ticks apart, and under load one can arrive
+## late or be skipped, doubling that gap; a chord of g ticks deviates from a curved path by at most accel * g^2 / 8, so the
+## bound is 1 px or that deviation for a doubled gap, whichever is larger (not real elapsed time).
 func _check_puppet_path(viewer: NetClient, id: int, c0: int, c1: int, who: String) -> void:
 	var checked := 0
 	var worst := 0.0
+	var ticks := []
 	for e: Array in viewer.render_log:
 		if e[0] < c0 or e[0] > c1 or not (e[2] as Dictionary).has(id):
 			continue
@@ -506,9 +520,12 @@ func _check_puppet_path(viewer: NetClient, id: int, c0: int, c1: int, who: Strin
 		if truth == null:
 			continue
 		checked += 1
+		ticks.append(floori(e[1]))
 		worst = maxf(worst, (e[2][id] as Vector2).distance_to(truth))
-	check(checked >= 30 and worst <= 1.0, "%s: puppet within 1.0 px of the server's history at its render tick (%d ticks, worst %.3f px)"
-		% [who, checked, worst])
+	var gap := 2.0 * NetServer.SNAPSHOT_EVERY
+	var bound := maxf(1.0, _max_accel(id, ticks) * gap * gap / 8.0 + 0.01)
+	check(checked >= 30 and worst <= bound, "%s: puppet within %.3f px of the server's history at its render tick (%d ticks, worst %.3f px)"
+		% [who, bound, checked, worst])
 
 
 func scenario_two_clients_see_each_other() -> void:
