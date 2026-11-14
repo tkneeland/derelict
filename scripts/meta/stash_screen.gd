@@ -15,6 +15,8 @@ const KBM_HELP_DOCKED := "Click: move stash/loadout, wear armor   Shift-click: p
 const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
 
 var profile: Profile
+var _start_btn: Button # #199: shown only while a raid may start from here
+var _undock_btn: Button
 var _notice: Label
 var _hint: Label
 var _credits_label: Label
@@ -120,6 +122,9 @@ func _ready() -> void:
 	_build_level_display()
 	_tip = ItemTooltip.attach(self)
 	_link_pad_focus(stash_grid, loadout_grid, pouch_grid, btn, tab)
+	_start_btn = btn
+	_undock_btn = undock
+	_relink_exit_focus()
 	InputDevice.hub.device_changed.connect(_apply_device)
 	_apply_device(InputDevice.current, false)
 
@@ -150,6 +155,7 @@ func _link(a: Control, side: Side, b: Control) -> void:
 ## Space behave as before) when keyboard/mouse takes over.
 func _apply_device(_device: int, release := true) -> void:
 	var pad := InputDevice.is_pad()
+	refresh_raid_ui()
 	_help.text = (PAD_HELP if pad else KBM_HELP) if can_start_raid() else (PAD_HELP_DOCKED if pad else KBM_HELP_DOCKED)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
@@ -162,7 +168,7 @@ func _apply_device(_device: int, release := true) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
-		get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled() # swallowed even when no raid starts: Enter must not leak to other UI
 		start_raid()
 
 
@@ -181,8 +187,27 @@ var debug_gate_override := -1
 
 
 func can_start_raid() -> bool:
-	var debug := DebugGate.on() if debug_gate_override < 0 else debug_gate_override == 1
+	var debug := DebugGate.on() if not (OS.is_debug_build() and debug_gate_override >= 0) else debug_gate_override == 1
 	return raid_start_allowed(profile.tutorial_done, debug)
+
+
+## #199: recompute the Start Raid button and pad focus from the current route; runs on every device change too.
+func refresh_raid_ui() -> void:
+	if _start_btn != null:
+		_start_btn.visible = can_start_raid()
+		_relink_exit_focus()
+
+
+## With Start Raid hidden the pad's way down is Undock (it joins the pad focus set), never the hidden button.
+func _relink_exit_focus() -> void:
+	var exit: Control = _start_btn if _start_btn.visible else _undock_btn
+	if not _start_btn.visible and not _pad_nav.has(_undock_btn):
+		_pad_nav.append(_undock_btn)
+		_undock_btn.focus_mode = Control.FOCUS_ALL if InputDevice.is_pad() else Control.FOCUS_NONE
+	for c in _pad_nav:
+		if c is ArmorSlotView:
+			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
+	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]))
 
 
 func start_raid() -> void:

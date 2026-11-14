@@ -161,9 +161,15 @@ func test_hub_no_raid_start() -> void:
 	check(not StashScreen.raid_start_allowed(true, false), "past the tutorial, release build: no direct raid start")
 	check(StashScreen.raid_start_allowed(false, false), "guided first raid still starts from the stash")
 	check(StashScreen.raid_start_allowed(true, true), "debug still starts a raid")
+	var saved_profile := Profile.current
 	var s := _spy_stash(true, 0)
 	await process_frame
-	check(_stash_button(s, "Undock").visible, "past the tutorial: Undock is shown")
+	var undock := _stash_button(s, "Undock")
+	check(undock.is_visible_in_tree() and undock.size.x > 0 and undock.pressed.is_connected(s.undock_to_space),
+		"past the tutorial: Undock is shown, sized and wired to undock_to_space")
+	var armor := s._pad_nav.filter(func(c: Control) -> bool: return c is StashScreen.ArmorSlotView)
+	check(armor[0].get_node(armor[0].get_focus_neighbor(SIDE_BOTTOM)) == undock, "pad focus goes down to Undock, not the hidden button")
+	check(undock in s._pad_nav, "Undock joins the pad focus set while Start Raid is hidden")
 	check(not _stash_button(s, "Start Raid").visible, "past the tutorial: Start Raid button is hidden")
 	s._unhandled_key_input(_enter_event(KEY_ENTER))
 	s._unhandled_key_input(_enter_event(KEY_KP_ENTER))
@@ -182,3 +188,10 @@ func test_hub_no_raid_start() -> void:
 	d._unhandled_key_input(_enter_event(KEY_ENTER))
 	check(d.raids == 1, "debug gate on: Enter starts the raid")
 	d.queue_free()
+	var r := _spy_stash(false, 0) # the route changes: the guided raid ends, the button goes away
+	await process_frame
+	Profile.current.tutorial_done = true
+	r.refresh_raid_ui()
+	check(not _stash_button(r, "Start Raid").visible, "refresh_raid_ui hides Start Raid once the tutorial is done")
+	r.queue_free()
+	Profile.current = saved_profile # do not leak the test profile

@@ -545,9 +545,12 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
-  (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
+  (click quick-moves stash/loadout, shift-click the pouch; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
   (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
+  **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
+  nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
+  first raid (tutorial pending, including Replay tutorial) and in debug builds (DebugGate.on()).
 - **Game flow (#40)**: the project main scene is `scenes/boot.tscn` (`Boot`). It loads the profile; a raid still marked
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
@@ -879,7 +882,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   keyboard/mouse is used again. Aim is input only, as before.
 - Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
-  a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy, Start Raid) and Y
+  a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy; Start Raid only while it is shown, otherwise Undock is the way down) and Y
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
