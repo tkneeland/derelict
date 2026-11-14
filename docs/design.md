@@ -163,8 +163,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
     raid, mirrored at random; every other cell gets a 1x1 room. A seeded depth-first spanning tree connects every
     room (a big room is one node; each connection is one cell edge between two different rooms), plus 2–5 extra
     connections as loops. Room distances (extracts far from the start, the vault, the power switch) count rooms, so
-    crossing a big room is one step. The world, camera limits, fog, minimap and darkness still span the whole grid;
-    an empty cell is just solid tiles, never seen by the fog and so never drawn on the minimap. A used side socket is a 3-tile doorway
+    crossing a big room is one step. The world, camera limits, fog and darkness still span the whole grid;
+    an empty cell is just solid tiles, never seen by the fog. The minimap (#184) spans only the placed rooms' bounding box, so empty cells at the edges never show. A used side socket is a 3-tile doorway
     (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
     solid wall. One start room anywhere; 2–3 extracts plus a paid smuggler extract (#98), all at least 4 rooms (over open sockets) from the start and far
     from each other; the last of the 2–3 placed is the conditional one, opened by the power switch, which sits at

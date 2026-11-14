@@ -4,7 +4,8 @@ extends Control
 ## only; decides nothing.
 ## Source of truth is FogOfWar's seen memory: a tile appears once it has been
 ## seen. The map is a 1 px per tile window of VIEW tiles that follows the
-## player, clamped to the level (nearest filtering, no scaling). Each physics tick (after the fog's) only rows whose seen state changed
+## player, clamped to the real map bounds (the placed rooms' bounding box; the panel
+## shrinks to a smaller map; nearest filtering, no scaling). Each physics tick (after the fog's) only rows whose seen state changed
 ## are rewritten, and the texture is uploaded at most once. With no live fog,
 ## or a disabled one, the whole level is shown.
 
@@ -100,7 +101,7 @@ func map_bounds() -> Rect2i:
 
 ## Map window size in tiles: VIEW, or the map when it is smaller in an axis.
 func view_size() -> Vector2i:
-	var b := _bounds if not _bounds.size == Vector2i.ZERO else map_bounds()
+	var b := _ensure_bounds()
 	return Vector2i(mini(VIEW.x, b.size.x), mini(VIEW.y, b.size.y))
 
 
@@ -109,10 +110,19 @@ func view_size() -> Vector2i:
 func view_origin() -> Vector2i:
 	if _level == null or not is_instance_valid(_player):
 		return Vector2i.ZERO
-	var b := map_bounds()
+	var b := _ensure_bounds()
 	var v := view_size()
 	var c := Vector2i(_player_tile().floor())
 	return Vector2i(clampi(c.x - v.x / 2, b.position.x, b.end.x - v.x), clampi(c.y - v.y / 2, b.position.y, b.end.y - v.y))
+
+
+## Cached map bounds, computed once the level is built; also sizes the panel then.
+func _ensure_bounds() -> Rect2i:
+	if _bounds.size == Vector2i.ZERO and _level != null:
+		if not _level.is_built:
+			return map_bounds()
+		_ensure_bounds()
+	return _bounds
 
 
 ## Resize the panel to the map window (VIEW plus a 1 px border), anchored top-right.
@@ -262,6 +272,7 @@ func _build_terrain() -> PackedByteArray:
 func _draw() -> void:
 	if _tex == null or _level == null:
 		return
+	_ensure_bounds() # sizes the panel before the first frame is drawn
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, PANEL_COLOR)
 	draw_rect(r.grow(-0.5), BORDER_COLOR, false, 1.0)
