@@ -171,7 +171,7 @@ func _release_held() -> void:
 func grids() -> Array:
 	if looting != null and looting.bag_open:
 		return [player.inventory if player != null else null, looting.pouch]
-	var c: Inventory = looting.current.inventory if looting != null and looting.current != null else null
+	var c: Inventory = looting.current.inventory if looting != null and is_instance_valid(looting.current) else null
 	var p: Inventory = player.inventory if player != null else null
 	return [c, p]
 
@@ -205,7 +205,7 @@ func _grid_px(inv: Inventory) -> Vector2:
 
 
 func _draw() -> void:
-	if looting == null or (looting.current == null and not looting.bag_open):
+	if looting == null or (not is_instance_valid(looting.current) and not looting.bag_open):
 		return
 	var g := grids()
 	var a := grid_origin(0)
