@@ -27,7 +27,7 @@ export HIVE_ACCOUNT=alice
 hive_daynight() { echo "${TEST_DN:-day}"; }
 pass=0; fail=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $1: got '$2', want '$3'"; fi; }
-now=$(date +%s); iso() { TZ=UTC hive_epoch_fmt "$1" +%Y-%m-%dT%H:%M:%SZ; }
+now=$(date +%s); export HIVE_NOW=$now; iso() { TZ=UTC hive_epoch_fmt "$1" +%Y-%m-%dT%H:%M:%SZ; }
 INBOX=$T/state/msg-inbox.log
 far=$(iso $((now + 4 * 86400))); soon=$(iso $((now + 3600))); r5=$(iso $((now + 7200)))
 

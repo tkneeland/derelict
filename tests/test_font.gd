@@ -277,6 +277,24 @@ func test_trader_tab_text_fits_the_viewport() -> void:
 	await process_frame
 	await process_frame
 	_check_text_inside_viewport("trader tab", screen)
+	screen.free()
+	# Levels are uncapped (#158): the longest level label (level 9999) must still fit.
+	Profile.current = Profile.new()
+	Profile.current.xp = Profile.MAX_XP
+	screen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	_check_text_inside_viewport("stash level 9999", screen)
+	screen.free()
+	Profile.current = Profile.new()
+	screen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	screen.set_trader_open(true)
+	await process_frame
+	await process_frame
 	var panel: Control = screen._trader_panel
 	for c in panel.get_children():
 		if c is Button:
