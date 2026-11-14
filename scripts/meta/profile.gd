@@ -55,6 +55,8 @@ var tutorial_seen := PackedStringArray()
 ## Flashlight battery charge 0..1 (#143), carried between raids (Main reads it at raid start and writes it back at the
 ## end, extract or death: the flashlight is not loot). Missing in older files = full.
 var battery_charge := 1.0
+## Overworld ship (#160): ShipState.to_dict() (fuel, x, y, heading, last_dock). Empty = never flown; missing in older files.
+var ship := {}
 
 
 static func get_current() -> Profile:
@@ -87,6 +89,9 @@ static func load_profile() -> Profile:
 	loaded.xp = clampi(int(data.get("xp", 0)), 0, xp_for_level(MAX_LEVEL)) # missing in older v2 and v1 files = 0
 	loaded.battery_charge = clampf(float(data.get("battery", 1.0)), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
+	var ship_data = data.get("ship", {})
+	if typeof(ship_data) == TYPE_DICTIONARY:
+		loaded.ship = ship_data
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
@@ -119,6 +124,7 @@ func save() -> bool:
 		"tutorial_done": tutorial_done,
 		"tutorial_seen": Array(tutorial_seen),
 		"battery": battery_charge,
+		"ship": ship,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:

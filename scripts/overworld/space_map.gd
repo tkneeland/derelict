@@ -7,14 +7,25 @@ const STASH_SCENE := "res://scenes/stash_screen.tscn"
 const RAID_SCENE := "res://scenes/main.tscn"
 const SPACE_SCENE := "res://scenes/space_map.tscn"
 
+const FUEL_COLOR := Color(0.3, 0.8, 1.0)
+const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
+const AUTOSAVE_SECS := 3.0
+
 signal docked(dock_id: StringName)
 
 var ship: ShipState
 var camera: Camera2D
 ## Scene changes go through this so tests can intercept them; the default switches the real scene.
 var scene_changer := Callable()
+var rng := RandomNumberGenerator.new()
 var _fuel_bar: ProgressBar
+var _fuel_fill := StyleBoxFlat.new()
 var _hint: Label
+var _credits: Label
+var _notice: Label
+var _tow_panel: PanelContainer
+var _tow_text: Label
+var _autosave := 0.0
 var _stars := PackedVector2Array()
 
 
@@ -24,6 +35,8 @@ func _ready() -> void:
 	ship.name = "ShipState"
 	ship.bounds = Rect2(Vector2.ZERO, Sector.SIZE)
 	add_child(ship)
+	if ShipState.snapshot.is_empty():
+		ShipState.snapshot = Profile.get_current().ship # relaunch: the saved ship (#160)
 	if not ship.load_snapshot():
 		var hub := Sector.dock_by_id(&"hub")
 		ship.place(hub.position + Sector.UNDOCK_OFFSET, 0.0)
@@ -47,10 +60,38 @@ func _build_hud() -> void:
 	layer.add_child(label)
 	_fuel_bar = ProgressBar.new()
 	_fuel_bar.position = Vector2(34, 8)
-	_fuel_bar.size = Vector2(100, 8)
 	_fuel_bar.show_percentage = false
 	_fuel_bar.max_value = ShipState.MAX_FUEL
+	_fuel_fill.bg_color = FUEL_COLOR
+	_fuel_bar.add_theme_stylebox_override("fill", _fuel_fill)
+	var back := StyleBoxFlat.new() # no content margins, so the bar really is 8 px tall
+	back.bg_color = Color(0.1, 0.1, 0.15)
+	_fuel_bar.add_theme_stylebox_override("background", back)
 	layer.add_child(_fuel_bar)
+	_fuel_bar.size = Vector2(100, 8) # after the overrides: the default theme's minimum is taller
+	_credits = Label.new()
+	_credits.position = Vector2(8, 20)
+	_credits.add_theme_font_size_override("font_size", 8)
+	layer.add_child(_credits)
+	_notice = Label.new()
+	_notice.position = Vector2(8, 328)
+	_notice.add_theme_font_size_override("font_size", 8)
+	layer.add_child(_notice)
+	_tow_panel = PanelContainer.new()
+	_tow_panel.visible = false
+	_tow_panel.position = Vector2(120, 120)
+	_tow_panel.size = Vector2(400, 90)
+	layer.add_child(_tow_panel)
+	var box := VBoxContainer.new()
+	_tow_panel.add_child(box)
+	_tow_text = Label.new()
+	_tow_text.add_theme_font_size_override("font_size", 8)
+	box.add_child(_tow_text)
+	var ok := Button.new()
+	ok.text = "Continue (E)"
+	ok.add_theme_font_size_override("font_size", 8)
+	ok.pressed.connect(_close_tow_panel)
+	box.add_child(ok)
 	_hint = Label.new()
 	_hint.position = Vector2(8, 340)
 	_hint.add_theme_font_size_override("font_size", 8)
@@ -58,22 +99,92 @@ func _build_hud() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var thrust := Input.get_action_strength("move_up")
-	var turn := Input.get_axis("move_left", "move_right")
-	ship.step(delta, thrust, turn)
+	if not _tow_panel.visible: # the tow screen holds the ship still
+		ship.step(delta, Input.get_action_strength("move_up"), Input.get_axis("move_left", "move_right"))
 	camera.position = ship.position
+	_refresh_hud()
+	_autosave += delta
+	if _autosave >= AUTOSAVE_SECS:
+		persist()
+	queue_redraw()
+
+
+func _refresh_hud() -> void:
 	_fuel_bar.value = ship.fuel
+	_fuel_fill.bg_color = LOW_FUEL_COLOR if ship.is_low() else FUEL_COLOR
+	_credits.text = "CREDITS %d" % Profile.get_current().credits
 	var d := Sector.nearest_dock(ship.position)
 	_hint.text = "" if d == null else "E: dock at %s" % d.title
 	if not ship.has_fuel():
-		_hint.text = "Out of fuel" + ("" if d == null else "  |  " + _hint.text)
-	queue_redraw()
+		_hint.text = "Out of fuel: drifting" + ("" if d == null else "  |  " + _hint.text)
+		_hint.text += "  |  Distress beacon: B (tow %d cr)" % ship.tow_fee(Sector.dock_by_id(&"hub").position)
+
+
+## Saves the ship (fuel, position, last dock) into the profile and writes it, so quitting in space resumes here.
+func persist() -> void:
+	_autosave = 0.0
+	ship.save_snapshot()
+	var profile := Profile.get_current()
+	profile.ship = ship.to_dict()
+	profile.save()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and ship != null:
+		persist()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
-		dock()
+		if _tow_panel.visible:
+			_close_tow_panel()
+		else:
+			dock()
+	elif _is_beacon_press(event):
+		get_viewport().set_input_as_handled()
+		if not _tow_panel.visible:
+			beacon()
+
+
+## B on the keyboard, Y on a pad (reload, unused in space). Raw events, so no new input action is needed.
+func _is_beacon_press(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		return event.pressed and not event.echo and event.physical_keycode == KEY_B
+	if event is InputEventJoypadButton:
+		return event.pressed and event.button_index == JOY_BUTTON_Y
+	return false
+
+
+func _close_tow_panel() -> void:
+	_tow_panel.visible = false
+
+
+## Sends the distress beacon. Only works when the tank is dry (false otherwise). Either a tow ship answers, and you
+## pay the fee (what credits you have, if short, so a broke ship is never stranded), or, with PIRATE_CHANCE, pirates
+## answer: a stub (the fight is the pirates ticket) that tows you anyway, free. Both drop you at the hub, refuelled.
+## `roll` (0..1) forces the dice for tests; negative draws one.
+func beacon(roll := -1.0) -> bool:
+	if ship.has_fuel():
+		return false
+	if roll < 0.0:
+		roll = rng.randf()
+	var hub := Sector.dock_by_id(&"hub")
+	var profile := Profile.get_current()
+	var msg: String
+	if roll < ShipState.PIRATE_CHANCE:
+		msg = "Pirates answered!\n(The fight is not built yet.)\nThey tow you to the hub anyway. Tank refilled."
+	else:
+		var fee := mini(ship.tow_fee(hub.position), profile.credits)
+		profile.credits -= fee
+		msg = "A tow ship answers.\nFee: %d credits.\nTowed to %s. Tank refilled." % [fee, hub.title]
+	ship.refuel()
+	ship.place(hub.position + Sector.UNDOCK_OFFSET, 0.0)
+	ship.last_dock = hub.id
+	persist()
+	_tow_text.text = msg
+	_tow_panel.visible = true
+	return true
 
 
 ## Docks at the dock point in reach; false when none is. Hub: refuel and open the stash. Derelict: start a raid.
@@ -82,17 +193,31 @@ func dock() -> bool:
 	if d == null:
 		return false
 	docked.emit(d.id)
+	ship.last_dock = d.id
 	if d.kind == Sector.HUB:
-		ship.refuel()
+		buy_fuel()
 		ship.place(d.position + Sector.UNDOCK_OFFSET, 0.0)
-		ship.save_snapshot()
+		persist()
 		_go(STASH_SCENE)
 	else:
 		ship.place(d.position + Sector.UNDOCK_OFFSET, 0.0) # a raid result puts you back beside the derelict
-		ship.save_snapshot()
+		persist()
 		ShipState.raid_from_space = true
 		Profile.get_current().begin_raid()
 		_go(RAID_SCENE)
+	return true
+
+
+## Tops up the tank at the hub, FUEL_PRICE credits per unit. False (nothing changes, a notice says so) when the
+## credits are short.
+func buy_fuel() -> bool:
+	var profile := Profile.get_current()
+	var cost := ship.buy_refuel(profile.credits)
+	if cost < 0:
+		_notice.text = "Not enough credits to refuel: need %d" % ship.refuel_cost()
+		return false
+	profile.credits -= cost
+	_notice.text = "Refuelled: %d credits" % cost if cost > 0 else ""
 	return true
 
 

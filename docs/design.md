@@ -811,13 +811,12 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 
 - One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
   E docks within 48 px. A crossing takes about 30 s at top speed.
-- Hub dock: refuels for free and opens the stash screen (Undock button returns to space). Derelict dock: starts a raid;
+- Hub dock: refuels (free in slice 1, paid since slice 2) and opens the stash screen (Undock button returns to space). Derelict dock: starts a raid;
   its result screen (extract or death) returns you to space beside that derelict, fuel kept.
-- Fuel: 100 units, 1.5/s while thrusting, turning and coasting are free. Empty means no thrust; drifting, the distress
-  beacon and tows come later.
+- Fuel: 100 units, 1.5/s while thrusting, turning and coasting are free. Empty means no thrust (slice 2 below).
 - Boot goes into space for a saved profile whose guided first raid (#103) is done.
 - Server-authoritative in shape: ship state (fuel, position, heading, velocity, flight sim) is a node, `ShipState`, with
-  no input or drawing; `SpaceMap` only feeds it input. Ship state is not yet saved in the profile.
+  no input or drawing; `SpaceMap` only feeds it input. Ship state is saved in the profile (slice 2 below).
 - Controller (#102, slice 1 of #82; keyboard and mouse stay primary): every gameplay action has a pad binding. Left
   stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
   through; X interacts; Y reloads; RB fires; LB throws a grenade; d-pad left / up / right pick weapons 1 / 2 / 3
@@ -834,3 +833,21 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
+
+## Overworld slice 2 (#160)
+
+- **Ship in the save:** the profile stores `ship` (fuel, x, y, heading, last dock id). SpaceMap writes it on every dock,
+  every 3 s, on a tow and on a window-close request, so quitting in space and relaunching restores fuel and position
+  (at rest). Missing in older saves = a first visit at the hub. The server owns it later (#155); it uses the local
+  profile path like the stash for now.
+- **Paid fuel:** the hub tops the tank up on dock at 1 credit per unit (a partial unit counts as one; a full tank is
+  free). With too few credits nothing is sold and a notice says what it needs; you can still dock and sell loot.
+  Fuel is a credit sink (#1).
+- **Drifting:** at 0 fuel thrust does nothing; the ship coasts to a stop under drag. Turning is still free.
+- **Distress beacon:** B (pad: Y) in space, only when the tank is dry. A tow ship answers (75%): the fee is 25 credits
+  plus 5 per 100 px from the hub (at most what you have, so a broke ship is never stranded). With a 25% chance
+  pirates answer instead: a stub that shows "Pirates answered!" and tows you anyway, free (the fight is the pirates
+  ticket). Either way you land beside the hub at rest with a full tank, and a result screen shows what happened
+  (E or Continue closes it).
+- **HUD:** the fuel gauge turns red below 20%. The dry hint reads "Out of fuel: drifting | Distress beacon: B (tow N cr)".
+  Credits show under the gauge.
