@@ -26,6 +26,10 @@ var B: NetRaid
 var _c: NetRaid
 var _d: NetRaid
 var _port := 0
+## Per viewer client: [client tick of the last snapshot arrival, newest_tick then, client ticks spent stalled].
+## Sampled once per physics frame (_sample_stalls); a stalled tick is one 6+ client ticks after the last arrival,
+## which is when the puppet's render time (est_tick - INTERP_DELAY_TICKS = 6) passes the newest snapshot.
+var _stall := {}
 var a_id := 0
 var b_id := 0
 
@@ -426,6 +430,7 @@ func _start_harness() -> bool:
 		return false
 	a_id = A.my_id
 	b_id = B.my_id
+	physics_frame.connect(_sample_stalls)
 	check(A.level.room_ids == S.level.room_ids and B.level.room_ids == S.level.room_ids and S.level.layout_seed == SEED,
 		"both clients built the server's map (seed %d)" % SEED)
 	check(_open_floor(S.level, S.level.player_spawn, 96.0), "fixture: 96 px of open floor each side of the spawn")
@@ -457,6 +462,22 @@ func _open_floor(lv: Level, feet: Vector2, half: float) -> bool:
 			return false
 		dx += 8.0
 	return true
+
+
+func _sample_stalls() -> void:
+	for c: NetClient in [A.client, B.client]:
+		var st: Array = _stall.get(c, [c.client_tick, c.newest_tick, 0])
+		if c.newest_tick != st[1]:
+			st[0] = c.client_tick
+			st[1] = c.newest_tick
+		elif c.client_tick - st[0] >= int(NetClient.INTERP_DELAY_TICKS) - 1: # -1: sampling order vs the client tick
+			st[2] += 1
+		_stall[c] = st
+
+
+## Client ticks `c` has spent with no snapshot for 6+ ticks so far (the ticks a starved puppet is explained by).
+func _stalled(c: NetClient) -> int:
+	return (_stall.get(c, [0, 0, 0]) as Array)[2]
 
 
 func _server_pos(id: int) -> Vector2:
@@ -494,25 +515,34 @@ func _check_reconcile(client: NetClient, id: int, t0: int, t1: int, who: String)
 		% [who, checked, bad])
 
 
-## Worst second difference (px per tick^2) of `id`'s server history over the server ticks a puppet rendered.
-func _max_accel(id: int, ticks: Array) -> float:
+## Worst second difference (px per tick^2) of `id`'s server history over server ticks lo-1 .. hi+1, or -1.0 (and a
+## printed reason) when that history is missing: a check that cannot be evaluated must fail, not fall back to a bound.
+func _max_accel(id: int, lo: int, hi: int) -> float:
 	var worst := 0.0
 	var peer: NetServer.Peer = S.server.peers[id]
-	for t: int in ticks:
-		if peer.history.has(t - 1) and peer.history.has(t) and peer.history.has(t + 1):
-			var d2: Vector2 = peer.history[t + 1] - peer.history[t] * 2.0 + peer.history[t - 1]
-			worst = maxf(worst, d2.length())
+	for t in range(lo, hi + 1):
+		if not (peer.history.has(t - 1) and peer.history.has(t) and peer.history.has(t + 1)):
+			print("  _max_accel: no server history around tick %d for peer %d" % [t, id])
+			return -1.0
+		var d2: Vector2 = peer.history[t + 1] - peer.history[t] * 2.0 + peer.history[t - 1]
+		worst = maxf(worst, d2.length())
 	return worst
 
 
 ## T1(d): each client tick in [c0, c1], the viewer's puppet of `id` is within 1 px of the server's history at the
-## server tick it rendered. The puppet lerps between snapshots SNAPSHOT_EVERY ticks apart, and under load one can arrive
-## late or be skipped, doubling that gap; a chord of g ticks deviates from a curved path by at most accel * g^2 / 8, so the
-## bound is 1 px or that deviation for a doubled gap, whichever is larger (not real elapsed time).
+## server tick it rendered. The puppet lerps between the snapshots around its render tick. When those arrived on time
+## (consecutive snapshot ticks SNAPSHOT_EVERY apart in the viewer's reconcile_log) the bound stays 1 px. Only where the
+## log shows a snapshot was skipped or dropped (a wider bracket of g ticks) is it loosened to what a chord of g ticks can
+## deviate from a curved path: 1 px or accel * g^2 / 8, whichever is larger. Ticks with no bracket in the log stay at 1 px.
 func _check_puppet_path(viewer: NetClient, id: int, c0: int, c1: int, who: String) -> void:
+	var snap_ticks: Array[int] = []
+	for e: Array in viewer.reconcile_log:
+		snap_ticks.append(e[0])
 	var checked := 0
+	var loosened := 0
+	var worst_over := 0.0 # worst (error - bound) over all ticks; <= 0 passes
 	var worst := 0.0
-	var ticks := []
+	var no_history := false
 	for e: Array in viewer.render_log:
 		if e[0] < c0 or e[0] > c1 or not (e[2] as Dictionary).has(id):
 			continue
@@ -520,12 +550,25 @@ func _check_puppet_path(viewer: NetClient, id: int, c0: int, c1: int, who: Strin
 		if truth == null:
 			continue
 		checked += 1
-		ticks.append(floori(e[1]))
-		worst = maxf(worst, (e[2][id] as Vector2).distance_to(truth))
-	var gap := 2.0 * NetServer.SNAPSHOT_EVERY
-	var bound := maxf(1.0, _max_accel(id, ticks) * gap * gap / 8.0 + 0.01)
-	check(checked >= 30 and worst <= bound, "%s: puppet within %.3f px of the server's history at its render tick (%d ticks, worst %.3f px)"
-		% [who, bound, checked, worst])
+		var bound := 1.0
+		for i in range(snap_ticks.size() - 1):
+			var lo: int = snap_ticks[i]
+			var hi: int = snap_ticks[i + 1]
+			if e[1] >= lo and e[1] < hi:
+				if hi - lo > NetServer.SNAPSHOT_EVERY:
+					var accel := _max_accel(id, lo, hi)
+					if accel < 0.0:
+						no_history = true
+					else:
+						bound = maxf(1.0, accel * (hi - lo) * (hi - lo) / 8.0 + 0.01)
+						loosened += 1
+				break
+		var err := (e[2][id] as Vector2).distance_to(truth)
+		worst = maxf(worst, err)
+		worst_over = maxf(worst_over, err - bound)
+	check(checked >= 30 and worst_over <= 0.0 and not no_history,
+		"%s: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (%d ticks, %d loosened, worst %.3f px, over bound by %.3f)"
+		% [who, checked, loosened, worst, worst_over])
 
 
 func scenario_two_clients_see_each_other() -> void:
@@ -534,6 +577,8 @@ func scenario_two_clients_see_each_other() -> void:
 	var pred_a0 := A.client.local.global_position
 	var starved_b0 := B.client.starved_ticks
 	var starved_a0 := A.client.starved_ticks
+	var stall_b0 := _stalled(B.client)
+	var stall_a0 := _stalled(A.client)
 	await physics_frame
 	var first_seq := A.client.seq + 1
 	var run_tick0 := S.server.tick
@@ -552,7 +597,9 @@ func scenario_two_clients_see_each_other() -> void:
 	await _ticks(52) # N = 60 frames after A stopped
 	check(_server_pos(a_id).x - srv_a0.x >= 40.0, "(b) the server's A moved %.1f px right (>= 40)" % (_server_pos(a_id).x - srv_a0.x))
 	_check_puppet_path(B.client, a_id, b_c0, b_c1, "(d) B sees A")
-	check(B.client.starved_ticks == starved_b0, "(d) B's starved ticks during the move: %d" % (B.client.starved_ticks - starved_b0))
+	# Starving is allowed only on ticks the log shows no snapshot arrived for 6+ ticks (a real stall under load): 0 otherwise.
+	check(B.client.starved_ticks - starved_b0 <= _stalled(B.client) - stall_b0, "(d) B's starved ticks during the move: %d (stalled ticks %d)"
+		% [B.client.starved_ticks - starved_b0, _stalled(B.client) - stall_b0])
 	var b_sees_a: Vector2 = B.client.puppets[a_id].global_position
 	check(b_sees_a.distance_to(_server_pos(a_id)) <= 1.0, "(e) 60 frames after A stops, B sees A within 1.0 px (%.3f)"
 		% b_sees_a.distance_to(_server_pos(a_id)))
@@ -572,7 +619,8 @@ func scenario_two_clients_see_each_other() -> void:
 	check(srv_b0.x - _server_pos(b_id).x >= 40.0, "(f) the server's B moved %.1f px left (>= 40)" % (srv_b0.x - _server_pos(b_id).x))
 	_check_reconcile(B.client, b_id, run_tick0, run_tick1 + 6, "(f) B")
 	_check_puppet_path(A.client, b_id, a_c0, a_c1, "(f) A sees B")
-	check(A.client.starved_ticks == starved_a0, "(f) A's starved ticks: %d" % (A.client.starved_ticks - starved_a0))
+	check(A.client.starved_ticks - starved_a0 <= _stalled(A.client) - stall_a0, "(f) A's starved ticks: %d (stalled ticks %d)"
+		% [A.client.starved_ticks - starved_a0, _stalled(A.client) - stall_a0])
 	var a_sees_b: Vector2 = A.client.puppets[b_id].global_position
 	check(a_sees_b.distance_to(_server_pos(b_id)) <= 1.0, "(f) 60 frames after B stops, A sees B within 1.0 px (%.3f)"
 		% a_sees_b.distance_to(_server_pos(b_id)))

@@ -161,16 +161,21 @@ func test_low_charge_fades_and_flickers() -> void:
 	var w := make_world(0, 1.0)
 	var p: Player = w.player
 	var light: Flashlight = w.light
+	p.flashlight_on = false # beam_range() reads the charge only; with the light off, real frames under load can't drain it
 	await process_frame
 	check(near(light.beam_range(), LightTuning.FLASHLIGHT_RANGE, 0.5) and near(light.beam_energy(), LightTuning.FLASHLIGHT_ENERGY),
 		"full: full range and energy")
+	# Seed 143 is tuned to the current BATTERY_FLICKER_RATE/TIME and 600 frames: retuning them or changing the RNG
+	# usage means re-checking that the flicker below still shows up (seen > 0) and stays occasional (seen < 300).
 	# Fixed 60 fps steps and a seeded RNG: headless frame deltas are near zero, which would starve the flicker roll.
 	light._rng.seed = 143
 	var flick := false
+	p.flashlight_on = true # the roll needs the light on; _process is stepped by hand, no real frame is awaited here
 	for i in 600:
 		light._process(1.0 / 60.0)
 		flick = flick or light.flickering()
 	check(not flick, "full: never flickers")
+	p.flashlight_on = false
 	p.battery.charge = 0.1
 	await process_frame
 	check(near(light.beam_range(), LightTuning.FLASHLIGHT_RANGE * 0.8, 0.5), "10%%: range fades to 80%% (%.1f)" % light.beam_range())
@@ -178,7 +183,7 @@ func test_low_charge_fades_and_flickers() -> void:
 	await process_frame
 	check(light.beam_range() < LightTuning.FLASHLIGHT_RANGE * 0.61, "near empty: range near 60%% (%.1f)" % light.beam_range())
 	# Reseed right before the roll: the real frames awaited above also consume draws, a load-dependent number of them.
-	# And a slow frame can drain the near-empty charge (0.0001) and switch the light off, so switch it back on.
+	# The light stayed off since setup (no drain while awaiting frames); switch it on only for the flicker roll.
 	p.flashlight_on = true
 	light._rng.seed = 143
 	light._flicker_left = 0.0
