@@ -9,6 +9,11 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (2 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Minimap[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
@@ -104,9 +109,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=934 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 934 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (37)
+U12: frames=120 ticks=942 beyond_view=38 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 942 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (38)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -404,7 +409,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (111)
+PASS: voices were really started on the audio driver (108)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -540,7 +545,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1184.222, 328.0285))
+PASS: it stays in world space over the target ((1188.89, 327.9075))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -870,14 +875,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (484.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (484.0005, 271.9253) is below the top floor
+PASS: crawler at (644.0005, 271.9253) stands on a walkable floor
+PASS: crawler at (644.0005, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (324.0005, 415.9253) stands on a walkable floor
-PASS: crawler at (324.0005, 415.9253) is below the top floor
+PASS: crawler at (356.0005, 415.9253) stands on a walkable floor
+PASS: crawler at (356.0005, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (75.59993, 559.9252) stands on a walkable floor
-PASS: crawler at (75.59993, 559.9252) is below the top floor
+PASS: crawler at (276.0003, 559.9252) stands on a walkable floor
+PASS: crawler at (276.0003, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1799,7 +1804,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(7, 0), (5, 0), (4, 0), (7, 1)])
+PASS: the raid map has empty hull cells ([(7, 0), (2, 0)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -1936,7 +1941,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (36)
+PASS: lights elsewhere on the map are untouched (41)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -2014,7 +2019,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.915547)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.014592)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2194,9 +2199,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (537.4993, 271.9253) stands on a floor
+PASS: scavenger at (1481.501, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1385.501, 271.9253) stands on a floor
+PASS: scavenger at (1305.501, 271.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -3047,7 +3052,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((1968.867, 383.9253))
+PASS: main's stalker starts outside the start room ((880.8668, 415.9253))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -3261,3 +3266,4 @@ PASS: fixed layout: bounds are the whole level
 PASS: fixed layout: full 128x64 window
 PASS: fixed layout: bottom-right corner has no filler
 minimap bounds tests: 46 checks, 0 failed
+exit 0
