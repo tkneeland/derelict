@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await test_stash_hint_fits_and_mentions_right_click()
 	await test_loot_panel_gestures()
 	await test_loot_panel_never_loses_a_held_stack()
+	await test_freed_container_closes_panel()
 	await test_stash_save_while_holding()
 	test_failed_pick_keeps_origin()
 	if FileAccess.file_exists(TMP):
@@ -496,6 +497,41 @@ func test_loot_panel_never_loses_a_held_stack() -> void:
 	if w.has("crate") and not w.crate.is_inside_tree():
 		w.crate.free()
 	await process_frame
+
+
+## #231: a container that is freed (not just removed) while its panel is open closes the panel, conserving items.
+func test_freed_container_closes_panel() -> void:
+	for held in [true, false]:
+		for full in [false, true]:
+			for via_tick in [true, false]:
+				var tag := "freed container (held %s, full %s, %s)" % [held, full, "tick" if via_tick else "close"]
+				var w: Dictionary = await panel_world(false, full, false)
+				var looting: Looting = w.looting
+				var panel: LootPanel = w.panel
+				if not held:
+					panel.cursor.release() # back into the crate: the cursor is empty
+				check(looting.is_open() and panel.visible, tag + ": fixture: panel open")
+				var before := world_total(looting, panel)
+				var crate: LootContainer = w.crate
+				var closed_hits := [0]
+				looting.closed.connect(func(_c: LootContainer) -> void: closed_hits[0] += 1)
+				crate.free()
+				if via_tick:
+					looting._physics_process(0.016)
+				else:
+					looting.close()
+				await process_frame
+				check(not looting.is_open() and not panel.visible, tag + ": panel closed")
+				check(closed_hits[0] == 1, tag + ": closed emitted once")
+				check(not panel.cursor.is_holding(), tag + ": hand empty")
+				var after := world_total(looting, panel)
+				# a freed crate takes its own contents with it; only what was held or carried must survive
+				var lost: int = 0 if held else before - after
+				check(after == before or (not held and lost == 4), tag + ": batteries conserved (%d -> %d)" % [before, after])
+				if held:
+					check(after == before, tag + ": held stack kept")
+				w.root.queue_free()
+				await process_frame
 
 
 func test_failed_pick_keeps_origin() -> void:
