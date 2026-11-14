@@ -5,6 +5,9 @@ extends SceneTree
 ## time per frame, Performance monitors and the HitchLogger output. The player is kept alive; on a raid end the
 ## scene is reloaded. Prints a summary and writes the same text to --out.
 
+## HitchWatch writes here during the run, never to the player's user://hitches.log (#175: this harness used to delete it).
+const HITCH_LOG := "user://hitches_perf.log"
+
 var seconds := 150.0
 var out_path := "user://hitch_profile.txt"
 var frames := PackedFloat32Array()
@@ -32,8 +35,11 @@ func _initialize() -> void:
 		elif a.begins_with("--out="):
 			out_path = a.get_slice("=", 1)
 	Profile.save_path = "user://profile_perf.json" # never the player's real save
-	DirAccess.remove_absolute("user://hitches.log")
-	await process_frame
+	DirAccess.remove_absolute(HITCH_LOG)
+	await process_frame # autoloads join the tree after _initialize starts
+	var watch := root.get_node_or_null("/root/HitchWatch") as HitchLogger
+	if watch != null:
+		watch.log_path = HITCH_LOG
 	start_raid()
 	t0 = Time.get_ticks_usec()
 	last_usec = t0
@@ -132,8 +138,8 @@ func finish() -> void:
 	worst.sort_custom(func(a, b): return a[0] > b[0])
 	for w in worst.slice(0, 15):
 		out("  slow frame %.1fms at t=%.1fs events=[%s]" % [w[0], w[1], w[2]])
-	out("--- user://hitches.log ---")
-	out(FileAccess.get_file_as_string("user://hitches.log") if FileAccess.file_exists("user://hitches.log") else "(none)")
+	out("--- %s ---" % HITCH_LOG)
+	out(FileAccess.get_file_as_string(HITCH_LOG) if FileAccess.file_exists(HITCH_LOG) else "(none)")
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string("\n".join(lines))
 	f.close()

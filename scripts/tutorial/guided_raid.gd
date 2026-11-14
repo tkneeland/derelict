@@ -44,6 +44,7 @@ static func configure(level: Level) -> void:
 static func trim(level: Level) -> void:
 	level.mob_spawns.resize(mini(level.mob_spawns.size(), MOBS))
 	level.crawler_spawns.clear()
+	level.spitter_spawns.clear()
 	level.lair_rect = Rect2()
 	level.vent_spawns.clear()
 	level.vault_rect = Rect2()
