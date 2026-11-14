@@ -128,6 +128,19 @@ func prune(inv: Inventory) -> void:
 	for cat in selected.keys():
 		if stack_of(inv, selected[cat]) == null:
 			selected.erase(cat)
+	if is_open():
+		# An open wheel also drops items that left the bag (a med finishing mid-hold); the lit entry follows its item.
+		var has_lit := highlight >= 0 and highlight < open_entries.size()
+		var lit: StringName = open_entries[highlight] if has_lit else AUTO
+		var kept: Array[StringName] = []
+		for id in open_entries:
+			if id == AUTO or stack_of(inv, id) != null:
+				kept.append(id)
+		if kept.size() != open_entries.size():
+			open_entries = kept
+			highlight = open_entries.find(lit) if has_lit else -1
+			if open_entries.is_empty():
+				close()
 
 
 # --- wheel ----------------------------------------------------------------
@@ -183,10 +196,17 @@ func commit() -> bool:
 # --- key state machine ----------------------------------------------------
 
 ## Once per physics tick: reads the three quick-key actions and the right stick. Returns the categories TAPPED this
-## tick (pressed and released inside HOLD_TIME, or a hold that could not open a wheel); opens, commits and closes the
+## tick (pressed and released inside HOLD_TIME); opens, commits and closes the
 ## wheel itself.
 func tick(delta: float, p: Player) -> Array[StringName]:
 	var tapped: Array[StringName] = []
+	if not MouseCapture.captured:
+		# The Esc menu owns the pointer: no wheel, no taps, and no stale key state for when the capture returns.
+		close()
+		_down.clear()
+		_held.clear()
+		_suppress.clear()
+		return tapped
 	prune(p.inventory)
 	if is_open() and (p.hp <= 0.0 or p.looting):
 		close() # the loot panel and death own the pointer; nothing is committed
@@ -220,10 +240,13 @@ func tick(delta: float, p: Player) -> Array[StringName]:
 					_held[cat] = 0.0 # a key held through a loot panel is not a hold when the panel closes
 				elif open(cat, p.inventory):
 					_suppress[cat] = true
+				else:
+					_suppress[cat] = true # nothing to list: the press is handled until release (no retry, no tap)
 		elif was:
 			if _suppress.get(cat, false):
 				_suppress[cat] = false
 			else:
 				tapped.append(cat)
 		_down[cat] = down
+	prune(p.inventory) # a commit above can never leave a just-consumed id selected
 	return tapped

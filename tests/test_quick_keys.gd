@@ -29,6 +29,9 @@ func _initialize() -> void:
 	await test_looting_and_other_keys()
 	await test_hud_helpers()
 	await test_hold_switch_off()
+	await test_consumed_item_leaves_open_wheel()
+	await test_wheel_gated_on_mouse_capture()
+	await test_failed_open_does_not_retry()
 	test_input_map_and_controls()
 	print("quick keys tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
@@ -113,6 +116,8 @@ func teardown(w: Dictionary) -> void:
 	pad_button(JOY_BUTTON_LEFT_SHOULDER, false)
 	stick_to(Vector2.ZERO)
 	Sfx.sink = null
+	QuickSlots.HOLD_OPENS_WHEEL = true # the H2 switch and the capture are restored on every path, pass or fail
+	MouseCapture.captured = true
 	w.root.queue_free()
 	await frames(2)
 
@@ -470,7 +475,87 @@ func test_hold_switch_off() -> void:
 	Input.action_release("use_med")
 	await frames(2)
 	check(p.med_using, "HOLD_OPENS_WHEEL off: the hold acts as a tap on release")
-	QuickSlots.HOLD_OPENS_WHEEL = true
+	await teardown(w)
+
+
+# --- review fixes (#218) ---------------------------------------------------------
+
+func test_consumed_item_leaves_open_wheel() -> void:
+	var w := make_world([&"bandage", &"medkit"], 50.0)
+	var p: Player = w.player
+	await frames(2)
+	var wheel := QuickWheel.new()
+	wheel.player = p
+	p.get_parent().add_child(wheel)
+	Input.action_press("use_med")
+	await frames(20)
+	mouse_move(sector_dir(2, 3) * 60.0)
+	await frames(1)
+	check(p.quick.open_entries == [QuickSlots.AUTO, &"bandage", &"medkit"] and p.quick.highlight == 2, "the medkit is lit on an open wheel")
+	var kit := QuickSlots.stack_of(w.inv, &"medkit")
+	w.inv.remove(kit)
+	await frames(2)
+	await process_frame
+	check(p.quick.open_entries == [QuickSlots.AUTO, &"bandage"], "a consumed item is pruned from the open wheel")
+	check(p.quick.highlight == -1, "the highlight on a pruned entry clears")
+	p.quick.open_entries = [QuickSlots.AUTO, &"medkit"] # a stale snapshot (the old crash: stack_of(...).def on a consumed item)
+	p.quick.highlight = 1
+	wheel.queue_redraw()
+	await process_frame
+	await process_frame
+	check(QuickWheel.entry_label(p, &"medkit") == "Medkit", "_draw and entry_label survive a stale entry")
+	p.quick.prune(w.inv)
+	check(QuickWheel.entry_label(null, &"medkit") == "", "entry_label tolerates a null player")
+	Input.action_release("use_med")
+	await frames(2)
+	check(p.quick.selection(HEAL) == QuickSlots.AUTO, "release after the prune selects nothing dead")
+	await teardown(w)
+
+
+func test_wheel_gated_on_mouse_capture() -> void:
+	var w := make_world([&"bandage", &"medkit"], 50.0)
+	var p: Player = w.player
+	await frames(2)
+	MouseCapture.captured = false
+	Input.action_press("use_med")
+	await frames(20)
+	check(not p.quick.is_open(), "a hold in the Esc menu (mouse released) opens no wheel")
+	Input.action_release("use_med")
+	await frames(2)
+	check(not p.med_using, "a tap in the Esc menu starts no med")
+	MouseCapture.captured = true
+	Input.action_press("use_med")
+	await frames(20)
+	check(p.quick.is_open(), "captured again: the hold opens the wheel")
+	MouseCapture.captured = false
+	await frames(2)
+	check(not p.quick.is_open(), "releasing the capture closes an open wheel")
+	check(p.quick.selection(HEAL) == QuickSlots.AUTO and not p.med_using, "closing on release of capture commits and uses nothing")
+	Input.action_release("use_med")
+	await frames(2)
+	MouseCapture.captured = true
+	await frames(2)
+	check(not p.med_using, "a key released in the menu does not tap when the capture returns")
+	await teardown(w)
+
+
+func test_failed_open_does_not_retry() -> void:
+	var w := make_world([&"bandage"], 50.0)
+	var p: Player = w.player
+	await frames(2)
+	Input.action_press("throw_grenade")
+	await frames(20)
+	check(not p.quick.is_open(), "a hold with nothing to throw opens no wheel")
+	w.inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"frag")))
+	await frames(5)
+	check(not p.quick.is_open(), "a frag picked up mid-hold does not pop the wheel")
+	Input.action_release("throw_grenade")
+	await frames(2)
+	Input.action_press("throw_grenade")
+	await frames(20)
+	check(p.quick.is_open() and p.quick.open_category == THROW, "a fresh hold after the release opens the wheel")
+	Input.action_release("throw_grenade")
+	await frames(2)
 	await teardown(w)
 
 
@@ -500,5 +585,5 @@ func test_input_map_and_controls() -> void:
 		rows[r[0]] = r[1]
 	check(String(rows.get("Heal (hold: pick)", "")).begins_with("F"), "Controls lists Heal on F")
 	check(String(rows.get("Throw (hold: pick)", "")).begins_with("Q"), "Controls lists Throw on Q")
-	check(String(rows.get("Use item (hold: pick)", "")).begins_with("X"), "Controls lists Use item on X")
-	check(String(rows.get("Use item (hold: pick)", "")).contains("LT"), "Controls shows the pad trigger for Use item")
+	check(String(rows.get("Use item (no items yet)", "")).begins_with("X"), "Controls lists Use item on X")
+	check(String(rows.get("Use item (no items yet)", "")).contains("LT"), "Controls shows the pad trigger for Use item")

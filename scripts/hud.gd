@@ -182,7 +182,7 @@ func _update_debug_label(p: Player) -> void:
 		_debug_label.text = ""
 		return
 	var armor := "  ARMOR %d%%" % roundi(p.armor.soak() * 100.0) if p.armor != null and not p.armor.pieces().is_empty() else ""
-	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  F heal  Q throw  X item (hold: pick)\ndebug: K hurt 10  T timer->30s  Y next event" % [
+	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  F heal  Q throw  X item (none yet)\ndebug: K hurt 10  T timer->30s  Y next event" % [
 		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 

@@ -25,6 +25,8 @@ func _process(_delta: float) -> void:
 
 ## Label for an entry: the item name, or "AUTO: <med it would pick now>" for Auto.
 static func entry_label(p: Player, id: StringName) -> String:
+	if p == null:
+		return ""
 	if id == QuickSlots.AUTO:
 		var s := p.best_med()
 		return "AUTO: %s" % (s.def.name if s != null else "none")
@@ -58,8 +60,10 @@ func _draw() -> void:
 		if id == QuickSlots.AUTO:
 			draw_string(font, (pos + Vector2(-4, 3)).floor(), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.5, 1, 0.6))
 		else:
-			ItemIcons.draw(self, QuickSlots.stack_of(player.inventory, id).def, box)
-	var label := entry_label(player, q.open_entries[q.highlight]) if q.highlight >= 0 else ""
+			var st := QuickSlots.stack_of(player.inventory, id)
+			if st != null:
+				ItemIcons.draw(self, st.def, box)
+	var label := entry_label(player, q.open_entries[q.highlight]) if q.highlight >= 0 and q.highlight < n else ""
 	if label != "":
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		draw_string(font, (c + Vector2(-w / 2.0, RADIUS + 26.0)).floor(), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.9, 0.5))

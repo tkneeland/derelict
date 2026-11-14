@@ -1095,13 +1095,12 @@ func use_quick(cat: StringName) -> bool:
 
 func _update_quick_keys(delta: float) -> void:
 	var was_open := quick.is_open()
-	var warp_to := get_viewport().get_mouse_position()
 	for cat in quick.tick(delta, self):
 		use_quick(cat)
 	if was_open and not quick.is_open() and quick.mouse_used:
 		get_viewport().warp_mouse(_wheel_mouse_origin) # the cursor flicked during the pick; put it back so the aim does not jump
 	if quick.is_open() and not was_open:
-		_wheel_mouse_origin = warp_to
+		_wheel_mouse_origin = get_viewport().get_mouse_position()
 
 
 

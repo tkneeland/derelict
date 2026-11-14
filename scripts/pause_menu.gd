@@ -11,7 +11,7 @@ const FONT := 8
 const CONTROL_ACTIONS := [
 	["Move left", &"move_left"], ["Move right", &"move_right"], ["Move up (ladder)", &"move_up"],
 	["Move down (ladder)", &"move_down"], ["Jump", &"jump"], ["Fire", &"fire"], ["Reload", &"reload"],
-	["Heal (hold: pick)", &"use_med"], ["Throw (hold: pick)", &"throw_grenade"], ["Use item (hold: pick)", &"use_item"],
+	["Heal (hold: pick)", &"use_med"], ["Throw (hold: pick)", &"throw_grenade"], ["Use item (no items yet)", &"use_item"],
 	["Interact / loot", &"interact"],
 	["Inventory", &"inventory"], ["Flashlight", &"flashlight"], ["Minimap", &"toggle_minimap"],
 	["Screen shake", &"toggle_shake"], ["Ambience", &"toggle_ambience"],
