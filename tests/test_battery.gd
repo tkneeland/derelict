@@ -286,7 +286,7 @@ func test_swap_key_is_b() -> void:
 	check(keys == [KEY_B], "swap_battery is bound to B (got %s)" % [keys])
 	var others := []
 	for a in InputMap.get_actions():
-		if a == &"swap_battery" or String(a).begins_with("ui_"):
+		if a == &"swap_battery" or a == &"distress_beacon" or String(a).begins_with("ui_"): # the beacon is space-only (#160)
 			continue
 		for e in InputMap.action_get_events(a):
 			if e is InputEventKey and (e.physical_keycode == KEY_B or e.keycode == KEY_B):
