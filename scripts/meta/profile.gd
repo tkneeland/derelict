@@ -57,6 +57,8 @@ var tutorial_seen := PackedStringArray()
 var battery_charge := 1.0
 ## Overworld ship (#160): ShipState.to_dict() (fuel, x, y, heading, last_dock). Empty = never flown; missing in older files.
 var ship := {}
+## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
+var undock_hint_seen := false
 
 
 static func get_current() -> Profile:
@@ -92,6 +94,7 @@ static func load_profile() -> Profile:
 	var ship_data = data.get("ship", {})
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
+	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
@@ -125,6 +128,7 @@ func save() -> bool:
 		"tutorial_seen": Array(tutorial_seen),
 		"battery": battery_charge,
 		"ship": ship,
+		"undock_hint_seen": undock_hint_seen,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -150,6 +154,12 @@ func mark_prompt_seen(id: StringName) -> void:
 ## The guided raid is over (extract, death or a debug skip): normal raids from now on.
 func finish_tutorial() -> void:
 	tutorial_done = true
+	save()
+
+
+## The first-undock hint (#203) has been shown: never again. Saves at once.
+func mark_undock_hint_seen() -> void:
+	undock_hint_seen = true
 	save()
 
 

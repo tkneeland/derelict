@@ -1,0 +1,27 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 621.14 - Compatibility - Using Device: NVIDIA - NVIDIA T1200 Laptop GPU
+
+PASS: ring buffer keeps the last 8 events
+PASS: oldest events drop first
+PASS: normal frame ignored
+PASS: frame at threshold ignored
+PASS: no log file for normal frames
+PASS: long frame recorded
+PASS: second long frame recorded
+PASS: one line per hitch (appended)
+PASS: line carries frame ms
+PASS: line carries scene and events
+PASS: line carries the newest event
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T22:37:31 frame=450.0ms scene=none run=9352:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1566 draw_calls=0 vmem=8MB] events=[ev2@1677, ev3@1677, ev4@1677, ev5@1677, ev6@1677, ev7@1677, ev8@1677, ev9@1677])
+PASS: line carries engine monitors
+PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
+PASS: a 150 ms stall in process is logged with phases
+PASS: a stall in process is attributed to process (got { "process": 151.4, "render": 0.9, "os": 0.1, "physics": 0.0 })
+PASS: a 150 ms stall in physics is logged with phases
+PASS: a stall in physics is attributed to physics (got { "process": 1.2, "render": 15.4, "os": 0.1, "physics": 150.3 })
+PASS: a 150 ms stall in render is logged with phases
+PASS: a stall in render is attributed to render (got { "process": 1.5, "render": 151.7, "os": 0.1, "physics": 0.1 })
+PASS: a 150 ms stall in os is logged with phases
+PASS: a stall in os is attributed to os (got { "process": 1.6, "render": 15.1, "os": 150.5, "physics": 0.1 })
+phase checks ran for: process, physics, render, os (Windows)
+hitch tests: 0 failed
