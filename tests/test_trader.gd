@@ -55,38 +55,38 @@ func test_every_item_has_a_value() -> void:
 
 func test_sell_credits() -> void:
 	var p := Profile.new()
-	var rifle := stack(&"rifle") # value 700 -> 420
+	var rifle := stack(&"rifle") # value 700 -> 280
 	p.stash.place(rifle, Vector2i(0, 0))
-	check(p.sell(rifle) == 420, "selling a rifle pays 420")
-	check(p.credits == 920 and p.stash.items().is_empty(), "rifle gone, credits 500 -> 920")
-	var ammo := stack(&"ammo", 60) # 60% of the stack's 60 credits
+	check(p.sell(rifle) == 280, "selling a rifle pays 280")
+	check(p.credits == 780 and p.stash.items().is_empty(), "rifle gone, credits 500 -> 780")
+	var ammo := stack(&"ammo", 60) # 40% of the stack's 60 credits
 	p.stash.place(ammo, Vector2i(0, 0))
-	check(p.sell(ammo) == 36, "a 60 round ammo stack pays 36")
-	var bandage := stack(&"bandage", 1) # 40 -> 24
+	check(p.sell(ammo) == 24, "a 60 round ammo stack pays 24")
+	var bandage := stack(&"bandage", 1) # 40 -> 16
 	p.stash.place(bandage, Vector2i(0, 0))
-	check(p.sell(bandage) == 24, "bandage pays 24")
-	var frag := stack(&"frag", 3) # 80 -> 48 each, 144
+	check(p.sell(bandage) == 16, "bandage pays 16")
+	var frag := stack(&"frag", 3) # 80 -> 32 each, 96
 	p.stash.place(frag, Vector2i(0, 0))
-	check(p.sell(frag) == 144 and p.credits == 500 + 420 + 36 + 24 + 144, "frag x3 pays 144, balance adds up")
+	check(p.sell(frag) == 96 and p.credits == 500 + 280 + 24 + 16 + 96, "frag x3 pays 96, balance adds up")
 
 
 func test_sell_from_pouch_and_loadout() -> void:
 	var p := Profile.new()
-	var s := stack(&"scrap") # 30 -> 18
+	var s := stack(&"scrap") # 30 -> 12
 	p.pouch.place(s, Vector2i(0, 0))
-	check(p.sell(s) == 18, "pouch item can be sold")
+	check(p.sell(s) == 12, "pouch item can be sold")
 	var l := stack(&"scrap")
 	p.loadout.place(l, Vector2i(0, 0))
-	check(p.sell(l) == 0 and l.owner_inventory == p.loadout and p.credits == 518, "loadout item is not sold")
+	check(p.sell(l) == 0 and l.owner_inventory == p.loadout and p.credits == 512, "loadout item is not sold")
 
 
 func test_ammo_sells_per_stack_at_sensible_prices() -> void:
 	var full := Profile.sell_price(stack(&"ammo", 60))
-	check(full >= 15 and full <= 40, "a full ammo stack sells for 15-40 cr (%d)" % full)
-	# Rounding happens once per stack, not per round: 7 rounds at 60% of 1 cr is 4, not 7 x 0.
-	check(Profile.sell_price(stack(&"ammo", 7)) == 4, "a partial stack is priced as a whole (7 rounds -> 4)")
+	check(full == 24, "a full ammo stack sells for 24 cr (%d)" % full)
+	# Rounding happens once per stack, not per round: 7 rounds at 40% of 1 cr is 2.8, floored to 2, not 7 x 0.
+	check(Profile.sell_price(stack(&"ammo", 7)) == 2, "a partial stack is priced as a whole (7 rounds -> 2)")
 	check(Profile.sell_price(stack(&"ammo", 1)) == 0, "a single round is not worth a credit")
-	check(Profile.sell_price(stack(&"frag", 3)) == 144, "other stacks keep their price")
+	check(Profile.sell_price(stack(&"frag", 3)) == 96, "other stacks sell at 40% too")
 	check(Profile.buy_price(&"ammo") > full, "buying a stack costs more than selling one back")
 
 

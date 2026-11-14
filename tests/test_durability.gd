@@ -144,18 +144,18 @@ func test_repair_refusals() -> void:
 
 func test_sell_value_scales_with_durability() -> void:
 	var g := stack(&"pistol") # 200 -> 120 at full
-	check(Profile.sell_price(g) == 120, "full durability sells for 120")
+	check(Profile.sell_price(g) == 80, "full durability sells for 80")
 	g.durability = 300.0
-	check(Profile.sell_price(g) == 60, "half durability sells for 60")
+	check(Profile.sell_price(g) == 40, "half durability sells for 40")
 	g.durability = 0.0
 	check(Profile.sell_price(g) == 0, "a broken gun sells for 0")
 	var r := stack(&"rifle")
 	r.max_durability = 400.0 # repaired down to 50%
 	r.durability = 400.0
-	check(Profile.sell_price(r) == 210, "scaled by durability over the ORIGINAL max: 420 x 0.5 = 210")
+	check(Profile.sell_price(r) == 140, "scaled by durability over the ORIGINAL max: 280 x 0.5 = 140")
 	var p := profile_with(g)
 	g.durability = 300.0
-	check(p.sell(g) == 60 and p.credits == 560, "selling pays the scaled price")
+	check(p.sell(g) == 40 and p.credits == 540, "selling pays the scaled price")
 
 
 func test_save_round_trip() -> void:

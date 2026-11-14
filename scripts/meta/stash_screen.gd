@@ -453,7 +453,7 @@ func _build_trader_panel() -> void:
 	_trader_panel.position = Vector2(470, 44)
 	add_child(_trader_panel)
 	var hint := Label.new()
-	hint.text = "Click item: sell (60%)\nClick below: buy"
+	hint.text = "Click item: sell (%d%%)\nClick below: buy" % Profile.SELL_PERCENT
 	hint.add_theme_font_size_override("font_size", 8)
 	_trader_panel.add_child(hint)
 	_repair_box = Control.new()
