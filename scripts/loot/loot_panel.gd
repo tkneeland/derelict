@@ -17,11 +17,16 @@ var _tip: ItemTooltip
 ## Pad cell cursor (#102): grid index (0 or 1) and cell. Used only while the pad has focus.
 var pad_grid := 0
 var pad_cursor := Vector2i.ZERO
+## Stack on the mouse cursor (#179) and a press made while holding: {button, targets}, resolved on release.
+var cursor := StackCursor.new()
+var _drag: Dictionary = {}
 
 
 func setup(p_looting: Looting, p_player: Player) -> void:
 	looting = p_looting
 	player = p_player
+	if looting != null:
+		looting.hold = cursor # the simulation releases it on extraction / death (#179)
 
 
 func _ready() -> void:
@@ -38,8 +43,14 @@ func _ready() -> void:
 	InputDevice.hub.device_changed.connect(_pad_focus)
 
 
+func _exit_tree() -> void:
+	_release_held() # scene change, extraction, death: a held stack is in no grid and must not be freed with the panel
+
+
 func _show(on: bool) -> void:
 	visible = on
+	if not on:
+		_release_held() # #179
 	if not on and _tip != null:
 		_tip.hide_tip()
 	queue_redraw()
@@ -74,22 +85,85 @@ func _gui_input(event: InputEvent) -> void:
 		_tip.show_for(stack_at(event.position), event.position, size) # hover tooltip (#115)
 	if _pad_gui_input(event):
 		return
+	if event is InputEventMouseMotion and not _drag.is_empty():
+		_drag_to(cell_at(event.position))
 	var mb := event as InputEventMouseButton
-	if mb == null or not mb.pressed or looting == null:
+	if mb == null or looting == null:
 		return
-	if mb.button_index != MOUSE_BUTTON_LEFT and not (mb.button_index == MOUSE_BUTTON_RIGHT and looting.bag_open):
+	if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 		return
+	if not mb.pressed:
+		accept_event()
+		_release_click()
+		return
+	var hit := cell_at(mb.position)
+	if hit.is_empty() and not cursor.is_holding():
+		return # empty hand, nothing under the click: leave the event alone, as before #179
 	accept_event()
 	_tip.hide_tip()
-	var s := stack_at(mb.position)
-	if s == null:
+	if hit.is_empty():
 		return
-	if not looting.bag_open:
-		looting.transfer(s)
-	elif mb.button_index == MOUSE_BUTTON_LEFT:
-		looting.bag_move(s)
+	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
+		var s: ItemStack = hit.inv.item_at(hit.cell)
+		if s == null:
+			return
+		if not looting.bag_open:
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				looting.transfer(s)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			looting.bag_move(s)
+		else:
+			looting.drop(s)
+		return
+	if not cursor.is_holding():
+		_cell_click(hit, mb.button_index)
 	else:
-		looting.drop(s)
+		_drag = {"button": mb.button_index, "targets": [hit]}
+
+
+# --- stack splitting (#179) -----------------------------------------------
+# Same gestures as the stash screen, all decided by StackCursor / Inventory: left click holds / places a stack, right
+# click holds half / places one, dragging with a held stack paints it over cells, shift-click quick-moves.
+
+## {inv, cell} for the grid cell under a panel point, or an empty Dictionary.
+func cell_at(pos: Vector2) -> Dictionary:
+	var g := grids()
+	for i in 2:
+		var inv: Inventory = g[i]
+		if inv == null:
+			continue
+		var cell := Vector2i(((pos - grid_origin(i)) / CELL).floor())
+		if cell.x >= 0 and cell.y >= 0 and cell.x < inv.width and cell.y < inv.height:
+			return {"inv": inv, "cell": cell}
+	return {}
+
+
+func _cell_click(hit: Dictionary, button: int) -> void:
+	looting.hold_click(cursor, hit.inv, hit.cell, button == MOUSE_BUTTON_RIGHT)
+
+
+func _drag_to(hit: Dictionary) -> void:
+	if hit.is_empty() or _drag.targets.any(func(t: Dictionary) -> bool: return t.inv == hit.inv and t.cell == hit.cell):
+		return
+	_drag.targets.append(hit)
+
+
+func _release_click() -> void:
+	if _drag.is_empty():
+		return
+	var d := _drag
+	_drag = {}
+	if d.targets.size() == 1:
+		_cell_click(d.targets[0], d.button)
+	else:
+		looting.hold_paint(cursor, d.targets, d.button == MOUSE_BUTTON_RIGHT)
+
+
+## A stack still on the cursor goes back where it came from, else the player's grids, else the floor (Looting decides).
+func _release_held() -> void:
+	_drag = {}
+	if cursor.is_holding() and looting != null and is_instance_valid(looting):
+		looting.release_hold()
 
 
 ## The two grids shown (either may be null). Container mode: [container, player]. Bag mode (#57, Tab):
@@ -139,10 +213,10 @@ func _draw() -> void:
 	var box := Rect2(a, _grid_px(g[0])).merge(Rect2(b, _grid_px(g[1])))
 	var font := ThemeDB.fallback_font
 	# Short grid titles above each grid; the controls hint sits under the grids, and the box widens to fit it.
-	var hint := "click: move  E/Esc: close"
+	var hint := "click: hold  right-click: half  shift-click: move  E/Esc: close"
 	var titles := []
 	if looting.bag_open:
-		hint = "click: pouch  right-click: drop  Tab/Esc: close"
+		hint = "click: hold  right-click: half  shift-click: pouch  Shift+right: drop"
 		titles.append(["BAG", a, Color(0.6, 0.9, 1)])
 		if g[1] != null:
 			titles.append(["POUCH", b, Color(0.9, 0.85, 0.6)])
@@ -165,6 +239,7 @@ func _draw() -> void:
 	_draw_grid(g[0], a)
 	_draw_grid(g[1], b)
 	_draw_pad(g, box)
+	_draw_held()
 
 
 func _draw_grid(inv: Inventory, o: Vector2) -> void:
@@ -254,3 +329,15 @@ func _draw_pad(g: Array, box: Rect2) -> void:
 	draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
 	var hint := "A: pouch  Y: drop  B/Back: close" if looting.bag_open else "A: move  B/X: close"
 	draw_string(ThemeDB.fallback_font, box.position + Vector2(0, box.size.y + 9), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.85, 0.3))
+
+
+## The stack on the cursor (#179), centred on the mouse.
+func _draw_held() -> void:
+	var s := cursor.held
+	if s == null:
+		return
+	var fp := Vector2(s.footprint()) * CELL
+	var r := Rect2(get_local_mouse_position() - fp / 2.0, fp).grow(-1.0)
+	draw_rect(r, Color(0.22, 0.3, 0.26, 0.95))
+	draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
+	ItemIcons.draw_stack(self, s, r, 8)

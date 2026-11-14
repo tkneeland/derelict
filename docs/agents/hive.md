@@ -84,7 +84,7 @@ optional `DISPLAY_NAME`, `TZ_LABEL`, `REPO_PATH`, `INSTALL_CMD`, `WATCH_PEERS`. 
 `DISCORD_DEV_CHANNEL`, `DISCORD_BUGS_NAME`, `DISCORD_DEV_NAME`, `DISCORD_DEV_ROLE` (optional; empty means skip). Details
 are in the comments of the file itself. `hive.conf` is committed, so it never holds a secret: the channel topic
 (`msg.conf`), the bot token and Discord user ids (`discord.conf`) stay in each machine's `$HIVE_STATE`, and
-`hive-msg-leakcheck.sh` refuses a push that would carry the topic or the token.
+`hive-msg-leakcheck.sh` refuses a push that would carry the topic or the token. Discord setup and checks: [discord.md](discord.md).
 
 ## Private client mode (`PRIVATE=1`, `TRACKER=local`)
 
