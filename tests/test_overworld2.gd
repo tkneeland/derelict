@@ -21,6 +21,8 @@ func _initialize() -> void:
 	test_refuel_price()
 	await test_hub_dock_charges_per_unit()
 	await test_hub_dock_refuses_when_broke()
+	await test_hub_dock_partial_refuel()
+	await test_beacon_action()
 	await test_beacon_tows_to_hub_for_a_fee()
 	await test_beacon_pirates_stub()
 	await test_beacon_when_broke_and_with_fuel()
@@ -76,6 +78,10 @@ func test_ship_dict_round_trip() -> void:
 	check(c.fuel == 12.0, "a refused dict changes nothing")
 	check(c.from_dict({"fuel": 999, "x": -50, "y": 99999, "heading": 0}), "out-of-range values still load")
 	check(c.fuel == ShipState.MAX_FUEL and c.position == Vector2(0, c.bounds.end.y), "fuel and position are clamped into the tank and the sector")
+	c.fuel = 12.0
+	check(not c.from_dict({"fuel": NAN, "x": 1, "y": 1, "heading": 0}) and not c.from_dict({"fuel": 5, "x": INF, "y": 1, "heading": 0})
+			and not c.from_dict({"fuel": 5, "x": 1, "y": -INF, "heading": NAN}), "NaN and Inf are refused")
+	check(c.fuel == 12.0, "a NaN or Inf dict changes nothing")
 	a.free()
 	b.free()
 	c.free()
@@ -124,7 +130,11 @@ func test_refuel_price() -> void:
 	s.fuel = 99.5
 	check(s.refuel_cost() == ShipState.FUEL_PRICE, "a partial unit counts as one")
 	s.fuel = 40.0
-	check(s.buy_refuel(59 * ShipState.FUEL_PRICE) == -1 and s.fuel == 40.0, "too few credits refuses and leaves the tank alone")
+	check(s.buy_refuel(59 * ShipState.FUEL_PRICE) == 59 * ShipState.FUEL_PRICE and s.fuel == 99.0, "short credits buy as many units as they cover (partial refuel)")
+	s.fuel = 5.0
+	check(s.buy_refuel(40) == 40 * ShipState.FUEL_PRICE and s.fuel == 5.0 + 40.0 / ShipState.FUEL_PRICE, "5 fuel and 40 credits buy 40 units")
+	check(s.buy_refuel(0) == 0 and s.fuel == 5.0 + 40.0 / ShipState.FUEL_PRICE, "0 credits sells nothing")
+	s.fuel = 40.0
 	check(s.buy_refuel(60 * ShipState.FUEL_PRICE) == 60 * ShipState.FUEL_PRICE and s.fuel == ShipState.MAX_FUEL, "exact credits buys a full tank")
 	check(s.buy_refuel(0) == 0, "a full tank costs nothing, even with no credits")
 	var hub := Vector2(1000, 1500)
@@ -143,6 +153,8 @@ func test_hub_dock_charges_per_unit() -> void:
 	check(m.dock() and _went == SpaceMap.STASH_SCENE, "docking at the hub opens the stash")
 	check(m.ship.fuel == ShipState.MAX_FUEL, "the hub tops up the tank")
 	check(Profile.current.credits == 500 - 60 * ShipState.FUEL_PRICE, "the credits drop by 60 units of fuel")
+	check(ShipState.last_notice.contains("Refuelled"), "a paid refuel leaves a notice")
+	await check_stash_notice("Refuelled")
 	_went = ""
 	m.ship.place(Sector.dock_by_id(&"hub").position + Vector2(20, 0), 0.0)
 	m.dock()
@@ -151,14 +163,37 @@ func test_hub_dock_charges_per_unit() -> void:
 
 
 func test_hub_dock_refuses_when_broke() -> void:
-	var m := make_space(10)
+	var m := make_space(0)
 	await process_frame
 	m.ship.fuel = 40.0
 	m.ship.place(Sector.dock_by_id(&"hub").position + Vector2(20, 0), 0.0)
-	check(m.dock() and _went == SpaceMap.STASH_SCENE, "you can still dock (and sell) with too few credits")
-	check(m.ship.fuel == 40.0 and Profile.current.credits == 10, "no fuel is sold and no credits are taken")
-	check(m._notice.text.contains("Not enough credits"), "a notice says why")
+	check(m.dock() and _went == SpaceMap.STASH_SCENE, "you can still dock (and sell) with no credits")
+	check(m.ship.fuel == 40.0 and Profile.current.credits == 0, "no fuel is sold and no credits are taken")
+	check(ShipState.last_notice.contains("No fuel bought"), "a notice says nothing was bought")
+	await check_stash_notice("No fuel bought")
 	await finish(m)
+
+
+func test_hub_dock_partial_refuel() -> void:
+	var m := make_space(40)
+	await process_frame
+	m.ship.fuel = 5.0
+	m.ship.place(Sector.dock_by_id(&"hub").position + Vector2(20, 0), 0.0)
+	check(m.dock(), "docks with 40 credits and 5 fuel")
+	check(m.ship.fuel == 5.0 + 40.0 / ShipState.FUEL_PRICE and Profile.current.credits == 0, "all 40 credits buy fuel")
+	await check_stash_notice("tank not full")
+	await finish(m)
+
+
+## The map is gone once the stash opens; the stash screen shows the refuel result once and clears it.
+func check_stash_notice(expect: String) -> void:
+	var stash: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(stash)
+	await process_frame
+	check(stash._notice.text.contains(expect), "the stash screen shows the refuel notice ('%s')" % stash._notice.text)
+	check(ShipState.last_notice.is_empty(), "the notice is one-shot")
+	stash.queue_free()
+	await process_frame
 
 
 func test_beacon_tows_to_hub_for_a_fee() -> void:
@@ -177,6 +212,29 @@ func test_beacon_tows_to_hub_for_a_fee() -> void:
 	check(m.ship.velocity == Vector2.ZERO and m.ship.last_dock == &"hub", "at rest, last dock is the hub")
 	check(m._tow_panel.visible and m._tow_text.text.contains(str(fee)), "the tow screen shows the fee")
 	check(Profile.load_profile().credits == 500 - fee, "the charge is saved")
+	await finish(m)
+
+
+func test_beacon_action() -> void:
+	var keys := []
+	var pad := []
+	for e in InputMap.action_get_events(&"distress_beacon"):
+		if e is InputEventKey:
+			keys.append(e.physical_keycode)
+		elif e is InputEventJoypadButton:
+			pad.append(e.button_index)
+	check(keys == [KEY_B] and pad == [JOY_BUTTON_Y], "distress_beacon is B and pad Y")
+	var m := make_space(500)
+	await process_frame
+	var ev := InputEventAction.new()
+	ev.action = &"distress_beacon"
+	ev.pressed = true
+	m.ship.place(Vector2(3500, 300), 0.0)
+	m._unhandled_input(ev)
+	check(not m._tow_panel.visible and Profile.current.credits == 500, "the action does nothing while there is fuel")
+	m.ship.fuel = 0.0
+	m._unhandled_input(ev)
+	check(m._tow_panel.visible, "the action sends the beacon when dry")
 	await finish(m)
 
 
@@ -290,8 +348,12 @@ func test_labels_fit_the_viewport() -> void:
 	check(8.0 + width(m._hint.text) <= 640.0, "dry hint with the biggest fee is %d px wide at x=8, inside 640" % width(m._hint.text))
 	m._credits.text = "CREDITS 999999"
 	check(8.0 + width(m._credits.text) <= 640.0, "credits label fits")
-	m._notice.text = "Not enough credits to refuel: need %d" % int(ShipState.MAX_FUEL)
-	check(8.0 + width(m._notice.text) <= 640.0, "refuel notice fits (%d px)" % width(m._notice.text))
+	for msg in ["No fuel bought: need %d credits" % (int(ShipState.MAX_FUEL) * ShipState.FUEL_PRICE),
+			"Bought %d fuel for %d credits: tank not full" % [int(ShipState.MAX_FUEL) - 1, 99999],
+			"Refuelled: %d credits" % 99999]:
+		m._notice.text = msg
+		check(8.0 + width(msg) <= 640.0, "space notice '%s' fits (%d px)" % [msg, width(msg)])
+		check(250.0 + width(msg + "  |  Free kit issued") <= 640.0, "stash notice with the free-kit note fits (%d px at x=250)" % (250.0 + width(msg + "  |  Free kit issued")))
 	m.beacon(0.0)
 	await process_frame
 	var pirate_w := width(m._tow_text.text)

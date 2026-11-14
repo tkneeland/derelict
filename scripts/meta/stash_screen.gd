@@ -51,6 +51,9 @@ func _ready() -> void:
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	if profile.begin_raid():
 		_notice.text = "Free kit issued"
+	if not ShipState.last_notice.is_empty(): # the hub dock's refuel result (#160)
+		_notice.text = ShipState.last_notice if _notice.text.is_empty() else _notice.text + "  |  " + ShipState.last_notice
+		ShipState.last_notice = ""
 	var btn := Button.new()
 	btn.text = "Start Raid"
 	btn.add_theme_font_size_override("font_size", 8)

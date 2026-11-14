@@ -23,6 +23,8 @@ const PIRATE_CHANCE := 0.25
 static var snapshot := {}
 ## True while a raid started from a derelict dock is running: its result screen returns to space, not the stash.
 static var raid_from_space := false
+## One-shot message for the next screen (the hub dock's refuel result): the stash screen shows it and clears it.
+static var last_notice := ""
 
 var fuel := MAX_FUEL
 var velocity := Vector2.ZERO
@@ -70,13 +72,14 @@ func refuel_cost() -> int:
 	return missing_units() * FUEL_PRICE
 
 
-## Pays `credits` for a full tank. Returns the price charged, or -1 (and changes nothing) when `credits` is short.
+## Buys as much fuel as `credits` covers, up to a full tank (partial refuel). Returns the credits charged: 0 when the
+## tank is already full or `credits` buys not even one unit (nothing changes then).
 func buy_refuel(credits: int) -> int:
-	var cost := refuel_cost()
-	if credits < cost:
-		return -1
-	fuel = MAX_FUEL
-	return cost
+	var units := mini(missing_units(), maxi(credits, 0) / FUEL_PRICE)
+	if units <= 0:
+		return 0
+	fuel = minf(MAX_FUEL, fuel + units)
+	return units * FUEL_PRICE
 
 
 ## Free full tank: what a tow includes.
@@ -105,7 +108,7 @@ func to_dict() -> Dictionary:
 ## clamped into the tank and the sector.
 func from_dict(d: Dictionary) -> bool:
 	for key in ["fuel", "x", "y", "heading"]:
-		if typeof(d.get(key)) not in [TYPE_FLOAT, TYPE_INT]:
+		if typeof(d.get(key)) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(d[key])): # JSON can carry NaN and Inf
 			return false
 	var at := Vector2(clampf(float(d["x"]), bounds.position.x, bounds.end.x), clampf(float(d["y"]), bounds.position.y, bounds.end.y))
 	place(at, wrapf(float(d["heading"]), -PI, PI))

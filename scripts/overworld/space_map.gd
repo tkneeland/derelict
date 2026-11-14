@@ -9,7 +9,6 @@ const SPACE_SCENE := "res://scenes/space_map.tscn"
 
 const FUEL_COLOR := Color(0.3, 0.8, 1.0)
 const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
-const AUTOSAVE_SECS := 3.0
 
 signal docked(dock_id: StringName)
 
@@ -25,7 +24,6 @@ var _credits: Label
 var _notice: Label
 var _tow_panel: PanelContainer
 var _tow_text: Label
-var _autosave := 0.0
 var _stars := PackedVector2Array()
 
 
@@ -103,9 +101,6 @@ func _physics_process(delta: float) -> void:
 		ship.step(delta, Input.get_action_strength("move_up"), Input.get_axis("move_left", "move_right"))
 	camera.position = ship.position
 	_refresh_hud()
-	_autosave += delta
-	if _autosave >= AUTOSAVE_SECS:
-		persist()
 	queue_redraw()
 
 
@@ -121,8 +116,8 @@ func _refresh_hud() -> void:
 
 
 ## Saves the ship (fuel, position, last dock) into the profile and writes it, so quitting in space resumes here.
+## Called on a dock, a tow and a window close, never per frame.
 func persist() -> void:
-	_autosave = 0.0
 	ship.save_snapshot()
 	var profile := Profile.get_current()
 	profile.ship = ship.to_dict()
@@ -141,19 +136,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_tow_panel()
 		else:
 			dock()
-	elif _is_beacon_press(event):
-		get_viewport().set_input_as_handled()
-		if not _tow_panel.visible:
-			beacon()
-
-
-## B on the keyboard, Y on a pad (reload, unused in space). Raw events, so no new input action is needed.
-func _is_beacon_press(event: InputEvent) -> bool:
-	if event is InputEventKey:
-		return event.pressed and not event.echo and event.physical_keycode == KEY_B
-	if event is InputEventJoypadButton:
-		return event.pressed and event.button_index == JOY_BUTTON_Y
-	return false
+	elif event.is_action_pressed("distress_beacon") and not _tow_panel.visible and beacon():
+		get_viewport().set_input_as_handled() # only when it acted: B is also the battery swap in a raid
 
 
 func _close_tow_panel() -> void:
@@ -208,17 +192,27 @@ func dock() -> bool:
 	return true
 
 
-## Tops up the tank at the hub, FUEL_PRICE credits per unit. False (nothing changes, a notice says so) when the
-## credits are short.
+## Buys fuel at the hub, FUEL_PRICE credits per unit, as many units as the credits cover (a partial refuel). False
+## when the tank is not full afterwards. The result goes to ShipState.last_notice, since the stash screen replaces
+## this scene in the same call and shows it there.
 func buy_fuel() -> bool:
 	var profile := Profile.get_current()
+	var before := ship.fuel
+	var need := ship.refuel_cost()
 	var cost := ship.buy_refuel(profile.credits)
-	if cost < 0:
-		_notice.text = "Not enough credits to refuel: need %d" % ship.refuel_cost()
-		return false
 	profile.credits -= cost
-	_notice.text = "Refuelled: %d credits" % cost if cost > 0 else ""
-	return true
+	var msg := ""
+	if need == 0:
+		msg = "" # already full
+	elif cost == 0:
+		msg = "No fuel bought: need %d credits" % need
+	elif cost < need:
+		msg = "Bought %d fuel for %d credits: tank not full" % [roundi(ship.fuel - before), cost]
+	else:
+		msg = "Refuelled: %d credits" % cost
+	_notice.text = msg
+	ShipState.last_notice = msg
+	return ship.fuel >= ShipState.MAX_FUEL
 
 
 func _go(path: String) -> void:

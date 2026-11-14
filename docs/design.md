@@ -837,14 +837,15 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 ## Overworld slice 2 (#160)
 
 - **Ship in the save:** the profile stores `ship` (fuel, x, y, heading, last dock id). SpaceMap writes it on every dock,
-  every 3 s, on a tow and on a window-close request, so quitting in space and relaunching restores fuel and position
+  on a tow and on a window-close request (not per frame), so quitting in space and relaunching restores fuel and position
   (at rest). Missing in older saves = a first visit at the hub. The server owns it later (#155); it uses the local
   profile path like the stash for now.
-- **Paid fuel:** the hub tops the tank up on dock at 1 credit per unit (a partial unit counts as one; a full tank is
-  free). With too few credits nothing is sold and a notice says what it needs; you can still dock and sell loot.
-  Fuel is a credit sink (#1).
+- **Paid fuel:** the hub sells fuel on dock at 1 credit per unit, as many units as your credits cover (a partial
+  refuel: 5 fuel and 40 credits gives 45 fuel; 0 credits sells nothing). A full tank is free. The result shows as a
+  notice on the stash screen that the dock opens, once; you can always dock and sell loot. Fuel is a credit sink (#1),
+  and a tow always costs more than the same refuel at the hub.
 - **Drifting:** at 0 fuel thrust does nothing; the ship coasts to a stop under drag. Turning is still free.
-- **Distress beacon:** B (pad: Y) in space, only when the tank is dry. A tow ship answers (75%): the fee is 25 credits
+- **Distress beacon:** `distress_beacon` action, B (pad: Y), in space, only when the tank is dry. A tow ship answers (75%): the fee is 25 credits
   plus 5 per 100 px from the hub (at most what you have, so a broke ship is never stranded). With a 25% chance
   pirates answer instead: a stub that shows "Pirates answered!" and tows you anyway, free (the fight is the pirates
   ticket). Either way you land beside the hub at rest with a full tank, and a result screen shows what happened
