@@ -212,10 +212,14 @@ func test_forced_event_and_debug_key() -> void:
 	press.action = "debug_event"
 	press.pressed = true
 	ev.force(K.NONE)
+	var dbg: Node = root.get_node("/root/Debug")
+	var gate_before: bool = dbg.enabled
+	dbg.enabled = true # off by default since #119
 	w.raid._unhandled_input(press)
 	check(ev.kind == K.BLACKOUT, "the debug key forces the next event")
 	w.raid._unhandled_input(press)
 	check(ev.kind == K.SURGE, "the debug key cycles on")
+	dbg.enabled = gate_before
 	teardown(w)
 
 
