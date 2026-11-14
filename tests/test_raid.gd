@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_damage_resets_progress()
 	test_zero_damage_keeps_progress()
 	test_timer_zero_is_mia()
+	await test_raid_duration_follows_the_boss()
 	test_died_signal_is_kia()
 	test_same_frame_death_and_timeout_is_kia()
 	test_lethal_hit_after_raid_tick_in_expiry_frame_is_kia()
@@ -129,6 +130,33 @@ func test_timer_zero_is_mia() -> void:
 	tick(w.raid, 2.0)
 	check(w.raid.outcome == Raid.Outcome.MIA, "timer reaching 0 is MIA")
 	teardown(w)
+
+
+func test_raid_duration_follows_the_boss() -> void:
+	check(Raid.NORMAL_DURATION == 1200.0 and Raid.BOSS_DURATION == 1800.0, "the caps are 20 and 30 minutes")
+	var plain := make_world() # the fixed layout has no lair
+	check(not plain.level.has_lair(), "the fixed level has no boss lair")
+	check(plain.raid.raid_duration == 1200.0 and plain.raid.time_left == 1200.0, "a raid with no boss starts with 1200 s")
+	teardown(plain)
+	var root_node := Node2D.new()
+	var level := Level.new() # assembled: always has the captain's lair
+	level.name = "Level"
+	var player: Player = PLAYER_SCENE.instantiate()
+	player.name = "Player"
+	var raid := Raid.new()
+	raid.name = "Raid"
+	raid.level_path = NodePath("../Level")
+	raid.player_path = NodePath("../Player")
+	root_node.add_child(level)
+	root_node.add_child(player)
+	root_node.add_child(raid)
+	root.add_child(root_node)
+	check(level.has_lair(), "the assembled level has the captain's lair")
+	check(raid.raid_duration == 1800.0 and raid.time_left == 1800.0, "a raid on a boss derelict starts with 1800 s")
+	check(raid.events != null and RaidEvents.trigger_time(5, RaidEvents.Kind.SUPPLY, raid.raid_duration) == 900.0,
+		"events scale from the boss duration")
+	root_node.queue_free()
+	await process_frame
 
 
 func test_died_signal_is_kia() -> void:

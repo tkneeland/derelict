@@ -8,8 +8,14 @@ signal ended(outcome: Outcome)
 
 enum Outcome { NONE, EXTRACTED, MIA, KIA }
 
-## Raid length in seconds (default 25 min).
-@export var raid_duration := 25.0 * 60.0
+## Hard cap of a normal raid in seconds (20 min). Time out is MIA.
+const NORMAL_DURATION := 1200.0
+## Hard cap of a raid on a boss derelict (the captain's bridge fight) in seconds (30 min).
+const BOSS_DURATION := 1800.0
+
+## Raid length in seconds. Defaults to the normal cap; a level with the captain's lair raises it to BOSS_DURATION
+## (see duration_for) when the map is built, before the events and HUD read it.
+@export var raid_duration := NORMAL_DURATION
 ## Seconds standing in an open zone to extract.
 @export var extract_time := 8.0
 ## Remaining time after pressing the debug short-timer key (T).
@@ -60,7 +66,15 @@ func _ready() -> void:
 		_level.map_built.connect(_build_extracts, CONNECT_ONE_SHOT)
 
 
+## The hard cap for a raid on `level`: BOSS_DURATION when it has the captain's lair, else NORMAL_DURATION.
+static func duration_for(level: Level) -> float:
+	return BOSS_DURATION if level != null and level.has_lair() else NORMAL_DURATION
+
+
 func _build_extracts() -> void:
+	if raid_duration == NORMAL_DURATION: # not overridden by a caller: the level decides
+		raid_duration = duration_for(_level)
+		time_left = raid_duration
 	for e in _level.extracts:
 		var z := ExtractZone.new()
 		z.setup(e.name, e.rect, e.conditional, e.get("kind", ""), e.get("hidden", false))

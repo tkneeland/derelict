@@ -197,7 +197,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   row and a way up (ladders) for a full bag. `tests/capture_bigrooms.gd` draws map overviews to
   `test-results/bigrooms-*/`.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
-- Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is 25 min. First playable: ~10×6 screens, 6–10 players.
+- Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is a 20 min hard cap (`Raid.NORMAL_DURATION`, 1200 s) and 30 min (`Raid.BOSS_DURATION`, 1800 s) on a boss derelict, i.e. a level with the captain's lair; the cap is set when the map is built and events and the HUD timer scale from it. First playable: ~10×6 screens, 6–10 players.
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
   for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
 - **Extract kinds** (#98): each extract dict has a `kind` and a `hidden` flag. Assembled maps have 3-4 extracts:
