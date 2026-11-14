@@ -21,6 +21,11 @@ const CRAWLERS := 3
 ## Scavengers per map (#106), on `m` spots no gunner took: each spot has SCAV_CHANCE, topped up to SCAVS.
 const SCAVS := 2
 const SCAV_CHANCE := 0.3
+## Spitters per map (#187), spread over every floor; picked last so every earlier pick is unchanged.
+const SPITTERS := 3
+## Brutes per map (#189): 0 to BRUTES (rolled by seed), from `b` spots at least BRUTE_MIN_ROOMS rooms from the start; picked after the spitters so every earlier pick is unchanged.
+const BRUTES := 2
+const BRUTE_MIN_ROOMS := 3
 ## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
 const CRATES := 8
 ## The vault sits at least this many rooms from the start.
@@ -77,6 +82,8 @@ var switch := Vector2i.ZERO
 var mobs: Array[Vector2i] = []
 var crawlers: Array[Vector2i] = []
 var scavs: Array[Vector2i] = []
+var spitters: Array[Vector2i] = []
+var brutes: Array[Vector2i] = []
 var crates: Array[Vector2i] = []
 var lights: Array[Vector2i] = []
 var doors: Array[Vector2i] = []
@@ -141,7 +148,7 @@ func signature() -> String:
 				continue
 			var r: RoomChunk = rooms[c]
 			placed.append("%s%s@%s" % [r.id, "~" if r.is_mirrored else "", origins[c]])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates, spitters, brutes]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -587,6 +594,12 @@ func _paint() -> void:
 					"c":
 						if role != "start":
 							crawlers.append(t)
+					"b":
+						if role != "start":
+							brutes.append(t)
+					"a":
+						if role != "start":
+							spitters.append(t)
 					"C":
 						crates.append(t)
 					"?":
@@ -663,6 +676,8 @@ func _pick_mobs() -> void:
 	_shuffle(vault_crates)
 	vault_crates.resize(mini(vault_crates.size(), _rng.randi_range(2, 3)))
 	_pick_scavs(m_spots) # last, so every earlier pick stays what it was before scavengers (#106)
+	spitters = _spread(spitters, SPITTERS, 0) # after the scavengers: earlier picks are unchanged (#187)
+	_pick_brutes()
 
 
 ## SCAVS scavenger spots from the `m` spots the gunners left: each has a SCAV_CHANCE roll in seeded order until SCAVS
@@ -700,3 +715,13 @@ func _spread(spots: Array[Vector2i], budget: int, top_floor: int) -> Array[Vecto
 				out.append(by_floor[f].pop_front())
 				progress = true
 	return out
+
+
+## 0 to BRUTES brutes (#189, a seeded roll) from the `b` spots at least BRUTE_MIN_ROOMS rooms from the start, spread over
+## the floors. Last pick, so every earlier pick (gunners, crawlers, crates, scavengers, spitters) is unchanged.
+func _pick_brutes() -> void:
+	var count := _rng.randi_range(0, BRUTES)
+	var from_start := _distances(start)
+	var far: Array[Vector2i] = brutes.filter(func(t: Vector2i) -> bool:
+		return from_start.get(Vector2i(t.x / RoomChunk.W, t.y / RoomChunk.H), 0) >= BRUTE_MIN_ROOMS)
+	brutes = _spread(far, count, 0)

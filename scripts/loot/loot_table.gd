@@ -55,6 +55,18 @@ const CRAWLER := [
 	{"id": &"scrap", "weight": 70, "min": 1, "max": 1},
 	{"id": &"alien_alloy", "weight": 30, "min": 1, "max": 1},
 ]
+## A spitter's body (#187): creature loot, never a gun. 1-2 rolls.
+const SPITTER := [
+	{"id": &"scrap", "weight": 60, "min": 1, "max": 1},
+	{"id": &"alien_alloy", "weight": 40, "min": 1, "max": 1},
+]
+## A brute's body (#189): heavy creature loot, never a gun. 2-3 rolls; the plated hide can yield armor.
+const BRUTE := [
+	{"id": &"alien_alloy", "weight": 45, "min": 1, "max": 2},
+	{"id": &"scrap", "weight": 35, "min": 1, "max": 2},
+	{"id": &"vest", "weight": 10, "min": 1, "max": 1},
+	{"id": &"plate", "weight": 10, "min": 1, "max": 1},
+]
 ## The infested captain's body (#34): always the captain's ID card, one guaranteed roll from this high tier, and ammo.
 const CAPTAIN_HIGH := [
 	{"id": &"rifle", "weight": 3, "min": 1, "max": 1},
@@ -95,6 +107,10 @@ const SCAV_AMMO_MAX := 30
 const SCAV_GUN_WEAR := 0.4
 const CRAWLER_ROLLS_MIN := 1
 const CRAWLER_ROLLS_MAX := 2
+const SPITTER_ROLLS_MIN := 1
+const SPITTER_ROLLS_MAX := 2
+const BRUTE_ROLLS_MIN := 2
+const BRUTE_ROLLS_MAX := 3
 
 
 ## Seed for the container at `index` in a level whose loot seed is `level_seed`.
@@ -130,6 +146,20 @@ static func fill_crawler(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(CRAWLER_ROLLS_MIN, CRAWLER_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRAWLER)))
+
+
+## Fills `inv` with 1-2 rolls from SPITTER (scrap or alien alloy).
+static func fill_spitter(inv: Inventory, seed: int) -> void:
+	var rng := _rng(seed)
+	for i in rng.randi_range(SPITTER_ROLLS_MIN, SPITTER_ROLLS_MAX):
+		inv.auto_place(_stack(rng, _pick(rng, SPITTER)))
+
+
+## Fills `inv` with 2-3 rolls from BRUTE (#189).
+static func fill_brute(inv: Inventory, seed: int) -> void:
+	var rng := _rng(seed)
+	for i in rng.randi_range(BRUTE_ROLLS_MIN, BRUTE_ROLLS_MAX):
+		inv.auto_place(_stack(rng, _pick(rng, BRUTE)))
 
 
 ## The gun a scavenger with this loot seed carries (&"pistol" or &"smg").

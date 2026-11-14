@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody2D
-## Side-view platformer controller + mouse-aimed gun.
+## Side-view platformer controller + mouse-aimed gun (or right-stick aimed while the pad is active, #102).
 ## Origin is at the feet. Collision: layer 3 (player), mask world + platforms.
 
 signal shot_fired(direction: Vector2)
@@ -18,6 +18,9 @@ const PAN_STEP := 1.0
 const PAN_RESET_MSEC := 300
 ## After a pan step, pan deltas are dropped for this long, so macOS momentum after a flick does not keep stepping.
 const PAN_REPEAT_MSEC := 250
+## Right-stick aim (#102): the stick aims once it is past this deadzone, and the aim point sits this far out.
+const PAD_AIM_DEADZONE := 0.25
+const PAD_AIM_RADIUS := 80.0
 
 @export var level_path: NodePath
 
@@ -118,14 +121,21 @@ var reload_progress := 0.0 # 0..1 while reloading
 var crouching := false
 var on_ladder := false
 var aim_angle := 0.0
+## True once the right stick has aimed while the pad is active; the (still) mouse is ignored until the
+## keyboard/mouse is used again.
+var pad_aiming := false
 var facing := 1.0
 
 var _level: Level
 var _coyote := 0.0
+var _knock_vx := 0.0
+var _knock_frames := 0
 var _jump_buffer := 0.0
 var _ladder_jump_buffer := 0.0 # Space only (W climbs); one press feeds one jump (#13)
 var _jumping := false # rising from a jump, eligible for jump cut
 var _drop_timer := 0.0
+## Clock for the wheel / pan debounce (ms); a test swaps it for a fake so the checks do not depend on wall-clock timing (#195).
+var debounce_clock := Callable(Time, "get_ticks_msec")
 var _fire_cd := 0.0
 var _switch_timer := 0.0
 var _last_wheel_msec := -WHEEL_REPEAT_MSEC
@@ -142,19 +152,59 @@ var _ladder_x := 0.0
 var _shape: RectangleShape2D
 var _collider: CollisionShape2D
 
+# --- networking (#154, design.md "Networking") ------------------------------
+## OFFLINE: single-player, exactly as before. SERVER: an avatar the dedicated server steps from a peer's input frames.
+## PREDICTED: this client's own avatar, stepped (and replayed) by NetClient. PUPPET: another player on this client,
+## posed from snapshots (no physics, collision, damage or input). Set before the node enters the tree.
+enum NetRole { OFFLINE, SERVER, PREDICTED, PUPPET }
+
+## Fields of a puppet entry: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
+const PUPPET_FIELDS := 8
+## Fields of a movement state (get_move_state).
+const MOVE_STATE_FIELDS := 12
+
+var net_role := NetRole.OFFLINE
+## This tick's movement input. Movement reads it instead of the global Input (OFFLINE samples it each tick).
+var input := NetInput.new()
+## On the floor after the last move_and_slide; movement starts from it instead of is_on_floor(), so a restored
+## state (reconciliation) knows its floor contact.
+var _floor := false
+## True while NetClient replays unacked frames: movement sounds stay silent.
+var _replaying := false
+## A visible reconciliation correction, drawn as an offset that decays to zero (PREDICTED only).
+var draw_offset := Vector2.ZERO
+var _draw_offset_speed := 0.0
+var _puppet_grounded := false
+var _puppet_moving := false
+
 
 func _ready() -> void:
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.WORLD | Layers.PLATFORM
 	_level = get_node_or_null(level_path) as Level
 	hp = max_hp
-	add_to_group(&"damageable")
+	if net_role == NetRole.OFFLINE or net_role == NetRole.SERVER:
+		add_to_group(&"damageable")
 	if guns.is_empty():
 		equip([GunRegistry.get_def(&"smg")])
 	_collider = $CollisionShape2D
 	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance
 	_collider.shape = _shape
 	_set_crouch(false)
+	if net_role != NetRole.OFFLINE:
+		set_physics_process(false) # stepped or posed by NetRaid, never by tree order
+	if net_role == NetRole.SERVER or net_role == NetRole.PUPPET:
+		set_process_input(false)
+		set_process_unhandled_input(false)
+	if net_role == NetRole.PUPPET:
+		collision_layer = 0
+		collision_mask = 0
+		_collider.disabled = true
+
+
+## The level this player moves in (for nodes added from code, where level_path is not set).
+func set_level(l: Level) -> void:
+	_level = l
 
 
 # --- derived tunables -----------------------------------------------------
@@ -247,6 +297,9 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 
 func _input(event: InputEvent) -> void:
 	MouseCapture.handle_event(event)
+	var mm := event as InputEventMouseMotion
+	if mm != null and quick.is_open():
+		quick.point_mouse(mm.relative) # the open quick-use wheel aims with the mouse (#182)
 
 
 func _notification(what: int) -> void:
@@ -270,6 +323,8 @@ func toggle_flashlight() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if net_role != NetRole.OFFLINE:
+		return # slice 1 networked raid: movement only (no weapon keys, wheel, flashlight, battery or debug keys)
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_DOWN or mb.button_index == MOUSE_BUTTON_WHEEL_UP):
 		_wheel_step(1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
@@ -277,7 +332,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var pg := event as InputEventPanGesture
 	if pg != null and pg.delta.y != 0.0:
-		var now := Time.get_ticks_msec()
+		var now: int = debounce_clock.call()
 		if now - _last_pan_msec > PAN_RESET_MSEC: # a new scroll: forget a stale partial one
 			_pan_accum = 0.0
 		_last_pan_msec = now
@@ -313,7 +368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _wheel_step(dir: int) -> void:
 	if looting: # the loot / bag panel is open: the wheel is free for it (keys 1-3 still switch)
 		return
-	var now := Time.get_ticks_msec()
+	var now: int = debounce_clock.call()
 	if now - _last_wheel_msec < WHEEL_REPEAT_MSEC:
 		return
 	_last_wheel_msec = now
@@ -321,14 +376,16 @@ func _wheel_step(dir: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_tick_timers(delta)
+	input = NetInput.sample_local(self) # once per tick, where the movement code used to read Input
+	_tick_move_timers(delta)
+	_tick_gun_timers(delta)
 	_update_aim()
 	_update_melee(delta)
 	_update_med(delta)
 	if battery.tick(delta, flashlight_on, inventory):
 		flashlight_on = false # ran dry (#143)
 		Sfx.play(&"empty_click")
-	_update_grenade()
+	_update_quick_keys(delta)
 	if on_ladder:
 		_ladder_physics(delta)
 	else:
@@ -337,23 +394,41 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-func _tick_timers(delta: float) -> void:
+## Movement timers, ticked by every step (a network replay too). Gun and visual timers tick separately, so a replay
+## never speeds up the gun.
+func _tick_move_timers(delta: float) -> void:
 	_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
 	_ladder_jump_buffer = maxf(_ladder_jump_buffer - delta, 0.0)
-	if Input.is_action_just_pressed("jump"):
+	if input.jump_pressed():
 		_ladder_jump_buffer = jump_buffer_time
-	_fire_cd = maxf(_fire_cd - delta, 0.0)
-	_switch_timer = maxf(_switch_timer - delta, 0.0)
-	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
-	_flash = maxf(_flash - delta, 0.0)
 	if _drop_timer > 0.0:
 		_drop_timer -= delta
 		if _drop_timer <= 0.0 and not on_ladder:
 			_collide_platforms(true)
 
 
+func _tick_gun_timers(delta: float) -> void:
+	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	_switch_timer = maxf(_switch_timer - delta, 0.0)
+	_recoil = move_toward(_recoil, 0.0, 30.0 * delta)
+	_flash = maxf(_flash - delta, 0.0)
+
+
 func _update_aim() -> void:
+	if quick.is_open():
+		return # the open quick-use wheel owns the stick and the mouse (#182)
+	if not InputDevice.is_pad():
+		pad_aiming = false
+	else:
+		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down", PAD_AIM_DEADZONE)
+		if stick != Vector2.ZERO:
+			pad_aiming = true
+			aim_angle = stick.angle()
+			if absf(stick.x) > 0.05:
+				facing = signf(stick.x)
+	if pad_aiming:
+		return
 	var to_mouse := get_global_mouse_position() - (global_position + shoulder_local())
 	if to_mouse.length_squared() > 1.0:
 		aim_angle = to_mouse.angle()
@@ -361,8 +436,25 @@ func _update_aim() -> void:
 		facing = signf(to_mouse.x)
 
 
+## Aim from the local mouse or pad (a PREDICTED avatar, before its input frame is sampled).
+func update_local_aim() -> void:
+	_update_aim()
+
+
+## Where the aim points: the cursor, or a point PAD_AIM_RADIUS out along a stick aim.
+func aim_target() -> Vector2:
+	if pad_aiming:
+		return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * PAD_AIM_RADIUS
+	return get_global_mouse_position()
+
+
+## A pad user in a loot panel or the bag (#102): A and Y drive the panel, so they don't jump or reload.
+func _pad_in_panel() -> bool:
+	return looting and InputDevice.is_pad()
+
+
 func _jump_held() -> bool:
-	return Input.is_action_pressed("jump") or Input.is_action_pressed("move_up")
+	return input.jump_held() or input.up_held()
 
 
 func _ladder_here() -> bool:
@@ -371,30 +463,30 @@ func _ladder_here() -> bool:
 
 
 func _normal_physics(delta: float) -> void:
-	var dir := Input.get_axis("move_left", "move_right")
-	var grounded := is_on_floor()
+	var dir := input.move_x
+	var grounded := _floor
 	if grounded:
 		_coyote = coyote_time
 		_jumping = false
 
 	# Ladder grab: W while overlapping a ladder, or S while standing on a ladder top.
 	if _level != null:
-		if Input.is_action_pressed("move_up") and _ladder_here() and _can_grab_ladder():
+		if input.up_held() and _ladder_here() and _can_grab_ladder():
 			_grab_ladder()
 			return
-		if Input.is_action_pressed("move_down") and grounded \
+		if input.down_held() and grounded \
 				and _level.is_ladder_at(global_position + Vector2(0, 4)) \
-				and not Input.is_action_pressed("jump") and _can_grab_ladder(true):
+				and not input.jump_held() and _can_grab_ladder(true):
 			_ladder_jump_buffer = 0.0 # climbing down: a Space tapped before landing must not throw you off (#13)
 			_grab_ladder()
 			return
 
 	# Jump input: Space always, W when no ladder is in reach.
-	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+	if (input.jump_pressed() or input.up_pressed()) and not _pad_in_panel():
 		_jump_buffer = jump_buffer_time
 
 	# Drop through one-way platforms: S + jump.
-	if _jump_buffer > 0.0 and grounded and Input.is_action_pressed("move_down") \
+	if _jump_buffer > 0.0 and grounded and input.down_held() \
 			and _level != null and _level.is_platform_at(global_position + Vector2(0, 4)):
 		_jump_buffer = 0.0
 		_ladder_jump_buffer = 0.0
@@ -404,7 +496,7 @@ func _normal_physics(delta: float) -> void:
 		position.y += 1.0
 
 	# Crouch (grounded only); stay crouched if there is no headroom.
-	var want_crouch := grounded and Input.is_action_pressed("move_down")
+	var want_crouch := grounded and input.down_held()
 	if want_crouch != crouching:
 		if want_crouch or _can_stand():
 			_set_crouch(want_crouch)
@@ -416,7 +508,11 @@ func _normal_physics(delta: float) -> void:
 		accel = ground_accel if dir != 0.0 else ground_decel
 	else:
 		accel = air_accel if dir != 0.0 else air_decel
-	velocity.x = move_toward(velocity.x, target, accel * delta)
+	if _knock_frames > 0: # a knockback (#189) overrides input and friction for its frames
+		_knock_frames -= 1
+		velocity.x = _knock_vx
+	else:
+		velocity.x = move_toward(velocity.x, target, accel * delta)
 
 	# Jump (buffered + coyote)
 	if _jump_buffer > 0.0 and _coyote > 0.0:
@@ -428,7 +524,8 @@ func _normal_physics(delta: float) -> void:
 			_ladder_jump_buffer = 0.0
 			_coyote = 0.0
 			_jumping = _jump_held() # a key already released at take-off gives the full jump (#13)
-			Sfx.play(&"jump", SFX_MOVE_DB)
+			if _move_sfx():
+				Sfx.play(&"jump", SFX_MOVE_DB)
 
 	# Variable jump height: cut upward speed once when the key is released.
 	if _jumping:
@@ -442,7 +539,9 @@ func _normal_physics(delta: float) -> void:
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
 	var fall_speed := velocity.y
 	move_and_slide()
-	_sfx_after_move(grounded, fall_speed, delta)
+	_floor = is_on_floor()
+	if _move_sfx():
+		_sfx_after_move(grounded, fall_speed, delta)
 
 
 ## Grabbing stands the player up, so a crouched player needs headroom to do it.
@@ -477,26 +576,30 @@ func _release_ladder() -> void:
 
 
 func _ladder_physics(delta: float) -> void:
-	var v := Input.get_axis("move_up", "move_down")
-	var dir := Input.get_axis("move_left", "move_right")
+	var v := input.move_y
+	var dir := input.move_x
 	velocity = Vector2(0.0, v * climb_velocity())
 	var snap_dx := move_toward(global_position.x, _ladder_x, ladder_snap_speed * delta) - global_position.x
 	if snap_dx != 0.0:
 		move_and_collide(Vector2(snap_dx, 0.0)) # slide to the rung by collision, never through a wall
 
-	if _ladder_jump_buffer > 0.0:
+	if _ladder_jump_buffer > 0.0 and not _pad_in_panel():
 		_release_ladder()
 		_jump_buffer = 0.0
 		_ladder_jump_buffer = 0.0
 		velocity = Vector2(dir * max_run_speed(), -jump_velocity() * 0.75)
 		_jumping = _jump_held()
-		Sfx.play(&"jump", SFX_MOVE_DB)
+		if _move_sfx():
+			Sfx.play(&"jump", SFX_MOVE_DB)
 		move_and_slide()
+		_floor = is_on_floor()
 		return
 
 	var climb_from := global_position.y
 	move_and_slide()
-	_sfx_climb(absf(global_position.y - climb_from)) # actual movement: silent against a ceiling
+	_floor = is_on_floor()
+	if _move_sfx():
+		_sfx_climb(absf(global_position.y - climb_from)) # actual movement: silent against a ceiling
 
 	var still_on := _ladder_here() or _level.is_ladder_at(global_position + Vector2(0, 4))
 	if not still_on:
@@ -525,6 +628,118 @@ func _set_crouch(on: bool) -> void:
 	var size := CROUCH_SIZE if on else STAND_SIZE
 	_shape.size = size
 	_collider.position = Vector2(0, -size.y / 2.0)
+
+
+# --- network roles (#154) -----------------------------------------------------
+
+## Movement sounds play for the local player only: never on the server, a puppet, or a silent replay.
+func _move_sfx() -> bool:
+	return not _replaying and (net_role == NetRole.OFFLINE or net_role == NetRole.PREDICTED)
+
+
+## One movement step on `frame` (SERVER and PREDICTED): the same movement code an OFFLINE player runs each tick,
+## without guns, meds, grenades or melee. Must run inside the physics frame (move_and_slide uses the physics delta
+## only there).
+func step_movement(frame: NetInput, delta: float) -> void:
+	assert(Engine.is_in_physics_frame(), "Player.step_movement outside the physics frame")
+	input = frame
+	if net_role != NetRole.OFFLINE and not _replaying:
+		aim_angle = frame.aim
+		if absf(cos(frame.aim)) > 0.05:
+			facing = signf(cos(frame.aim))
+	_tick_move_timers(delta)
+	if on_ladder:
+		_ladder_physics(delta)
+	else:
+		_normal_physics(delta)
+	queue_redraw()
+
+
+## A silent re-simulation of an unacked frame after a reconciliation (PREDICTED).
+func replay_movement(frame: NetInput, delta: float) -> void:
+	_replaying = true
+	step_movement(frame, delta)
+	_replaying = false
+
+
+## Everything the movement step reads or writes, as one Array (snapshot own-state and prediction record).
+func get_move_state() -> Array:
+	return [global_position, velocity, _floor, on_ladder, _ladder_x, crouching, _coyote, _jump_buffer,
+		_ladder_jump_buffer, _jumping, _drop_timer, collision_mask & Layers.PLATFORM != 0]
+
+
+## Restore a get_move_state() Array. The engine's floor contact cannot be set directly: a grounded state re-snaps to
+## the floor (apply_floor_snap), an airborne one clears a stale contact with a tiny upward slide.
+func set_move_state(s: Array) -> void:
+	if s.size() != MOVE_STATE_FIELDS:
+		return
+	var pos: Vector2 = s[0]
+	var vel: Vector2 = s[1]
+	_floor = bool(s[2])
+	on_ladder = bool(s[3])
+	_ladder_x = float(s[4])
+	if crouching != bool(s[5]):
+		_set_crouch(s[5])
+	_coyote = float(s[6])
+	_jump_buffer = float(s[7])
+	_ladder_jump_buffer = float(s[8])
+	_jumping = bool(s[9])
+	_drop_timer = float(s[10])
+	_collide_platforms(bool(s[11]))
+	global_position = pos
+	if _floor:
+		apply_floor_snap()
+	elif is_on_floor():
+		velocity = Vector2(0.0, -1.0)
+		move_and_slide()
+		global_position = pos
+	velocity = vel
+
+
+## True when two movement states match: positions and velocities within `eps`, every flag equal.
+static func same_move_state(a: Array, b: Array, eps: float) -> bool:
+	if a.size() != MOVE_STATE_FIELDS or b.size() != MOVE_STATE_FIELDS:
+		return false
+	if (a[0] as Vector2).distance_to(b[0]) > eps or (a[1] as Vector2).distance_to(b[1]) > eps:
+		return false
+	for i in [2, 3, 5, 9, 11]:
+		if bool(a[i]) != bool(b[i]):
+			return false
+	return true
+
+
+## This avatar as another client draws it: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
+func puppet_entry(peer_id: int) -> Array:
+	return [peer_id, global_position, crouching, on_ladder, facing, aim_angle, _floor, absf(velocity.x) > 10.0]
+
+
+## Pose a PUPPET from an entry; its drawing reads these fields, never its own physics.
+func apply_puppet(e: Array) -> void:
+	if e.size() != PUPPET_FIELDS:
+		return
+	global_position = e[1]
+	if crouching != bool(e[2]):
+		_set_crouch(e[2])
+	on_ladder = e[3]
+	facing = e[4]
+	aim_angle = e[5]
+	_puppet_grounded = e[6]
+	_puppet_moving = e[7]
+	queue_redraw()
+
+
+## Show a reconciliation correction as an offset that decays to zero over `decay_sec` (PREDICTED).
+func set_draw_offset(offset: Vector2, decay_sec: float) -> void:
+	draw_offset = offset
+	_draw_offset_speed = offset.length() / decay_sec if decay_sec > 0.0 else 0.0
+	queue_redraw()
+
+
+## Shrink the correction offset toward zero (once per client tick).
+func decay_draw_offset(delta: float) -> void:
+	if draw_offset != Vector2.ZERO:
+		draw_offset = draw_offset.move_toward(Vector2.ZERO, _draw_offset_speed * delta)
+		queue_redraw()
 
 
 # --- gun ------------------------------------------------------------------
@@ -657,7 +872,7 @@ func _finish_reload() -> void:
 
 
 func _update_gun(delta: float) -> void:
-	if med_using:
+	if med_using or quick.is_open():
 		_prev_fire = Input.is_action_pressed("fire")
 		return # no shooting while using a med (a fire press cancels it in _update_med)
 	var down := Input.is_action_pressed("fire")
@@ -683,7 +898,7 @@ func _update_gun(delta: float) -> void:
 		return
 	if switching:
 		return
-	if Input.is_action_just_pressed("reload") and _can_reload():
+	if Input.is_action_just_pressed("reload") and _can_reload() and not _pad_in_panel():
 		_start_reload()
 		return
 	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
@@ -772,12 +987,13 @@ func best_med() -> ItemStack:
 	return best
 
 
-## Start using the best med. Refused at full HP, dead, mid-use, mid-reload, or with no meds.
-func start_med() -> bool:
+## Start using `stack` (default: the best med). Refused at full HP, dead, mid-use, mid-reload, with no meds, or for
+## a stack that is not a med in the bag (#182: the quick-use selection is only intent; this re-checks it).
+func start_med(stack: ItemStack = null) -> bool:
 	if med_using or reloading or hp <= 0.0 or hp >= max_hp:
 		return false
-	var m := best_med()
-	if m == null:
+	var m := stack if stack != null else best_med()
+	if m == null or inventory == null or not inventory.items().has(m) or m.def.heal <= 0.0 or m.def.use_time <= 0.0:
 		return false
 	_med_stack = m
 	_med_timer = m.def.use_time
@@ -799,9 +1015,7 @@ func cancel_med() -> void:
 
 func _update_med(delta: float) -> void:
 	if not med_using:
-		if Input.is_action_just_pressed("use_med"):
-			start_med()
-		return
+		return # a med starts from the Heal quick key's tap (_update_quick_keys, #182)
 	if Input.is_action_pressed("fire") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
 		cancel_med()
 		return
@@ -825,31 +1039,20 @@ func _update_med(delta: float) -> void:
 
 
 # --- grenades (#42) -----------------------------------------------------
-# Simulation-side: the throw consumes the frag here. G (throw_grenade) throws along the aim, harder the farther
+# Simulation-side: the throw consumes the thrown item here. Q (throw_grenade) throws along the aim, harder the farther
 # the cursor is (120..320 px/s).
 
-const FRAG := &"frag"
-
-
-func frag_stack() -> ItemStack:
-	if inventory == null:
-		return null
-	for s in inventory.items():
-		if s.def.id == FRAG:
-			return s
-	return null
-
-
-## Throw one frag along aim_angle at `speed` (default: from the cursor distance). Refused while looting, using a
-## med, reloading or dead, or with no frag. Returns the grenade, or null.
-func throw_grenade(speed := -1.0) -> Grenade:
+## Throw one of `stack` (default: the Throw quick key's selection) along aim_angle at `speed` (default: from the aim
+## point distance). Always spawns a frag Grenade for now. Refused while looting, using a med, reloading or dead, or
+## with no throwable. Returns the grenade, or null.
+func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 	if hp <= 0.0 or looting or med_using or reloading:
 		return null
-	var s := frag_stack()
-	if s == null:
-		return null
+	var s := stack if stack != null else quick_stack(ItemDef.QUICK_THROW)
+	if s == null or inventory == null or not inventory.items().has(s) or s.def.quick_category != ItemDef.QUICK_THROW:
+		return null # not a throwable in the bag (#182)
 	if speed < 0.0:
-		speed = Grenade.throw_speed(get_global_mouse_position().distance_to(global_position + shoulder_local()))
+		speed = Grenade.throw_speed(aim_target().distance_to(global_position + shoulder_local()))
 	s.count -= 1
 	if s.count <= 0:
 		inventory.remove(s)
@@ -863,9 +1066,42 @@ func throw_grenade(speed := -1.0) -> Grenade:
 	return g
 
 
-func _update_grenade() -> void:
-	if Input.is_action_just_pressed("throw_grenade"):
-		throw_grenade()
+# --- quick-use keys (#182) ----------------------------------------------
+# F (Heal), Q (Throw) and X (Use): a tap uses the selected item of the category, a hold opens its wheel (QuickSlots).
+# The selection is intent only; start_med / throw_grenade re-check the stack, so consuming stays in the simulation.
+
+var quick := QuickSlots.new()
+var _wheel_mouse_origin := Vector2.ZERO
+
+
+## The stack a quick key would use now: the selected item's first stack; Heal falls back to best_med() (Auto), the
+## other categories to the first listed item. Null when there is none.
+func quick_stack(cat: StringName) -> ItemStack:
+	var id := quick.effective_id(cat, inventory)
+	if id != QuickSlots.AUTO:
+		return QuickSlots.stack_of(inventory, id)
+	return best_med() if cat == ItemDef.QUICK_HEAL else null
+
+
+## A tap on a quick key. Use has no items yet (stims later): the match arm is the hook.
+func use_quick(cat: StringName) -> bool:
+	match cat:
+		ItemDef.QUICK_HEAL:
+			return start_med(quick_stack(cat))
+		ItemDef.QUICK_THROW:
+			return throw_grenade(-1.0, quick_stack(cat)) != null
+	return false
+
+
+func _update_quick_keys(delta: float) -> void:
+	var was_open := quick.is_open()
+	for cat in quick.tick(delta, self):
+		use_quick(cat)
+	if was_open and not quick.is_open() and quick.mouse_used:
+		get_viewport().warp_mouse(_wheel_mouse_origin) # the cursor flicked during the pick; put it back so the aim does not jump
+	if quick.is_open() and not was_open:
+		_wheel_mouse_origin = get_viewport().get_mouse_position()
+
 
 
 # --- melee (#136) ---------------------------------------------------------
@@ -1027,6 +1263,9 @@ func _draw() -> void:
 	var body := Color(0.35, 0.72, 0.85)
 	var dark := body.darkened(0.45)
 	var h := CROUCH_SIZE.y if crouching else STAND_SIZE.y
+	var o := draw_offset # a decaying reconciliation correction (networked raid); zero offline
+	if o != Vector2.ZERO:
+		draw_set_transform(o)
 	# legs
 	if crouching:
 		draw_rect(Rect2(-5, -5, 10, 5), dark)
@@ -1035,7 +1274,9 @@ func _draw() -> void:
 		draw_rect(Rect2(-4, -8 + step, 3, 8 - step), dark)
 		draw_rect(Rect2(1, -8 - step, 3, 8 + step), dark)
 	else:
-		var stride := sin(global_position.x * 0.25) * 2.0 if absf(velocity.x) > 10.0 and is_on_floor() else 0.0
+		var walking := _puppet_moving and _puppet_grounded if net_role == NetRole.PUPPET \
+			else absf(velocity.x) > 10.0 and is_on_floor()
+		var stride := sin(global_position.x * 0.25) * 2.0 if walking else 0.0
 		draw_rect(Rect2(-4 + stride, -9, 3, 9), dark)
 		draw_rect(Rect2(1 - stride, -9, 3, 9), dark)
 	# torso + head
@@ -1047,7 +1288,7 @@ func _draw() -> void:
 
 	# arm + gun, rotated toward the cursor; flipped so it is never upside down
 	var flip := -1.0 if absf(aim_angle) > PI / 2.0 else 1.0
-	draw_set_transform(shoulder_local(), aim_angle, Vector2(1, flip))
+	draw_set_transform(shoulder_local() + o, aim_angle, Vector2(1, flip))
 	var k := -_recoil
 	draw_line(Vector2.ZERO, Vector2(6 + k, 0), dark, 2.0)
 	draw_rect(Rect2(3 + k, -2, 11, 3), Color(0.25, 0.25, 0.28)) # body
@@ -1055,7 +1296,7 @@ func _draw() -> void:
 	draw_rect(Rect2(14 + k, -1, 2, 1), Color(0.4, 0.4, 0.45)) # barrel
 	if _flash > 0.0:
 		draw_circle(Vector2(muzzle_distance + 2, -0.5), 3.0, Color(1, 0.9, 0.5))
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(o)
 	_draw_slash()
 
 
@@ -1072,3 +1313,11 @@ func _draw_slash() -> void:
 	draw_arc(Vector2.ZERO, MELEE_RANGE - 6.0, -arc, end, 10, c, 2.0)
 	draw_arc(Vector2.ZERO, MELEE_RANGE - 10.0, -arc * 0.6, end * 0.6, 8, Color(c, c.a * 0.5), 1.0)
 	draw_set_transform(Vector2.ZERO)
+
+
+## A shove from a mob (#189, a brute's charge): horizontal speed `v.x` held for `frames` physics frames (input and
+## friction cannot cancel it), and the vertical speed `v.y` applied at once. Simulation only: mobs call it server-side.
+func knockback(v: Vector2, frames: int) -> void:
+	_knock_vx = v.x
+	_knock_frames = frames
+	velocity.y = v.y

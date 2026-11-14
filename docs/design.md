@@ -49,7 +49,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
     extraction.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
-  128Ã—64 px window of the map at 1 px per tile that follows the player (clamped to the level). It reveals only
+  128Ã—64 px window of the map at 1 px per tile that follows the player, clamped to the real map bounds (#184: the
+  bounding box of the placed rooms, not the whole grid, so empty grid cells never show as filler; if the map is smaller
+  than the window in an axis the panel shrinks to the map). It reveals only
   explored terrain: its source is the fog's seen memory, so a tile appears once it has been seen (solid tiles light,
   platforms and ladders amber, open explored air dark-tinted, never-seen tiles transparent). The player is a bright
   blinking dot. Extracts and the power switch get markers once one of their tiles is seen; an extract glows only while
@@ -123,7 +125,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   feet toggles it, but a container in range always takes E first (`Looting.interact` tries a door only when no
   container is in range). The panel slides up over 0.25 s and the collision changes only when the slide finishes; a
   door that finishes closing on a body in the doorway slides back open. A patrolling mob blocked by a closed door
-  opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back. Gunners don't chase
+  opens it and waits for the slide (`Mob.can_open_doors`); crawlers set it false and turn back; **brutes break them** (#189, `Door.break_open`: the door is open for good at once, never closes again, and the smash is heard like a toggle; `VaultDoor.break_open` refuses, so the vault door stays locked and is a wall to a brute). Gunners don't chase
   (they fight standing), so patrol is their only door path. Opening or closing plays a positional `door_open` /
   `door_close` and calls `Mob.hear` on every mob within 120 px except whoever toggled it. Doors (`Level.door_spawns`, spawned
   by Main) stand in 3-tile wall gaps: about a third of the used side sockets between rooms (by seed) and every `D`
@@ -134,7 +136,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   `T` = crate spots; the layout keeps 2-3 `T`). E at the door (`Looting.toggle_door`) makes the simulation check the
   player's bag and secure pouch for the captain's ID card (`captain_id`); a client never decides. With the card the door
   opens and stays open (nothing toggles it again; mobs can't open it) and the card is **not** used up (it stays a
-  quest item for a later NPC hook). Without it a floating "LOCKED â€” captain's ID" shows above the door for 1.5 s. The
+  quest item for a later NPC hook). Without it a floating "LOCKED â€” captain's ID" shows above the door for 1.5 s (#181: a black-outlined `WorldLabel`, `scripts/fx/world_label.gd`; in a dark raid it is moved onto the untinted `Darkness.TOP_GROUP` layer, like damage numbers, so the tint does not dim it, and it registers with the fog so it only shows while the door or the air beside it is in sight. The power switch's "[E] POWER" prompt does the same, and an extract's name gets an outlined untinted copy over its dim in-place text while the zone is in sight; `tests/test_labels.gd`). The
   crates (`Looting.spawn_vault_crates`, `LootContainer.vault_crate`) roll 3-4 times from `LootTable.VAULT` (rifle, medkit,
   alien alloy, helmet, plate carrier, greaves, combat boots; none of the common crate items). The door gap is air, so the
   reachability test counts the vault interior as reachable through it. Tests: `tests/test_vault.gd`.
@@ -161,8 +163,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     raid, mirrored at random; every other cell gets a 1x1 room. A seeded depth-first spanning tree connects every
     room (a big room is one node; each connection is one cell edge between two different rooms), plus 2â€“5 extra
     connections as loops. Room distances (extracts far from the start, the vault, the power switch) count rooms, so
-    crossing a big room is one step. The world, camera limits, fog, minimap and darkness still span the whole grid;
-    an empty cell is just solid tiles, never seen by the fog and so never drawn on the minimap. A used side socket is a 3-tile doorway
+    crossing a big room is one step. The world, camera limits, fog and darkness still span the whole grid;
+    an empty cell is just solid tiles, never seen by the fog. The minimap (#184) spans only the placed rooms' bounding box, so empty cells at the edges never show. A used side socket is a 3-tile doorway
     (about a third get a door); a used vertical socket is a ladder in column 7 through the floor; unused sockets stay
     solid wall. One start room anywhere; 2â€“3 extracts plus a paid smuggler extract (#98), all at least 4 rooms (over open sockets) from the start and far
     from each other; the last of the 2â€“3 placed is the conditional one, opened by the power switch, which sits at
@@ -170,7 +172,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     from the start when the layout allows; the map is one connected graph, so it is always reachable); one vault (#93, the `vault` role, at least 3 rooms from the start); one set-piece
     room per map; the rest normal rooms.
   - **Variation:** each placement is mirrored at random; `?` crates and `l` lights roll in half the time; 6 gunners,
-    2 scavengers (on leftover `m` spots), 3 crawlers and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
+    2 scavengers (on leftover `m` spots), 3 crawlers, 3 spitters, 0-2 brutes and 8 crates are drawn from the rooms' markers by seed and spread over the floors. A room is picked
     per cell from those tagged for its role, preferring rooms not yet on this map and not next to the same room.
   - **Avoid last raid:** the room ids of a raid are stored in the profile (`last_rooms`) or, with no profile, in
     `user://last_rooms.txt` (`RoomHistory`), and the next raid prefers other rooms. It is a soft avoid: when a
@@ -182,7 +184,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -211,6 +213,17 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
     seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
   - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
+- **Raid events** (#107, first slice of #78; `RaidEvents`, `scripts/raid/raid_events.gd`, owned by `Raid`): about 40% of
+  raids roll one event from the level's `layout_seed` (evenly among four), decided in the simulation; lights, sounds and
+  the HUD line only present it. The roll is announced at raid start ("EVENT: ...", top-centre HUD) and again when it
+  triggers; the result screen carries "Event: ...". **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
+  the ambience drone drops 12 dB; flipping the power switch restores them early. **Infestation surge:** 3-12 min in, a
+  map-wide crawler screech, then 3 extra crawlers 3 s later at out-of-sight room spawn points 128-640 px from the player
+  (Main instantiates them). **Hull breach:** from the start one extract (`ExtractZone.breach()`, labelled BREACHED, not
+  reopened by the power switch) is closed for the whole raid; at least one non-conditional extract always stays open.
+  **Supply drop:** halfway through, a `LootTable.VAULT` crate appears in a far crate spot with a cyan beacon light and a
+  map-wide beacon sound (existing `timer_warning`; no new sfx). Debug key **Y** forces the next event (cycles
+  blackout, surge, breach, supply) at once. Tests: `tests/test_events.gd`.
 
 ## Movement and combat
 
@@ -258,14 +271,30 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     with the fog like bullets, so they are hidden when unseen.
 - Visible projectile bullets (no hitscan). Single HP bar, armor that soaks damage and degrades (see Armor), heals that take time (see Meds).
 - **Meds** (#32): `bandage` (1x1, +20 HP, 2 s) and `medkit` (1x2, +60 HP, 5 s); `ItemDef.heal` / `use_time` mark an item
-  as a med. F (`use_med`, the consumable slot) uses the best med for the HP you are missing: the smallest whose heal covers it, else the
-  largest carried. It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
+  as a med. F (`use_med`, the Heal quick key, see Quick-use keys) uses the selected med; on **Auto** (the default) that is `best_med()`: the
+  smallest whose heal covers the HP you are missing, else the largest carried (20 missing: bandage; 30 or 70 missing: medkit). It does nothing at full HP, mid-reload or with no meds, and debug builds get no free meds. While
   using a med you move at 50% speed; pulling the trigger, jumping or taking damage cancels the use and keeps the item.
   The item is consumed, and the HP added (capped at max), only when the use completes. The heal lives in the player
   simulation (`Player.start_med` / `cancel_med`); the HUD only reads `med_using` / `med_progress` and draws a green ring
   (radius 12) around the crosshair. Sounds: `med_start`, `med_done`, `med_cancel`.
+- **Quick-use keys** (#182, `scripts/inventory/quick_slots.gd`; a starting point, easy to change): three keys, **Heal** (F,
+  pad d-pad down), **Throw** (Q, pad LB) and **Use** (X, pad LT; for future non-HP consumables such as stims, empty for now;
+  G and H were rejected as not ergonomic, #60). A **tap** uses the selected item of the key's category and acts on **release**
+  (a press cannot yet tell a tap from a hold). A **hold** (`QuickSlots.HOLD_TIME`, 0.25 s) opens a radial wheel of that
+  category's items from the bag: aim with the mouse (relative motion past a 10 px deadzone) or the right stick (past 0.5; back
+  at centre keeps the entry), release to **select** (release does not use the item; a release with nothing lit keeps the old
+  selection). The wheel is centred on the 640x360 view, freezes aim and the gun while open, closes without committing on death
+  or when a loot panel opens, and the cursor is warped back on close. The category comes from `ItemDef.quick_category`
+  (`QUICK_HEAL` / `QUICK_THROW` / `QUICK_USE`), never from item ids, so new throwables and consumables just set it (a throw still spawns a frag `Grenade`; per-item throw behaviour is future work). The Heal
+  wheel's first entry is **Auto** (today's `best_med()`); entries follow `ItemRegistry` order, one per item id. A selection is an
+  item id held in memory for the raid (no save data); one no longer in the bag falls back to Auto (Throw and Use: the first
+  item). A small HUD cell per key (right of the weapon bar) shows the key and the icon of what a tap would use now (Auto shows
+  the med it would pick, marked A); the consuming code stays in `Player.start_med` / `throw_grenade`, which re-check the stack
+  is in the bag, so this is client intent only (online quick-use would send the item id and the server would re-validate).
+  **Open decision H2 (#183 wants hold-Q to charge the throw):** `QuickSlots.HOLD_OPENS_WHEEL` (default true) is the single
+  switch; set it false and holding a key opens no wheel (a hold is a slow tap), freeing the hold for #183.
 - **Frag grenades** (#42, `scripts/weapons/grenade.gd`): item `frag` (1x1, 0.4 kg, stacks to 3), found in crates at weight 6.
-  Q (`throw_grenade`, the throwable slot) throws one along the aim; strength is the cursor's distance from the shoulder clamped to
+  Q (`throw_grenade`, the Throw quick key, see Quick-use keys) throws one of the selected throwable (the first listed by default) along the aim; strength is the cursor's distance from the shoulder clamped to
   120..320 px/s. Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
   deterministic kinematic arc (gravity 600, a ray per tick against solid tiles only, so one-way platforms are
   ignored) that bounces with restitution 0.4 and explodes 2.0 s after the throw. `Grenade.explode(world, at)` damages
@@ -332,6 +361,45 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Spawns:** 2 per map (`RoomLayout.scavs`, `Level.scav_spawns`), on the `m` spots the 6 gunners did not take
     (never the start room): each leftover spot has a 30% roll in seeded order until 2 are placed, then the rest top
     up to 2. They are picked after every other seeded pick, so gunners, crawlers and crates are unchanged.
+- **Spitter** (#187, `scripts/mob/spitter.gd`, `scenes/spitter.tscn`, `class_name Spitter extends Mob`): a slow ranged
+  mob that keeps its distance. 40 HP, a 14x22 body (16x24 green-yellow placeholder, eye 18 px up), patrols at 0.8x the
+  gunner's speed (28 px/s), notices like the gunner (220 px, flashlight rule) after a 0.5 s reaction, fights out to
+  320 px. Never retreats (kiting is its retreat), never opens doors, never walks off a ledge. 15 XP a kill.
+  - **Kiting** (horizontal distance `dx` to the seen target, it always faces it): closer than 120 px it backs off at
+    40 px/s until 160 px; farther than 220 px it closes in at 40 px/s until 200 px; in between it holds still. A wall or
+    ledge behind or ahead stops it, and it keeps spitting. Out of sight it stands, and patrols again after 4 s.
+  - **Spit:** whenever the target is seen within 320 px and the cooldown is done, it lobs an `AcidSpit` (the captain's
+    arcing glob, parameters per spawn) from its mouth at the player's body: 10 damage, every 2.0 s (the first 0.5 s
+    after it notices), 140 px/s on a 400 px/s^2 arc. The glob hits world and player only (never mobs), so it clears a
+    1-tile obstacle and stops at a wall. Sound: `boss_spit`, positional (muffled through the fog, not map-wide).
+  - **Arc clearance:** before spitting it steps the arc against the world tiles; under a low ceiling it falls back to a
+    flatter, faster shot (flights 0.6 to 0.18 s). With no clear arc it holds fire (no wasted glob, cooldown not spent) and
+    looks again after 0.25 s.
+  - **Loot:** creature body, 1-2 rolls of scrap (60) or alien alloy (40), never a gun (`LootTable.SPITTER`, seed
+    index 600 + its spawn index).
+  - **Spawns:** 3 per map (`RoomLayout.spitters`, `Level.spitter_spawns`), from `a` markers (never the start room),
+    spread over every floor; picked after the scavengers so every earlier pick is unchanged. None on the fixed debug
+    map or in the guided first raid.
+- **Brute** (#189, `scripts/mob/brute.gd`, `scenes/brute.tscn`, `class_name Brute extends Mob`): a slow, armored mob that charges
+  and breaks doors, so you must move, use cover or spend a grenade. It reuses the gunner's patrol, notice (220 px, flashlight
+  rule, 0.5 s reaction), hearing, death and loot from `Mob`. 250 HP, a 28x32 body drawn as a 2x2-tile placeholder (red-brown
+  hide, grey plates), patrols at 0.6x the gunner's speed (21 px/s) and walks toward you at 40 px/s. Never retreats, hops,
+  climbs or drops down a ledge. 60 XP a kill.
+  - **Armor:** a Mob-side soak (`Mob.soak`, `Mob.blast_soak`, 0 for every other mob): it takes **50%** of bullet and melee
+    damage (`take_damage`) and **75%** of a grenade blast (`take_blast_damage`, called by `Grenade.explode`), i.e. soaks 25%.
+  - **Charge:** seeing the player on its floor within 220 px, it winds up for **0.5 s** (still, trembling, red, warning bars
+    over its head, `boss_charge`; `is_telegraphing`), locks the direction (a hit cannot turn it during the wind-up or run), then runs straight at 260 px/s for up to **200 px**.
+    Contact (centre within half its width + 8 px, and within a body's height vertically) deals **35** once per charge
+    and knocks the player back (`Player.knockback`: 240 px/s held for 6 frames against input and friction, plus a small hop; simulation only); it then recovers for 0.5 s. A charge that ends on a wall, a ledge or
+    its full distance **stuns** it for 1 s (`impact_wall` on a wall). Then a 1 s cooldown before the next wind-up. All decided
+    in the simulation.
+  - **Doors:** a closed door in its way (patrolling, walking toward you or charging) is smashed with `Door.break_open` and it
+    carries on, no stun. The vault door refuses to break (see Doors), so there it is a wall: the charge stuns it and a patrol
+    turns back. Crawlers still turn back at every closed door.
+  - **Loot:** creature body (`LootTable.BRUTE`, see Loot).
+  - **Spawns:** 0-2 per map (`RoomLayout.brutes`, `Level.brute_spawns`; the count is a seeded roll), from `b` markers (11 normal
+    rooms) in rooms at least 3 rooms from the start (`RoomLayout.BRUTE_MIN_ROOMS`), spread over the floors; the last pick, so
+    every earlier pick is unchanged. None on the fixed debug map or in the guided first raid.
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
@@ -493,9 +561,12 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
-  (click quick-moves stash/loadout, shift-click the pouch, Enter or Start Raid begins the next raid). With no gun
+  (click quick-moves stash/loadout, shift-click the pouch; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
   (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
+  **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
+  nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
+  first raid (tutorial pending, including Replay tutorial) and in debug builds (DebugGate.on()).
 - **Game flow (#40)**: the project main scene is `scenes/boot.tscn` (`Boot`). It loads the profile; a raid still marked
   `raid_in_progress` (set and saved when the raid scene starts, cleared in the same save as the extract or death result)
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
@@ -516,7 +587,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   level's loot seed plus its index (`LootTable.seed_for`), so a seed always gives the same contents; Main rolls a new
   level seed each raid. A **dead mob** becomes lootable: its body gets a 4x3 grid with one gun (pistol 50, SMG 35,
   rifle 15) plus 15-45 ammo, rolled at death. A **dead crawler** is a creature body: 1-2 rolls of scrap (70) or alien
-  alloy (30), never a gun (`LootTable.CRAWLER`, seed index 200 + its spawn index). A **dead player** leaves a body in the level holding the raid inventory
+  alloy (30), never a gun (`LootTable.CRAWLER`, seed index 200 + its spawn index). A **dead brute** is a creature body too: 2-3 rolls of alien alloy (45), scrap (35), vest (10) or plate (10), never a gun (`LootTable.BRUTE`, seed index 700 + its spawn index). A **dead player** leaves a body in the level holding the raid inventory
   (same grid, same places); the secure pouch is not on it. Allies will loot it later. Contents are rolled and moved in
   the simulation (`Looting`), never by the UI.
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
@@ -629,6 +700,13 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   `silent` makes it 0 (gunfire, melee and doors still carry). It runs in the simulation, never on a client. Mobs
   already fighting or retreating are unaffected, as for any heard sound.
 - **Stalker:** an unkillable hunter, much rarer than 1 in 5. It may live on one specific raid planet.
+  Slice 1 (#141): about 1 raid in 8 (seeded from the layout seed), at most one, never in the start room; a debug flag
+  (`Debug.force_stalker` or `-- --stalker`) forces it. Hits only stagger it (knockback, flinch): no HP, no bar, no death.
+  It hunts by sound only (gunfire, doors, grenades; footsteps with #131), never by sight: it walks to the last heard
+  spot, searches a few seconds, drifts off and vents to another room (it also vents to reach a noise on another storey,
+  only while the player can't see it). On reaching the player it lands one heavy hit (60% of max HP, never a one-shot
+  from full), then retreats out of sight and ignores sounds for 25 s. Dread cue: a low drone and breathing that grows
+  as it nears, heard through walls, and emergency lights near it flicker.
 - **Style:** mostly dread, with only a few cheap ambushes.
 
 ### Towns (streets, buildings, cantina/speakeasy, lawless rules)
@@ -679,7 +757,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Gear first, with a light capped XP layer (#53). Account XP unlocks horizontal things only and never raw HP or damage.
   - **XP sources** (decided in the simulation: `Mob.xp_reward` tallied by `Raid`, banked by `Profile.award_xp`): a gunner
-    kill 25, a crawler kill 10; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
+    kill 25, a crawler kill 10, a brute kill 60; an extract +50 plus 10% (rounded down) of the extracted bag's item value. Death and MIA
     give the kill XP only.
   - **Levels**: level N needs 100 x N XP to reach level N+1; no level cap (#158: the number keeps climbing, so a player can show off a big level). Rewards stop at level 20 (`Profile.REWARD_MAX_LEVEL`, `reward_level()`); past it a level is only the number, never fair-fight power. Old saves clamped at the former cap of 10 keep their XP and level.
     Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
@@ -690,7 +768,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Multiplayer and PvP
 
-- Single-player first, structured for the server. Sectors become shared once #36 lands.
+- Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid (see Networking). Single-player
+  stays for dev and offline tests. Sectors become shared once #36 lands.
 - Safe zones. Attacking a player flags you Wanted: a bounty, and friendly towns refuse docking.
 - There is a player-pirate career.
 
@@ -713,12 +792,20 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Dev tools
 
-- **Hitch logger (#121)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
-  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> events=[...]`. The events are the last 8
+- **Hitch logger (#121, #175)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
+  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> run=<pid>:<mode> phases=[...] mon=[...] events=[...]`.
+  `run` names the process (`game`, `headless`, or `script <path>` for `godot -s`); `godot -s` runs (tests, perf harnesses) log to
+  `user://hitches_scripts.log` instead, because headless tests on a busy machine have multi-second frames (a level built in one
+  frame) that read like game freezes (#175). `phases` splits the frame's wall time into `process` (scripts, timers, tweens,
+  deferred calls), `render` (viewports, GPU driver, buffer swap/vsync), `os` (OS and input events, joypads, audio server update,
+  debugger, frame pacing; also `_input` handlers and the first physics step's area/body callbacks) and `physics` (also
+  multiplayer RPC handlers), so a freeze names where the main thread was; the comment in `hitch_logger.gd` has the detail. `mon`
+  carries node, object, draw-call and video-memory counts. The events are the last 8
   tags from `HitchLog.note("...")` (profile/settings saves, level build, mob spawns, power/raid end, scene changes); add a
-  note at any new heavy point. Freezes with an empty events list and a quiet log usually mean CPU contention (background
-  Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted raid profile (not in TEST_CMD); evidence
-  lives in `test-results/hitch-profile/`.
+  note at any new heavy point. The events ring is only filled with the debug gate on. Freezes with an empty events list and a
+  quiet log usually mean CPU contention (background Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted
+  raid profile (not in TEST_CMD; it logs to `user://hitches_perf.log`); evidence lives in `test-results/hitch-profile/` and
+  `test-results/freeze-soak/`.
 
 ### Onboarding
 
@@ -727,7 +814,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   its first raid is the guided one; saves from before #103 load as done, so existing players never get it. The map
   is fixed: `GuidedRaid` builds a 3x2 RoomLayout from seed 11 (10 until #118 changed the room picks) and six hand-picked rooms
   (airlock start, the generator, the SHUTTLE DOCK and the powered CARGO HATCH). It is lit
-  (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, no boss and no vault.
+  (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, spitters or brutes, no boss and no vault.
   `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
   ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
   (meds, jumps the queue) and the extract (stay in the zone). A prompt goes when you press one of its actions or
@@ -760,7 +847,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 One map, 4â€“8 players, 3 guns, 1 boss, raid â†’ extract â†’ stash â†’ hub end to end. Placeholder or asset-pack art until the
 loop is fun. Movement and shooting feel come first.
 
-- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the keyboard bindings.
+- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the keyboard bindings (Heal, Throw and Use item are listed as "hold: pick", #182).
+- Discoverable quit (#186): the stash screen (the first screen after boot, so also the title-screen quit) has a **Quit** button at the bottom right and a small dim "Esc: menu" hint above it. Quit saves the profile and then runs the Esc menu's `quit_to_desktop` (the stash screen holds its PauseMenu as `pause_menu`, which tests swap for a spy). The raid HUD shows the same "Esc: menu" hint under the controls hints, gated like them (debug build with the debug gate on). No confirmation dialog and no real title screen.
 - Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.
 
 ## Item icons and tooltips (#115)
@@ -793,10 +881,145 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 
 - One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
   E docks within 48 px. A crossing takes about 30 s at top speed.
-- Hub dock: refuels for free and opens the stash screen (Undock button returns to space). Derelict dock: starts a raid;
+- Hub dock: refuels (free in slice 1, paid since slice 2) and opens the stash screen (Undock button returns to space). Derelict dock: starts a raid;
   its result screen (extract or death) returns you to space beside that derelict, fuel kept.
-- Fuel: 100 units, 1.5/s while thrusting, turning and coasting are free. Empty means no thrust; drifting, the distress
-  beacon and tows come later.
+- Fuel: 100 units, 1.5/s while thrusting, turning and coasting are free. Empty means no thrust (slice 2 below).
 - Boot goes into space for a saved profile whose guided first raid (#103) is done.
 - Server-authoritative in shape: ship state (fuel, position, heading, velocity, flight sim) is a node, `ShipState`, with
-  no input or drawing; `SpaceMap` only feeds it input. Ship state is not yet saved in the profile.
+  no input or drawing; `SpaceMap` only feeds it input. Ship state is saved in the profile (slice 2 below).
+- Controller (#102, slice 1 of #82; keyboard and mouse stay primary): every gameplay action has a pad binding. Left
+  stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
+  through; X interacts; Y reloads; RB fires; LB throws a grenade (hold: pick the throwable); LT uses an item (#182); d-pad left / up / right pick weapons 1 / 2 / 3
+  (the d-pad does not move); d-pad down uses a med (hold: pick the med, right stick aims the wheel); right-stick click toggles the flashlight; Back opens the bag;
+  Start is the menu button (closes panels, continues from the raid result screen). In menus A accepts and B backs out.
+- Last-used device: a pad button or a stick past 0.25 makes the pad active; a key, a mouse click or mouse movement
+  makes keyboard/mouse active. The active device picks the aim source, the button hints and whether pad UI focus exists.
+- Right-stick aim: past a 0.25 deadzone the stick aims, the crosshair sits 80 px out along it (also the grenade
+  throw distance), and the camera leads toward it. A released stick keeps its aim; the still mouse is ignored until the
+  keyboard/mouse is used again. Aim is input only, as before.
+- Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
+- Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
+  a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy; Start Raid only while it is shown, otherwise Undock is the way down) and Y
+  shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
+  the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
+  as before, since a key press takes the pad focus away.
+
+## Networking (#154)
+
+Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
+moves players only; mobs, loot and shooting join in slice 2. Items marked *(default)* are the plan's defaults for the
+owner's open questions H1-H6 on #1; change them here when the owner decides.
+
+Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
+player's body in a networked raid), **input frame** (one tick of a player's controls), **snapshot** (the server's
+per-peer view of the raid), **prediction** (a client runs its own avatar ahead of the server), **reconciliation**
+(correcting that prediction from a snapshot), **puppet** (a remote avatar a client draws from snapshots), **interest
+management** (deciding what each peer may know).
+
+- **N1 Transport.** Godot high-level multiplayer: `SceneMultiplayer` over `ENetMultiplayerPeer` (UDP). The server is
+  peer 1 and the authority of every gameplay node. `server_relay` is off on every peer: clients never talk to each
+  other. Gameplay state does not use `MultiplayerSynchronizer`/`MultiplayerSpawner`; the server sends each peer its own
+  snapshot by RPC, so one function decides what each peer may know (N7). Default port 24600 *(default, H1)*.
+  WebSocket/WebRTC are rejected (TCP head-of-line blocking; browsers are not a target). A Steam sockets peer is a later
+  transport swap behind the same `MultiplayerPeer`, decided with Steam login.
+- **N2 Rates.** Server and clients simulate at the 60 Hz physics rate. A client sends one packet per tick holding its
+  last 4 unacked input frames (unreliable ordered), so a lost packet costs nothing. The server sends each peer a
+  snapshot at 20 Hz (every 3rd tick).
+- **N3 Input frames** are the only client-to-server gameplay message: `[seq, move_x, move_y, buttons, aim]` (buttons:
+  jump held, up held, down held, jump pressed, up pressed). A client never sends a position, velocity or outcome.
+  - The input RPC is the only `any_peer` method; every server-to-client RPC is `authority`, so the engine drops it if a
+    client calls it.
+  - The server rejects (and counts) a packet that is not an Array of 1-8 well-formed frames, whole. It clamps the axes
+    to -1..1, masks unknown buttons and wraps the aim; a frame at or below the highest `seq` received is ignored. The
+    sender is only ever `get_remote_sender_id()`. A frame whose `seq` is more than 64 (2 x the 32-frame buffer cap) past
+    the highest received, plus one per tick the peer has been silent (a client that stalled N ticks is N ahead), is
+    dropped, so one huge `seq` cannot make the server ignore the peer's later frames.
+  - Each avatar applies at most one frame per tick, so sending more frames never moves faster. With no new frame the
+    server repeats the held controls with the "pressed" edges cleared, and after 12 consecutive ticks without a frame
+    it decays them to neutral (axes and buttons off, aim kept), so a stalled client stops instead of running on until
+    ENet times out. When the buffer stays above 6 frames for 10
+    ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
+    *(default, H6: tune in the first remote playtest)*.
+- **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
+  keeps its unacked frames with the predicted state after each. At the start of each physics tick it compares the
+  newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it
+  restores the server's state and replays the unacked frames silently. A correction over 0.5 px is drawn as an offset
+  that decays over 0.1 s; one over 64 px snaps. All movement stepping runs inside the physics frame. Movement timers
+  are separate from gun and visual timers, so a replay never speeds up the gun.
+- **N5 Other players** are drawn by snapshot interpolation 100 ms (two snapshot intervals) in the past *(default, H3:
+  set by playtest)*, linearly between the two snapshots around that time, holding the last pose when starved (no
+  extrapolation). A puppet missing from one snapshot stays; it is removed only once the render time has passed the last
+  snapshot that listed it, so a single dropped or short snapshot never flickers it. Puppets are presentation only: no collision, not damageable, no input.
+- **N6 Bullets** (slice 2): projectiles exist only on the server. A peer that can see the shooter gets a spawn event
+  (id, shooter, origin, velocity, tick); a peer that cannot gets the bullet only from where it enters its view, with
+  no shooter id. Clients fly a cosmetic copy and remove it on the server's hit or despawn event; the shooter's client
+  shows its shot at once and matches it to the server's by (shooter, input `seq`). Hits, damage and kills are the
+  server's alone. No lag-compensation rewind at first, since bullets are visible travelling projectiles *(default,
+  H2: revisit after a networked playtest)*.
+- **N7 Interest management.** Each peer's snapshot is built through one filter, `NetServer.relevant(viewer, entity)`.
+  Slice 1: every avatar is relevant. From slice 2 an entity's state is sent only while it is in sight of that peer's
+  player by the fog's own rule (cast from the shoulder; solid tiles and closed doors block), computed on the server.
+  When sight is lost the server sends one "gone" notice and the client hides the entity at once, as the fog does now:
+  no grace period of live state *(default, H4)*. Sounds go out as positional cue events, never entity state. A hidden
+  enemy's state never reaches the client, so a wallhack has nothing to show.
+- **N8 Launch flags.** One binary. `--server [--port N] [--bind IP] [--seed S]` runs a dedicated server for one raid
+  (with `--headless`); `--connect <host> [--port N]` joins as a client. Flags work before or after `--`. No flag:
+  single-player as before (dev and offline tests). `--server` and `--connect` are the real launch path and work in
+  release builds *(default, H5)*. Dev runs and tests bind 127.0.0.1; a real server binds `*`. A client that cannot
+  connect in 10 s prints `NET: connection failed`; on a lost server a headless client prints `NET: disconnected` and
+  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`) are read only
+  when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
+  `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
+  with `--server` it still exits non-zero, so a misconfigured server is loud.
+- **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
+  `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/test_net.gd`). Process level: three
+  Godot processes with the real flags (`tests/test_net_processes.gd`).
+- **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
+  crates, doors, extracts, raid timer, fog, darkness, HUD or profile reads and writes on the network path. On connect the
+  client's first message is a hello (protocol version, plus the debug token), sent as a reliable custom packet
+  (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer` method. The server spawns
+  nothing for a peer until a matching hello arrives: a different protocol version, a wrong token or a malformed hello
+  gets the peer disconnected (`NET: refused peer ...`), as does a peer silent for 5 s. Then the server creates the
+  avatar and sends `raid_info` (protocol version, seed, your peer id, server tick, room ids); the client still refuses
+  a different protocol version (`NET: protocol mismatch`) or a map whose room ids differ (`NET: map mismatch`). The
+  client type- and shape-checks `raid_info` and every snapshot field; a malformed one disconnects it (`NET: malformed
+  raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
+  avoid are empty for now; that soft avoid moves to the server with server-side profiles.
+- The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
+
+## Overworld slice 2 (#160)
+
+- **Ship in the save:** the profile stores `ship` (fuel, x, y, heading, last dock id). SpaceMap writes it on every dock,
+  on a tow and on a window-close request (not per frame), so quitting in space and relaunching restores fuel and position
+  (at rest). Missing in older saves = a first visit at the hub. The server owns it later (#155); it uses the local
+  profile path like the stash for now.
+- **Paid fuel:** the hub sells fuel on dock at 1 credit per unit, as many units as your credits cover (a partial
+  refuel: 5 fuel and 40 credits gives 45 fuel; 0 credits sells nothing). A full tank is free. The result shows as a
+  notice on the stash screen that the dock opens, once; you can always dock and sell loot. Fuel is a credit sink (#1),
+  and a tow always costs more than the same refuel at the hub.
+- **Drifting:** at 0 fuel thrust does nothing; the ship coasts to a stop under drag. Turning is still free.
+- **Distress beacon:** `distress_beacon` action, B (pad: Y), in space, only when the tank is dry. A tow ship answers (75%): the fee is 25 credits
+  plus 5 per 100 px from the hub (at most what you have, so a broke ship is never stranded). With a 25% chance
+  pirates answer instead: a stub that shows "Pirates answered!" and tows you anyway, free (the fight is the pirates
+  ticket). Either way you land beside the hub at rest with a full tank, and a result screen shows what happened
+  (E or Continue closes it).
+- **HUD:** the fuel gauge turns red below 20%. The dry hint reads "Out of fuel: drifting | Distress beacon: B (tow N cr)".
+  Credits show under the gauge.
+
+## Overworld navigation (#203)
+
+- **Edge markers:** every dock (hub and derelicts) that is off screen gets an arrow at the screen edge, on the line from
+  the ship to the dock, with its name and "N km  fuel F" (1 km = 100 px; fuel is the cost of a straight burn at top
+  speed, rounded up, with the last 48 px free). A dock on screen shows its name in the world instead, so it has no
+  marker; one within 24 px of the screen edge counts as off screen. The marker text is red when the tank cannot cover
+  the fuel. Arrows stay clear of the fuel gauge rows (y 34 to 326), and markers bunched on one edge stack inward.
+- **Sector map:** the `sector_map` action, M (pad: left-stick click), opens a full-screen overlay: each dock by name
+  with its distance and fuel cost from the ship, and the whole sector drawn at 0.08 with every dock and the ship. M,
+  Esc closes it, and on a pad so do B and Start (both are `ui_cancel`). The ship holds still while it is open, and E and the beacon key (B) do nothing under it. It does not open over
+  the tow screen. In a raid M is still the minimap: the two live in different scenes. Later it opens the planet card.
+- **First-undock hint:** the first time the space map opens after the guided raid is done, a short panel names the
+  derelicts to fly to and points at the arrows and M. It sits centred at y 120, in the band no edge marker can reach, and goes away after 12 s on screen. It hides while the sector map or the tow screen is open, and its clock stops with it. The profile
+  stores `undock_hint_seen` (saved once it has been on screen for its full 12 s, so it is never lost unread; missing in older saves = unseen, so existing players see it
+  once). It is shown only once ever.
+- Every label is 8 px, except the map title (16 px), and is measured against 640x360 in `tests/test_navmap.gd`. The
+  flight controls are not part of this (#201).

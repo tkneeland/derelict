@@ -1,0 +1,28 @@
+# commit 5cf7ed3
+# $ git diff --name-only origin/main...HEAD
+docs/design.md
+docs/plans/154-server-slice-1.md
+hive.conf
+scenes/net_raid.tscn
+scripts/meta/boot.gd
+scripts/net/net_client.gd
+scripts/net/net_client.gd.uid
+scripts/net/net_input.gd
+scripts/net/net_input.gd.uid
+scripts/net/net_launch.gd
+scripts/net/net_launch.gd.uid
+scripts/net/net_raid.gd
+scripts/net/net_raid.gd.uid
+scripts/net/net_server.gd
+scripts/net/net_server.gd.uid
+scripts/player.gd
+tests/data/move_trace_golden.txt
+tests/test_move_trace.gd
+tests/test_move_trace.gd.uid
+tests/test_net.gd
+tests/test_net.gd.uid
+tests/test_net_processes.gd
+tests/test_net_processes.gd.uid
+
+# project.godot or scripts/main.gd listed: 0
+# deletions under test-results: 0

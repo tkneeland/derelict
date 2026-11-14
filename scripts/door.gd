@@ -17,6 +17,8 @@ const HEAR_RADIUS := 120.0
 var is_open := false
 ## Where the door is sliding to (set at once by toggle()).
 var target_open := false
+## True once a brute has smashed it (#189): permanently open, never closes.
+var broken := false
 
 var _t := 0.0 # panel slide, 0 closed .. 1 open
 var _occluder: LightOccluder2D # blocks light while the door is closed (#96)
@@ -64,8 +66,33 @@ func sight_corners() -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(-h, 0), p + Vector2(h, 0), p + Vector2(-h, -SIZE.y), p + Vector2(h, -SIZE.y)])
 
 
-## Starts sliding the other way. `by` (the player or a mob) does not hear its own door.
+## Destroys the door (#189): it is open for good, at once, and nothing closes it again. Returns false when it cannot be
+## broken (VaultDoor overrides it). A brute's charge or walk calls it, in the simulation. Loud like a toggle: every mob
+## within HEAR_RADIUS except `by` hears it.
+func break_open(by: Node = null) -> bool:
+	if broken:
+		return true
+	broken = true
+	target_open = true
+	is_open = true
+	_t = 1.0
+	collision_layer = 0
+	_occluder.visible = false
+	var at := centre_global()
+	Sfx.play_at(&"impact_wall", at)
+	Sfx.play_at(&"door_open", at)
+	for n in get_tree().get_nodes_in_group(&"damageable"):
+		var m := n as Mob
+		if m != null and m != by and m.global_position.distance_to(at) <= HEAR_RADIUS:
+			m.hear(at)
+	queue_redraw()
+	return true
+
+
+## Starts sliding the other way. `by` (the player or a mob) does not hear its own door. A broken door never moves.
 func toggle(by: Node = null) -> void:
+	if broken:
+		return
 	target_open = not target_open
 	var at := centre_global()
 	Sfx.play_at(&"door_open" if target_open else &"door_close", at)
@@ -123,6 +150,13 @@ func _draw() -> void:
 	var top := -SIZE.y
 	var frame := Color(0.16, 0.17, 0.21)
 	draw_rect(Rect2(-SIZE.x / 2.0, top - 2, SIZE.x, 2), frame) # lintel
+	if broken: # a bent stub of the panel hangs from the lintel, and scrap lies in the doorway
+		var scrap := Color(0.34, 0.36, 0.42).darkened(0.25)
+		draw_rect(Rect2(-SIZE.x / 2.0 + 1, top, 4, 9), scrap)
+		draw_rect(Rect2(SIZE.x / 2.0 - 5, top, 3, 5), scrap)
+		draw_rect(Rect2(-6, -2, 5, 2), scrap)
+		draw_rect(Rect2(2, -3, 4, 3), scrap.darkened(0.2))
+		return
 	var h := SIZE.y * (1.0 - _t) # the panel slides up into the lintel
 	if h <= 0.0:
 		return

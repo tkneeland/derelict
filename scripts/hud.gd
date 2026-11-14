@@ -5,6 +5,7 @@ extends CanvasLayer
 ## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
 
 const SFX_TOAST_TIME := 1.5
+const ESC_HINT := "Esc: menu"
 
 @export var player_path: NodePath
 @export var raid_path: NodePath
@@ -22,6 +23,8 @@ var _vignette: Control
 var hint := HintFeed.new()
 var _weight_label: Label
 var _debug_label: Label
+## "Esc: menu" (#186): sits under the controls hints and is gated like them.
+var _esc_hint: Label
 var _health_bar: HealthBar
 
 
@@ -51,12 +54,21 @@ func _ready() -> void:
 		bar.player = _player
 		add_child(bar)
 		move_child(bar, _crosshair.get_index())
+		var quick_bar := QuickKeyBar.new() # Heal / Throw / Use cells (#182)
+		quick_bar.player = _player
+		add_child(quick_bar)
+		move_child(quick_bar, _crosshair.get_index())
+		var wheel := QuickWheel.new() # radial pick wheel while a quick key is held (#182)
+		wheel.player = _player
+		add_child(wheel)
 		var gauge := BatteryGauge.new() # flashlight state + charge (#143)
 		gauge.player = _player
 		add_child(gauge)
 		move_child(gauge, _crosshair.get_index())
 	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
+	_esc_hint = _make_label(90.0, Color(0.6, 0.65, 0.7))
+	_esc_hint.text = ESC_HINT
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -119,6 +131,7 @@ func _process(delta: float) -> void:
 		_toast_left -= delta
 		if _toast_left <= 0.0:
 			sfx_toast.visible = false
+	_esc_hint.visible = _debug_hints_on() # before the player gate: the hint must not depend on a player
 	if _player == null:
 		return
 	hint.set_text(_objective_hint())
@@ -126,7 +139,7 @@ func _process(delta: float) -> void:
 	_update_hint_label()
 	_update_weight_label(_player)
 	_update_debug_label(_player)
-	_crosshair.visible = MouseCapture.captured
+	_crosshair.visible = MouseCapture.captured and not _player.quick.is_open()
 	_crosshair.queue_redraw()
 	_raid_panel.queue_redraw()
 
@@ -156,15 +169,20 @@ func _update_weight_label(p: Player) -> void:
 		_weight_label.text = "OVERLOADED  %.1f/%.1f kg" % [p.carried_kg(), p.carry_capacity()] if p.carry_capacity() > 0.0 else "OVERLOADED"
 
 
+## Debug builds only, and only with the debug gate on.
+func _debug_hints_on() -> bool:
+	return OS.is_debug_build() and DebugGate.on()
+
+
 ## Dev readouts: debug builds only, and only with the debug gate on.
 func _update_debug_label(p: Player) -> void:
-	var show := OS.is_debug_build() and DebugGate.on()
+	var show := _debug_hints_on()
 	_debug_label.visible = show
 	if not show:
 		_debug_label.text = ""
 		return
 	var armor := "  ARMOR %d%%" % roundi(p.armor.soak() * 100.0) if p.armor != null and not p.armor.pieces().is_empty() else ""
-	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  Q throwable  F consumable\ndebug: K hurt 10  T timer->30s" % [
+	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  F heal  Q throw  X item (none yet)\ndebug: K hurt 10  T timer->30s  Y next event" % [
 		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 
@@ -179,6 +197,13 @@ func _draw_raid() -> void:
 	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)
 	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
+	# Raid event announcement (#107), top centre.
+	if _raid.events != null and _raid.events.announcement_left > 0.0 and not _raid.is_over():
+		var at := _raid.events.announcement
+		var aw := font.get_string_size(at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var apos := Vector2((vp.x - aw) / 2.0, 70.0)
+		_raid_panel.draw_string_outline(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
+		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
 	# Extract progress bar, lower centre, while standing in an open zone.
 	if _raid.current_zone != null and not _raid.is_over():
 		var w := 160.0
@@ -193,6 +218,9 @@ func _draw_raid() -> void:
 
 func _draw_crosshair() -> void:
 	var m := _crosshair.get_local_mouse_position().round()
+	if _player and _player.pad_aiming: # right-stick aim (#102): the crosshair sits on the stick's aim point
+		var screen := _player.get_viewport().get_canvas_transform() * _player.aim_target()
+		m = (_crosshair.get_global_transform_with_canvas().affine_inverse() * screen).round()
 	var c := Color(1, 1, 1, 0.9)
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_crosshair.draw_line(m + d * 3.0, m + d * 6.0, c, 1.0)

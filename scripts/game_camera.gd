@@ -50,7 +50,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var vp := get_viewport()
 	var half := vp.get_visible_rect().size / 2.0
-	var lead := ((vp.get_mouse_position() - half) * look_ahead).limit_length(max_look_ahead)
+	var look := vp.get_mouse_position()
+	if _target is Player and _target.pad_aiming: # right-stick aim (#102): lead toward the stick's aim point
+		look = vp.get_canvas_transform() * (_target as Player).aim_target()
+	var lead := ((look - half) * look_ahead).limit_length(max_look_ahead)
 	var goal := _target.global_position + Vector2(0, vertical_offset) + lead
 	global_position = global_position.lerp(goal, 1.0 - exp(-follow_speed * delta))
 	_shake = move_toward(_shake, 0.0, shake_decay * delta)

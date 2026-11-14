@@ -50,7 +50,16 @@ static func make_med(p_id: StringName, p_name: String, p_size: Vector2i, p_weigh
 	var d := make(p_id, p_name, p_size, p_weight, 1, p_value)
 	d.heal = p_heal
 	d.use_time = p_use_time
+	d.quick_category = QUICK_HEAL
 	return d
+
+
+# --- quick-use keys (#182) ------------------------------------------------
+## Which quick key (Heal / Throw / Use) lists this item on its hold wheel; empty = none. The wheel reads this, never ids.
+const QUICK_HEAL := &"heal"
+const QUICK_THROW := &"throw"
+const QUICK_USE := &"use"
+@export var quick_category: StringName = &""
 
 
 # --- armor (#14) ----------------------------------------------------------

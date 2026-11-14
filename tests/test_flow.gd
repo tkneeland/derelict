@@ -17,6 +17,8 @@ func _initialize() -> void:
 	test_flag_cleared_on_extract()
 	test_flag_cleared_on_death()
 	test_normal_boot_changes_nothing()
+	test_undock_hint_flag_round_trips()
+	await test_hub_no_raid_start()
 	_cleanup()
 	print("flow tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -112,3 +114,84 @@ func test_normal_boot_changes_nothing() -> void:
 	p.save()
 	var q := Profile.load_profile()
 	check(not q.resolve_abandoned_raid() and count_id(q.loadout, &"rifle") == 1, "no raid in progress leaves the loadout alone")
+
+
+func test_undock_hint_flag_round_trips() -> void:
+	_cleanup()
+	var p := Profile.new()
+	check(not p.undock_hint_seen, "a new profile has not seen the first-undock hint (#203)")
+	p.mark_undock_hint_seen()
+	check(Profile.load_profile().undock_hint_seen, "the hint flag is saved the moment it is marked")
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string('{"version":1,"stash":[],"loadout":[],"pouch":[]}')
+	f.close()
+	check(not Profile.load_profile().undock_hint_seen, "a save from before the hint loads as unseen")
+
+
+class SpyStash extends StashScreen:
+	var raids := 0
+
+	func _enter_raid() -> void:
+		raids += 1
+
+
+func _enter_event(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	return ev
+
+
+func _spy_stash(tutorial_done: bool, gate: int) -> SpyStash:
+	Profile.current = Profile.new()
+	Profile.current.tutorial_done = tutorial_done
+	var s := SpyStash.new()
+	s.debug_gate_override = gate
+	root.add_child(s)
+	return s
+
+
+func _stash_button(s: Control, text: String) -> Button:
+	return s.get_children().filter(func(n: Node) -> bool: return n is Button and n.text == text)[0]
+
+
+## #199: past the tutorial (gate off) Enter and the button start no raid and Undock shows; the guided first raid and
+## the debug gate still start one. The gate is pinned per screen, so this holds in debug builds too.
+func test_hub_no_raid_start() -> void:
+	check(not StashScreen.raid_start_allowed(true, false), "past the tutorial, release build: no direct raid start")
+	check(StashScreen.raid_start_allowed(false, false), "guided first raid still starts from the stash")
+	check(StashScreen.raid_start_allowed(true, true), "debug still starts a raid")
+	var saved_profile := Profile.current
+	var s := _spy_stash(true, 0)
+	await process_frame
+	var undock := _stash_button(s, "Undock")
+	check(undock.is_visible_in_tree() and undock.size.x > 0 and undock.pressed.is_connected(s.undock_to_space),
+		"past the tutorial: Undock is shown, sized and wired to undock_to_space")
+	var armor := s._pad_nav.filter(func(c: Control) -> bool: return c is StashScreen.ArmorSlotView)
+	check(armor[0].get_node(armor[0].get_focus_neighbor(SIDE_BOTTOM)) == undock, "pad focus goes down to Undock, not the hidden button")
+	check(undock in s._pad_nav, "Undock joins the pad focus set while Start Raid is hidden")
+	check(not _stash_button(s, "Start Raid").visible, "past the tutorial: Start Raid button is hidden")
+	s._unhandled_key_input(_enter_event(KEY_ENTER))
+	s._unhandled_key_input(_enter_event(KEY_KP_ENTER))
+	s.start_raid()
+	check(s.raids == 0, "past the tutorial: Enter, KP Enter and start_raid start no raid")
+	s.queue_free()
+	var g := _spy_stash(false, 0)
+	await process_frame
+	check(_stash_button(g, "Start Raid").visible, "guided first raid: Start Raid button is shown")
+	g._unhandled_key_input(_enter_event(KEY_ENTER))
+	check(g.raids == 1, "guided first raid: Enter starts the raid")
+	g.queue_free()
+	var d := _spy_stash(true, 1)
+	await process_frame
+	check(_stash_button(d, "Start Raid").visible, "debug gate on: Start Raid button is shown past the tutorial")
+	d._unhandled_key_input(_enter_event(KEY_ENTER))
+	check(d.raids == 1, "debug gate on: Enter starts the raid")
+	d.queue_free()
+	var r := _spy_stash(false, 0) # the route changes: the guided raid ends, the button goes away
+	await process_frame
+	Profile.current.tutorial_done = true
+	r.refresh_raid_ui()
+	check(not _stash_button(r, "Start Raid").visible, "refresh_raid_ui hides Start Raid once the tutorial is done")
+	r.queue_free()
+	Profile.current = saved_profile # do not leak the test profile

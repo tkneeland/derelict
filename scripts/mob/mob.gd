@@ -32,6 +32,9 @@ const DARK_NOTICE_MULT := 0.6
 @export var max_hp := 60.0
 ## Retreat once when HP falls below this fraction of max_hp.
 @export var retreat_hp_fraction := 0.3
+## Armor (#189): the fraction of a bullet or melee hit it soaks, and of a blast (grenade) hit. 0 = unarmored.
+@export_range(0.0, 0.95) var soak := 0.0
+@export_range(0.0, 0.95) var blast_soak := 0.0
 
 @export_group("Movement")
 @export var patrol_speed := 35.0
@@ -87,6 +90,7 @@ var _retreated := false
 var _cover_x := NAN
 var _flash := 0.0
 var _shake := 0.0
+var _blast_soak_now := -1.0 # >= 0 only inside take_blast_damage
 
 
 func _ready() -> void:
@@ -145,7 +149,7 @@ func centre_global() -> Vector2:
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
 	if state == State.DEAD:
 		return
-	hp -= amount
+	hp -= amount * (1.0 - (soak if _blast_soak_now < 0.0 else _blast_soak_now))
 	_flash = 0.07
 	_shake = 2.0
 	if hp <= 0.0:
@@ -158,6 +162,13 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 		_enter_retreat()
 	elif state == State.PATROL or state == State.ALERT:
 		_enter_fight() # a hit is noticed at once
+
+
+## A blast (grenade) hit: take_damage, but soaked by blast_soak instead of soak (#189).
+func take_blast_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+	_blast_soak_now = blast_soak
+	take_damage(amount, dir, at)
+	_blast_soak_now = -1.0
 
 
 func _physics_process(delta: float) -> void:

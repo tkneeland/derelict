@@ -17,6 +17,8 @@ var sealed := false
 ## The player's credits, kept current by the Raid so the smuggler label can show them.
 var credits_have := 0
 var is_open := true
+## Hull breach (#107): closed for the whole raid; the power switch cannot reopen it.
+var breached := false
 var progress := 0.0: # 0..1, set by the Raid for drawing
 	set(value):
 		if value == progress:
@@ -25,6 +27,7 @@ var progress := 0.0: # 0..1, set by the Raid for drawing
 		queue_redraw()
 
 var _player_inside := false
+var _top: WorldLabel # the name again on the untinted layer in a dark raid, only while in sight (#181)
 
 
 func setup(p_name: String, rect: Rect2, p_conditional: bool, p_kind := "", p_hidden := false) -> void:
@@ -56,7 +59,7 @@ func _on_body(body: Node2D, entered: bool) -> void:
 
 
 func open() -> void:
-	if sealed:
+	if sealed or breached: # a breached zone stays shut all raid (#107)
 		return
 	is_open = true
 	queue_redraw()
@@ -74,12 +77,21 @@ func reveal() -> void:
 	visible = true
 
 
+func breach() -> void:
+	breached = true
+	is_open = false
+	progress = 0.0
+	queue_redraw()
+
+
 func has_player() -> bool:
 	return _player_inside
 
 
 ## What the zone says: its kind, the smuggler's price and the player's balance, or SEALED.
 func label() -> String:
+	if breached:
+		return zone_name + " (BREACHED)"
 	if sealed:
 		return "SEALED"
 	match kind:
@@ -97,6 +109,7 @@ func label() -> String:
 
 
 func _process(_delta: float) -> void:
+	_sync_top_label()
 	if is_open: # pulse; progress changes redraw via the setter
 		queue_redraw()
 
@@ -114,3 +127,29 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, size.x * progress, 2), Color(1, 1, 1, 0.9))
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, -3), label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col, 0.95))
+
+
+## Dark raid (#181): the in-place name is dimmed by the tint, so while the zone is in sight the same text is also drawn
+## outlined on the untinted layer, over the dim one. The fog hides that copy when the zone is out of sight, so the
+## dim in-place name (remembered terrain) is all that shows there, as before.
+func _sync_top_label() -> void:
+	if _top != null and not is_instance_valid(_top):
+		_top = null
+	if _top == null:
+		if get_tree().get_first_node_in_group(Darkness.TOP_GROUP) == null:
+			return
+		_top = WorldLabel.attach(self, Vector2(0, -3), "", Color.WHITE, 120.0)
+		_top.centered = false
+		_top.fog_extra = PackedVector2Array([size / 2.0])
+		_top.lift_above_darkness()
+		if not _top.is_raised():
+			_top.free() # no darkness layer: nothing to lift onto, and no new child per frame
+			_top = null
+			return
+	_top.text = label()
+	var col := Color(0.3, 1.0, 0.5) if is_open else Color(1.0, 0.3, 0.25)
+	if kind == "smuggler" and not is_open:
+		col = Color(1.0, 0.8, 0.25)
+	_top.color = Color(col, 0.95)
+	_top.shown = revealed
+
