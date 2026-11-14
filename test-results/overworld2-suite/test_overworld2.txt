@@ -1,0 +1,86 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a saved ship dict loads
+PASS: position, heading, fuel and last dock survive JSON
+PASS: a restored ship is at rest
+PASS: an empty or malformed dict is refused
+PASS: a refused dict changes nothing
+PASS: out-of-range values still load
+PASS: fuel and position are clamped into the tank and the sector
+PASS: NaN and Inf are refused
+PASS: a NaN or Inf dict changes nothing
+PASS: a new profile has never flown
+PASS: the profile saves with a ship
+PASS: the ship reloads from the profile file
+PASS: an older save without a ship loads with none
+PASS: a dry tank stays at 0 however hard you thrust
+PASS: thrust adds no speed when dry (the ship only slows)
+PASS: the ship keeps drifting the way it was going
+PASS: no thrust and no turn input keeps the heading
+PASS: refuelling costs FUEL_PRICE per missing unit
+PASS: a partial unit counts as one
+PASS: short credits buy as many units as they cover (partial refuel)
+PASS: 5 fuel and 40 credits buy 40 units
+PASS: 0 credits sells nothing
+PASS: exact credits buys a full tank
+PASS: a full tank costs nothing, even with no credits
+PASS: the tow fee grows with the distance to the hub
+PASS: docking at the hub opens the stash
+PASS: the hub tops up the tank
+PASS: the credits drop by 60 units of fuel
+PASS: a paid refuel leaves a notice
+PASS: the stash screen shows the refuel notice ('Free kit issued  |  Refuelled: 60 credits')
+PASS: the notice is one-shot
+PASS: a full tank costs nothing more
+PASS: you can still dock (and sell) with no credits
+PASS: no fuel is sold and no credits are taken
+PASS: a notice says nothing was bought
+PASS: the stash screen shows the refuel notice ('Free kit issued  |  No fuel bought: need 60 credits')
+PASS: the notice is one-shot
+PASS: docks with 40 credits and 5 fuel
+PASS: all 40 credits buy fuel
+PASS: the stash screen shows the refuel notice ('Free kit issued  |  Bought 40 fuel for 40 credits: tank not full')
+PASS: the notice is one-shot
+PASS: distress_beacon is B and pad Y
+PASS: the action does nothing while there is fuel
+PASS: the action sends the beacon when dry
+PASS: dry: thrust does nothing
+PASS: the beacon works when dry
+PASS: credits drop by the tow fee (164)
+PASS: the tow drops you at the hub
+PASS: the tow refuels you
+PASS: at rest, last dock is the hub
+PASS: the tow screen shows the fee
+PASS: the charge is saved
+PASS: a low roll sends the beacon
+PASS: a pirate answers (stub)
+PASS: the stub tows you to the hub anyway
+PASS: the pirate stub takes no credits
+PASS: about a quarter of beacons draw pirates (93 of 400)
+PASS: the beacon does nothing while there is fuel
+PASS: nothing changed
+PASS: a broke ship pays what it has and is still towed
+PASS: and gets a full tank
+PASS: relaunch restores the fuel
+PASS: relaunch restores the position and heading
+PASS: relaunch restores the last dock
+PASS: a dry ship is still dry and in place after relaunch
+PASS: the gauge is normal at 20%
+PASS: the gauge turns red below 20%
+PASS: no beacon hint while there is fuel
+PASS: the beacon hint shows when dry
+PASS: the gauge stays red when dry
+PASS: the credits show on the HUD
+PASS: dry hint at a dock is 452 px wide at x=8, inside 640
+PASS: dry hint with the biggest fee is 287 px wide at x=8, inside 640
+PASS: credits label fits
+PASS: space notice 'No fuel bought: need 100 credits' fits (169 px)
+PASS: stash notice with the free-kit note fits (513 px at x=250)
+PASS: space notice 'Bought 99 fuel for 99999 credits: tank not full' fits (250 px)
+PASS: stash notice with the free-kit note fits (594 px at x=250)
+PASS: space notice 'Refuelled: 99999 credits' fits (126 px)
+PASS: stash notice with the free-kit note fits (470 px at x=250)
+PASS: pirate message (247 px) fits the tow panel (400 px)
+PASS: tow message (186 px) fits the tow panel (400 px)
+PASS: the tow panel sits inside the viewport
+overworld2 tests: 83 checks, 0 failed

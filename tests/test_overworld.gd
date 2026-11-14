@@ -103,7 +103,7 @@ func test_dock_points() -> void:
 	m.ship.fuel = 10.0
 	m.ship.place(Sector.dock_by_id(&"hub").position + Vector2(20, 0), 0.0)
 	check(m.dock() and _went == SpaceMap.STASH_SCENE, "docking at the hub opens the stash screen")
-	check(m.ship.fuel == ShipState.MAX_FUEL, "the hub refills the tank for free")
+	check(m.ship.fuel == ShipState.MAX_FUEL, "the hub refills the tank (for credits since #160)")
 	check(not ShipState.raid_from_space, "a hub dock is not a raid")
 	for id in [&"derelict_a", &"derelict_b"]:
 		_went = ""
