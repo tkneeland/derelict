@@ -199,6 +199,12 @@ func _refresh() -> void:
 	if _level == null or not _level.is_built:
 		return
 	if _terrain.is_empty():
+		if _img.get_width() != Level.W or _img.get_height() != Level.H:
+			# setup() ran before the level was built: size the buffers to the real map.
+			_known.resize(Level.W * Level.H)
+			_bytes.resize(Level.W * Level.H * 4)
+			_img = Image.create_from_data(Level.W, Level.H, false, Image.FORMAT_RGBA8, _bytes)
+			_tex = ImageTexture.create_from_image(_img)
 		_terrain = _build_terrain()
 		_bounds = map_bounds()
 		_apply_size()
