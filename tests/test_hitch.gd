@@ -1,8 +1,24 @@
 extends SceneTree
-## Hitch logger tests (#121). Run: godot --headless --path . -s tests/test_hitch.gd
+## Hitch logger tests (#121, #175). Run: godot --headless --path . -s tests/test_hitch.gd
+## Windowed (godot --path . -s tests/test_hitch.gd) also checks the render and os phases, which need a drawing window.
 
 const PATH := "user://hitches_test.log"
+const STALL_MS := 150
 var _failures := 0
+
+
+class Staller extends Node:
+	var where := ""
+
+	func _process(_delta: float) -> void:
+		if where == "process":
+			where = ""
+			OS.delay_msec(STALL_MS)
+
+	func _physics_process(_delta: float) -> void:
+		if where == "physics":
+			where = ""
+			OS.delay_msec(STALL_MS)
 
 
 func check(cond: bool, msg: String) -> void:
@@ -36,8 +52,71 @@ func _initialize() -> void:
 	check(lines[0].contains("frame=450.0ms"), "line carries frame ms")
 	check(lines[0].contains("scene=") and lines[0].contains("events=[ev2@"), "line carries scene and events")
 	check(lines[0].contains("ev9@"), "line carries the newest event")
+	check(lines[0].contains("run=%d:script tests/test_hitch.gd" % OS.get_process_id()),
+		"line names the process and the test script, so test runs are not mistaken for the game (got %s)" % lines[0])
+	check(lines[0].contains("mon=[nodes=") and lines[0].contains("draw_calls="), "line carries engine monitors")
+	lg.queue_free()
 	DirAccess.remove_absolute(PATH)
 	HitchLog.clear()
+	await test_phase_attribution()
 	root.get_node("/root/Debug").enabled = OS.is_debug_build() and "--dev" in OS.get_cmdline_user_args()
 	print("hitch tests: %d failed" % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+## #175: the live HitchWatch splits a slow frame by where the main thread was. A STALL_MS stall injected into one
+## phase must land in that phase. render and os exist only when a window draws (no draw signals headless).
+func test_phase_attribution() -> void:
+	var hw := root.get_node("/root/HitchWatch") as HitchLogger
+	check(hw.log_path == HitchLogger.SCRIPT_LOG, "a `godot -s` run logs to %s, not the player's hitches.log (got %s)" % [HitchLogger.SCRIPT_LOG, hw.log_path])
+	var old_path := hw.log_path
+	hw.log_path = PATH
+	var staller := Staller.new()
+	root.add_child(staller)
+	var phases := ["process", "physics"]
+	if DisplayServer.get_name() != "headless":
+		phases.append_array(["render", "os"])
+	for phase in phases:
+		DirAccess.remove_absolute(PATH)
+		await frames(3)
+		if phase == "render":
+			RenderingServer.frame_pre_draw.connect(OS.delay_msec.bind(STALL_MS), CONNECT_ONE_SHOT)
+		elif phase == "os":
+			RenderingServer.frame_post_draw.connect(OS.delay_msec.bind(STALL_MS), CONNECT_ONE_SHOT)
+		else:
+			staller.where = phase
+		await frames(4)
+		var got := stalled_phases()
+		check(got.size() > 0, "a %d ms stall in %s is logged with phases" % [STALL_MS, phase])
+		if got.is_empty():
+			continue
+		var top := ""
+		for p in got:
+			if top == "" or got[p] > got[top]:
+				top = p
+		check(top == phase and got[phase] >= STALL_MS * 0.9,
+			"a stall in %s is attributed to %s (got %s)" % [phase, phase, got])
+	staller.queue_free()
+	hw.log_path = old_path
+	DirAccess.remove_absolute(PATH)
+	print("phase checks ran for: %s (%s)" % [", ".join(phases), DisplayServer.get_name()])
+
+
+## Phase ms from the first logged line's phases=[...], or {} when nothing was logged.
+func stalled_phases() -> Dictionary:
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var line := FileAccess.get_file_as_string(PATH).strip_edges().split("\n")[0]
+	var i := line.find("phases=[")
+	if i == -1:
+		return {}
+	var body := line.substr(i + 8, line.find("]", i) - i - 8)
+	var d := {}
+	for part in body.split(", ", false):
+		d[part.get_slice("=", 0)] = float(part.get_slice("=", 1))
+	return d
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame

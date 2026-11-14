@@ -731,12 +731,19 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Dev tools
 
-- **Hitch logger (#121)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
-  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> events=[...]`. The events are the last 8
+- **Hitch logger (#121, #175)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
+  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> run=<pid>:<mode> phases=[...] mon=[...] events=[...]`.
+  `run` names the process (`game`, `headless`, or `script <path>` for `godot -s`); `godot -s` runs (tests, perf harnesses) log to
+  `user://hitches_scripts.log` instead, because headless tests on a busy machine have multi-second frames (a level built in one
+  frame) that read like game freezes (#175). `phases` splits the frame's wall time into `process` (scripts, timers, tweens,
+  deferred calls), `render` (viewports, GPU driver, buffer swap/vsync), `os` (OS and input events, joypads, audio server update,
+  debugger, frame pacing) and `physics`, so a freeze names where the main thread was. `mon` carries node, object, draw-call and
+  video-memory counts. The events are the last 8
   tags from `HitchLog.note("...")` (profile/settings saves, level build, mob spawns, power/raid end, scene changes); add a
-  note at any new heavy point. Freezes with an empty events list and a quiet log usually mean CPU contention (background
-  Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted raid profile (not in TEST_CMD); evidence
-  lives in `test-results/hitch-profile/`.
+  note at any new heavy point. The events ring is only filled with the debug gate on. Freezes with an empty events list and a
+  quiet log usually mean CPU contention (background Godot test suites) rather than game code. `tests/perf_raid.gd` is a scripted
+  raid profile (not in TEST_CMD; it logs to `user://hitches_perf.log`); evidence lives in `test-results/hitch-profile/` and
+  `test-results/freeze-soak/`.
 
 ### Onboarding
 
