@@ -25,6 +25,7 @@ PASS: the widest marker text is 92 px
 PASS: 'Hub Station' fits (60 px)
 PASS: 'Derelict Freighter' fits (92 px)
 PASS: 'Derelict Cruiser' fits (83 px)
+PASS: no two marker texts overlap anywhere in the sector (14361 pairs, 0 overlapping, first at -)
 PASS: sector_map is a real input action
 PASS: sector_map is M and one pad button (got [77] / [7])
 PASS: no other action shares sector_map's pad button or M ([])
@@ -44,11 +45,23 @@ PASS: so is the ship
 PASS: the first time in space after the tutorial shows the hint
 PASS: the hint names 'Derelict Freighter'
 PASS: the hint names 'Derelict Cruiser'
-PASS: the flag is saved in the profile at once
+PASS: it is not saved as seen while it is still unread
+PASS: still up, still unsaved, just before its time is out
+PASS: the hint goes away after its time on screen
+PASS: now it is saved in the profile as seen
 PASS: it never shows again once saved
 PASS: it waits for the tutorial to be done
-PASS: the hint times out
-PASS: opening the map dismisses it
+PASS: opening the map hides the hint
+PASS: time spent on the map does not use the hint up or save it as seen
+PASS: closing the map brings the hint back
+PASS: and it is still not saved as seen
+PASS: with its time left (10.9 s)
+PASS: the tow screen hides it without using it up either
+PASS: once it has had its full time it goes and is saved
+PASS: the left-stick click opens the sector map
+PASS: the left-stick click closes it
+PASS: Start closes it
+PASS: B closes it
 PASS: a save from before the hint loads as unseen
 PASS: the live HUD marks both derelicts from the hub: [&"derelict_a", &"derelict_b"]
 PASS: the undock hint panel ([P: (219.0, 120.0), S: (202.0, 39.0)]) sits inside the viewport
@@ -66,4 +79,4 @@ PASS: the map rect is inside the viewport
 PASS: the YOU tag stays inside the map even in the corner
 PASS: the sweep has markers on every screen edge { "left": 564, "right": 765, "top": 1207, "bottom": 1232 }
 PASS: no marker or arrow touches the undock hint panel [P: (217.0, 118.0), S: (206.0, 43.0)] over 3768 markers (0 bad)
-navmap tests: 66 checks, 0 failed
+navmap tests: 79 checks, 0 failed

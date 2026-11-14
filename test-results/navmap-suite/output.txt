@@ -9,21 +9,169 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (13 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | LootContainer[39m[0m
-[   7% ] [90m[1mupdate_scripts_classes[22m | LootTable[39m[0m
-[  14% ] [90m[1mupdate_scripts_classes[22m | Spitter[39m[0m
-[  21% ] [90m[1mupdate_scripts_classes[22m | SpaceMap[39m[0m
-[  28% ] [90m[1mupdate_scripts_classes[22m | RoomChunk[39m[0m
-[  35% ] [90m[1mupdate_scripts_classes[22m | RoomLayout[39m[0m
-[  42% ] [90m[1mupdate_scripts_classes[22m | GuidedRaid[39m[0m
-[  50% ] [90m[1mupdate_scripts_classes[22m | Level[39m[0m
-[  57% ] [90m[1mupdate_scripts_classes[22m | Main[39m[0m
-[  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  85% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (8 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Minimap[39m[0m
+[  11% ] [90m[1mupdate_scripts_classes[22m | NavInfo[39m[0m
+[  22% ] [90m[1mupdate_scripts_classes[22m | NavMap[39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | NavMarkers[39m[0m
+[  44% ] [90m[1mupdate_scripts_classes[22m | SpaceMap[39m[0m
+[  55% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  77% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (47 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | ambient_drone.wav[39m[0m
+[   2% ] [90m[1m_update_scan_actions[22m | boss_charge.wav[39m[0m
+[   4% ] [90m[1m_update_scan_actions[22m | boss_growl.wav[39m[0m
+[   6% ] [90m[1m_update_scan_actions[22m | boss_roar.wav[39m[0m
+[   8% ] [90m[1m_update_scan_actions[22m | boss_spit.wav[39m[0m
+[  10% ] [90m[1m_update_scan_actions[22m | boss_step.wav[39m[0m
+[  12% ] [90m[1m_update_scan_actions[22m | boss_swipe.wav[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | crawler_screech.wav[39m[0m
+[  16% ] [90m[1m_update_scan_actions[22m | crawler_skitter.wav[39m[0m
+[  18% ] [90m[1m_update_scan_actions[22m | door_close.wav[39m[0m
+[  20% ] [90m[1m_update_scan_actions[22m | door_open.wav[39m[0m
+[  22% ] [90m[1m_update_scan_actions[22m | dummy_death.wav[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | eerie_clank.wav[39m[0m
+[  27% ] [90m[1m_update_scan_actions[22m | eerie_creak.wav[39m[0m
+[  29% ] [90m[1m_update_scan_actions[22m | eerie_groan.wav[39m[0m
+[  31% ] [90m[1m_update_scan_actions[22m | eerie_hiss.wav[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | eerie_thud.wav[39m[0m
+[  35% ] [90m[1m_update_scan_actions[22m | empty_click.wav[39m[0m
+[  37% ] [90m[1m_update_scan_actions[22m | explosion.wav[39m[0m
+[  39% ] [90m[1m_update_scan_actions[22m | extract_success.wav[39m[0m
+[  41% ] [90m[1m_update_scan_actions[22m | extract_tick.wav[39m[0m
+[  43% ] [90m[1m_update_scan_actions[22m | flashlight_click.wav[39m[0m
+[  45% ] [90m[1m_update_scan_actions[22m | hit_dummy.wav[39m[0m
+[  47% ] [90m[1m_update_scan_actions[22m | impact_wall.wav[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | inv_pickup.wav[39m[0m
+[  52% ] [90m[1m_update_scan_actions[22m | inv_place.wav[39m[0m
+[  54% ] [90m[1m_update_scan_actions[22m | jump.wav[39m[0m
+[  56% ] [90m[1m_update_scan_actions[22m | ladder.wav[39m[0m
+[  58% ] [90m[1m_update_scan_actions[22m | land.wav[39m[0m
+[  60% ] [90m[1m_update_scan_actions[22m | loot_open.wav[39m[0m
+[  62% ] [90m[1m_update_scan_actions[22m | med_cancel.wav[39m[0m
+[  64% ] [90m[1m_update_scan_actions[22m | med_done.wav[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | med_start.wav[39m[0m
+[  68% ] [90m[1m_update_scan_actions[22m | melee_slash.wav[39m[0m
+[  70% ] [90m[1m_update_scan_actions[22m | player_death.wav[39m[0m
+[  72% ] [90m[1m_update_scan_actions[22m | player_hurt.wav[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | power_switch.wav[39m[0m
+[  77% ] [90m[1m_update_scan_actions[22m | reload_finish.wav[39m[0m
+[  79% ] [90m[1m_update_scan_actions[22m | reload_start.wav[39m[0m
+[  81% ] [90m[1m_update_scan_actions[22m | shot.wav[39m[0m
+[  83% ] [90m[1m_update_scan_actions[22m | spark_crackle.wav[39m[0m
+[  85% ] [90m[1m_update_scan_actions[22m | stalker_breath.wav[39m[0m
+[  87% ] [90m[1m_update_scan_actions[22m | step.wav[39m[0m
+[  89% ] [90m[1m_update_scan_actions[22m | sting.wav[39m[0m
+[  91% ] [90m[1m_update_scan_actions[22m | timer_tick.wav[39m[0m
+[  93% ] [90m[1m_update_scan_actions[22m | timer_warning.wav[39m[0m
+[  95% ] [90m[1m_update_scan_actions[22m | icon.svg[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (47 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   2% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   4% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   6% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   8% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  10% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  12% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  14% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  16% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  18% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  20% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  22% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  25% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  27% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  29% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  31% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  33% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  35% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  37% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  39% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  41% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  43% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  45% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  47% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  50% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  52% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  54% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  56% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  58% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  60% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  62% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  64% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  66% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  68% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  70% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  72% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  75% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  77% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  79% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  81% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  83% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  85% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  87% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  89% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  91% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  93% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  95% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mreimport[22m | icon.svg[39m[0m
+[   2% ] [90m[1mreimport[22m | icon.svg[39m[0m
+[   4% ] [90m[1mreimport[22m | inv_pickup.wav[39m[0m
+[   6% ] [90m[1mreimport[22m | inv_place.wav[39m[0m
+[   8% ] [90m[1mreimport[22m | jump.wav[39m[0m
+[  10% ] [90m[1mreimport[22m | ladder.wav[39m[0m
+[  12% ] [90m[1mreimport[22m | land.wav[39m[0m
+[  14% ] [90m[1mreimport[22m | loot_open.wav[39m[0m
+[  16% ] [90m[1mreimport[22m | med_cancel.wav[39m[0m
+[  18% ] [90m[1mreimport[22m | med_done.wav[39m[0m
+[  20% ] [90m[1mreimport[22m | med_start.wav[39m[0m
+[  22% ] [90m[1mreimport[22m | melee_slash.wav[39m[0m
+[  25% ] [90m[1mreimport[22m | player_death.wav[39m[0m
+[  27% ] [90m[1mreimport[22m | player_hurt.wav[39m[0m
+[  29% ] [90m[1mreimport[22m | power_switch.wav[39m[0m
+[  31% ] [90m[1mreimport[22m | reload_finish.wav[39m[0m
+[  33% ] [90m[1mreimport[22m | reload_start.wav[39m[0m
+[  35% ] [90m[1mreimport[22m | shot.wav[39m[0m
+[  37% ] [90m[1mreimport[22m | spark_crackle.wav[39m[0m
+[  39% ] [90m[1mreimport[22m | stalker_breath.wav[39m[0m
+[  41% ] [90m[1mreimport[22m | step.wav[39m[0m
+[  43% ] [90m[1mreimport[22m | sting.wav[39m[0m
+[  45% ] [90m[1mreimport[22m | timer_tick.wav[39m[0m
+[  47% ] [90m[1mreimport[22m | timer_warning.wav[39m[0m
+[  50% ] [90m[1mreimport[22m | ambient_drone.wav[39m[0m
+[  52% ] [90m[1mreimport[22m | boss_charge.wav[39m[0m
+[  54% ] [90m[1mreimport[22m | boss_growl.wav[39m[0m
+[  56% ] [90m[1mreimport[22m | boss_roar.wav[39m[0m
+[  58% ] [90m[1mreimport[22m | boss_spit.wav[39m[0m
+[  60% ] [90m[1mreimport[22m | boss_step.wav[39m[0m
+[  62% ] [90m[1mreimport[22m | boss_swipe.wav[39m[0m
+[  64% ] [90m[1mreimport[22m | crawler_screech.wav[39m[0m
+[  66% ] [90m[1mreimport[22m | crawler_skitter.wav[39m[0m
+[  68% ] [90m[1mreimport[22m | door_close.wav[39m[0m
+[  70% ] [90m[1mreimport[22m | door_open.wav[39m[0m
+[  72% ] [90m[1mreimport[22m | dummy_death.wav[39m[0m
+[  75% ] [90m[1mreimport[22m | eerie_clank.wav[39m[0m
+[  77% ] [90m[1mreimport[22m | eerie_creak.wav[39m[0m
+[  79% ] [90m[1mreimport[22m | eerie_groan.wav[39m[0m
+[  81% ] [90m[1mreimport[22m | eerie_hiss.wav[39m[0m
+[  83% ] [90m[1mreimport[22m | eerie_thud.wav[39m[0m
+[  85% ] [90m[1mreimport[22m | empty_click.wav[39m[0m
+[  87% ] [90m[1mreimport[22m | explosion.wav[39m[0m
+[  89% ] [90m[1mreimport[22m | extract_success.wav[39m[0m
+[  91% ] [90m[1mreimport[22m | extract_tick.wav[39m[0m
+[  93% ] [90m[1mreimport[22m | flashlight_click.wav[39m[0m
+[  95% ] [90m[1mreimport[22m | hit_dummy.wav[39m[0m
+[  97% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (47 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
@@ -120,9 +268,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=884 beyond_view=40 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 884 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (40)
+U12: frames=120 ticks=808 beyond_view=38 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 808 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (38)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -186,7 +334,7 @@ PASS: M7: the minimap starts shown
 PASS: M7: M hides the minimap
 PASS: M7: M shows it again
 PASS: M8: main scene HUD has a Minimap
-M8 minimap rect [P: (502.0, 26.0), S: (130.0, 66.0)] in viewport (640.0, 360.0)
+M8 minimap rect [P: (502.0, 26.0), S: (130.0, 38.0)] in viewport (640.0, 360.0)
 PASS: M8: minimap hugs the right edge
 PASS: M8: minimap sits just below the raid timer
 PASS: M8: minimap is about 128x64
@@ -420,7 +568,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (112)
+PASS: voices were really started on the audio driver (113)
 sfx tests: 103 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -556,7 +704,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1184.989, 327.9006))
+PASS: it stays in world space over the target ((1182.265, 328.0279))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -794,8 +942,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -810,7 +957,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: picking up a pistol adds it ahead of the smg (slot order)
@@ -890,14 +1037,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1460.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1460.0, 271.9253) is below the top floor
+PASS: crawler at (728.0, 271.9253) stands on a walkable floor
+PASS: crawler at (728.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (580.0005, 415.9253) stands on a walkable floor
-PASS: crawler at (580.0005, 415.9253) is below the top floor
+PASS: crawler at (1764.0, 415.9253) stands on a walkable floor
+PASS: crawler at (1764.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1412.076, 559.9252) stands on a walkable floor
-PASS: crawler at (1412.076, 559.9252) is below the top floor
+PASS: crawler at (1225.867, 559.9252) stands on a walkable floor
+PASS: crawler at (1225.867, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1337,7 +1484,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 3 of 3)
+PASS: main spawns the level's doors (got 9 of 9)
 door tests: 35 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1819,7 +1966,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(3, 0), (7, 2)])
+PASS: the raid map has empty hull cells ([(6, 0), (1, 0), (0, 0)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -1956,9 +2103,9 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (41)
+PASS: lights elsewhere on the map are untouched (43)
 PASS: there is a light away from the captain to move next to it
-PASS: a light near the enraged captain fades (0.40 of 1.00)
+PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
 PASS: an unseen captain's fight sound is still positional and muffled through the fog
 boss tests: 133 checks, 0 failed
@@ -2034,7 +2181,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.990686)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 2.135623)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -2214,9 +2361,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (1289.501, 207.9253) stands on a floor
+PASS: scavenger at (1625.501, 351.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1913.501, 559.9252) stands on a floor
+PASS: scavenger at (1113.501, 271.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2338,13 +2485,13 @@ PASS: one line per hitch (appended)
 PASS: line carries frame ms
 PASS: line carries scene and events
 PASS: line carries the newest event
-PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T23:25:41 frame=450.0ms scene=none run=36800:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1569 draw_calls=0 vmem=0MB] events=[ev2@456, ev3@456, ev4@456, ev5@456, ev6@456, ev7@456, ev8@456, ev9@456])
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-13T23:36:48 frame=450.0ms scene=none run=5284:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1569 draw_calls=0 vmem=0MB] events=[ev2@457, ev3@457, ev4@457, ev5@457, ev6@457, ev7@457, ev8@457, ev9@457])
 PASS: line carries engine monitors
 PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
 PASS: a 150 ms stall in process is logged with phases
-PASS: a stall in process is attributed to process (got { "process": 151.4, "render": 0.0, "os": 0.0, "physics": 0.0 })
+PASS: a stall in process is attributed to process (got { "process": 150.8, "render": 0.0, "os": 0.0, "physics": 0.1 })
 PASS: a 150 ms stall in physics is logged with phases
-PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.6 })
+PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.3 })
 phase checks ran for: process, physics (headless)
 hitch tests: 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -2984,7 +3131,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: CARGO HATCH, SERVICE HATCH)
+PASS: the objective hint shows at raid start (EXTRACT: SHUTTLE DOCK, LOADING DOCK, ESCAPE POD)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -3075,7 +3222,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((160.8668, 559.9252))
+PASS: main's stalker starts outside the start room ((953.4001, 559.9252))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -3308,13 +3455,62 @@ PASS: every map has 3 spitters (20 seeds)
 PASS: no spitter spawns in the start room (20 seeds)
 PASS: gunner, crawler, scavenger, crate and door picks are the same with or without spitter markers
 PASS: main spawns 3 spitters (got 3)
-PASS: spitter at (1654.0, 127.9253) stands on a walkable floor
+PASS: spitter at (1654.0, 127.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (1446.0, 271.9253) stands on a walkable floor
+PASS: spitter at (934.0002, 271.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (1958.0, 415.9253) stands on a walkable floor
+PASS: spitter at (1446.0, 415.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
 spitter tests: 49 checks, 0 failed
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: seed 1: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 1: window stays inside the box and fully drawn at the four corners
+PASS: seed 1: window size (128, 36)
+PASS: seed 2: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 2: window stays inside the box and fully drawn at the four corners
+PASS: seed 2: window size (128, 36)
+PASS: seed 3: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 3: window stays inside the box and fully drawn at the four corners
+PASS: seed 3: window size (128, 36)
+PASS: seed 4: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 4: window stays inside the box and fully drawn at the four corners
+PASS: seed 4: window size (128, 36)
+PASS: seed 5: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 5: window stays inside the box and fully drawn at the four corners
+PASS: seed 5: window size (128, 36)
+PASS: seed 6: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 6: window stays inside the box and fully drawn at the four corners
+PASS: seed 6: window size (128, 36)
+PASS: seed 7: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 7: window stays inside the box and fully drawn at the four corners
+PASS: seed 7: window size (128, 36)
+PASS: seed 8: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 8: window stays inside the box and fully drawn at the four corners
+PASS: seed 8: window size (128, 36)
+PASS: seed 9: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 9: window stays inside the box and fully drawn at the four corners
+PASS: seed 9: window size (128, 36)
+PASS: seed 10: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 10: window stays inside the box and fully drawn at the four corners
+PASS: seed 10: window size (128, 36)
+PASS: seed 11: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 11: window stays inside the box and fully drawn at the four corners
+PASS: seed 11: window size (128, 36)
+PASS: seed 12: map bounds are the rooms' bounding box [P: (0, 0), S: (128, 36)]
+PASS: seed 12: window stays inside the box and fully drawn at the four corners
+PASS: seed 12: window size (128, 36)
+PASS: trimmed fixture: box [P: (0, 0), S: (112, 27)] is inside grid [P: (0, 0), S: (128, 36)]
+PASS: trimmed: bounds follow the placed rooms
+PASS: trimmed: window never reaches the empty bottom row or east column
+PASS: fixture map (48, 18) is smaller than the window
+PASS: window (48, 18) fits the small map (48, 18)
+PASS: panel (50.0, 20.0) follows the map (window + border)
+PASS: small map: no filler at either corner
+PASS: fixed layout: bounds are the whole level
+PASS: fixed layout: full 128x64 window
+PASS: fixed layout: bottom-right corner has no filler
+minimap bounds tests: 46 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: docking range costs no fuel
@@ -3342,6 +3538,7 @@ PASS: the widest marker text is 92 px
 PASS: 'Hub Station' fits (60 px)
 PASS: 'Derelict Freighter' fits (92 px)
 PASS: 'Derelict Cruiser' fits (83 px)
+PASS: no two marker texts overlap anywhere in the sector (14361 pairs, 0 overlapping, first at -)
 PASS: sector_map is a real input action
 PASS: sector_map is M and one pad button (got [77] / [7])
 PASS: no other action shares sector_map's pad button or M ([])
@@ -3361,11 +3558,23 @@ PASS: so is the ship
 PASS: the first time in space after the tutorial shows the hint
 PASS: the hint names 'Derelict Freighter'
 PASS: the hint names 'Derelict Cruiser'
-PASS: the flag is saved in the profile at once
+PASS: it is not saved as seen while it is still unread
+PASS: still up, still unsaved, just before its time is out
+PASS: the hint goes away after its time on screen
+PASS: now it is saved in the profile as seen
 PASS: it never shows again once saved
 PASS: it waits for the tutorial to be done
-PASS: the hint times out
-PASS: opening the map dismisses it
+PASS: opening the map hides the hint
+PASS: time spent on the map does not use the hint up or save it as seen
+PASS: closing the map brings the hint back
+PASS: and it is still not saved as seen
+PASS: with its time left (10.9 s)
+PASS: the tow screen hides it without using it up either
+PASS: once it has had its full time it goes and is saved
+PASS: the left-stick click opens the sector map
+PASS: the left-stick click closes it
+PASS: Start closes it
+PASS: B closes it
 PASS: a save from before the hint loads as unseen
 PASS: the live HUD marks both derelicts from the hub: [&"derelict_a", &"derelict_b"]
 PASS: the undock hint panel ([P: (219.0, 120.0), S: (202.0, 39.0)]) sits inside the viewport
@@ -3383,4 +3592,4 @@ PASS: the map rect is inside the viewport
 PASS: the YOU tag stays inside the map even in the corner
 PASS: the sweep has markers on every screen edge { "left": 564, "right": 765, "top": 1207, "bottom": 1232 }
 PASS: no marker or arrow touches the undock hint panel [P: (217.0, 118.0), S: (206.0, 43.0)] over 3768 markers (0 bad)
-navmap tests: 66 checks, 0 failed
+navmap tests: 79 checks, 0 failed
