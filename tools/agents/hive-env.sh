@@ -65,7 +65,7 @@ export HIVE_ACCOUNT HIVE_DIR
 [ "$PRIVATE" = 1 ] && SINGLE_ACCOUNT=1 && DECISIONS_ISSUE= && DISCORD=0
 if [ "$TRACKER" = local ]; then
   TRACKER_DIR=${TRACKER_DIR:-$HIVE_ROOT/.scratch}
-  case $TRACKER_DIR in /*) ;; *) TRACKER_DIR=$HIVE_ROOT/$TRACKER_DIR;; esac
+  case $TRACKER_DIR in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; *) TRACKER_DIR=$HIVE_ROOT/$TRACKER_DIR;; esac
   [ -d "$TRACKER_DIR" ] || { echo "hive-env: TRACKER_DIR $TRACKER_DIR does not exist" >&2; return 1 2>/dev/null || exit 1; }
   export TRACKER_DIR
 elif [ -z "${REPO:-}" ]; then echo "hive-env: REPO is not set in $HIVE_CONF" >&2; return 1 2>/dev/null || exit 1; fi
@@ -81,7 +81,7 @@ hive_tzfmt() { TZ=${HIVE_TZ:-${TZ:-}} hive_fmt "$@"; }   # hive_tzfmt <epoch> <+
 ROOT=${REPO_PATH:-$HIVE_ROOT}
 # REPO_PATHS: every checkout AT ships to (private installs can drive several client repos); default the one ROOT
 REPO_PATHS=${REPO_PATHS:-$ROOT}
-_rp=""; for _p in $REPO_PATHS; do case $_p in /*) _rp+="$_p ";; *) _rp+="$HIVE_ROOT/$_p ";; esac; done; REPO_PATHS=${_rp% }; export REPO_PATHS
+_rp=""; for _p in $REPO_PATHS; do case $_p in /*|[A-Za-z]:/*|[A-Za-z]:\\*) _rp+="$_p ";; *) _rp+="$HIVE_ROOT/$_p ";; esac; done; REPO_PATHS=${_rp% }; export REPO_PATHS
 # per repo and account local state, so several accounts or repos on one machine never collide
 HIVE_SLUG=${PROJECT:-${REPO:-$(basename "$HIVE_ROOT")}}; HIVE_SLUG=${HIVE_SLUG//\//__}
 HIVE_STATE=${HIVE_STATE_DIR:-$HOME/.claude/hive/$HIVE_SLUG/$HIVE_ACCOUNT}   # HIVE_STATE_DIR: scratch state for tests
