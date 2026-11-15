@@ -103,6 +103,11 @@ func _gui_input(event: InputEvent) -> void:
 	_tip.hide_tip()
 	if hit.is_empty():
 		return
+	if mb.ctrl_pressed and mb.button_index == MOUSE_BUTTON_LEFT and looting.bag_open and player != null:
+		var worn: ItemStack = hit.inv.item_at(hit.cell) # #180: ctrl-click armor in the bag wears it (2.5 s, a hit cancels)
+		if worn != null and player.start_equip(worn):
+			looting.close_bag()
+			return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
 		var s: ItemStack = hit.inv.item_at(hit.cell)
 		if s == null:
@@ -216,7 +221,7 @@ func _draw() -> void:
 	var hint := "click: hold  right-click: half  shift-click: move  E/Esc: close"
 	var titles := []
 	if looting.bag_open:
-		hint = "click: hold  right-click: half  shift-click: pouch  Shift+right: drop"
+		hint = "click: hold  right-click: half  shift-click: pouch  Ctrl-click: wear armor  Shift+right: drop"
 		titles.append(["BAG", a, Color(0.6, 0.9, 1)])
 		if g[1] != null:
 			titles.append(["POUCH", b, Color(0.9, 0.85, 0.6)])

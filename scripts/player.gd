@@ -221,7 +221,7 @@ func climb_velocity() -> float:
 func max_run_speed() -> float:
 	var s := run_speed * lerpf(1.0, heavy_run_factor, weight)
 	s = s * crouch_speed_mult if crouching else s
-	return s * MED_SPEED_MULT if med_using else s
+	return s * MED_SPEED_MULT if med_using or equipping else s
 
 
 func shoulder_local() -> Vector2:
@@ -287,9 +287,11 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 		amount = armor.absorb(amount) # worn armor soaks part of the hit and wears (#14)
 	hp = maxf(hp - amount, 0.0)
 	cancel_med()
+	cancel_equip() # a hit interrupts an armor swap too (#180)
 	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")
 	damaged.emit(amount)
 	if hp <= 0.0:
+		cancel_equip() # no armor swap (or HUD ring) on a dead player
 		died.emit()
 
 
@@ -382,6 +384,7 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 	_update_melee(delta)
 	_update_med(delta)
+	_update_equip(delta)
 	if battery.tick(delta, flashlight_on, inventory):
 		flashlight_on = false # ran dry (#143)
 		Sfx.play(&"empty_click")
@@ -857,7 +860,7 @@ func _take_reserve(n: int) -> void:
 	
 
 func _can_reload() -> bool:
-	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
+	return gun != null and not equipping and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
 
 
 func _finish_reload() -> void:
@@ -872,7 +875,7 @@ func _finish_reload() -> void:
 
 
 func _update_gun(delta: float) -> void:
-	if med_using or quick.is_open():
+	if med_using or equipping or quick.is_open():
 		_prev_fire = Input.is_action_pressed("fire")
 		return # no shooting while using a med (a fire press cancels it in _update_med)
 	var down := Input.is_action_pressed("fire")
@@ -990,7 +993,7 @@ func best_med() -> ItemStack:
 ## Start using `stack` (default: the best med). Refused at full HP, dead, mid-use, mid-reload, with no meds, or for
 ## a stack that is not a med in the bag (#182: the quick-use selection is only intent; this re-checks it).
 func start_med(stack: ItemStack = null) -> bool:
-	if med_using or reloading or hp <= 0.0 or hp >= max_hp:
+	if med_using or equipping or reloading or hp <= 0.0 or hp >= max_hp:
 		return false
 	var m := stack if stack != null else best_med()
 	if m == null or inventory == null or not inventory.items().has(m) or m.def.heal <= 0.0 or m.def.use_time <= 0.0:
@@ -1038,6 +1041,92 @@ func _update_med(delta: float) -> void:
 	Sfx.play(&"med_done")
 
 
+# --- armor swap in a raid (#180) ----------------------------------------
+# Simulation-side, like start_med: the swap happens here when the timer runs out, and a hit, jump or shot cancels it
+# (take_damage is where damage is decided, so the interruption lives with it). The HUD only reads equipping /
+# equip_progress. The bag UI sends the intent (start_equip with a stack); this re-checks everything.
+
+## Seconds to put on or swap a piece (the owner's 2-3 s).
+const EQUIP_TIME := 2.5
+## Feature switch: a swap that adds or removes a pockets piece changes the bag rows, which a raid cannot do yet, so
+## it is refused. Flip to false once raid bags can grow and shrink mid-raid.
+const EQUIP_REFUSES_POCKETS := true
+
+var equipping := false
+var equip_progress := 0.0 # 0..1 while equipping
+var _equip_stack: ItemStack
+var _equip_timer := 0.0
+var _equip_fire_held := false ## fire was already down when the equip began (the ctrl-click): ignore it until released
+
+
+## True if `stack` (armor in the bag) could be worn right now: the replaced piece must fit in the bag once `stack` leaves it.
+func can_equip(stack: ItemStack) -> bool:
+	if hp <= 0.0 or armor == null or inventory == null or not ArmorSet.fits(stack) or not inventory.items().has(stack):
+		return false
+	var old := armor.piece(stack.def.armor_slot)
+	if EQUIP_REFUSES_POCKETS and (stack.perk == &"pockets" or (old != null and old.perk == &"pockets")):
+		return false
+	if old == null:
+		return true
+	var pos := stack.pos
+	var rot := stack.rotated
+	inventory.remove(stack)
+	var fits := not inventory.find_fit(old).is_empty()
+	inventory.place(stack, pos, rot)
+	return fits
+
+
+## Start wearing `stack` from the bag. Refused when dead, busy (med, equip, reload) or when can_equip is false (full bag).
+func start_equip(stack: ItemStack) -> bool:
+	if equipping or med_using or reloading or not can_equip(stack):
+		return false
+	_equip_stack = stack
+	_equip_timer = EQUIP_TIME
+	_equip_fire_held = Input.is_action_pressed("fire")
+	equipping = true
+	equip_progress = 0.0
+	Sfx.play(&"med_start")
+	return true
+
+
+## Abort the equip; both pieces stay where they were.
+func cancel_equip() -> void:
+	if not equipping:
+		return
+	equipping = false
+	equip_progress = 0.0
+	_equip_stack = null
+	Sfx.play(&"med_cancel")
+
+
+func _update_equip(delta: float) -> void:
+	if not equipping:
+		return
+	var fire := Input.is_action_pressed("fire")
+	if not fire:
+		_equip_fire_held = false
+	if (fire and not _equip_fire_held) or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+		cancel_equip()
+		return
+	_equip_timer -= delta
+	equip_progress = clampf(1.0 - _equip_timer / EQUIP_TIME, 0.0, 1.0)
+	if _equip_timer > 0.0:
+		return
+	var s := _equip_stack
+	equipping = false
+	equip_progress = 0.0
+	_equip_stack = null
+	if not can_equip(s): # the bag changed mid-equip (item gone, no room for the old piece)
+		Sfx.play(&"med_cancel")
+		return
+	var old := armor.take_off(s.def.armor_slot)
+	inventory.remove(s)
+	if old != null:
+		inventory.auto_place(old) # can_equip guaranteed the room
+	armor.wear(s) # changed -> _sync_weight, so soak and weight update now
+	Sfx.play(&"med_done")
+
+
 # --- grenades (#42) -----------------------------------------------------
 # Simulation-side: the throw consumes the thrown item here. Q (throw_grenade) throws along the aim, harder the farther
 # the cursor is (120..320 px/s).
@@ -1046,7 +1135,7 @@ func _update_med(delta: float) -> void:
 ## point distance). Always spawns a frag Grenade for now. Refused while looting, using a med, reloading or dead, or
 ## with no throwable. Returns the grenade, or null.
 func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
-	if hp <= 0.0 or looting or med_using or reloading:
+	if hp <= 0.0 or looting or med_using or equipping or reloading:
 		return null
 	var s := stack if stack != null else quick_stack(ItemDef.QUICK_THROW)
 	if s == null or inventory == null or not inventory.items().has(s) or s.def.quick_category != ItemDef.QUICK_THROW:
@@ -1145,6 +1234,7 @@ func melee() -> bool:
 	if hp <= 0.0 or looting or _melee_cd > 0.0 or _melee_windup > 0.0:
 		return false
 	cancel_med()
+	cancel_equip()
 	if reloading:
 		reloading = false
 		reload_progress = 0.0

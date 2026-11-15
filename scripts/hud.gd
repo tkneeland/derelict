@@ -235,6 +235,8 @@ func _draw_crosshair() -> void:
 		_crosshair.draw_arc(m, 9.0, -PI / 2.0, -PI / 2.0 + TAU * _player.reload_progress, 16, Color(1, 0.8, 0.3), 1.0)
 	if _player and _player.med_using:
 		_crosshair.draw_arc(m, 12.0, -PI / 2.0, -PI / 2.0 + TAU * _player.med_progress, 16, Color(0.3, 1.0, 0.4), 1.0)
+	if _player and _player.equipping:
+		_crosshair.draw_arc(m, 12.0, -PI / 2.0, -PI / 2.0 + TAU * _player.equip_progress, 16, Color(0.4, 0.8, 1.0), 1.0)
 
 
 ## Red edge vignette: bands that fade toward the centre, scaled by the hurt alpha.
