@@ -294,7 +294,7 @@ func test_main_spawns_3_crawlers_on_the_lower_storeys() -> void:
 	await frames(30)
 	var crawlers: Array[Crawler] = []
 	for n in main.get_children():
-		if n is Crawler:
+		if n is Crawler and not n.is_swarm: # swarm members (#188) are Crawlers too and may sit on any floor
 			crawlers.append(n)
 	check(crawlers.size() == 3, "main spawns 3 crawlers (got %d)" % crawlers.size())
 	for c in crawlers:
