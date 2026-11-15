@@ -31,6 +31,11 @@ const HELD_DECAY_TICKS := 12
 class Peer:
 	var id := 0
 	var avatar: Player
+	## The player id (#155; a debug id until #156), the server-side profile it keys, and the raid inventory the avatar
+	## carries (the profile's loadout carried in). Empty/null for a test avatar.
+	var player_id := ""
+	var profile: Profile
+	var raid_inventory: Inventory
 	## False for a test avatar with no network peer behind it (it gets no snapshots).
 	var remote := true
 	## Snapshots sent to this peer: [server tick, ack, own state], the last 200 (test record).
@@ -63,6 +68,10 @@ var peers := {} # peer id -> Peer
 var rejected := 0
 ## Input packets ignored because the sender has no avatar.
 var ignored := 0
+## Profile intents (#155): applied to the sender's server-side profile / rejected (malformed, forged, unknown type, or
+## nothing to act on, each counted once, nothing changed).
+var intents_applied := 0
+var intents_rejected := 0
 
 
 func _init(owner: NetRaid) -> void:
@@ -108,6 +117,21 @@ func receive(sender: int, packet: Variant) -> void:
 			p.dropped_frames += 1
 		else:
 			p.buffer.append(f)
+
+
+## One profile intent packet from an accepted peer (#155). Returns true when it was valid and applied to that peer's
+## profile; false (counted, nothing changed) otherwise. The caller pushes the profile back either way.
+func receive_intent(sender: int, bytes: PackedByteArray) -> bool:
+	var p: Peer = peers.get(sender)
+	if p == null or p.profile == null:
+		ignored += 1
+		return false
+	var intent := NetIntent.decode(bytes)
+	if intent.is_empty() or not NetIntent.apply(p.profile, intent):
+		intents_rejected += 1
+		return false
+	intents_applied += 1
+	return true
 
 
 ## Append a server tick to a bounded test record.

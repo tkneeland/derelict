@@ -5,12 +5,12 @@ extends RefCounted
 ##   --connect <host> [--port N]                   join a server as a client
 ## No flag: single-player exactly as before. Flags work before or after `--` (both arg lists are read).
 ## Debug-only test hooks, honoured only when OS.is_debug_build(): --net-quit-after <seconds>, --net-token <t>,
-## --net-autopilot right:<ticks>, --net-report <path>.
+## --net-autopilot right:<ticks>, --net-report <path>, --net-id <debug player id> (#155; #156 replaces it with the SteamID).
 
 enum Mode { OFFLINE, SERVER, CLIENT }
 
 const DEFAULT_PORT := 24600
-const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report"]
+const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report", "--net-id"]
 
 
 ## Parse `args`. Returns {mode, host, port, bind, seed (-1 = roll one), error ("" when fine), and the debug hooks
@@ -19,7 +19,7 @@ const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--n
 static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dictionary:
 	var r := {
 		"mode": Mode.OFFLINE, "host": "", "port": DEFAULT_PORT, "bind": "*", "seed": -1, "error": "",
-		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "",
+		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "", "player_id": "",
 	}
 	var i := 0
 	while i < args.size():
@@ -87,6 +87,11 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 				r.error = "--net-autopilot needs right:<ticks>"
 			else:
 				r.autopilot_ticks = int(parts[1])
+		"--net-id":
+			if not has_value or not ProfileStore.valid_id(value):
+				r.error = "--net-id needs 1-32 of A-Z a-z 0-9 _ -"
+			else:
+				r.player_id = value
 		"--net-report":
 			if not has_value or value.is_empty():
 				r.error = "--net-report needs a path"

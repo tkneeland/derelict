@@ -1010,7 +1010,7 @@ management** (deciding what each peer may know).
   single-player as before (dev and offline tests). `--server` and `--connect` are the real launch path and work in
   release builds *(default, H5)*. Dev runs and tests bind 127.0.0.1; a real server binds `*`. A client that cannot
   connect in 10 s prints `NET: connection failed`; on a lost server a headless client prints `NET: disconnected` and
-  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`) are read only
+  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`, `--net-id`) are read only
   when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
   `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
   with `--server` it still exits non-zero, so a misconfigured server is loud.
@@ -1018,8 +1018,9 @@ management** (deciding what each peer may know).
   `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/test_net.gd`). Process level: three
   Godot processes with the real flags (`tests/test_net_processes.gd`).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
-  crates, doors, extracts, raid timer, fog, darkness, HUD or profile reads and writes on the network path. On connect the
-  client's first message is a hello (protocol version, plus the debug token), sent as a reliable custom packet
+  crates, doors, extracts, raid timer, fog, darkness or HUD, and no profile reads or writes on the client (the server owns the
+  profile: see "Server-owned profile (#155)"). On connect the
+  client's first message is a hello (protocol version, debug player id and debug token), sent as a reliable custom packet
   (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer` method. The server spawns
   nothing for a peer until a matching hello arrives: a different protocol version, a wrong token or a malformed hello
   gets the peer disconnected (`NET: refused peer ...`), as does a peer silent for 5 s. Then the server creates the
@@ -1029,6 +1030,44 @@ management** (deciding what each peer may know).
   raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
   avoid are empty for now; that soft avoid moves to the server with server-side profiles.
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
+
+### Server-owned profile (#155)
+
+The server owns the profile (stash, pouch, loadout, credits, XP, level; #1 round 12). The local `profile.json` stays for
+single-player, dev and offline tests only.
+
+- **Store.** `ProfileStore` (`scripts/net/profile_store.gd`) keeps one `Profile` per player id, loaded on join from
+  `user://server_profiles/<id>.json` on the server (a missing or bad file gives a fresh profile) and saved by the
+  `Profile` methods themselves. A profile has an optional explicit `path` (empty = `Profile.save_path`, today's local
+  behaviour, and Boot's headless path, are unchanged), plus `to_dict()` / `from_dict()` shared by the file and the wire.
+- **Player id (placeholder).** The hello carries a DEBUG id: `[magic, version u32, id length u8, id, token]`, protocol
+  version 3. The server validates it against `^[A-Za-z0-9_-]{1,32}$` (anchored at the end of the string, so a trailing
+  newline fails) and refuses the peer like a bad hello (`NET: refused peer ... (bad player id)`); an id already in use by
+  a connected peer is refused too. A client-named id is trusted only when the server is a debug build
+  (`OS.is_debug_build()`, like the other debug hooks; `--net-id <id>`, default a random `dbg_...`). A release server
+  ignores the hello's id and gives the peer `guest_<peer id>` with an in-memory profile that is never written, so a
+  release client can never open another player's profile. #156 replaces all of this with the SteamID from the auth ticket.
+- **Join push.** After the hello is accepted the server sends `raid_info`, then the profile by the `authority` reliable
+  RPC `_net_profile` (a client calling it is dropped by the engine; the input RPC stays the only `any_peer` method). The
+  client keeps a read-only mirror (`NetRaid.profile`): `save()` writes nothing, and a `--connect` client never writes
+  `user://profile.json`, credits, items or XP. A malformed push disconnects (`NET: malformed profile`). The server pushes
+  again after every intent and every raid result.
+- **Intents** travel as reliable `send_bytes` packets (`NetIntent`: magic `0x49` plus a JSON object of at most 256 bytes),
+  never an RPC. Exactly three exist: `sell` (`inv` stash or pouch, cell `x`,`y`), `move` (`inv` stash, loadout or pouch,
+  cell, `pouch` bool: `Profile.quick_move`) and `buy` (trader stock item id). The server checks types, whole-number cells
+  inside the named grid, exact field sets and known ids, then applies it with `Profile.sell` / `quick_move` / `buy`
+  (which save) to its own profile.
+- **Rejection.** Anything else (a forged "set credits" or "add item", an unknown type, an extra field, a malformed or
+  oversized packet, a cell with no item, an unaffordable buy) is counted in `NetServer.intents_rejected` and changes
+  nothing; the server pushes its profile back so the client's mirror snaps to the truth. Accepted ones count in
+  `intents_applied`. A packet from a peer with no avatar is ignored (`NetServer.ignored`).
+- **Raid results.** The networked raid has no loot or extract yet (slice 2), so `NetRaid.resolve_raid(peer_id, kind, xp)`
+  is a server-side API: `extract` calls `Profile.apply_extract`, then awards `Profile.extract_xp` of the bag (50 plus 10%
+  of its value) unless a server-side `xp` overrides it; `death` and `mia` (MIA is the death rule) call
+  `Profile.apply_death` (loadout lost, pouch kept) and award none. Each avatar carries a raid inventory (the profile's
+  loadout carried in) that server code places loot on. No client message reaches it.
+- **Offline unchanged.** Without `--connect` the game uses the local profile path exactly as before; old v1 and v2 files
+  still load.
 
 ## Overworld slice 2 (#160)
 
