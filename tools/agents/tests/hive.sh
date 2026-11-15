@@ -64,6 +64,7 @@ JSON
 pass=0; fail=0
 has() { case $2 in *"$3"*) pass=$((pass+1));; *) fail=$((fail+1)); echo "FAIL $1: no '$3' in:"; echo "$2" | sed 's/^/    /';; esac; }
 line() { printf '%s\n' "$1" | grep -A1 "^$2 " | head -n "${3:-1}" | tail -n 1; }   # line <out> <handle> [1|2]
+match() { [[ $2 =~ $3 ]] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL $1: no match for /$3/ in:"; echo "$2" | sed 's/^/    /'; }; }   # match <name> <text> <ERE>
 
 # The status call is about 1 s on Linux/macOS, 9-16 s on Git Bash (every fork costs ~10x; measured on a Windows 11 box, #247). The budget
 # guards against hangs (a GitHub or Discord wait), so Git Bash gets a 45 s one rather than a flaky 15 s.
@@ -110,10 +111,10 @@ has "cache saved" "$(cat "$S/hive-status-short.txt")" "$s"
 : > "$T/calls.log"
 c=$(HIVE_DRY_RUN=1 bash "$AG/hive.sh" status --short --cached)
 has "cached" "$c" "$s"; has "cached: no gh" "$(grep -c . "$T/calls.log")" 0
-# a stale cache refreshes in the background, and a captured call never waits for it (the refresh's gh takes 10 s here; any faster render proves it did not wait, even on slow Git Bash)
+# a stale cache refreshes in the background, and a captured call never waits for it (the refresh's gh takes 20 s here; any render under 12 s proves it did not wait, even on slow Git Bash)
 touch -t 202001010000 "$S/hive-status-short.txt"; t0=$(date +%s)
-c=$(HIVE_TEST_GH_SLEEP=10 bash "$AG/hive.sh" status --short --cached); el=$(( $(date +%s) - t0 ))
-[ "$el" -lt 10 ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL cached: a captured call waited ${el}s for the refresh"; }
+c=$(HIVE_TEST_GH_SLEEP=20 bash "$AG/hive.sh" status --short --cached); el=$(( $(date +%s) - t0 ))
+[ "$el" -lt 12 ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL cached: a captured call waited ${el}s for the refresh"; }
 has "cached: stale one still printed" "$c" "$s"
 i=0; while [ -d "$S/.hive-refresh.lock" ] && [ "$i" -lt 150 ]; do sleep 0.2; i=$((i+1)); done   # let the refresh finish
 has "cached: the refresh ran" "$(grep -c 'api --paginate' "$T/calls.log")" 1
@@ -124,7 +125,7 @@ has "nothing cached: exit 3" "$?" 3
 bash "$AG/hive.sh" status --short >/dev/null; good=$(cat "$S/hive-status-short.txt")
 g=$(HIVE_TEST_GH_DOWN=1 bash "$AG/hive.sh" status --short)
 has "gh down: last good cache kept" "$(cat "$S/hive-status-short.txt")" "$good"
-has "gh down: note" "$g" "(GitHub unreachable"; has "gh down: usage still" "$g" "· TM · 5h12%"   # age (5m at fixture time) is asserted above; on slow Git Bash it drifts to 6m by here
+has "gh down: note" "$g" "(GitHub unreachable"; match "gh down: usage still" "$g" "alice: on [0-9]+m · TM · 5h12%"   # age (5m at fixture time) is asserted above; on slow Git Bash it drifts to 6m by here
 has "gh down: ready ?" "$g" "ready ? · PRs ?"; has "gh down: team ?" "$g" "needs-triage ? waiting"
 
 echo "hive: $pass passed, $fail failed"

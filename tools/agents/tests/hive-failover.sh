@@ -59,7 +59,7 @@ tm() { for a in alice bob carol; do wake $a; done | tr '\n' ' '; }
 setup_inboxes 100; { human "$M"; bot "$(mkid $((HIVE_NOW - 650)) 2)" "$M" "Filed as #5"; } | jq -s '.' > "$T/msgs.json"
 check "answered wakes nobody" "$(tm)" "rc=1 rc=1 rc=1 "
 # B) unanswered 11 min, bob live: only bob wakes (not the holder, not rank 3)
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"
 check "only the next-ranked live account wakes" "$(tm)" "rc=1 HIVE_TAKEOVER $M rc=0 rc=1 "
 # B2) the same wake does not repeat inside 5 min
 check "debounced" "$(wake bob)" "rc=1"
@@ -68,19 +68,19 @@ setup_inboxes 7200
 # (bob's machine is down: only the machines that run the watcher are asked)
 check "stale heartbeat skipped" "$(for a in alice carol; do wake $a; done | tr '\n' ' ')" "rc=1 HIVE_TAKEOVER $M rc=0 "
 # D) message under 10 minutes old: nobody
-setup_inboxes 100; { human "$(mkid $((HIVE_NOW - 300)) 1)"; } | jq -s '.' > "$T/msgs.json"
+setup_inboxes 100; human "$(mkid $((HIVE_NOW - 300)) 1)" | jq -s '.' > "$T/msgs.json"
 check "under 10 min wakes nobody" "$(tm)" "rc=1 rc=1 rc=1 "
 # E) older than 24h: ignored
-setup_inboxes 100; { human "$(mkid $((HIVE_NOW - 90000)) 1)"; } | jq -s '.' > "$T/msgs.json"
+setup_inboxes 100; human "$(mkid $((HIVE_NOW - 90000)) 1)" | jq -s '.' > "$T/msgs.json"
 check "over 24h ignored" "$(tm)" "rc=1 rc=1 rc=1 "
 # F) stand-in holder (bob holds): carol next, then wrap to alice
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"
 for a in alice bob carol; do echo bob > "$T/state-$a/triagemaster"; done
 check "successor of a stand-in" "$(tm)" "rc=1 rc=1 HIVE_TAKEOVER $M rc=0 "
 for a in alice bob carol; do echo carol > "$T/state-$a/triagemaster"; done
 check "wraps to the lowest rank" "$(tm)" "HIVE_TAKEOVER $M rc=0 rc=1 rc=1 "
 # H) takeover: notice posted, role recorded, message still unanswered, clock restarts from the notice
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"; rm -f "$T/race"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"; rm -f "$T/race"
 acct bob; out=$(bash "$H" takeover "$M"); check "takeover wins" "$out" "TAKEOVER_OK from alice"
 check "role recorded" "$(cat "$HIVE_STATE_DIR/triagemaster")" bob
 check "notice names the old holder" "$(jq -r '.[-1].content' "$T/msgs.json")" "taking over from alice (now bob)"
@@ -103,16 +103,16 @@ check "and writes it to the role file" "$(cat "$HIVE_STATE_DIR/triagemaster")" b
 echo alice > "$HIVE_STATE_DIR/triagemaster"
 check "an expired takeover is not honoured" "$(bash "$AG/hive-succession.sh" 2>/dev/null)" alice
 # takeover re-checks on fresh data: a second machine acting on a stale wake exits 3 and posts nothing
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"
 acct bob; bash "$H" takeover "$M" >/dev/null
 nb=$(jq '[.[] | select(.author.bot)] | length' "$T/msgs.json")
 acct carol; bash "$H" takeover "$M" >/dev/null; check "second takeover (fresh notice) exits 3" $? 3
 check "and posts no notice" "$(jq '[.[] | select(.author.bot)] | length' "$T/msgs.json")" "$nb"
 # a machine that is not the designated successor refuses even with an old, unanswered message
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"
 acct carol; bash "$H" takeover "$M" >/dev/null; check "non-successor takeover exits 3" $? 3
 # and a message under 10 minutes old is not due
-{ human "$(mkid $((HIVE_NOW - 200)) 1)"; } | jq -s '.' > "$T/msgs.json"
+human "$(mkid $((HIVE_NOW - 200)) 1)" | jq -s '.' > "$T/msgs.json"
 acct bob; bash "$H" takeover "$(mkid $((HIVE_NOW - 200)) 1)" >/dev/null; check "young message takeover exits 3" $? 3
 check "dcurl has a timeout" "$(grep -c -- '-m 15' "$T/args.log" | awk '{print ($1 > 0)}')" 1
 # a stale local marker never outvotes a newer takeover, and an expired or superseded one is removed
@@ -130,7 +130,7 @@ check "expired marker removed" "$([ -f "$HIVE_STATE_DIR/takeover" ] && echo kept
 # writes get the longer limit, reads the 15 s one
 check "post uses the write limit" "$(grep -c -- '-m 45' "$T/args.log" | awk '{print ($1 > 0)}')" 1
 # a notice POST that times out but landed is found, not posted twice
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"; touch "$T/postlost"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"; touch "$T/postlost"
 acct bob; out=$(bash "$H" takeover "$M"); check "lost post response: takeover still wins" "$out" "TAKEOVER_OK from alice"
 check "and posted exactly one notice" "$(jq '[.[] | select(.author.bot)] | length' "$T/msgs.json")" 1
 rm -f "$T/postlost"
@@ -150,7 +150,7 @@ echo '{"rate_limits":{"seven_day":{"used_percentage":10,"resets_at":4102444800},
 check "handoff picks the stand-in" "$(HIVE_ACCOUNTS_DIR= bash "$AG/hive-succession.sh" --post 2>/dev/null)" carol
 check "handoff TM still sent with --post" "$(grep -c 'TM carol until' "$T/ntfy.log")" 1
 # I) two machines never both take over: a rival's earlier notice lands while bob posts
-setup_inboxes 100; { human "$M"; } | jq -s '.' > "$T/msgs.json"; touch "$T/race"
+setup_inboxes 100; human "$M" | jq -s '.' > "$T/msgs.json"; touch "$T/race"
 acct bob; out=$(bash "$H" takeover "$M"); rc=$?
 check "loser exits 3" "$rc" 3
 check "loser removed its notice" "$(jq '[.[] | select(.author.bot)] | length' "$T/msgs.json")" 1
