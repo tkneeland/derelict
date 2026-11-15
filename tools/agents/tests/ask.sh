@@ -65,13 +65,16 @@ out=$(ask bob "which one?" 10); rc=$?; wait
 check "not crossed: exit" "$rc" 0
 check "not crossed: text" "$out" "the right one"
 
-# 3 two questions in flight at once each get their own answer
+# 3 two questions in flight at once each get their own answer (60 s windows: on slow Windows the second ask can
+#   take longer than 10 s to send, and each ask exits as soon as its answer lands)
 : > "$HIVE_TEST_LOG"; : > "$INBOX"
-ask bob "first?" 10 > "$T/a1" & A1=$!
-for _ in $(seq 1 50); do id1=$(sent_id); [ -n "$id1" ] && break; sleep 0.1; done
+ask bob "first?" 60 > "$T/a1" & A1=$!
+for _ in $(seq 1 300); do id1=$(sent_id); [ -n "$id1" ] && break; sleep 0.1; done
+[ -n "$id1" ] || { echo "FAIL in flight: first ask never sent"; fail=$((fail+1)); }
 sleep 1.1   # a different epoch second, so the ids differ even if the random part collides
-ask bob "second?" 10 > "$T/a2" & A2=$!
-for _ in $(seq 1 50); do id2=$(sent_id); [ "$id2" != "$id1" ] && break; sleep 0.1; done
+ask bob "second?" 60 > "$T/a2" & A2=$!
+for _ in $(seq 1 300); do id2=$(sent_id); [ -n "$id2" ] && [ "$id2" != "$id1" ] && break; sleep 0.1; done
+[ -n "$id2" ] && [ "$id2" != "$id1" ] || { echo "FAIL in flight: second ask never sent"; fail=$((fail+1)); }
 { echo "$(date -u +%s)|bob|ANSWER|[$id2] two"; echo "$(date -u +%s)|bob|ANSWER|[$id1] one"; } >> "$INBOX"
 wait $A1; wait $A2
 check "in flight: first" "$(cat "$T/a1")" "one"
