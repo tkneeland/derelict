@@ -9,18 +9,19 @@ const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
-const ESC_HINT := "Esc: menu"
+const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Enter: raid" # #179
-const PAD_HELP := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   A on Start Raid: start"
+const PAD_HELP := "{ui_accept}: move stash/loadout, wear armor   Y: pouch   D-pad: move   {ui_accept} on Start Raid: start"
 
 const KBM_HELP_DOCKED := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Undock: leave" # #179
-const PAD_HELP_DOCKED := "A: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
+const PAD_HELP_DOCKED := "{ui_accept}: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
 
 var profile: Profile
 var _start_btn: Button # #199: shown only while a raid may start from here
 var _undock_btn: Button
 var _notice: Label
 var _hint: Label
+var _esc_hint: Label
 var _credits_label: Label
 var _trader_panel: Control
 var _trader_on := false
@@ -96,8 +97,8 @@ func _ready() -> void:
 	undock.focus_mode = Control.FOCUS_NONE
 	undock.pressed.connect(undock_to_space)
 	add_child(undock)
-	var esc_hint := _label(ESC_HINT, Vector2(572, 320)) # #186: Esc opens the menu with Quit
-	esc_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	_esc_hint = _label(InputGlyphs.fill(ESC_HINT), Vector2(572, 320)) # #186: Esc opens the menu with Quit
+	_esc_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	quit_btn = Button.new() # #186: the stash is the first screen after boot, so this is also the title-screen quit
 	quit_btn.text = "Quit"
 	quit_btn.add_theme_font_size_override("font_size", 8)
@@ -181,7 +182,9 @@ func _link(a: Control, side: Side, b: Control) -> void:
 func _apply_device(_device: int, release := true) -> void:
 	var pad := InputDevice.is_pad()
 	refresh_raid_ui()
-	_help.text = (PAD_HELP if pad else KBM_HELP) if can_start_raid() else (PAD_HELP_DOCKED if pad else KBM_HELP_DOCKED)
+	_help.text = (InputGlyphs.fill_for(PAD_HELP, true) if pad else KBM_HELP) if can_start_raid() \
+			else (InputGlyphs.fill_for(PAD_HELP_DOCKED, true) if pad else KBM_HELP_DOCKED)
+	_esc_hint.text = InputGlyphs.fill(ESC_HINT) # prompts follow the device (#152)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	if pad and get_viewport().gui_get_focus_owner() == null:

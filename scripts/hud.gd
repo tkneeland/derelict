@@ -5,7 +5,7 @@ extends CanvasLayer
 ## - / = step the SFX volume (a real setting, not debug) and flash it briefly.
 
 const SFX_TOAST_TIME := 1.5
-const ESC_HINT := "Esc: menu"
+const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 
 @export var player_path: NodePath
 @export var raid_path: NodePath
@@ -68,7 +68,8 @@ func _ready() -> void:
 	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
 	_esc_hint = _make_label(90.0, Color(0.6, 0.65, 0.7))
-	_esc_hint.text = ESC_HINT
+	_esc_hint.text = InputGlyphs.fill(ESC_HINT)
+	InputDevice.hub.device_changed.connect(func(_d: int) -> void: _esc_hint.text = InputGlyphs.fill(ESC_HINT))
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -182,7 +183,7 @@ func _update_debug_label(p: Player) -> void:
 		_debug_label.text = ""
 		return
 	var armor := "  ARMOR %d%%" % roundi(p.armor.soak() * 100.0) if p.armor != null and not p.armor.pieces().is_empty() else ""
-	_debug_label.text = "HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\nA/D run  W/S ladder  S crouch  Space/W jump  S+Space drop  wheel/1-3 gun  LMB fire  C melee  R reload  [ ] weight  E use  F heal  Q throw  X item (none yet)\ndebug: K hurt 10  T timer->30s  Y next event" % [
+	_debug_label.text = InputGlyphs.fill("HP %d/%d  WEIGHT %.2f%s  (jump x%.2f, climb x%.2f)\n{move} run  {climb} ladder  {move_down} crouch  {jump} jump  wheel/1-3 gun  {fire} fire  {melee} melee  {reload} reload  [ ] weight  {interact} use  {use_med} heal  {throw_grenade} throw  {use_item} item (none yet)\ndebug: K hurt 10  T timer->30s  Y next event") % [
 		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 

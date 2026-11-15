@@ -922,6 +922,13 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - Right-stick aim: past a 0.25 deadzone the stick aims, the crosshair sits 80 px out along it (also the grenade
   throw distance), and the camera leads toward it. A released stick keeps its aim; the still mouse is ignored until the
   keyboard/mouse is used again. Aim is input only, as before.
+- Melee (#136, key C) is the right trigger (RT) on a pad (#152); it was the one gameplay action without a pad binding.
+- Button prompts follow the active device (#152): `InputGlyphs.label(action)` returns the key or mouse button (keyboard/mouse) or the
+  pad button (pad), read from the InputMap, and `fill("{interact} open")` swaps tokens in a template. Pad names are Xbox-style
+  (default, text only): A/B/X/Y, LB/RB, LT/RT, L3/R3, D-Up/D-Down/D-Left/D-Right, View (Back), Menu (Start), L Stick / R Stick. Pseudo-actions
+  `move`, `climb` and `menu` (Esc / Menu) cover prompts that are not one binding. Every player-facing prompt uses it (loot/interact,
+  extract, tutorial, pause-menu controls page, quick-key bar, map footers, HUD and stash hints) and re-words on
+  `InputDevice.hub.device_changed` without reopening the screen. Out of scope: icons, PlayStation names, remapping.
 - Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
   a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy; Start Raid only while it is shown, otherwise Undock is the way down) and Y

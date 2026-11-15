@@ -1,0 +1,164 @@
+extends SceneTree
+## Headless tests for InputGlyphs (#152): the key and pad label of every bound gameplay action, and that on-screen
+## prompts (tutorial, power switch, pause menu controls page, map footer) flip when the active device changes.
+## Device changes go through InputDevice.note(), the same seam the InputDeviceFeed autoload uses.
+## Run: godot --headless --path . -s tests/test_glyphs.gd. Exits 1 on any failed check.
+
+var _failures := 0
+var _checks := 0
+
+## action -> [keyboard/mouse label, pad label].
+const EXPECTED := {
+	&"move_left": ["A", "L Stick"], &"move_right": ["D", "L Stick"], &"move_up": ["W", "L Stick"],
+	&"move_down": ["S", "L Stick"], &"jump": ["Space", "A"], &"fire": ["Mouse L", "RB"], &"reload": ["R", "Y"],
+	&"use_med": ["F", "D-Down"], &"throw_grenade": ["Q", "LB"], &"use_item": ["X", "LT"],
+	&"weapon_1": ["1", "D-Left"], &"weapon_2": ["2", "D-Up"], &"weapon_3": ["3", "D-Right"],
+	&"interact": ["E", "X"], &"inventory": ["Tab", "View"], &"flashlight": ["V", "R3"],
+	&"melee": ["C", "RT"], &"sector_map": ["M", "L3"], &"distress_beacon": ["B", "Y"],
+	&"restart": ["R", "Menu"],
+}
+
+
+func _initialize() -> void:
+	await process_frame
+	test_labels_for_every_bound_action()
+	test_pad_names_are_xbox_style()
+	test_fill_and_pseudo_actions()
+	test_melee_has_a_pad_binding()
+	test_label_follows_the_active_device()
+	await test_prompts_flip_on_device_change()
+	InputDevice.current = InputDevice.KBM
+	print("glyph tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS: " + msg)
+	else:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+func _pad_button(b: JoyButton) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = true
+	InputDevice.note(e)
+
+
+func _key() -> void:
+	var e := InputEventKey.new()
+	e.keycode = KEY_E
+	e.pressed = true
+	InputDevice.note(e)
+
+
+func test_labels_for_every_bound_action() -> void:
+	for a: StringName in EXPECTED:
+		check(InputGlyphs.label_for(a, false) == EXPECTED[a][0], "%s: keyboard label %s (got %s)" % [a, EXPECTED[a][0], InputGlyphs.label_for(a, false)])
+		check(InputGlyphs.label_for(a, true) == EXPECTED[a][1], "%s: pad label %s (got %s)" % [a, EXPECTED[a][1], InputGlyphs.label_for(a, true)])
+	# Every action bound to a key or pad button yields a real label for that device, never "?" or empty.
+	for a in InputMap.get_actions():
+		if String(a).begins_with("ui_") or String(a).begins_with("aim_"):
+			continue
+		var evs := InputMap.action_get_events(a)
+		var has_kbm := evs.any(func(e: InputEvent) -> bool: return e is InputEventKey or e is InputEventMouseButton)
+		var has_pad := evs.any(func(e: InputEvent) -> bool: return e is InputEventJoypadButton or e is InputEventJoypadMotion)
+		check(not has_kbm or InputGlyphs.label_for(a, false) != "?", "%s has a keyboard label" % a)
+		check(not has_pad or InputGlyphs.label_for(a, true) != "?", "%s has a pad label" % a)
+	check(InputGlyphs.label_for(&"no_such_action", false) == "?", "an unknown action reads ?")
+
+
+func test_pad_names_are_xbox_style() -> void:
+	var want := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+			JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+			JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Menu"}
+	for b in want:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		check(InputGlyphs.event_name(e) == want[b], "pad button %d is named %s" % [b, want[b]])
+	var lt := InputEventJoypadMotion.new()
+	lt.axis = JOY_AXIS_TRIGGER_LEFT
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	check(InputGlyphs.event_name(lt) == "LT" and InputGlyphs.event_name(rt) == "RT", "triggers are LT and RT")
+
+
+func test_fill_and_pseudo_actions() -> void:
+	check(InputGlyphs.fill_for("{interact} open  {inventory} bag", false) == "E open  Tab bag", "fill swaps keyboard labels")
+	check(InputGlyphs.fill_for("{interact} open  {inventory} bag", true) == "X open  View bag", "fill swaps pad labels")
+	check(InputGlyphs.label_for(&"menu", false) == "Esc" and InputGlyphs.label_for(&"menu", true) == "Menu", "menu is Esc / Menu")
+	check(InputGlyphs.label_for(&"move", false) == "A / D" and InputGlyphs.label_for(&"move", true) == "L Stick", "move is A / D / L Stick")
+	check(InputGlyphs.fill_for("no tokens", true) == "no tokens", "text without tokens is unchanged")
+
+
+func test_melee_has_a_pad_binding() -> void:
+	var pad := InputMap.action_get_events(&"melee").filter(func(e: InputEvent) -> bool: return e is InputEventJoypadMotion)
+	check(pad.size() == 1 and pad[0].axis == JOY_AXIS_TRIGGER_RIGHT, "melee is bound to the right trigger")
+	var clash := false
+	for a in InputMap.get_actions():
+		if a == &"melee":
+			continue
+		for e in InputMap.action_get_events(a):
+			if e is InputEventJoypadMotion and e.axis == JOY_AXIS_TRIGGER_RIGHT:
+				clash = true
+	check(not clash, "no other action uses the right trigger")
+
+
+func test_label_follows_the_active_device() -> void:
+	InputDevice.current = InputDevice.KBM
+	check(InputGlyphs.label(&"interact") == "E", "label() is the key while keyboard/mouse is active")
+	_pad_button(JOY_BUTTON_A)
+	check(InputGlyphs.label(&"interact") == "X", "label() is the pad button once the pad is used")
+	_key()
+	check(InputGlyphs.label(&"interact") == "E", "and back to the key")
+
+
+func test_prompts_flip_on_device_change() -> void:
+	InputDevice.current = InputDevice.KBM
+	# Tutorial prompt on screen.
+	var tp := TutorialPrompts.new()
+	tp.setup(null)
+	root.add_child(tp)
+	tp.dismiss() # the move prompt
+	tp.trigger(&"crate")
+	check(tp._label.text.contains("E  open the crate") and tp._label.text.contains("Tab  your bag"), "the crate prompt names the keys")
+	_pad_button(JOY_BUTTON_A)
+	check(tp._label.text.contains("X  open the crate") and tp._label.text.contains("View  your bag"), "the same prompt shows pad buttons right after the device change")
+	check(not tp._label.text.contains("Tab"), "no key text is left on the pad prompt")
+	_key()
+	check(tp._label.text.contains("E  open the crate"), "and flips back to keys")
+	tp.free()
+	# Power switch world label.
+	var sw := PowerSwitch.new()
+	root.add_child(sw)
+	check(sw._prompt.text == "[E] POWER", "the power switch prompt shows the key")
+	_pad_button(JOY_BUTTON_A)
+	check(sw._prompt.text == "[X] POWER", "the power switch prompt shows the pad button")
+	_key()
+	sw.free()
+	# Pause menu controls page re-lists without reopening.
+	var menu := PauseMenu.new()
+	root.add_child(menu)
+	menu.open()
+	menu._show("controls")
+	check(_page_text(menu).contains("Reload") and _page_text(menu).contains("R"), "the controls page lists keys")
+	_pad_button(JOY_BUTTON_A)
+	var txt := _page_text(menu)
+	check(txt.contains("Y") and txt.contains("RT") and not txt.contains("Mouse L"), "the open controls page now lists pad buttons")
+	_key()
+	check(_page_text(menu).contains("Mouse L"), "and keys again")
+	menu.free()
+	check(NavMap.footer_text(false) == "M / Esc: close" and NavMap.footer_text(true) == "L3 / Menu: close", "the map footer has both wordings")
+	await process_frame
+
+
+func _page_text(menu: PauseMenu) -> String:
+	var out := ""
+	for row in menu._body.get_children():
+		if row is HBoxContainer:
+			for l in row.get_children():
+				out += (l as Label).text + ";"
+	return out

@@ -87,7 +87,7 @@ func _tick_undock_hint(delta: float) -> void:
 
 
 static func undock_hint_text() -> String:
-	return "Raids are at the derelicts:\n%s\nFollow the edge arrows. M: sector map." % " and ".join(NavInfo.derelict_titles())
+	return "Raids are at the derelicts:\n%s\nFollow the edge arrows. %s: sector map." % [" and ".join(NavInfo.derelict_titles()), InputGlyphs.label(&"sector_map")]
 
 
 func _build_hud() -> void:
@@ -128,7 +128,8 @@ func _build_hud() -> void:
 	_tow_text.add_theme_font_size_override("font_size", 8)
 	box.add_child(_tow_text)
 	var ok := Button.new()
-	ok.text = "Continue (E)"
+	ok.text = InputGlyphs.fill("Continue ({interact})")
+	InputDevice.hub.device_changed.connect(func(_d: int) -> void: ok.text = InputGlyphs.fill("Continue ({interact})"))
 	ok.add_theme_font_size_override("font_size", 8)
 	ok.pressed.connect(_close_tow_panel)
 	box.add_child(ok)
@@ -164,10 +165,10 @@ func _refresh_hud() -> void:
 	_credits.text = "CREDITS %d" % Profile.get_current().credits
 	_nav_markers.refresh(ship.position, ship.fuel)
 	var d := Sector.nearest_dock(ship.position)
-	_hint.text = "" if d == null else "E: dock at %s" % d.title
+	_hint.text = "" if d == null else InputGlyphs.fill("{interact}: dock at %s") % d.title
 	if not ship.has_fuel():
 		_hint.text = "Out of fuel: drifting" + ("" if d == null else "  |  " + _hint.text)
-		_hint.text += "  |  Distress beacon: B (tow %d cr)" % ship.tow_fee(Sector.dock_by_id(&"hub").position)
+		_hint.text += InputGlyphs.fill("  |  Distress beacon: {distress_beacon} (tow %d cr)") % ship.tow_fee(Sector.dock_by_id(&"hub").position)
 
 
 ## Saves the ship (fuel, position, last dock) into the profile and writes it, so quitting in space resumes here.

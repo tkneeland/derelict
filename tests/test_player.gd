@@ -186,7 +186,7 @@ func test_hud_hides_debug_readouts() -> void:
 	hud._process(0.0)
 	check(dbg.visible == OS.is_debug_build(), "HUD dev readout follows the build flavour with the gate on")
 	if OS.is_debug_build():
-		check(dbg.text.contains("A/D run") and dbg.text.contains("jump x") and dbg.text.contains("debug:"), "HUD shows hints and the weight readout with the gate on")
+		check(dbg.text.contains("A / D run") and dbg.text.contains("jump x") and dbg.text.contains("debug:"), "HUD shows hints and the weight readout with the gate on")
 	root.get_node("/root/Debug").enabled = OS.is_debug_build()
 	main.queue_free()
 	await frames(1)

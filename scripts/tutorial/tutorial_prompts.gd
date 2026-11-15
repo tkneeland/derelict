@@ -10,13 +10,13 @@ signal shown(id: StringName)
 ## The debug skip was used: the tutorial is finished; Main restarts into a normal raid.
 signal skipped
 
-## id -> [text, dismissing input actions].
+## id -> [text template, dismissing input actions]. {action} tokens become the active device's button (InputGlyphs, #152).
 const PROMPTS := {
-	&"move": ["A / D  move      Space  jump", ["move_left", "move_right", "jump"]],
-	&"ladder": ["W / S  climb the ladder", ["move_up", "move_down"]],
-	&"crate": ["E  open the crate      Tab  your bag", ["interact", "inventory"]],
-	&"enemy": ["Enemy!  Left mouse  shoot      R  reload", ["fire", "reload"]],
-	&"low_hp": ["Low HP!  F  use meds", ["use_med"]],
+	&"move": ["{move}  move      {jump}  jump", ["move_left", "move_right", "jump"]],
+	&"ladder": ["{climb}  climb the ladder", ["move_up", "move_down"]],
+	&"crate": ["{interact}  open the crate      {inventory}  your bag", ["interact", "inventory"]],
+	&"enemy": ["Enemy!  {fire}  shoot      {reload}  reload", ["fire", "reload"]],
+	&"low_hp": ["Low HP!  {use_med}  use meds", ["use_med"]],
 	&"extract": ["Stay in the zone to extract", []],
 }
 const SHOW_TIME := 8.0
@@ -66,6 +66,7 @@ func _ready() -> void:
 	add_child(_label)
 	if _raid != null:
 		_raid.ended.connect(func(_o: Raid.Outcome) -> void: _label.visible = false)
+	InputDevice.hub.device_changed.connect(_on_device_changed)
 	trigger(&"move")
 
 
@@ -160,11 +161,27 @@ func _show_next() -> void:
 	if profile != null:
 		profile.mark_prompt_seen(current)
 	if _label != null:
-		_label.text = PROMPTS[current][0]
-		if DebugGate.on():
-			_label.text += "\ndebug: F8 skip tutorial"
+		_refresh_text()
 		_label.visible = true
 	shown.emit(current)
+
+
+func _on_device_changed(_device: int) -> void:
+	_refresh_text()
+
+
+## A prompt's text for one device (the template with its buttons filled in).
+static func text_for(id: StringName, pad: bool) -> String:
+	return InputGlyphs.fill_for(PROMPTS[id][0], pad)
+
+
+## Re-words the prompt on screen for the active device, so a device change shows at once.
+func _refresh_text() -> void:
+	if _label == null or current == &"":
+		return
+	_label.text = text_for(current, InputDevice.is_pad())
+	if DebugGate.on():
+		_label.text += "\ndebug: F8 skip tutorial"
 
 
 func _near_ladder() -> bool:

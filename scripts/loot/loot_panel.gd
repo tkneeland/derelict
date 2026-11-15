@@ -218,7 +218,7 @@ func _draw() -> void:
 	var box := Rect2(a, _grid_px(g[0])).merge(Rect2(b, _grid_px(g[1])))
 	var font := ThemeDB.fallback_font
 	# Short grid titles above each grid; the controls hint sits under the grids, and the box widens to fit it.
-	var hint := "click: hold  right-click: half  shift-click: move  E/Esc: close"
+	var hint := "click: hold  right-click: half  shift-click: move  {interact}/Esc: close"
 	var titles := []
 	if looting.bag_open:
 		hint = "click: hold  right-click: half  shift-click: pouch  Ctrl-click: wear armor  Shift+right: drop"
@@ -233,6 +233,7 @@ func _draw() -> void:
 			title = "PILE"
 		titles.append([title, a, Color(0.9, 0.85, 0.6)])
 		titles.append(["YOU", b, Color(0.6, 0.9, 1)])
+	hint = InputGlyphs.fill(hint)
 	var hint_at := Vector2(box.position.x, box.end.y + HINT_H)
 	box = box.merge(Rect2(hint_at, Vector2(font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 1)))
 	box = Rect2(box.position - Vector2(PAD, PAD + TITLE_H), box.size + Vector2(PAD * 2, PAD * 2 + TITLE_H))
@@ -267,6 +268,7 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 # Left-stick motion still moves the player. No focus while keyboard/mouse is active, so Tab and Space are unchanged.
 
 func _pad_focus(_device := 0) -> void:
+	queue_redraw() # the hint text follows the device (#152)
 	var on := visible and InputDevice.is_pad()
 	if not on and has_focus():
 		release_focus()
@@ -332,7 +334,7 @@ func _draw_pad(g: Array, box: Rect2) -> void:
 		return
 	var r := Rect2(grid_origin(pad_grid) + Vector2(pad_cursor) * CELL, Vector2(CELL, CELL))
 	draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
-	var hint := "A: pouch  Y: drop  B/Back: close" if looting.bag_open else "A: move  B/X: close"
+	var hint := InputGlyphs.fill_for("{ui_accept}: pouch  Y: drop  {ui_cancel}/{inventory}: close" if looting.bag_open else "{ui_accept}: move  {ui_cancel}/{interact}: close", true)
 	draw_string(ThemeDB.fallback_font, box.position + Vector2(0, box.size.y + 9), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.85, 0.3))
 
 

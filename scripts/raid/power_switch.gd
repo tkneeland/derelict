@@ -23,7 +23,8 @@ func _ready() -> void:
 	add_child(cs)
 	body_entered.connect(_on_body.bind(true))
 	body_exited.connect(_on_body.bind(false))
-	_prompt = WorldLabel.attach(self, Vector2(-4, -30), "[E] POWER", Color(1, 1, 1), 60.0)
+	_prompt = WorldLabel.attach(self, Vector2(-4, -30), InputGlyphs.fill("[{interact}] POWER"), Color(1, 1, 1), 60.0)
+	InputDevice.hub.device_changed.connect(_on_device_changed)
 
 
 func _on_body(body: Node2D, entered: bool) -> void:
@@ -58,6 +59,11 @@ func _draw() -> void:
 	# lever: up = on
 	var tip := Vector2(3, -21) if is_on else Vector2(3, -11)
 	draw_line(Vector2(0, -16), tip, Color(0.85, 0.75, 0.3), 2.0)
+
+
+func _on_device_changed(_device: int) -> void:
+	if is_instance_valid(_prompt):
+		_prompt.text = InputGlyphs.fill("[{interact}] POWER")
 
 
 func _sync_prompt() -> void:

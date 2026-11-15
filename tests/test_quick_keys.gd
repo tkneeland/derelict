@@ -581,9 +581,9 @@ func test_input_map_and_controls() -> void:
 				clash = true
 	check(not clash, "no other action is bound to X")
 	var rows := {}
-	for r in PauseMenu.controls():
+	for r in PauseMenu.controls(false):
 		rows[r[0]] = r[1]
 	check(String(rows.get("Heal (hold: pick)", "")).begins_with("F"), "Controls lists Heal on F")
 	check(String(rows.get("Throw (hold: pick)", "")).begins_with("Q"), "Controls lists Throw on Q")
 	check(String(rows.get("Use item (no items yet)", "")).begins_with("X"), "Controls lists Use item on X")
-	check(String(rows.get("Use item (no items yet)", "")).contains("LT"), "Controls shows the pad trigger for Use item")
+	check(PauseMenu.controls(true).any(func(r: Array) -> bool: return r[0] == "Use item (no items yet)" and String(r[1]).contains("LT")), "Controls shows the pad trigger for Use item")

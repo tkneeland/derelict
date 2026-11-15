@@ -353,7 +353,7 @@ func test_hint_and_map_labels_fit() -> void:
 	check(ok, "every map row stays left of the map and every dock label stays inside it")
 	var worst := NavMap.header_text(ShipState.MAX_FUEL)
 	check(NavMap.LIST_X + NavInfo.text_width(worst) <= 640.0, "the map header is %d px" % NavInfo.text_width(worst))
-	check(NavMap.LIST_X + NavInfo.text_width(NavMap.FOOTER) <= 640.0, "the map footer fits")
+	check(NavMap.LIST_X + NavInfo.text_width(NavMap.footer_text(true)) <= 640.0, "the map footer fits")
 	check(NavMap.LIST_X + NavInfo.text_width("SECTOR MAP", 16) <= 640.0, "the 16 px title fits (%d px)" % NavInfo.text_width("SECTOR MAP", 16))
 	check(NavMap.MAP_RECT.end.x <= 640.0 and NavMap.MAP_RECT.end.y <= 360.0, "the map rect is inside the viewport")
 	var yr := NavMap.ship_label_rect(NavMap.map_point(Vector2(4000, 3000)))
