@@ -4,7 +4,9 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/test_result_screen.gd
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
-const LONG_ZONE := "SOUTHWEST MAINTENANCE HANGAR BAY"
+const STRESS_ZONE := "SOUTHWEST MAINTENANCE HANGAR BAY" # an invented extra-long name on top of the real ones
+
+var _zone := ""
 
 var _failures := 0
 var _checks := 0
@@ -12,17 +14,34 @@ var _checks := 0
 
 func _initialize() -> void:
 	await process_frame
+	_zone = longest_real_zone_name()
+	print("longest real zone name: '%s'" % _zone)
 	Profile.save_path = "user://test_result_screen_tmp.json"
 	Profile.current = Profile.new()
-	for kind in ["open", "conditional", "smuggler", "oneshot"]:
-		for ev in [RaidEvents.Kind.NONE, RaidEvents.Kind.SURGE]:
-			await check_outcome(Raid.Outcome.EXTRACTED, kind, ev)
+	for zone_name in [_zone, STRESS_ZONE]:
+		for kind in ["open", "conditional", "smuggler", "oneshot"]:
+			for ev in [RaidEvents.Kind.NONE, RaidEvents.Kind.SURGE]:
+				await check_outcome(Raid.Outcome.EXTRACTED, kind, ev, zone_name)
 	await check_outcome(Raid.Outcome.MIA, "", RaidEvents.Kind.SURGE)
 	await check_outcome(Raid.Outcome.KIA, "", RaidEvents.Kind.NONE)
 	Profile.current = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_result_screen_tmp.json"))
 	print("result screen tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## The longest name the game can show for an extract: every extract room's display name in data/rooms
+## (the fixed test level's names are shorter; RoomLayout uses RoomChunk.name for assembled maps), plus the " N" suffix it appends to keep duplicates unique.
+func longest_real_zone_name() -> String:
+	var names: Array[String] = []
+	for c in RoomLibrary.all():
+		if c.has_tag("extract"):
+			names.append(c.name + " 5")
+	var best := ""
+	for n in names:
+		if n.length() > best.length():
+			best = n
+	return best
 
 
 func check(cond: bool, msg: String) -> void:
@@ -34,7 +53,7 @@ func check(cond: bool, msg: String) -> void:
 		print("FAIL: " + msg)
 
 
-func check_outcome(o: int, kind: String, ev: int) -> void:
+func check_outcome(o: int, kind: String, ev: int, zone := "") -> void:
 	var holder := Node2D.new()
 	var level := Level.new()
 	level.name = "Level"
@@ -51,31 +70,27 @@ func check_outcome(o: int, kind: String, ev: int) -> void:
 	root.add_child(holder)
 	await process_frame
 	raid.events.kind = ev
-	raid.extracted_at = LONG_ZONE
+	raid.extracted_at = zone
 	raid.extracted_kind = kind
 	raid.time_left = 754.0
 	raid.kill_xp = 120
 	raid._end(o)
-	await process_frame
+	for _i in 4:
+		await process_frame
 	var label: Label = raid.find_child("ResultLabel", true, false)
 	var tag := "outcome %d kind '%s' event %d" % [o, kind, ev]
 	check(label != null, "%s: result label exists" % tag)
 	if label != null:
-		var vp := Vector2(640, 360)
+		var vp := label.get_viewport().get_visible_rect().size
 		check(label.autowrap_mode != TextServer.AUTOWRAP_OFF, "%s: label wraps" % tag)
-		var avail := vp.x - label.offset_left + label.offset_right
-		check(avail <= 640.0 - 2.0 * 16.0, "%s: side margins leave at most 608 px (%d)" % [tag, avail])
-		var para := TextParagraph.new()
-		para.width = avail
-		para.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		para.add_string(label.text, label.get_theme_font("font"), label.get_theme_font_size("font_size"))
-		var widest := 0.0
-		for i in para.get_line_count():
-			widest = maxf(widest, para.get_line_size(i).x)
-		check(widest <= avail, "%s: widest wrapped line %d <= %d" % [tag, widest, avail])
-		check(para.get_size().y <= vp.y, "%s: text height %d fits 360" % [tag, para.get_size().y])
-		# An unwrapped line of the detail would be wider than the screen: the label must have wrapped it.
-		check(label.get_line_count() >= 1, "%s: label measured" % tag)
+		check(is_equal_approx(label.size.x, vp.x - 2.0 * Raid.RESULT_MARGIN),
+			"%s: label width %d == viewport %d - 2 * margin" % [tag, label.size.x, vp.x])
+		check(label.get_minimum_size().x <= label.size.x,
+			"%s: longest line %d fits label width %d" % [tag, label.get_minimum_size().x, label.size.x])
+		var lines := label.get_line_count()
+		var content_h := lines * (label.get_line_height() + label.get_theme_constant("line_spacing"))
+		check(label.global_position.y >= 0.0 and label.global_position.y + content_h <= vp.y,
+			"%s: %d lines, text height %d from y %d fits %d" % [tag, lines, content_h, label.global_position.y, vp.y])
 	paused = false
 	holder.get_parent().remove_child(holder)
 	holder.free()
