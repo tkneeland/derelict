@@ -277,7 +277,9 @@ func _die() -> void:
 	hp = 0.0
 	state = State.DEAD
 	collision_layer = 0 # bullets pass the body; it stays as a lootable body (#5)
-	add_child(_make_body()) # loot rolled in the simulation, at death
+	var body := _make_body() # loot rolled in the simulation, at death (null: nothing to drop)
+	if body != null:
+		add_child(body)
 	_sound_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
@@ -294,7 +296,7 @@ func xp_reward() -> int:
 	return 25
 
 
-## The lootable body this mob leaves (#5): the gunner's holds a gun and ammo.
+## The lootable body this mob leaves (#5): the gunner's holds a gun and ammo. May return null for no body.
 func _make_body() -> LootContainer:
 	return LootContainer.mob_body(loot_seed)
 

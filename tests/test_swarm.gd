@@ -22,6 +22,8 @@ func _initialize() -> void:
 	await test_pack_alert_within_160_only()
 	await test_hit_member_alerts_pack()
 	await test_swarm_bite_damage_is_4()
+	await test_killing_blow_alerts_pack()
+	await test_swarm_xp_and_single_loot_body()
 	await test_grenade_kills_clustered_pack()
 	await test_closed_door_stops_swarm()
 	test_marker_picks_by_seed()
@@ -187,6 +189,47 @@ func test_hit_member_alerts_pack() -> void:
 	m[0].hp = 100.0
 	m[0].take_damage(1.0, Vector2.RIGHT)
 	check(m[0].state == Mob.State.FIGHT and m[1].state == Mob.State.FIGHT and m[2].state == Mob.State.FIGHT, "shooting one member puts the whole nearby pack in FIGHT")
+	await teardown(w)
+
+
+func test_killing_blow_alerts_pack() -> void:
+	var w := make_world()
+	var pack: Array = []
+	var victim := add_member(w, X0 - 200, pack)
+	var near := add_member(w, X0 - 200 - 150, pack)
+	var far := add_member(w, X0 - 200 - 170, pack)
+	var dead_near := add_member(w, X0 - 200 + 100, pack)
+	dead_near.take_damage(100.0, Vector2.RIGHT) # already dead: stays dead, is not revived
+	for m in [near, far]:
+		m.notice_range = 1.0
+	await frames(1)
+	victim.take_damage(100.0, Vector2.RIGHT) # first hit kills outright
+	check(victim.state == Mob.State.DEAD, "the first hit kills the member outright")
+	check(near.state == Mob.State.FIGHT, "a packmate within 160 px is alerted by the death")
+	check(far.state == Mob.State.PATROL, "a packmate beyond 160 px keeps patrolling")
+	check(dead_near.state == Mob.State.DEAD, "an already-dead packmate is left alone")
+	await teardown(w)
+
+
+func test_swarm_xp_and_single_loot_body() -> void:
+	var w := make_world()
+	var big: Crawler = CRAWLER_SCENE.instantiate()
+	var m := spawn_swarm(w, X0 - 300, 6)
+	check(m[0].xp_reward() == Crawler.SWARM_XP and Crawler.SWARM_XP == 3 and big.xp_reward() == 10, "a swarm member is worth SWARM_XP (3), a crawler still 10")
+	var pack_xp := 0
+	for c in m:
+		pack_xp += c.xp_reward()
+	check(pack_xp >= 15 and pack_xp <= 24, "a pack of 6 is worth about two crawlers (%d XP)" % pack_xp)
+	for c in m:
+		c.take_damage(100.0, Vector2.RIGHT)
+	var bodies := 0
+	for c in m:
+		for ch in c.get_children():
+			if ch is LootContainer:
+				bodies += 1
+	check(bodies == Crawler.SWARM_LOOT_BODIES and Crawler.SWARM_LOOT_BODIES == 1, "a dead pack of 6 leaves exactly SWARM_LOOT_BODIES (1) loot body, got %d" % bodies)
+	check(m.all(func(c: Crawler) -> bool: return c.state == Mob.State.DEAD), "every member still dies normally")
+	big.free()
 	await teardown(w)
 
 

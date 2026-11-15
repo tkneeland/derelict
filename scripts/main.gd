@@ -149,7 +149,7 @@ static func raid_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
-	HitchLog.note("spawn mobs %d" % (level.mob_spawns.size() + level.crawler_spawns.size() + level.scav_spawns.size() + level.spitter_spawns.size() + level.brute_spawns.size() + level.swarm_sizes.reduce(func(a: int, b: int) -> int: return a + b, 0)))
+	HitchLog.note("spawn mobs %d" % (level.all_mob_spawns().size() - level.swarm_spawns.size() + level.swarm_sizes.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()

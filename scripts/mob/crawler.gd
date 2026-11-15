@@ -18,6 +18,8 @@ const SWARM_SPEED_MULT := 1.5 # of the crawler's patrol and rush speed
 const SWARM_BITE := 4.0 # lunge damage
 const SWARM_ALERT_RADIUS := 160.0 # the first member to notice alerts packmates this close
 const SWARM_SIZE := Vector2(12, 10) # a 12x10 body (the crawler's is 16x14)
+const SWARM_XP := 3 # a quarter of a crawler's 10, so a pack of 5-8 is worth about two crawlers
+const SWARM_LOOT_BODIES := 1 # members per pack that drop the crawler loot body; the rest drop nothing
 const SWARM_COLOR := Color(0.8, 0.72, 0.2) # yellower than the big ones
 
 @export_group("Rush")
@@ -45,7 +47,7 @@ var _pack_alerted := false # entering FIGHT through a packmate's alert: no scree
 
 
 func xp_reward() -> int:
-	return 10
+	return SWARM_XP if is_swarm else 10
 
 
 func _init() -> void:
@@ -122,6 +124,12 @@ func _physics_process(delta: float) -> void:
 	if state != State.DEAD and is_on_floor() and absf(velocity.x) > 1.0 and _skitter <= 0.0:
 		Sfx.play_at(&"crawler_skitter", centre_global())
 		_skitter = SKITTER_INTERVAL
+
+
+## Dying outright (a one-hit kill skips _enter_fight) alerts the pack too, with the same radius rule.
+func _die() -> void:
+	super()
+	_alert_pack()
 
 
 func _enter_fight() -> void:
@@ -215,7 +223,10 @@ func _overlaps_target() -> bool:
 	return false
 
 
+## A swarm member drops the body only when it is among the pack's first SWARM_LOOT_BODIES (spawn order); others drop none.
 func _make_body() -> LootContainer:
+	if is_swarm and pack.find(self) >= SWARM_LOOT_BODIES:
+		return null
 	return LootContainer.crawler_body(loot_seed)
 
 
