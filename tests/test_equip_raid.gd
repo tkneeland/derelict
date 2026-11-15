@@ -20,6 +20,9 @@ func _initialize() -> void:
 	await test_refusals()
 	await test_pockets_swap_refused()
 	await test_slowed_while_equipping()
+	await test_held_fire_at_start_does_not_cancel()
+	await test_no_reload_while_equipping()
+	await test_death_cancels_equip()
 	print("equip_raid tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -215,4 +218,63 @@ func test_slowed_while_equipping() -> void:
 	var v := p.max_run_speed()
 	p.start_equip(plate)
 	check(is_equal_approx(p.max_run_speed(), v * Player.MED_SPEED_MULT), "50%% move speed while equipping")
+	await teardown(w)
+
+
+func test_held_fire_at_start_does_not_cancel() -> void:
+	var w := make_world()
+	var p: Player = w.player
+	var plate := piece(&"plate")
+	p.inventory.auto_place(plate)
+	Input.action_press("fire") # the ctrl-left-click that starts the equip is still held
+	check(p.start_equip(plate), "equip starts with fire held")
+	await physics_frame
+	tick(p, 1.0)
+	check(p.equipping, "held fire from the start does not cancel")
+	Input.action_release("fire")
+	tick(p, 1.0)
+	check(p.equipping, "releasing fire does not cancel")
+	Input.action_press("fire") # a fresh press after the start cancels
+	await physics_frame
+	p._update_equip(0.1)
+	Input.action_release("fire")
+	check(not p.equipping, "a fresh fire press cancels")
+	await teardown(w)
+	w = make_world()
+	p = w.player
+	plate = piece(&"plate")
+	p.inventory.auto_place(plate)
+	Input.action_press("fire")
+	p.start_equip(plate)
+	await physics_frame
+	tick(p, 2.6)
+	Input.action_release("fire")
+	check(not p.equipping and p.armor.piece(&"chest") == plate, "equip completes with fire held throughout")
+	await teardown(w)
+
+
+func test_no_reload_while_equipping() -> void:
+	var w := make_world()
+	var p: Player = w.player
+	var plate := piece(&"plate")
+	p.inventory.auto_place(plate)
+	p.ammo = 0
+	var could := p._can_reload()
+	p.start_equip(plate)
+	check(not p._can_reload(), "no reload while equipping")
+	p._update_gun(0.1)
+	check(not p.reloading, "gun update starts no reload mid-equip")
+	p.cancel_equip()
+	check(p._can_reload() == could, "reload allowed again after the equip ends")
+	await teardown(w)
+
+
+func test_death_cancels_equip() -> void:
+	var w := make_world()
+	var p: Player = w.player
+	var plate := piece(&"plate")
+	p.inventory.auto_place(plate)
+	p.start_equip(plate)
+	p.take_damage(p.hp + 100.0)
+	check(p.hp <= 0.0 and not p.equipping and p.equip_progress == 0.0, "death cancels the equip")
 	await teardown(w)

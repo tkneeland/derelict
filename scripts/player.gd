@@ -291,6 +291,7 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vec
 	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")
 	damaged.emit(amount)
 	if hp <= 0.0:
+		cancel_equip() # no armor swap (or HUD ring) on a dead player
 		died.emit()
 
 
@@ -859,7 +860,7 @@ func _take_reserve(n: int) -> void:
 	
 
 func _can_reload() -> bool:
-	return gun != null and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
+	return gun != null and not equipping and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
 
 
 func _finish_reload() -> void:
@@ -1055,6 +1056,7 @@ var equipping := false
 var equip_progress := 0.0 # 0..1 while equipping
 var _equip_stack: ItemStack
 var _equip_timer := 0.0
+var _equip_fire_held := false ## fire was already down when the equip began (the ctrl-click): ignore it until released
 
 
 ## True if `stack` (armor in the bag) could be worn right now: the replaced piece must fit in the bag once `stack` leaves it.
@@ -1080,6 +1082,7 @@ func start_equip(stack: ItemStack) -> bool:
 		return false
 	_equip_stack = stack
 	_equip_timer = EQUIP_TIME
+	_equip_fire_held = Input.is_action_pressed("fire")
 	equipping = true
 	equip_progress = 0.0
 	Sfx.play(&"med_start")
@@ -1099,7 +1102,10 @@ func cancel_equip() -> void:
 func _update_equip(delta: float) -> void:
 	if not equipping:
 		return
-	if Input.is_action_pressed("fire") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+	var fire := Input.is_action_pressed("fire")
+	if not fire:
+		_equip_fire_held = false
+	if (fire and not _equip_fire_held) or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
 		cancel_equip()
 		return
 	_equip_timer -= delta

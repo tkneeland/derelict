@@ -107,7 +107,7 @@ func _gui_input(event: InputEvent) -> void:
 		var worn: ItemStack = hit.inv.item_at(hit.cell) # #180: ctrl-click armor in the bag wears it (2.5 s, a hit cancels)
 		if worn != null and player.start_equip(worn):
 			looting.close_bag()
-		return
+			return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
 		var s: ItemStack = hit.inv.item_at(hit.cell)
 		if s == null:
