@@ -134,8 +134,22 @@ check "T10 --post goes to #hive" "$(grep -c "^post post 3000000000000000002 " "$
 # failed post: non-zero exit and the throttle stamp is cleared so the next poll wakes again
 printf '#!/bin/bash\nexit 2\n' > "$T/bin/pfd-fail"; chmod +x "$T/bin/pfd-fail"; echo "$now 1" > "$T/state/.dev-idle-carol"
 HIVE_DISCORD_SH=$T/bin/pfd-fail bash "$AL" carol 50 "#900" --post >/dev/null 2>&1; rc=$?
-check "T10 failed post exits non-zero" "$rc" 1
-check "T10 failed post clears the throttle" "$([ -e "$T/state/.dev-idle-carol" ] && echo kept || echo cleared)" cleared
+check "T10 transient post failure exits non-zero" "$rc" 1
+check "T10 transient post failure clears the throttle" "$([ -e "$T/state/.dev-idle-carol" ] && echo kept || echo cleared)" cleared
+# not configured: no token -> non-zero, stamp kept, and the watcher does not wake DEV_IDLE again within 2 h
+printf 'HIVE_DISCORD_ID_carol=123456789
+' > "$T/state/discord.conf"; echo "$now 1" > "$T/state/.dev-idle-carol"
+HIVE_DISCORD_SH=$T/bin/pfd bash "$AL" carol 50 "#900" --post >/dev/null 2>"$T/err.txt"; rc=$?
+check "T10 no token exits non-zero" "$rc" 1
+check "T10 no token keeps the throttle" "$([ -e "$T/state/.dev-idle-carol" ] && echo kept || echo cleared)" kept
+check "T10 no token says why" "$(grep -c 'not configured' "$T/err.txt")" 1
+reset_state; hello 120; beacon 10 20 "$far" 3000; echo "$now 1" > "$T/state/.dev-idle-bob"
+check "T10 stamp kept: no DEV_IDLE re-wake within 2h" "$(HIVE_NOW=$((now + 1800)) run "$ISS_READY")" ""
+rm -f "$T/state/.dev-idle-bob"
+check "T10 control: stamp gone wakes again" "$(HIVE_NOW=$((now + 1800)) run "$ISS_READY")" "DEV_IDLE bob 80"
+printf 'HIVE_DISCORD_TOKEN=x
+HIVE_DISCORD_ID_carol=123456789
+' > "$T/state/discord.conf"
 # 2h+ with a very long list: the reassignment offer is still in the first 1990 characters
 long=$(printf 'x%.0s' $(seq 1 3000))
 a=$(bash "$AL" carol 130 "$long"); check "T10 long list keeps the offer" "$(echo "${a:0:1990}" | grep -c reassign)" 1
