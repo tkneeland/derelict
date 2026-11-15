@@ -26,6 +26,11 @@ const SPITTERS := 3
 ## Brutes per map (#189): 0 to BRUTES (rolled by seed), from `b` spots at least BRUTE_MIN_ROOMS rooms from the start; picked after the spitters so every earlier pick is unchanged.
 const BRUTES := 2
 const BRUTE_MIN_ROOMS := 3
+## Crawler swarms per map (#188): 0 to SWARMS (rolled by seed) from `w` spots at least SWARM_MIN_ROOMS rooms from the start, each SWARM_MIN to SWARM_MAX crawlers (rolled by seed). Picked after the brutes so every earlier pick is unchanged.
+const SWARMS := 2
+const SWARM_MIN_ROOMS := 2
+const SWARM_MIN := 5
+const SWARM_MAX := 8
 ## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
 const CRATES := 8
 ## The vault sits at least this many rooms from the start.
@@ -84,6 +89,9 @@ var crawlers: Array[Vector2i] = []
 var scavs: Array[Vector2i] = []
 var spitters: Array[Vector2i] = []
 var brutes: Array[Vector2i] = []
+## Crawler swarm spots (#188) and the crawler count of each (parallel arrays).
+var swarms: Array[Vector2i] = []
+var swarm_sizes: Array[int] = []
 var crates: Array[Vector2i] = []
 var lights: Array[Vector2i] = []
 var doors: Array[Vector2i] = []
@@ -148,7 +156,7 @@ func signature() -> String:
 				continue
 			var r: RoomChunk = rooms[c]
 			placed.append("%s%s@%s" % [r.id, "~" if r.is_mirrored else "", origins[c]])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates, spitters, brutes]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates, spitters, brutes, swarms, swarm_sizes]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -597,6 +605,9 @@ func _paint() -> void:
 					"b":
 						if role != "start":
 							brutes.append(t)
+					"w":
+						if role != "start":
+							swarms.append(t)
 					"a":
 						if role != "start":
 							spitters.append(t)
@@ -678,6 +689,7 @@ func _pick_mobs() -> void:
 	_pick_scavs(m_spots) # last, so every earlier pick stays what it was before scavengers (#106)
 	spitters = _spread(spitters, SPITTERS, 0) # after the scavengers: earlier picks are unchanged (#187)
 	_pick_brutes()
+	_pick_swarms() # last, so every earlier pick is unchanged (#188)
 
 
 ## SCAVS scavenger spots from the `m` spots the gunners left: each has a SCAV_CHANCE roll in seeded order until SCAVS
@@ -725,3 +737,16 @@ func _pick_brutes() -> void:
 	var far: Array[Vector2i] = brutes.filter(func(t: Vector2i) -> bool:
 		return from_start.get(Vector2i(t.x / RoomChunk.W, t.y / RoomChunk.H), 0) >= BRUTE_MIN_ROOMS)
 	brutes = _spread(far, count, 0)
+
+
+## 0 to SWARMS crawler swarms (#188, a seeded roll) from the `w` spots at least SWARM_MIN_ROOMS rooms from the start, spread
+## over the floors, each with SWARM_MIN to SWARM_MAX crawlers rolled by seed. Last pick of all.
+func _pick_swarms() -> void:
+	var count := _rng.randi_range(0, SWARMS)
+	var from_start := _distances(start)
+	var far: Array[Vector2i] = swarms.filter(func(t: Vector2i) -> bool:
+		return from_start.get(Vector2i(t.x / RoomChunk.W, t.y / RoomChunk.H), 0) >= SWARM_MIN_ROOMS)
+	swarms = _spread(far, count, 0)
+	swarm_sizes = []
+	for i in swarms.size():
+		swarm_sizes.append(_rng.randi_range(SWARM_MIN, SWARM_MAX))
