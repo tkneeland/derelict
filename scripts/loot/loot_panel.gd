@@ -218,10 +218,9 @@ func _draw() -> void:
 	var box := Rect2(a, _grid_px(g[0])).merge(Rect2(b, _grid_px(g[1])))
 	var font := ThemeDB.fallback_font
 	# Short grid titles above each grid; the controls hint sits under the grids, and the box widens to fit it.
-	var hint := "click: hold  right-click: half  shift-click: move  {interact}/Esc: close"
+	var hint := hint_text(looting.bag_open, InputDevice.is_pad())
 	var titles := []
 	if looting.bag_open:
-		hint = "click: hold  right-click: half  shift-click: pouch  Ctrl-click: wear armor  Shift+right: drop"
 		titles.append(["BAG", a, Color(0.6, 0.9, 1)])
 		if g[1] != null:
 			titles.append(["POUCH", b, Color(0.9, 0.85, 0.6)])
@@ -233,7 +232,6 @@ func _draw() -> void:
 			title = "PILE"
 		titles.append([title, a, Color(0.9, 0.85, 0.6)])
 		titles.append(["YOU", b, Color(0.6, 0.9, 1)])
-	hint = InputGlyphs.fill(hint)
 	var hint_at := Vector2(box.position.x, box.end.y + HINT_H)
 	box = box.merge(Rect2(hint_at, Vector2(font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 1)))
 	box = Rect2(box.position - Vector2(PAD, PAD + TITLE_H), box.size + Vector2(PAD * 2, PAD * 2 + TITLE_H))
@@ -260,6 +258,18 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 		draw_rect(r, Color(0.55, 0.75, 0.6), false, 1.0)
 		ItemIcons.draw_stack(self, s, r, 8) # 8: the pixel font's em (#56)
 		ItemIcons.draw_stack(self, s, r, 6)
+
+
+## The controls hint line under the grids for one device (#152): mouse modifiers on keyboard/mouse, pad buttons on a pad.
+static func hint_text(bag: bool, pad: bool) -> String:
+	var t := ""
+	if pad:
+		t = "{ui_accept}: pouch  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
+	elif bag:
+		t = "click: hold  right-click: half  shift-click: pouch  Ctrl-click: wear armor  Shift+right: drop"
+	else:
+		t = "click: hold  right-click: half  shift-click: move  {interact}/{menu}: close"
+	return InputGlyphs.fill_for(t, pad)
 
 
 # --- pad (#102) -----------------------------------------------------------
@@ -329,13 +339,11 @@ func _pad_move(step: Vector2i) -> void:
 
 
 ## Cursor and pad button hints, drawn only while the pad has focus.
-func _draw_pad(g: Array, box: Rect2) -> void:
+func _draw_pad(g: Array, _box: Rect2) -> void:
 	if not has_focus() or g[pad_grid] == null:
 		return
 	var r := Rect2(grid_origin(pad_grid) + Vector2(pad_cursor) * CELL, Vector2(CELL, CELL))
 	draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
-	var hint := InputGlyphs.fill_for("{ui_accept}: pouch  Y: drop  {ui_cancel}/{inventory}: close" if looting.bag_open else "{ui_accept}: move  {ui_cancel}/{interact}: close", true)
-	draw_string(ThemeDB.fallback_font, box.position + Vector2(0, box.size.y + 9), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.85, 0.3))
 
 
 ## The stack on the cursor (#179), centred on the mouse.

@@ -36,6 +36,15 @@ var _undock_hint_left := 0.0
 var _undock_hint_active := false
 
 
+var _ok_button: Button
+
+
+## The tow panel's Continue button follows the active device (#152).
+func _on_device_changed(_device: int) -> void:
+	if _ok_button != null:
+		_ok_button.text = InputGlyphs.fill("Continue ({interact})")
+
+
 func _ready() -> void:
 	MouseCapture.release()
 	ship = ShipState.new()
@@ -128,8 +137,9 @@ func _build_hud() -> void:
 	_tow_text.add_theme_font_size_override("font_size", 8)
 	box.add_child(_tow_text)
 	var ok := Button.new()
+	_ok_button = ok
 	ok.text = InputGlyphs.fill("Continue ({interact})")
-	InputDevice.hub.device_changed.connect(func(_d: int) -> void: ok.text = InputGlyphs.fill("Continue ({interact})"))
+	InputDevice.hub.device_changed.connect(_on_device_changed)
 	ok.add_theme_font_size_override("font_size", 8)
 	ok.pressed.connect(_close_tow_panel)
 	box.add_child(ok)

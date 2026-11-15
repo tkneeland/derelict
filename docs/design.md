@@ -926,7 +926,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - Button prompts follow the active device (#152): `InputGlyphs.label(action)` returns the key or mouse button (keyboard/mouse) or the
   pad button (pad), read from the InputMap, and `fill("{interact} open")` swaps tokens in a template. Pad names are Xbox-style
   (default, text only): A/B/X/Y, LB/RB, LT/RT, L3/R3, D-Up/D-Down/D-Left/D-Right, View (Back), Menu (Start), L Stick / R Stick. Pseudo-actions
-  `move`, `climb` and `menu` (Esc / Menu) cover prompts that are not one binding. Every player-facing prompt uses it (loot/interact,
+  `move`, `climb`, `dpad` and `menu` (Esc / Menu) cover prompts that are not one binding. Every player-facing prompt uses it (loot/interact,
   extract, tutorial, pause-menu controls page, quick-key bar, map footers, HUD and stash hints) and re-words on
   `InputDevice.hub.device_changed` without reopening the screen. Out of scope: icons, PlayStation names, remapping.
 - Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.

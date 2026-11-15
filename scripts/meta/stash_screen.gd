@@ -10,11 +10,11 @@ const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
-const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Enter: raid" # #179
-const PAD_HELP := "{ui_accept}: move stash/loadout, wear armor   Y: pouch   D-pad: move   {ui_accept} on Start Raid: start"
+const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  {ui_accept}: raid" # #179
+const PAD_HELP := "{ui_accept}: move stash/loadout, wear armor   {ui_select}: pouch   {dpad}: move   {ui_accept} on Start Raid: start"
 
 const KBM_HELP_DOCKED := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Undock: leave" # #179
-const PAD_HELP_DOCKED := "{ui_accept}: move stash/loadout, wear armor   Y: pouch   D-pad: move   Undock to leave"
+const PAD_HELP_DOCKED := "{ui_accept}: move stash/loadout, wear armor   {ui_select}: pouch   {dpad}: move   Undock to leave"
 
 var profile: Profile
 var _start_btn: Button # #199: shown only while a raid may start from here
@@ -24,6 +24,7 @@ var _hint: Label
 var _esc_hint: Label
 var _credits_label: Label
 var _trader_panel: Control
+var _trader_hint: Label
 var _trader_on := false
 ## Repair section of the trader tab (#99): one button per worn stash item, rebuilt by refresh_repairs.
 var _repair_box: Control
@@ -61,7 +62,7 @@ func _ready() -> void:
 	var loadout_grid := _add_grid("LOADOUT", profile.loadout, Vector2(250, 40))
 	var pouch_grid := _add_grid("POUCH (kept on death)", profile.pouch, Vector2(250, 190))
 	_add_armor_slots(Vector2(16, 228))
-	_help = _label(KBM_HELP, Vector2(16, 8))
+	_help = _label(help_text(true, InputDevice.is_pad()), Vector2(16, 8))
 	_help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
@@ -177,13 +178,26 @@ func _link(a: Control, side: Side, b: Control) -> void:
 	b.set_focus_neighbor((side + 2) % 4 as Side, b.get_path_to(a))
 
 
+## The help line for one device (#152): raid is true when Start Raid is available, false when docked.
+static func help_text(raid: bool, pad: bool) -> String:
+	var t: String = (PAD_HELP if raid else PAD_HELP_DOCKED) if pad else (KBM_HELP if raid else KBM_HELP_DOCKED)
+	return InputGlyphs.fill_for(t, pad)
+
+
+## The Trader tab's hint for one device (#152).
+static func trader_hint_text(pad: bool) -> String:
+	if pad:
+		return InputGlyphs.fill_for("{ui_accept}: sell item\n{ui_accept} below: buy", true)
+	return "Click item: sell (%d%%)\nClick below: buy" % Profile.SELL_PERCENT
+
+
 ## Pad focus follows the active device (#102): focusable and focused while the pad is active; released (so Tab and
 ## Space behave as before) when keyboard/mouse takes over.
 func _apply_device(_device: int, release := true) -> void:
 	var pad := InputDevice.is_pad()
 	refresh_raid_ui()
-	_help.text = (InputGlyphs.fill_for(PAD_HELP, true) if pad else KBM_HELP) if can_start_raid() \
-			else (InputGlyphs.fill_for(PAD_HELP_DOCKED, true) if pad else KBM_HELP_DOCKED)
+	_help.text = help_text(can_start_raid(), pad)
+	_trader_hint.text = trader_hint_text(pad)
 	_esc_hint.text = InputGlyphs.fill(ESC_HINT) # prompts follow the device (#152)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
@@ -455,10 +469,10 @@ func _build_trader_panel() -> void:
 	_trader_panel.visible = false
 	_trader_panel.position = Vector2(470, 44)
 	add_child(_trader_panel)
-	var hint := Label.new()
-	hint.text = "Click item: sell (%d%%)\nClick below: buy" % Profile.SELL_PERCENT
-	hint.add_theme_font_size_override("font_size", 8)
-	_trader_panel.add_child(hint)
+	_trader_hint = Label.new()
+	_trader_hint.text = trader_hint_text(InputDevice.is_pad())
+	_trader_hint.add_theme_font_size_override("font_size", 8)
+	_trader_panel.add_child(_trader_hint)
 	_repair_box = Control.new()
 	_trader_panel.add_child(_repair_box)
 	var y := 28

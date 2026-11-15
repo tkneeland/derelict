@@ -27,6 +27,7 @@ func _initialize() -> void:
 	test_melee_has_a_pad_binding()
 	test_label_follows_the_active_device()
 	await test_prompts_flip_on_device_change()
+	await test_more_prompt_families_flip()
 	InputDevice.current = InputDevice.KBM
 	print("glyph tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -153,6 +154,73 @@ func test_prompts_flip_on_device_change() -> void:
 	menu.free()
 	check(NavMap.footer_text(false) == "M / Esc: close" and NavMap.footer_text(true) == "L3 / Menu: close", "the map footer has both wordings")
 	await process_frame
+
+
+func _find_label(n: Node, needle: String) -> Label:
+	if n is Label and (n as Label).text.contains(needle):
+		return n as Label
+	for c in n.get_children():
+		var f := _find_label(c, needle)
+		if f != null:
+			return f
+	return null
+
+
+## Loot panel hints, stash help/Trader/Esc hint, HUD Esc hint, quick-key bar, extract label, map footer all re-word on a
+## device change (#152). Prompts that are redrawn each frame (loot panel, extract zone) are read through their text fn.
+func test_more_prompt_families_flip() -> void:
+	InputDevice.current = InputDevice.KBM
+	Profile.save_path = "user://test_glyphs_tmp.json"
+	Profile.current = Profile.new()
+	# Loot panel hint line: mouse modifiers on keyboard, pad buttons (and no mouse text) on the pad.
+	for bag in [true, false]:
+		var k := LootPanel.hint_text(bag, false)
+		var p := LootPanel.hint_text(bag, true)
+		check(k.contains("click") and not k.contains("RB"), "loot hint (bag %s) names mouse clicks on keyboard" % bag)
+		check(p.contains("B") and not p.to_lower().contains("click") and not p.contains("Shift"), "loot hint (bag %s) names pad buttons only on the pad" % bag)
+	check(LootPanel.hint_text(true, true).contains("Y: drop") and not LootPanel.hint_text(true, true).contains("Space"), "the pad drop button comes from the InputMap")
+	check(LootPanel.hint_text(false, false).contains("E/Esc: close") and LootPanel.hint_text(false, true).contains("X"), "loot interact/close names flip")
+	# Stash screen: help line, Trader hint, Esc hint update in place.
+	var screen: Control = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	check(screen._help.text.contains("Ctrl") and screen._help.text.contains("Shift") and not screen._help.text.contains("A:"), "stash help names keys on keyboard")
+	check(StashScreen.help_text(true, false).contains("Enter: raid") and StashScreen.help_text(true, true).contains("A on Start Raid"), "the raid help line names Enter or the pad button")
+	check(screen._trader_hint.text.begins_with("Click item"), "Trader hint says click on keyboard")
+	check(screen._esc_hint.text == "Esc: menu", "stash Esc hint shows Esc")
+	_pad_button(JOY_BUTTON_A)
+	check(screen._help.text.contains("A:") and screen._help.text.contains("Y: pouch") and screen._help.text.contains("D-pad") and not screen._help.text.contains("Ctrl"), "stash help re-words for the pad")
+	check(screen._trader_hint.text.contains("A:") and not screen._trader_hint.text.contains("Click item"), "Trader hint re-words for the pad")
+	check(screen._esc_hint.text == "Menu: menu", "stash Esc hint shows the pad Menu button")
+	_key()
+	check(screen._esc_hint.text == "Esc: menu" and screen._trader_hint.text.begins_with("Click item"), "stash prompts flip back to keys")
+	screen.free()
+	# HUD Esc hint.
+	var hud: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	var hh := _find_label(hud, "Esc: menu")
+	check(hh != null, "the HUD shows the Esc hint on keyboard")
+	if hh != null:
+		_pad_button(JOY_BUTTON_A)
+		check(hh.text == "Menu: menu", "the HUD hint flips to the pad Menu button")
+		_key()
+		check(hh.text == "Esc: menu", "and back")
+	hud.free()
+	# Quick-key bar labels.
+	for cat in QuickSlots.ACTIONS:
+		check(QuickKeyBar.key_text(cat, false) != QuickKeyBar.key_text(cat, true), "quick key %s differs between keyboard and pad" % cat)
+	# Smuggler extract prompt and map footer.
+	var z := ExtractZone.new()
+	z.setup("Smuggler", Rect2(0, 0, 32, 32), false, "smuggler")
+	z.credits_have = ExtractZone.SMUGGLER_FEE
+	check(z.label().contains("[E]"), "smuggler prompt shows the key")
+	_pad_button(JOY_BUTTON_A)
+	check(z.label().contains("[X]") and not z.label().contains("[E]"), "smuggler prompt shows the pad button")
+	_key()
+	z.free()
+	check(NavMap.footer_text(false).contains("M") and NavMap.footer_text(true).contains("Menu"), "map footer flips")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_glyphs_tmp.json"))
 
 
 func _page_text(menu: PauseMenu) -> String:

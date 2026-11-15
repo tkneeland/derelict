@@ -28,6 +28,11 @@ var _esc_hint: Label
 var _health_bar: HealthBar
 
 
+## Prompts follow the active device (#152).
+func _on_device_changed(_device: int) -> void:
+	_esc_hint.text = InputGlyphs.fill(ESC_HINT)
+
+
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as Player
 	MouseCapture.reset()
@@ -69,7 +74,7 @@ func _ready() -> void:
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
 	_esc_hint = _make_label(90.0, Color(0.6, 0.65, 0.7))
 	_esc_hint.text = InputGlyphs.fill(ESC_HINT)
-	InputDevice.hub.device_changed.connect(func(_d: int) -> void: _esc_hint.text = InputGlyphs.fill(ESC_HINT))
+	InputDevice.hub.device_changed.connect(_on_device_changed)
 	sfx_toast = Label.new()
 	sfx_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sfx_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
