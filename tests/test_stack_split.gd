@@ -285,10 +285,14 @@ func test_stash_hint_fits_and_mentions_right_click() -> void:
 	root.add_child(screen)
 	await process_frame
 	var font := ThemeDB.fallback_font
-	for text: String in [StashScreen.KBM_HELP, StashScreen.KBM_HELP_DOCKED]:
-		check(text.to_lower().contains("right-click"), "stash controls hint mentions right-click: " + text)
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		check(16.0 + w < 466.0, "the hint (%d px at x=16) stops before the credits label at x=470" % w)
+	# The text players see (templates filled), for both devices and both states (#152).
+	for pad in [false, true]:
+		for raid in [true, false]:
+			var text := StashScreen.help_text(raid, pad)
+			if not pad:
+				check(text.to_lower().contains("right-click"), "stash controls hint mentions right-click: " + text)
+			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			check(16.0 + w < 466.0, "the %s hint (raid %s: %d px at x=16) stops before the credits label at x=470" % ["pad" if pad else "keyboard", raid, w])
 	screen.queue_free()
 	await process_frame
 	Profile.current = null

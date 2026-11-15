@@ -358,10 +358,11 @@ func test_pause_menu_pages_fit_the_viewport() -> void:
 ## The guided-raid prompts (#103) are centred at the top; the widest, plus the debug skip line, must fit.
 func test_tutorial_prompts_fit_the_viewport() -> void:
 	for id in TutorialPrompts.PROMPTS:
-		var text: String = TutorialPrompts.PROMPTS[id][0]
-		var w := _text_width(text + "
+		for pad in [false, true]:
+			var text := TutorialPrompts.text_for(id, pad)
+			var w := _text_width(text + "
 debug: F8 skip tutorial", 8) + 6.0 # 3 px outline each side
-		check(w <= 640.0, "tutorial prompt '%s' is %d px wide (with outline), inside 640" % [id, w])
+			check(w <= 640.0, "tutorial prompt '%s' (pad %s) is %d px wide (with outline), inside 640" % [id, pad, w])
 
 
 func test_the_license_is_bundled_next_to_the_font() -> void:

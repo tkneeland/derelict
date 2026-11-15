@@ -9,7 +9,8 @@ const MAP_RECT := Rect2(300, 56, 320, 240)
 const LIST_X := 16.0
 const LIST_Y := 64.0
 const ROW_H := 36.0
-const FOOTER := "M / Esc: close"
+## Footer template; footer_text() fills in the active device's buttons (#152).
+const FOOTER := "{sector_map} / {menu}: close"
 
 var entries: Array[Dictionary] = []
 var ship_pos := Vector2.ZERO
@@ -17,7 +18,16 @@ var ship_heading := 0.0
 var fuel := 0.0
 
 
+static func footer_text(pad := InputDevice.is_pad()) -> String:
+	return InputGlyphs.fill_for(FOOTER, pad)
+
+
+func _on_device_changed(_device: int) -> void:
+	queue_redraw()
+
+
 func _init() -> void:
+	InputDevice.hub.device_changed.connect(_on_device_changed)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
@@ -89,4 +99,4 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([sp + fwd * 5.0, sp - fwd * 3.5 + side * 3.0, sp - fwd * 2.0, sp - fwd * 3.5 - side * 3.0]), Color(0.95, 0.95, 1.0))
 	var yr := ship_label_rect(sp)
 	draw_string(font, Vector2(yr.position.x, yr.position.y + asc), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, NavInfo.FONT_SIZE, Color(0.95, 0.95, 1.0))
-	draw_string(font, Vector2(LIST_X, 344), FOOTER, HORIZONTAL_ALIGNMENT_LEFT, -1, NavInfo.FONT_SIZE, Color(0.6, 0.65, 0.75))
+	draw_string(font, Vector2(LIST_X, 344), footer_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, NavInfo.FONT_SIZE, Color(0.6, 0.65, 0.75))

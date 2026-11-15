@@ -27,14 +27,9 @@ static func cell_rect(i: int, vp: Vector2) -> Rect2:
 	return Rect2(x, vp.y - WeaponBar.BOTTOM - CELL.y, CELL.x, CELL.y)
 
 
-## The key's first keyboard binding, e.g. "F".
-static func key_text(cat: StringName) -> String:
-	var act: StringName = QuickSlots.ACTIONS[cat]
-	if InputMap.has_action(act):
-		for e in InputMap.action_get_events(act):
-			if e is InputEventKey:
-				return PauseMenu.short_binding(e)
-	return "?"
+## The key's label for the active device (#152): "F" on keyboard, "D-Down" on a pad.
+static func key_text(cat: StringName, pad := InputDevice.is_pad()) -> String:
+	return InputGlyphs.label_for(QuickSlots.ACTIONS[cat], pad)
 
 
 ## The def a tap would use now (Auto shows best_med()'s), or null when there is nothing to use.
