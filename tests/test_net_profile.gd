@@ -14,7 +14,7 @@ const SEED := 4242
 const WATCHDOG_SEC := 60.0
 const NET_TIMEOUT_SEC := 10.0
 const LOCAL := "user://test_net_profile_local.json"
-const IDS := ["t155_alice", "t155_bob"]
+const IDS := ["t155_alice", "t155_bob", "t155_carol"]
 
 var _checks := 0
 var _failures := 0
@@ -38,12 +38,18 @@ func _initialize() -> void:
 	_cleanup_files()
 	test_units()
 	test_offline()
+	check(not FileAccess.file_exists(Profile.save_path), "no local profile file exists before the networked scenarios")
 	if await _start_harness():
+		await scenario_in_raid()
 		await scenario_extract()
 		await scenario_forged()
 		await scenario_death()
 		await scenario_legit_intents()
+		await scenario_throttle()
+		await scenario_disconnect_mia()
 		await scenario_bad_ids()
+		check(not FileAccess.file_exists(Profile.save_path),
+			"no local profile file was ever written on the client side of the whole scenario")
 	_cleanup()
 	print("net profile tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -204,6 +210,50 @@ func _peer(raid: NetRaid) -> NetServer.Peer:
 	return S.server.peers[raid.my_id]
 
 
+# --- in raid --------------------------------------------------------------------
+
+func scenario_in_raid() -> void:
+	print("-- mid-raid intents are rejected; a raid result ends the raid")
+	var pb := _peer(B)
+	check(pb.in_raid, "a peer is in the raid from the moment it is accepted")
+	pb.raid_inventory.auto_place(_stack(&"rifle"))
+	pb.profile.stash.auto_place(_stack(&"smg"))
+	var stash_cell := _cell_of(pb.profile.stash, &"smg")
+	var loot_cell := _cell_of(pb.raid_inventory, &"rifle")
+	var before := pb.profile.to_dict()
+	var rejected0 := S.server.intents_rejected
+	var applied0 := S.server.intents_applied
+	var forged := [NetIntent.move("loadout", loot_cell, false), NetIntent.move("stash", stash_cell, false),
+		NetIntent.sell("stash", stash_cell), NetIntent.buy("bandage")]
+	var any_accepted := false
+	for b: PackedByteArray in forged:
+		any_accepted = S.server.receive_intent(B.my_id, b) or any_accepted
+	check(not any_accepted and S.server.intents_rejected == rejected0 + forged.size() and S.server.intents_applied == applied0,
+		"mid-raid move (loadout to stash and stash to loadout), sell and buy are all rejected and counted")
+	check(pb.profile.to_dict() == before and _count(pb.raid_inventory, &"rifle") == 1 and _count(pb.profile.stash, &"smg") == 1,
+		"nothing changed: stash, loadout and credits are as they were, the loot is still in the loadout")
+	var n0 := B.profiles_received
+	B.send_intent(NetIntent.sell("stash", stash_cell))
+	await _wait(func() -> bool: return B.profiles_received > n0, "the mid-raid rejection to be pushed back")
+	check(_count(pb.profile.stash, &"smg") == 1 and _count(B.profile.stash, &"smg") == 1, "a networked mid-raid sell changes nothing")
+	n0 = B.profiles_received
+	check(S.resolve_raid(B.my_id, &"death"), "the raid result for B resolves")
+	await _wait(func() -> bool: return B.profiles_received > n0, "the result to be pushed to B")
+	check(not pb.in_raid, "the raid result ends the raid")
+	var stored := _stored(IDS[1])
+	check(stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0 and _count(stored.stash, &"smg") == 1,
+		"the loot placed mid-raid was really lost to the death: the forged moves did not save it")
+	# After the result the same kinds of intents are accepted.
+	var credits0 := pb.profile.credits
+	n0 = B.profiles_received
+	B.send_intent(NetIntent.sell("stash", stash_cell))
+	await _wait(func() -> bool: return B.profiles_received > n0, "the post-raid sell to be pushed back")
+	check(_count(pb.profile.stash, &"smg") == 0 and pb.profile.credits > credits0 and B.profile.credits == pb.profile.credits,
+		"after the result a sell is accepted and pushed")
+	check(S.server.receive_intent(B.my_id, NetIntent.buy("bandage")) and _count(pb.profile.stash, &"bandage") > 0,
+		"after the result a buy is accepted")
+
+
 # --- (a) ------------------------------------------------------------------------
 
 func scenario_extract() -> void:
@@ -225,7 +275,8 @@ func scenario_extract() -> void:
 	var bag := ItemRegistry.get_def(&"rifle").value + 30 * ItemRegistry.get_def(&"ammo").value
 	check(stored.xp == 50 + bag / 10, "XP is awarded server-side: 50 plus 10%% of the bag value %d (got %d)" % [bag, stored.xp])
 	check(_count(A.profile.stash, &"rifle") == 1 and A.profile.xp == stored.xp, "the client's mirror shows the pushed result")
-	check(not FileAccess.file_exists(LOCAL), "the client's local profile file is untouched (never written)")
+	check(A.profile.read_only and not A.profile.save(), "the client's mirror is read-only and save() writes nothing")
+	check(not FileAccess.file_exists(Profile.save_path), "the client's local profile file does not exist after the result")
 	check(not S.resolve_raid(A.my_id, &"bogus") and not S.resolve_raid(999, &"extract"),
 		"an unknown result kind or peer resolves nothing")
 
@@ -244,8 +295,9 @@ func scenario_forged() -> void:
 		NetIntent.raw({"t": "sell", "inv": "stash", "x": 99, "y": 0}), NetIntent.raw({"t": "sell", "inv": "stash", "x": 9, "y": 7}),
 		NetIntent.raw({"t": "buy", "id": "alien_alloy"}), NetIntent.raw({"t": "buy", "id": "rifle", "price": 0}),
 		PackedByteArray([0x49, 0x7b, 0x22]), PackedByteArray([0x49]) + "[]".to_utf8_buffer(),
-		PackedByteArray([0x49]) + "null".to_utf8_buffer(),
 	]
+	await _ticks(NetServer.INTENT_WINDOW_TICKS) # a fresh intent window: the burst stays within the budget
+	assert(forged.size() <= NetServer.MAX_INTENTS_PER_SECOND)
 	for b: PackedByteArray in forged:
 		A.send_intent(b)
 	await _wait(func() -> bool: return S.server.intents_rejected >= rejected0 + forged.size(), "all forged packets to be counted")
@@ -292,6 +344,7 @@ func scenario_death() -> void:
 
 func scenario_legit_intents() -> void:
 	print("-- (d) legitimate intents")
+	await _ticks(NetServer.INTENT_WINDOW_TICKS) # a fresh intent window
 	var sp := _peer(A).profile
 	var credits0 := sp.credits
 	var n0 := A.profiles_received
@@ -323,6 +376,71 @@ func scenario_legit_intents() -> void:
 	check(S.server.intents_rejected == rej0 + 1 and sp.credits == 0 and _count(sp.stash, &"rifle") == 0,
 		"an unaffordable buy changes nothing and is counted")
 	check(applied >= 3, "applied intents are counted (%d)" % applied)
+
+
+# --- throttle ---------------------------------------------------------------------
+
+func scenario_throttle() -> void:
+	print("-- intent budget")
+	await _ticks(NetServer.INTENT_WINDOW_TICKS) # a fresh window
+	var sp := _peer(A).profile
+	var rejected0 := S.server.intents_rejected
+	var applied0 := S.server.intents_applied
+	var throttled0 := S.server.intents_throttled
+	# Direct, within one server tick (one window): exactly the budget is processed, the rest dropped.
+	var sent := 25
+	for i in sent:
+		S.server.receive_intent(A.my_id, NetIntent.sell("stash", Vector2i(9, 7))) # an empty cell: rejected if processed
+	check(S.server.intents_rejected == rejected0 + NetServer.MAX_INTENTS_PER_SECOND
+		and S.server.intents_throttled == throttled0 + sent - NetServer.MAX_INTENTS_PER_SECOND
+		and S.server.intents_applied == applied0,
+		"%d intents in one window: %d processed, %d throttled" % [sent, NetServer.MAX_INTENTS_PER_SECOND, sent - NetServer.MAX_INTENTS_PER_SECOND])
+	# Over the wire: every processed intent is answered with a push, a throttled one is not.
+	await _ticks(NetServer.INTENT_WINDOW_TICKS)
+	sp.credits = 0
+	var n0 := A.profiles_received
+	var handled0 := S.server.intents_rejected + S.server.intents_applied
+	throttled0 = S.server.intents_throttled
+	var burst := 30
+	for i in burst:
+		A.send_intent(NetIntent.buy("rifle")) # unaffordable: rejected if processed
+	await _wait(func() -> bool:
+		return S.server.intents_rejected + S.server.intents_applied + S.server.intents_throttled - handled0 - throttled0 >= burst,
+		"the whole burst to reach the server")
+	await _ticks(20)
+	var handled := S.server.intents_rejected + S.server.intents_applied - handled0
+	var throttled := S.server.intents_throttled - throttled0
+	check(throttled >= burst - 2 * NetServer.MAX_INTENTS_PER_SECOND and throttled > 0 and handled + throttled == burst,
+		"a %d packet burst: %d processed, %d throttled" % [burst, handled, throttled])
+	check(A.profiles_received - n0 == handled, "only processed intents were pushed back (%d pushes for %d processed)" % [A.profiles_received - n0, handled])
+	check(sp.credits == 0 and _count(sp.stash, &"rifle") == 0 and A.profile.credits == 0 and _count(A.profile.stash, &"bandage") == _count(sp.stash, &"bandage"),
+		"the profile is consistent after the burst")
+
+
+# --- mid-raid disconnect ------------------------------------------------------------
+
+func scenario_disconnect_mia() -> void:
+	print("-- disconnect while in the raid")
+	var C := _branch("Cmia", IDS[2])
+	_bad.append(C)
+	check(C.start_client("127.0.0.1", _port) == OK, "the third client starts")
+	await _wait(func() -> bool: return C.profile != null, "the third client to receive its profile")
+	var pc := _peer(C)
+	var id := C.my_id
+	pc.raid_inventory.auto_place(_stack(&"rifle"))
+	pc.profile.save()
+	check(_count(_stored(IDS[2]).loadout, &"rifle") == 1 and pc.in_raid, "fixture: the loot is saved in the loadout and the peer is in the raid")
+	C.multiplayer.multiplayer_peer.close()
+	await _wait(func() -> bool: return not S.server.peers.has(id), "the server to drop the disconnected peer")
+	var stored := _stored(IDS[2])
+	check(FileAccess.file_exists(S.profiles.path_for(IDS[2])) and stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0,
+		"a mid-raid disconnect applies MIA: the loadout is lost and the file is saved")
+	var D := _branch("Dmia", IDS[2])
+	_bad.append(D)
+	check(D.start_client("127.0.0.1", _port) == OK, "the same id reconnects")
+	await _wait(func() -> bool: return D.profile != null, "the reconnected client to receive its profile")
+	check(D.profile.loadout.items().is_empty() and _count(D.profile.stash, &"rifle") == 0 and _peer(D).in_raid,
+		"the reconnect gets the post-MIA profile and is in a fresh raid")
 
 
 # --- (e) ------------------------------------------------------------------------
