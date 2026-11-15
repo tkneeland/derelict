@@ -12,7 +12,6 @@ enum Outcome { NONE, EXTRACTED, MIA, KIA }
 const NORMAL_DURATION := 1200.0
 ## Hard cap of a raid on a boss derelict (the captain's bridge fight) in seconds (30 min).
 const BOSS_DURATION := 1800.0
-const RESULT_MARGIN := 40.0 # px each side of the result text (#185)
 
 ## Raid length in seconds. Defaults to the normal cap; a level with the captain's lair raises it to BOSS_DURATION
 ## (see duration_for) when the map is built, before the events and HUD read it.

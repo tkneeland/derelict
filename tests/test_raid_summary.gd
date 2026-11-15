@@ -413,7 +413,8 @@ func test_mia_time_is_exact() -> void:
 	w.raid.time_left = 0.0
 	w.raid._physics_process(1.0 / 60.0)
 	var s: RaidStats = w.raid.stats
-	check(s.time_text() == "25:00", "MIA shows the full duration exactly (got %s)" % s.time_text())
+	var full := RaidStats.format_time(w.raid.raid_duration)
+	check(s.time_text() == full, "MIA shows the full duration exactly (want %s, got %s)" % [full, s.time_text()])
 	teardown(w)
 
 

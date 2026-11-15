@@ -6,6 +6,7 @@ extends CanvasLayer
 signal continued
 
 const FONT := 8
+const MARGIN := 40 # px each side of the text column on the 640 px screen (#185)
 const GREEN := Color(0.3, 1.0, 0.5)
 const AMBER := Color(1.0, 0.7, 0.25)
 const RED := Color(1.0, 0.3, 0.25)
@@ -33,14 +34,16 @@ func setup(stats: RaidStats) -> void:
 		col = AMBER
 
 	box = VBoxContainer.new()
-	box.position = Vector2(160, 32)
-	box.custom_minimum_size = Vector2(320, 0)
+	box.position = Vector2(MARGIN, 32)
+	box.custom_minimum_size = Vector2(640 - 2 * MARGIN, 0)
 	box.add_theme_constant_override("separation", 2)
 	add_child(box)
 	box.add_child(_label(stats.title(), 16, col, HORIZONTAL_ALIGNMENT_CENTER))
 	box.add_child(_label("", FONT, col))
 	for line in stats.lines():
-		box.add_child(_label(line, FONT, Color(0.9, 0.95, 1.0)))
+		var l := _label(line, FONT, Color(0.9, 0.95, 1.0))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # long exit lines (zone names, #185) wrap inside the column
+		box.add_child(l)
 
 	continue_button = Button.new()
 	continue_button.text = "Continue"
