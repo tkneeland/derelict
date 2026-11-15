@@ -49,6 +49,7 @@ var level_after := 1
 var _level: Level
 var _player: Player
 var _result_layer: CanvasLayer
+const RESULT_MARGIN := 40.0 # px each side of the result text, so it wraps at 560 wide
 
 
 func _ready() -> void:
@@ -365,6 +366,9 @@ func _show_result() -> void:
 
 	var label := Label.new()
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.offset_left = RESULT_MARGIN # side margins plus word wrap keep long lines on the 640x360 screen (#185)
+	label.offset_right = -RESULT_MARGIN
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 16)
@@ -375,6 +379,7 @@ func _show_result() -> void:
 	if event_line != "":
 		detail += "\n" + event_line
 	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
+	label.name = "ResultLabel"
 	_result_layer.add_child(label)
 
 
