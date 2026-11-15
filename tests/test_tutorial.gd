@@ -26,6 +26,7 @@ func _initialize() -> void:
 	test_replay_resets_the_tutorial()
 	test_guided_raid_is_wanted_only_while_pending()
 	await test_the_guided_map_is_fixed_3x2()
+	test_the_guided_raid_has_no_swarms()
 	await test_a_new_profile_gets_the_guided_raid()
 	await test_a_finished_profile_gets_a_normal_raid()
 	await test_prompts_show_one_at_a_time_and_once()
@@ -133,6 +134,22 @@ func test_guided_raid_is_wanted_only_while_pending() -> void:
 
 
 # --- the guided map ------------------------------------------------------------------
+
+func test_the_guided_raid_has_no_swarms() -> void:
+	var lv := Level.new()
+	lv.swarm_spawns.append(Vector2(100, 100)) # a swarm the rolled map might carry
+	lv.swarm_sizes.append(6)
+	GuidedRaid.trim(lv)
+	check(lv.swarm_spawns.is_empty() and lv.swarm_sizes.is_empty(), "trim() clears swarm spawns and sizes")
+	var g := Level.new()
+	GuidedRaid.configure(g)
+	root.add_child(g)
+	GuidedRaid.trim(g) # as main does after the map is built
+	check(g.swarm_spawns.is_empty() and g.swarm_sizes.is_empty(), "the trimmed guided level has no swarms")
+	check(g.all_mob_spawns().size() == g.mob_spawns.size(), "the guided level's only mob spawns are its gunners")
+	g.free()
+	lv.free()
+
 
 func test_the_guided_map_is_fixed_3x2() -> void:
 	var sigs := []

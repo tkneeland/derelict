@@ -149,7 +149,7 @@ static func raid_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
-	HitchLog.note("spawn mobs %d" % (level.mob_spawns.size() + level.crawler_spawns.size() + level.scav_spawns.size() + level.spitter_spawns.size() + level.brute_spawns.size()))
+	HitchLog.note("spawn mobs %d" % (level.all_mob_spawns().size() - level.swarm_spawns.size() + level.swarm_sizes.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()
@@ -184,6 +184,8 @@ func _spawn_mobs() -> void:
 		add_child(br)
 		br.global_position = level.brute_spawns[i]
 		br.target = player
+	for i in level.swarm_spawns.size(): # #188: a pack of small fast crawlers from one marker
+		Crawler.spawn_swarm(CRAWLER_SCENE, self, level.swarm_spawns[i], level.swarm_sizes[i], player, level.loot_seed, 800 + i * RoomLayout.SWARM_MAX)
 	if level.has_lair(): # #34: the captain spawns every raid for now
 		captain = CAPTAIN_SCENE.instantiate()
 		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)

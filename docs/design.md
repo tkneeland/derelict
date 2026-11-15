@@ -184,7 +184,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `w` crawler swarm, `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -339,6 +339,17 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   (`crawler_skitter`, at most every 0.25 s). Both sounds are positional, so they come muffled through the fog. Its body
   drops creature loot, never a gun. A raid spawns 3 crawlers (`Level.crawler_spawns`), one per floor below the top
   floor first.
+  **Swarm** (#188): a variant of the same `Crawler` (`make_swarm_member`, `Crawler.spawn_swarm`; no new class): a pack of
+  5-8 small crawlers (count rolled by seed) from one `w` room marker. Each has 8 HP (one pistol or melee hit kills it),
+  patrols and rushes at 1.5x a crawler, bites for 4, and has a 12x10 body and yellower art. They share a pack: the
+  first member to notice the player (or be hit) alerts every living packmate within 160 px straight into FIGHT
+  (`SWARM_ALERT_RADIUS`, not chained; members further off keep patrolling). Like crawlers they can't open doors, so a
+  closed door stops them, and one frag (10-80 damage in its 48 px radius) kills a clustered pack. A map rolls 0-2
+  swarms (`RoomLayout.SWARMS`) from `w` spots at least 2 rooms from the start, picked after every other mob so earlier
+  picks are unchanged; loot seeds 800+. A member killed outright alerts packmates within 160 px too. Rewards (reversible
+  defaults): each member is worth `SWARM_XP` = 3 (a quarter of a crawler's 10, so a pack is about two crawlers), and only
+  `SWARM_LOOT_BODIES` = 1 member per pack (the first spawned) drops the normal crawler loot body; the rest drop none, so
+  one frag into a pack is not a loot farm. The guided first raid has no swarms. All numbers are tunable constants.
 - **Scavenger** (#106, `scripts/mob/scavenger.gd`, `class_name Scavenger extends Mob`): the second faction, armed
   human raiders (the main faction on wrecked freighters later). Human-sized (the gunner's 12x30 body, 60 HP, tan
   coveralls); it reuses the gunner's patrol, notice (`notice_range_for`, 0.35 s reaction) and death. It carries a

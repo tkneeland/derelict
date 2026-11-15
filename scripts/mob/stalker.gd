@@ -116,10 +116,10 @@ static func start_room(level: Level) -> Rect2:
 	return Rect2(Vector2(floorf(cell.x), floorf(cell.y)) * room, room)
 
 
-## Floor spots it may stand on: every mob, crawler, scavenger, spitter and brute spot outside the boss lair and the vault.
+## Floor spots it may stand on: every mob, crawler, scavenger, spitter, brute and swarm spot outside the boss lair and the vault.
 static func roam_spots(level: Level) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for p in level.mob_spawns + level.crawler_spawns + level.scav_spawns + level.spitter_spawns + level.brute_spawns:
+	for p in level.all_mob_spawns():
 		var c: Vector2 = p - Vector2(0, 1)
 		if not level.lair_rect.has_point(c) and not level.vault_rect.has_point(c):
 			out.append(p)

@@ -12,6 +12,16 @@ const SKITTER_INTERVAL := 0.25
 const STEP_CLEAR := 18.0
 const COLOR := Color(0.55, 0.74, 0.2) # sickly green
 
+## Swarm variant (#188): a pack of small, fast, low-HP crawlers (tunable). Stats apply through make_swarm_member.
+const SWARM_HP := 8.0
+const SWARM_SPEED_MULT := 1.5 # of the crawler's patrol and rush speed
+const SWARM_BITE := 4.0 # lunge damage
+const SWARM_ALERT_RADIUS := 160.0 # the first member to notice alerts packmates this close
+const SWARM_SIZE := Vector2(12, 10) # a 12x10 body (the crawler's is 16x14)
+const SWARM_XP := 3 # a quarter of a crawler's 10, so a pack of 5-8 is worth about two crawlers
+const SWARM_LOOT_BODIES := 1 # members per pack that drop the crawler loot body; the rest drop nothing
+const SWARM_COLOR := Color(0.8, 0.72, 0.2) # yellower than the big ones
+
 @export_group("Rush")
 @export var rush_speed := 110.0
 ## Upward speed of the hop onto a 1-tile step (clears about 28 px, never 2 tiles).
@@ -30,10 +40,14 @@ var _lunge_left := 0.0
 var _lunge_hit := false
 var _lunge_cd := 0.0
 var _skitter := 0.0
+## Swarm variant (#188): true for a swarm member; `pack` is the shared array of its swarm's members (same Array in each).
+var is_swarm := false
+var pack: Array = []
+var _pack_alerted := false # entering FIGHT through a packmate's alert: no screech of its own
 
 
 func xp_reward() -> int:
-	return 10
+	return SWARM_XP if is_swarm else 10
 
 
 func _init() -> void:
@@ -44,6 +58,58 @@ func _init() -> void:
 	reaction_time = 0.2
 	retreat_hp_fraction = 0.0 # fights to the death
 	can_open_doors = false # #45: it turns back at a closed door
+
+
+## Turns this crawler into a swarm member (#188): small variant stats, sharing `members` as its pack. Call before it
+## enters the tree (or at least before its first physics tick) so HP starts full.
+func make_swarm_member(members: Array) -> void:
+	is_swarm = true
+	pack = members
+	max_hp = SWARM_HP
+	hp = SWARM_HP
+	patrol_speed *= SWARM_SPEED_MULT
+	rush_speed *= SWARM_SPEED_MULT
+	lunge_damage = SWARM_BITE
+	body_size = SWARM_SIZE
+	var shape_node := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape_node != null: # the scene's shape resource is shared by every crawler, so give this one its own
+		var box := RectangleShape2D.new()
+		box.size = SWARM_SIZE
+		shape_node.shape = box
+		shape_node.position = Vector2(0, -SWARM_SIZE.y / 2.0)
+
+
+## Spawns one swarm (#188): `count` small crawlers around the marker's `feet`, all in one shared pack, hunting `target`.
+## Positions are a fixed deterministic spread inside the marker's tile; loot seeds are index_base + i off `level_loot_seed`.
+static func spawn_swarm(scene: PackedScene, parent: Node, feet: Vector2, count: int, target: Player, level_loot_seed: int, index_base: int) -> Array[Crawler]:
+	var members: Array = []
+	var out: Array[Crawler] = []
+	for i in count:
+		var c: Crawler = scene.instantiate()
+		c.make_swarm_member(members)
+		c.loot_seed = LootTable.seed_for(level_loot_seed, index_base + i)
+		parent.add_child(c)
+		c.global_position = feet + Vector2((float(i % 4) - 1.5) * 4.0, 0.0)
+		c.target = target
+		members.append(c)
+		out.append(c)
+	return out
+
+
+## Pack alert (#188): the first member to notice calls this. Every living, unaware packmate within SWARM_ALERT_RADIUS
+## goes straight to FIGHT; members further away keep patrolling. Not chained, so it never spreads past the radius.
+func _alert_pack() -> void:
+	if not is_swarm or _pack_alerted:
+		return
+	for m in pack:
+		var o := m as Crawler
+		if o == null or o == self or not is_instance_valid(o) or o.state == State.DEAD:
+			continue
+		if (o.state == State.PATROL or o.state == State.ALERT) and o.global_position.distance_to(global_position) <= SWARM_ALERT_RADIUS:
+			o._pack_alerted = true
+			o._face_target()
+			o._enter_fight()
+			o._pack_alerted = false
 
 
 func fog_sample_points() -> PackedVector2Array:
@@ -60,9 +126,17 @@ func _physics_process(delta: float) -> void:
 		_skitter = SKITTER_INTERVAL
 
 
+## Dying outright (a one-hit kill skips _enter_fight) alerts the pack too, with the same radius rule.
+func _die() -> void:
+	super()
+	_alert_pack()
+
+
 func _enter_fight() -> void:
 	super()
-	Sfx.play_at(&"crawler_screech", centre_global())
+	if not _pack_alerted:
+		Sfx.play_at(&"crawler_screech", centre_global())
+		_alert_pack()
 
 
 func _fight(delta: float) -> void:
@@ -149,20 +223,25 @@ func _overlaps_target() -> bool:
 	return false
 
 
+## A swarm member drops the body only when it is among the pack's first SWARM_LOOT_BODIES (spawn order); others drop none.
 func _make_body() -> LootContainer:
+	if is_swarm and pack.find(self) >= SWARM_LOOT_BODIES:
+		return null
 	return LootContainer.crawler_body(loot_seed)
 
 
 # --- placeholder art ------------------------------------------------------------
 
 func _draw() -> void:
+	if is_swarm:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.75, 0.75)) # same art, scaled to the small body
 	if state == State.DEAD:
 		draw_rect(Rect2(-8, -4, 16, 4), COLOR.darkened(0.55))
 		draw_line(Vector2(-6, -1), Vector2(-10, 0), COLOR.darkened(0.4), 1.0)
 		draw_line(Vector2(6, -1), Vector2(10, 0), COLOR.darkened(0.4), 1.0)
 		return
 	var off := Vector2(randf_range(-_shake, _shake), 0.0)
-	var col := Color.WHITE if _flash > 0.0 else COLOR
+	var col := Color.WHITE if _flash > 0.0 else (SWARM_COLOR if is_swarm else COLOR)
 	# legs: three pairs, splayed to the floor
 	for lx in [-6.0, 0.0, 6.0]:
 		draw_line(Vector2(lx, -5) + off, Vector2(lx - 2, 0) + off, COLOR.darkened(0.3), 1.0)

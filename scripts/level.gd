@@ -48,6 +48,18 @@ var scav_spawns: Array[Vector2] = []
 var spitter_spawns: Array[Vector2] = []
 ## Brute spawns (#189): feet positions on `b` spots, at least 3 rooms from the start (none on the fixed debug map).
 var brute_spawns: Array[Vector2] = []
+## Crawler swarm spawns (#188): feet positions on `w` spots (at least 2 rooms from the start) and the crawler count of each (none on the fixed debug map).
+var swarm_spawns: Array[Vector2] = []
+var swarm_sizes: Array[int] = []
+
+
+## Every mob spawn spot (gunners, crawlers, scavengers, spitters, brutes and swarms), one entry per marker. The one place
+## that lists them, so a new mob kind is added here and nowhere else.
+func all_mob_spawns() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for list in [mob_spawns, crawler_spawns, scav_spawns, spitter_spawns, brute_spawns, swarm_spawns]:
+		out.append_array(list)
+	return out
 ## Extract zones: {name, rect (pixels), conditional, kind (open, conditional, smuggler, oneshot), hidden}. Conditional exits stay
 ## closed until the power switch is flipped.
 var extracts: Array[Dictionary] = []
@@ -157,6 +169,8 @@ func _build_assembled() -> void:
 	scav_spawns = _all_feet(l.scavs)
 	spitter_spawns = _all_feet(l.spitters)
 	brute_spawns = _all_feet(l.brutes)
+	swarm_spawns = _all_feet(l.swarms)
+	swarm_sizes = l.swarm_sizes.duplicate()
 	crate_spawns = _all_feet(l.crates)
 	door_spawns = _all_feet(l.doors)
 	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn
