@@ -28,6 +28,9 @@ func _initialize() -> void:
 	test_label_follows_the_active_device()
 	await test_prompts_flip_on_device_change()
 	await test_more_prompt_families_flip()
+	test_melee_trigger_needs_a_real_pull()
+	test_trader_hint_shows_sell_percent()
+	test_every_prompt_token_resolves()
 	InputDevice.current = InputDevice.KBM
 	print("glyph tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -154,6 +157,49 @@ func test_prompts_flip_on_device_change() -> void:
 	menu.free()
 	check(NavMap.footer_text(false) == "M / Esc: close" and NavMap.footer_text(true) == "L3 / Menu: close", "the map footer has both wordings")
 	await process_frame
+
+
+func test_melee_trigger_needs_a_real_pull() -> void:
+	InputDevice.current = InputDevice.KBM
+	var rest := InputEventJoypadMotion.new()
+	rest.axis = JOY_AXIS_TRIGGER_RIGHT
+	rest.axis_value = 0.22 # a resting or lightly touched trigger
+	InputDevice.note(rest)
+	check(not rest.is_action_pressed(&"melee") and not InputDevice.is_pad(), "RT at 0.22 neither fires melee nor wakes the pad")
+	var pull := InputEventJoypadMotion.new()
+	pull.axis = JOY_AXIS_TRIGGER_RIGHT
+	pull.axis_value = 1.0
+	InputDevice.note(pull)
+	check(pull.is_action_pressed(&"melee") and InputDevice.is_pad(), "a full RT pull fires melee and switches to pad mode")
+	var dz: float = ProjectSettings.get_setting("input/melee")["deadzone"]
+	check(dz >= InputDevice.STICK_WAKE, "the melee deadzone (%.2f) is at least STICK_WAKE" % dz)
+	InputDevice.current = InputDevice.KBM
+
+
+func test_trader_hint_shows_sell_percent() -> void:
+	var pct := "%d%%" % Profile.SELL_PERCENT
+	check(StashScreen.trader_hint_text(false).contains(pct), "the keyboard Trader hint shows the sell percent")
+	check(StashScreen.trader_hint_text(true).contains(pct), "the pad Trader hint shows the sell percent")
+
+
+## Every {token} written in any script under scripts/ (prompt constants and fill() call sites alike) must resolve to a
+## real label for both devices; "?" means a misspelled token or an action with no binding.
+func test_every_prompt_token_resolves() -> void:
+	var tokens := {}
+	var rx := RegEx.create_from_string("\\{([a-z_0-9]+)\\}")
+	var dirs: Array[String] = ["res://scripts"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d):
+			dirs.append(d + "/" + sub)
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd"):
+				for m in rx.search_all(FileAccess.get_file_as_string(d + "/" + f)):
+					tokens[m.get_string(1)] = d + "/" + f
+	check(tokens.size() >= 15 and tokens.has("interact") and tokens.has("menu"), "the scan found the prompt tokens (%d)" % tokens.size())
+	for t: String in tokens:
+		for pad in [false, true]:
+			check(InputGlyphs.label_for(StringName(t), pad) != "?", "{%s} (%s) resolves for %s" % [t, tokens[t], "pad" if pad else "keyboard"])
 
 
 func _find_label(n: Node, needle: String) -> Label:

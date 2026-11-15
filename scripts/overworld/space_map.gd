@@ -43,6 +43,9 @@ var _ok_button: Button
 func _on_device_changed(_device: int) -> void:
 	if _ok_button != null:
 		_ok_button.text = InputGlyphs.fill("Continue ({interact})")
+	if _undock_hint_active and _undock_hint_text != null: # the first-undock hint re-words while it is on screen
+		_undock_hint_text.text = undock_hint_text()
+		_center_undock_hint()
 
 
 func _ready() -> void:
@@ -74,10 +77,14 @@ func _maybe_show_undock_hint() -> void:
 		return
 	_undock_hint_text.text = undock_hint_text()
 	_undock_hint.visible = true
-	# Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
-	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
+	_center_undock_hint()
 	_undock_hint_left = UNDOCK_HINT_SECONDS
 	_undock_hint_active = true
+
+
+## Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
+func _center_undock_hint() -> void:
+	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
 
 
 ## The hint hides while the sector map or the tow screen covers the HUD, and its clock stops with it. It counts as

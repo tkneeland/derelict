@@ -187,7 +187,7 @@ static func help_text(raid: bool, pad: bool) -> String:
 ## The Trader tab's hint for one device (#152).
 static func trader_hint_text(pad: bool) -> String:
 	if pad:
-		return InputGlyphs.fill_for("{ui_accept}: sell item\n{ui_accept} below: buy", true)
+		return InputGlyphs.fill_for("{ui_accept}: sell item (%d%%)\n{ui_accept} below: buy" % Profile.SELL_PERCENT, true)
 	return "Click item: sell (%d%%)\nClick below: buy" % Profile.SELL_PERCENT
 
 

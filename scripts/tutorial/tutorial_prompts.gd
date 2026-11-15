@@ -10,7 +10,7 @@ signal shown(id: StringName)
 ## The debug skip was used: the tutorial is finished; Main restarts into a normal raid.
 signal skipped
 
-## id -> [text template, dismissing input actions]. {action} tokens become the active device's button (InputGlyphs, #152).
+## id -> [text template, dismissing input actions]. braced action names become the active device's button (InputGlyphs, #152).
 const PROMPTS := {
 	&"move": ["{move}  move      {jump}  jump", ["move_left", "move_right", "jump"]],
 	&"ladder": ["{climb}  climb the ladder", ["move_up", "move_down"]],

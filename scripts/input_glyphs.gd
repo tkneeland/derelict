@@ -3,7 +3,7 @@ extends RefCounted
 ## Button prompts that follow the active device (#152). label(action) is the key or mouse button on keyboard/mouse
 ## and the pad button on a gamepad (Xbox-style names: A/B/X/Y, LB/RB, LT/RT, View/Menu), read from the InputMap, so a
 ## prompt never hard-codes key text. label_for(action, pad) is the same for a given device (tests, screens that show
-## both). fill(template) swaps every {action} token for its label. Screens that show prompts re-run it on
+## both). fill(template) swaps every braced action name for its label. Screens that show prompts re-run it on
 ## InputDevice.hub.device_changed. Text only (no icons, no PlayStation names, no remapping). Presentation only.
 ## Pseudo-actions that are not one InputMap entry: move, climb, dpad and menu (see PSEUDO).
 
@@ -32,7 +32,11 @@ static func label(action: StringName) -> String:
 ## The prompt text for `action` on the pad (pad true) or keyboard/mouse; "?" when that device has no binding.
 static func label_for(action: StringName, pad: bool) -> String:
 	var all := labels_for(action, pad)
-	return all[0] if not all.is_empty() else "?"
+	if all.is_empty():
+		if OS.is_debug_build():
+			push_warning("InputGlyphs: no %s label for action '%s'" % ["pad" if pad else "keyboard", action])
+		return "?"
+	return all[0]
 
 
 ## Every distinct binding text of `action` on one device kind, in InputMap order.
@@ -80,7 +84,7 @@ static func event_name(e: InputEvent) -> String:
 	return e.as_text().replace(" (Physical)", "")
 
 
-## Replaces each {action} in `template` with its label for the active device.
+## Replaces each braced action name in `template` with its label for the active device.
 static func fill(template: String) -> String:
 	return fill_for(template, InputDevice.is_pad())
 

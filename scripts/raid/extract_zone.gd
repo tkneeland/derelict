@@ -28,6 +28,8 @@ var progress := 0.0: # 0..1, set by the Raid for drawing
 
 var _player_inside := false
 var _drawn_label := ""
+var _pay_text := "" # the filled pay prompt, rebuilt only when the active device changes (label() runs every frame)
+var _pay_device := -1
 var _top: WorldLabel # the name again on the untinted layer in a dark raid, only while in sight (#181)
 
 
@@ -100,13 +102,20 @@ func label() -> String:
 			if is_open:
 				return "SMUGGLER (PAID): " + zone_name
 			if credits_have >= SMUGGLER_FEE:
-				return InputGlyphs.fill("SMUGGLER — [{interact}] pay %d cr") % SMUGGLER_FEE
+				return _pay_prompt()
 			return "SMUGGLER — %d cr (you have %d)" % [SMUGGLER_FEE, credits_have]
 		"oneshot":
 			return "ONE-SHOT: " + zone_name
 		"conditional":
 			return "EXTRACT: " + zone_name if is_open else zone_name + " (NO POWER)"
 	return "EXTRACT: " + zone_name
+
+
+func _pay_prompt() -> String:
+	if _pay_device != InputDevice.current:
+		_pay_device = InputDevice.current
+		_pay_text = InputGlyphs.fill("SMUGGLER — [{interact}] pay %d cr") % SMUGGLER_FEE
+	return _pay_text
 
 
 func _process(_delta: float) -> void:
