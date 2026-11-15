@@ -1,0 +1,931 @@
+# commit base 70dde77 + working tree (feat/259-intents), 2026-11-15T16:09:47Z
+# $ godot --headless --path . -s tests/test_raid_intents.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: opening a crate 200 px away: rejected as reach (got false, reach)
+PASS: opening a crate 200 px away: every inventory unchanged
+PASS: the far crate did not open
+PASS: opening B's crate 60 px away: rejected as reach (got false, reach)
+PASS: opening B's crate 60 px away: every inventory unchanged
+PASS: opening a door 268 px away: rejected as reach (got false, reach)
+PASS: opening a door 268 px away: every inventory unchanged
+PASS: the far door stays shut
+PASS: fixture: the near crate opens
+PASS: taking from a crate that moved out of reach: rejected as reach (got false, reach)
+PASS: taking from a crate that moved out of reach: every inventory unchanged
+PASS: putting into a crate that moved out of reach: rejected as reach (got false, reach)
+PASS: putting into a crate that moved out of reach: every inventory unchanged
+PASS: a cursor click on a crate out of reach: rejected as reach (got false, reach)
+PASS: a cursor click on a crate out of reach: every inventory unchanged
+PASS: a cursor click on the pouch with the bag shut: rejected as reach (got false, reach)
+PASS: a cursor click on the pouch with the bag shut: every inventory unchanged
+PASS: fixture: B opens its own crate
+PASS: fixture: A opens the near crate
+PASS: A taking a stack from B's bag: rejected as not_owned (got false, not_owned)
+PASS: A taking a stack from B's bag: every inventory unchanged
+PASS: A taking from a crate in reach it has not opened: rejected as not_owned (got false, not_owned)
+PASS: A taking from a crate in reach it has not opened: every inventory unchanged
+PASS: A taking from the crate B has open: rejected as not_owned (got false, not_owned)
+PASS: A taking from the crate B has open: every inventory unchanged
+PASS: a grid name that is not one of A's: rejected as not_owned (got false, not_owned)
+PASS: a grid name that is not one of A's: every inventory unchanged
+PASS: Looting.transfer of a stack in B's bag returns false
+PASS: fixture: A opens its bag
+PASS: A moving B's bag stack to its pouch: rejected as not_owned (got false, not_owned)
+PASS: A moving B's bag stack to its pouch: every inventory unchanged
+PASS: A moving B's pouch stack: rejected as not_owned (got false, not_owned)
+PASS: A moving B's pouch stack: every inventory unchanged
+PASS: A dropping B's pouch stack: rejected as not_owned (got false, not_owned)
+PASS: A dropping B's pouch stack: every inventory unchanged
+PASS: dropping from a container is not a bag action: rejected as not_owned (got false, not_owned)
+PASS: dropping from a container is not a bag action: every inventory unchanged
+PASS: A wearing a stack from B's bag: rejected as not_owned (got false, not_owned)
+PASS: A wearing a stack from B's bag: every inventory unchanged
+PASS: a click naming B's stack on A's own cell: rejected as state (got false, state)
+PASS: a click naming B's stack on A's own cell: every inventory unchanged
+PASS: B's stacks stay with B
+PASS: Looting.hold_click with another hand on B's bag returns false
+PASS: Looting.hold_click on B's bag is rejected as not owned
+PASS: fixture: A opens the near crate
+PASS: taking a crate stack whose id the bag also has: rejected as duplicate (got false, duplicate)
+PASS: taking a crate stack whose id the bag also has: every inventory unchanged
+PASS: putting in a bag stack whose id the crate also has: rejected as duplicate (got false, duplicate)
+PASS: putting in a bag stack whose id the crate also has: every inventory unchanged
+PASS: picking up a duplicated stack with the cursor: rejected as duplicate (got false, duplicate)
+PASS: picking up a duplicated stack with the cursor: every inventory unchanged
+PASS: fixture: A opens its bag
+PASS: moving a pouch stack whose id the bag also has: rejected as duplicate (got false, duplicate)
+PASS: moving a pouch stack whose id the bag also has: every inventory unchanged
+PASS: dropping a bag stack whose id the pouch also has: rejected as duplicate (got false, duplicate)
+PASS: dropping a bag stack whose id the pouch also has: every inventory unchanged
+PASS: fixture: A holds the bandages
+PASS: placing a held stack whose id the pouch also has: rejected as duplicate (got false, duplicate)
+PASS: placing a held stack whose id the pouch also has: every inventory unchanged
+PASS: the open intent applies
+PASS: the same open intent again: rejected as state (got false, state)
+PASS: the same open intent again: every inventory unchanged
+PASS: the take intent moves the medkit to A
+PASS: the same take intent again (the medkit is no longer in the crate): rejected as not_owned (got false, not_owned)
+PASS: the same take intent again (the medkit is no longer in the crate): every inventory unchanged
+PASS: a right click picks up half the ammo
+PASS: the same right click again (the hand is full): rejected as state (got false, state)
+PASS: the same right click again (the hand is full): every inventory unchanged
+PASS: a left click puts the held ammo in A's bag
+PASS: the same place click again (the cell is taken, the hand empty): rejected as state (got false, state)
+PASS: the same place click again (the cell is taken, the hand empty): every inventory unchanged
+PASS: 30 rounds in all: nothing duplicated
+PASS: the close intent applies
+PASS: the same close intent again: rejected as state (got false, state)
+PASS: the same close intent again: every inventory unchanged
+PASS: the door intent opens the door
+PASS: the same door intent again: rejected as state (got false, state)
+PASS: the same door intent again: every inventory unchanged
+PASS: a repeated open intent never closes the door
+PASS: fixture: A opens its bag
+PASS: the bag-move intent puts the bandages in the pouch
+PASS: the same bag-move intent again: rejected as not_owned (got false, not_owned)
+PASS: the same bag-move intent again: every inventory unchanged
+PASS: the drop intent makes a pile
+PASS: the same drop intent again: rejected as not_owned (got false, not_owned)
+PASS: the same drop intent again: every inventory unchanged
+PASS: exactly one pile (1)
+PASS: a null intent: rejected as malformed (got false, malformed)
+PASS: a null intent: every inventory unchanged
+PASS: an Array, not a Dictionary: rejected as malformed (got false, malformed)
+PASS: an Array, not a Dictionary: every inventory unchanged
+PASS: an unknown action: rejected as malformed (got false, malformed)
+PASS: an unknown action: every inventory unchanged
+PASS: the action as a String: rejected as malformed (got false, malformed)
+PASS: the action as a String: every inventory unchanged
+PASS: a missing field: rejected as malformed (got false, malformed)
+PASS: a missing field: every inventory unchanged
+PASS: a float id: rejected as malformed (got false, malformed)
+PASS: a float id: every inventory unchanged
+PASS: an extra field (a position): rejected as malformed (got false, malformed)
+PASS: an extra field (a position): every inventory unchanged
+PASS: fixture: A opens the near crate
+PASS: a transfer carrying a count: rejected as malformed (got false, malformed)
+PASS: a transfer carrying a count: every inventory unchanged
+PASS: a click outside the grid: rejected as malformed (got false, malformed)
+PASS: a click outside the grid: every inventory unchanged
+PASS: fixture: A holds the bandages
+PASS: a paint target with a float cell: rejected as malformed (got false, malformed)
+PASS: a paint target with a float cell: every inventory unchanged
+PASS: a paint with no targets: rejected as malformed (got false, malformed)
+PASS: a paint with no targets: every inventory unchanged
+PASS: a fresh session has applied nothing
+PASS: Looting.try_open opens the nearest crate
+PASS: Looting.transfer quick-moves the smg
+PASS: open, transfer and close each went through RaidIntents (3)
+PASS: E with no crate in range opens the door through an intent
+PASS: the door toggle was an intent (4)
+PASS: Tab opens the bag through an intent
+PASS: Looting.drop makes the pile through an intent
+PASS: closing the bag is an intent; none was rejected
+PASS: every new stack gets its own instance id
+PASS: a split makes a new id
+PASS: every container gets its own id
+PASS: every door gets its own id
+PASS: fixture: a profile saves
+PASS: the save holds no instance ids
+PASS: the fixture is a version-2 save
+PASS: it has exactly the v2 field set (["armor", "credits", "last_rooms", "loadout", "pouch", "raid_in_progress", "stash", "version", "xp"])
+PASS: the stash loads intact (["ammo:42:0,7:false", "rifle:1:3,1:true", "vest:1:8,0:false"])
+PASS: the loadout loads intact (["ammo:24:0,0:false", "bandage:1:1,0:false", "pistol:1:5,2:false"])
+PASS: the pouch loads intact (["medkit:1:1,0:false"])
+PASS: the rifle keeps its wear
+PASS: the worn helmet loads
+PASS: credits, XP (migrated, never lowered) and last rooms load
+PASS: loading it re-saves the file as version 3
+PASS: the v3 file keeps the same stash, loadout and pouch
+PASS: the migrated XP is what was saved
+PASS: no instance ids reach the save
+PASS: the re-saved file has the current save format's fields
+PASS: loading the v3 file gives the same profile
+raid intent tests: 140 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_loot.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a crate has a 4x3 grid
+PASS: a crate is filled at creation (["ammo x28 @ (0, 0)", "battery x2 @ (1, 0)"])
+PASS: the same seed gives the same contents
+PASS: other container indices give other contents
+PASS: crates only hold ammo, medkits, bandages, scrap, alien alloy, frags, guns, armor and batteries
+PASS: E does nothing with the only container 30 px away
+PASS: E opens the nearest container within 24 px
+PASS: only the nearest one opens
+PASS: fixture: the crate is open
+PASS: click moves an item from the container to the player
+PASS: click moves it back into the container
+PASS: fixture: the player's grid is full
+PASS: quick-move into a full grid fails
+PASS: the item stays in the container
+PASS: fixture: the player holds a medkit
+PASS: quick-move into a full container fails and the item stays
+PASS: fixture: the crate is open
+PASS: still open within 40 px
+PASS: walking more than 40 px away closes it
+PASS: E opens the crate and shows the loot panel
+PASS: holding fire with the panel open fires nothing
+PASS: E again closes the panel
+PASS: after closing, fire works again (control)
+PASS: fixture: crate open, mouse captured
+PASS: Esc closes the loot panel
+PASS: that Esc does not release the mouse
+PASS: the next Esc releases the mouse as usual (control)
+PASS: opening and closing a container each play the lid sound (2)
+PASS: the lid sound has a stream
+PASS: fixture: the panel shows the medkit at its cell
+PASS: clicking the medkit in the container moves it to the player
+PASS: the click does not fire
+PASS: clicking it in the player's grid moves it back
+PASS: a living mob is not lootable
+PASS: a mob's death makes its body a loot container
+PASS: it is a mob body
+PASS: the body holds one gun plus ammo ([&"pistol", &"ammo"])
+PASS: E next to the body opens it
+PASS: the player's death drops one player body
+PASS: the body holds the raid inventory
+PASS: the secure pouch is not on the body
+PASS: worn armor comes off into the body (#14)
+PASS: the body lies where the player died
+PASS: the body stays in the level
+PASS: the body is a fog-hidden entity, like a mob
+PASS: the level has 8 crate spots (got 8)
+PASS: main places 8 crates plus the vault's 2-3 (got 11)
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: a crate is a world feature, not a fog-hidden entity
+PASS: every crate stands on a floor tile in open air
+PASS: crates are spread over all 4 floors (got 4)
+PASS: every crate is filled at raid start
+PASS: the HUD has a loot panel
+loot tests: 62 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_inventory.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+inventory tests: 149 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+   at: cleanup (core/object/object.cpp:2641)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
+exit=0
+# $ godot --headless --path . -s tests/test_bag.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: there is an inventory action
+PASS: the bag starts closed
+PASS: Tab opens the bag and shows the panel
+PASS: an open bag marks the player as busy
+PASS: Tab again closes it
+PASS: fixture: a button holds focus
+PASS: opening the bag leaves no focus on a button
+PASS: closing the bag leaves no focus on a button
+PASS: no stash screen button can take keyboard focus
+WARNING: This control can't grab focus. Use set_focus_mode() and set_focus_behavior_recursive() to allow a control to get focus.
+   at: grab_focus (scene/gui/control.cpp:2373)
+   GDScript backtrace (most recent call first):
+       [0] test_tab_never_leaves_focus_on_a_button (res://tests/test_bag.gd:143)
+PASS: closing the trader panel leaves no focus behind
+PASS: Esc closes the bag
+PASS: that Esc does not release the mouse
+PASS: the next Esc releases the mouse as usual (control)
+PASS: holding fire with the bag open fires nothing
+PASS: after closing, fire works again (control)
+PASS: the bag panel shows the raid grid and the pouch
+PASS: clicking the medkit in the bag moves it to the pouch
+PASS: clicking it in the pouch moves it back to the bag
+PASS: with no profile the pouch section is hidden
+PASS: nothing moves to a pouch that is not there
+PASS: right-click takes the item out of the bag
+PASS: and leaves one pile (1)
+PASS: the pile is at the player's feet
+PASS: the pile holds the dropped item
+PASS: the pile joins the fog
+PASS: E can pick the pile back up (nearest container)
+PASS: E closes the bag and opens the container in range
+PASS: the player stays busy while the container is open
+bag tests: 28 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_stack_split.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: left click picks up the whole stack of 4
+PASS: the grid is empty and the 4 are in hand
+PASS: left click on an empty cell places it
+PASS: count unchanged: 4
+PASS: left click on an empty cell with an empty hand does nothing
+PASS: left click on the same item merges
+PASS: merge stops at the limit (4), 2 stay in hand
+PASS: merge at the limit conserves units (6)
+PASS: a full same-item stack takes nothing more
+PASS: still 6
+PASS: left click on a different item swaps
+PASS: the 2 batteries are now in the grid
+PASS: swap conserves both items
+PASS: right-click on 4: 2 held, 2 left
+PASS: 4 conserved
+PASS: half of 5 rounds up: 3 held, 2 left
+PASS: the held half is a loose stack
+PASS: right-click on an empty cell places one
+PASS: the last held unit merges into the same item
+PASS: units conserved while placing one at a time (4)
+PASS: right-click on a full stack places nothing
+PASS: right-click on a 1-item stack picks it up whole
+PASS: right-click with a single held item places it whole
+PASS: right-click on a non-stackable item picks it up whole, like a left click
+PASS: and right-click places it whole
+PASS: nothing created or lost
+PASS: shift-click (quick-move) on the stash stack of 4 succeeds
+PASS: the whole stack of 4 moved to the loadout
+PASS: 4 conserved
+PASS: quick-move onto an existing stack conserves units (7)
+PASS: no stack passes the limit
+PASS: painting over 2 empty cells places something
+PASS: drag-paint 4 over 2 empty slots gives 2+2
+PASS: 4 conserved
+PASS: 7 over 3 slots: 2 each, the remainder 1 stays in hand
+PASS: 7 conserved
+PASS: painting spreads across two grids
+PASS: 4 conserved across grids
+PASS: right-drag over 2 cells (one crossed twice) drops one in each, 2 left in hand
+PASS: 4 conserved
+PASS: a stack with room is topped up to the limit; a full one is skipped
+PASS: the empty cell gets its share (2), the other item's cell is skipped, the unplaced 1 stays in hand
+PASS: 11 batteries conserved with limits in play
+PASS: painting with an empty hand does nothing
+PASS: release empties the hand
+PASS: the half merges back into its stack
+PASS: a stack whose cell was taken goes to the first fit
+PASS: fixture: a stack of 4 batteries in the stash
+PASS: stash: a real right-click event holds half (2 held, 2 left)
+PASS: stash: units conserved after the half pick-up
+PASS: stash: a left click places the held stack
+PASS: stash: dragging a held 2 across 2 empty cells gives 1+1
+PASS: stash: units conserved after the drag
+PASS: stash: shift-click quick-moves the stack to the loadout
+PASS: stash: shift-click holds nothing and conserves units
+PASS: fixture: holding a battery
+PASS: stash: release_held puts it back, nothing lost
+PASS: stash controls hint mentions right-click: Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Enter: raid
+PASS: the keyboard hint (raid true: 375 px at x=16) stops before the credits label at x=470
+PASS: stash controls hint mentions right-click: Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  Undock: leave
+PASS: the keyboard hint (raid false: 391 px at x=16) stops before the credits label at x=470
+PASS: the pad hint (raid true: 439 px at x=16) stops before the credits label at x=470
+PASS: the pad hint (raid false: 408 px at x=16) stops before the credits label at x=470
+PASS: loot panel: right-click holds half (2 held, 2 left)
+PASS: loot panel: right-click on an empty pouch cell places one
+PASS: loot panel: a left click places the held stack
+PASS: loot panel: 4 conserved
+PASS: loot panel: dragging a held 2 over a bag cell and a pouch cell gives 1+1
+PASS: loot panel: 4 conserved after the drag
+PASS: loot panel: shift-click quick-moves the stack
+PASS: fixture: holding a battery
+PASS: loot panel: closing returns the held stack, nothing lost
+PASS: loot panel controls hint mentions right-click
+PASS: fixture: holding from the bag
+PASS: close with full grids: the hand is empty
+PASS: close with full grids: all 292 batteries conserved, dropped as a pile
+PASS: fixture: holding from a crate
+PASS: close with container gone and grids full: count conserved (292)
+PASS: ...and the stack lies in a pile
+PASS: close with container gone: the stack goes to the player's grid
+PASS: panel leaving the tree while holding: count conserved (292)
+PASS: ...dropped as a pile
+PASS: bag: panel leaving the tree with full grids conserves the count
+PASS: release_hold (raid end) puts the stack back, count conserved
+PASS: a grid the player cannot reach refuses the click
+PASS: freed container (held true, full false, free+tick): fixture: panel open
+PASS: freed container (held true, full false, free+tick): fixture: crate freed
+PASS: freed container (held true, full false, free+tick): panel closed within one physics tick
+PASS: freed container (held true, full false, free+tick): panel closed
+PASS: freed container (held true, full false, free+tick): closed emitted once
+PASS: freed container (held true, full false, free+tick): hand empty
+PASS: freed container (held true, full false, free+tick): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full false, free+close): fixture: panel open
+PASS: freed container (held true, full false, free+close): fixture: crate freed
+PASS: freed container (held true, full false, free+close): panel closed
+PASS: freed container (held true, full false, free+close): closed emitted once
+PASS: freed container (held true, full false, free+close): hand empty
+PASS: freed container (held true, full false, free+close): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full false, queue_free+tick): fixture: panel open
+PASS: freed container (held true, full false, queue_free+tick): fixture: crate freed
+PASS: freed container (held true, full false, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held true, full false, queue_free+tick): panel closed
+PASS: freed container (held true, full false, queue_free+tick): closed emitted once
+PASS: freed container (held true, full false, queue_free+tick): hand empty
+PASS: freed container (held true, full false, queue_free+tick): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full false, queue_free+close): fixture: panel open
+PASS: freed container (held true, full false, queue_free+close): fixture: crate freed
+PASS: freed container (held true, full false, queue_free+close): panel closed
+PASS: freed container (held true, full false, queue_free+close): closed emitted once
+PASS: freed container (held true, full false, queue_free+close): hand empty
+PASS: freed container (held true, full false, queue_free+close): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full true, free+tick): fixture: panel open
+PASS: freed container (held true, full true, free+tick): fixture: crate freed
+PASS: freed container (held true, full true, free+tick): panel closed within one physics tick
+PASS: freed container (held true, full true, free+tick): panel closed
+PASS: freed container (held true, full true, free+tick): closed emitted once
+PASS: freed container (held true, full true, free+tick): hand empty
+PASS: freed container (held true, full true, free+tick): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held true, full true, free+close): fixture: panel open
+PASS: freed container (held true, full true, free+close): fixture: crate freed
+PASS: freed container (held true, full true, free+close): panel closed
+PASS: freed container (held true, full true, free+close): closed emitted once
+PASS: freed container (held true, full true, free+close): hand empty
+PASS: freed container (held true, full true, free+close): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held true, full true, queue_free+tick): fixture: panel open
+PASS: freed container (held true, full true, queue_free+tick): fixture: crate freed
+PASS: freed container (held true, full true, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held true, full true, queue_free+tick): panel closed
+PASS: freed container (held true, full true, queue_free+tick): closed emitted once
+PASS: freed container (held true, full true, queue_free+tick): hand empty
+PASS: freed container (held true, full true, queue_free+tick): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held true, full true, queue_free+close): fixture: panel open
+PASS: freed container (held true, full true, queue_free+close): fixture: crate freed
+PASS: freed container (held true, full true, queue_free+close): panel closed
+PASS: freed container (held true, full true, queue_free+close): closed emitted once
+PASS: freed container (held true, full true, queue_free+close): hand empty
+PASS: freed container (held true, full true, queue_free+close): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held false, full false, free+tick): fixture: panel open
+PASS: freed container (held false, full false, free+tick): fixture: crate freed
+PASS: freed container (held false, full false, free+tick): panel closed within one physics tick
+PASS: freed container (held false, full false, free+tick): panel closed
+PASS: freed container (held false, full false, free+tick): closed emitted once
+PASS: freed container (held false, full false, free+tick): hand empty
+PASS: freed container (held false, full false, free+tick): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full false, free+close): fixture: panel open
+PASS: freed container (held false, full false, free+close): fixture: crate freed
+PASS: freed container (held false, full false, free+close): panel closed
+PASS: freed container (held false, full false, free+close): closed emitted once
+PASS: freed container (held false, full false, free+close): hand empty
+PASS: freed container (held false, full false, free+close): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full false, queue_free+tick): fixture: panel open
+PASS: freed container (held false, full false, queue_free+tick): fixture: crate freed
+PASS: freed container (held false, full false, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held false, full false, queue_free+tick): panel closed
+PASS: freed container (held false, full false, queue_free+tick): closed emitted once
+PASS: freed container (held false, full false, queue_free+tick): hand empty
+PASS: freed container (held false, full false, queue_free+tick): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full false, queue_free+close): fixture: panel open
+PASS: freed container (held false, full false, queue_free+close): fixture: crate freed
+PASS: freed container (held false, full false, queue_free+close): panel closed
+PASS: freed container (held false, full false, queue_free+close): closed emitted once
+PASS: freed container (held false, full false, queue_free+close): hand empty
+PASS: freed container (held false, full false, queue_free+close): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full true, free+tick): fixture: panel open
+PASS: freed container (held false, full true, free+tick): fixture: crate freed
+PASS: freed container (held false, full true, free+tick): panel closed within one physics tick
+PASS: freed container (held false, full true, free+tick): panel closed
+PASS: freed container (held false, full true, free+tick): closed emitted once
+PASS: freed container (held false, full true, free+tick): hand empty
+PASS: freed container (held false, full true, free+tick): battery conserved per id (292 - 4 -> 288)
+PASS: freed container (held false, full true, free+close): fixture: panel open
+PASS: freed container (held false, full true, free+close): fixture: crate freed
+PASS: freed container (held false, full true, free+close): panel closed
+PASS: freed container (held false, full true, free+close): closed emitted once
+PASS: freed container (held false, full true, free+close): hand empty
+PASS: freed container (held false, full true, free+close): battery conserved per id (292 - 4 -> 288)
+PASS: freed container (held false, full true, queue_free+tick): fixture: panel open
+PASS: freed container (held false, full true, queue_free+tick): fixture: crate freed
+PASS: freed container (held false, full true, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held false, full true, queue_free+tick): panel closed
+PASS: freed container (held false, full true, queue_free+tick): closed emitted once
+PASS: freed container (held false, full true, queue_free+tick): hand empty
+PASS: freed container (held false, full true, queue_free+tick): battery conserved per id (292 - 4 -> 288)
+PASS: freed container (held false, full true, queue_free+close): fixture: panel open
+PASS: freed container (held false, full true, queue_free+close): fixture: crate freed
+PASS: freed container (held false, full true, queue_free+close): panel closed
+PASS: freed container (held false, full true, queue_free+close): closed emitted once
+PASS: freed container (held false, full true, queue_free+close): hand empty
+PASS: freed container (held false, full true, queue_free+close): battery conserved per id (292 - 4 -> 288)
+PASS: transfer with a freed current returns false
+PASS: the stack stays put
+PASS: fixture: holding 4 batteries
+PASS: a shift-click while holding releases the stack, then acts
+PASS: a plain click on armor (empty hand) still wears it
+PASS: stash: a save made while holding keeps all 4 batteries after reload
+PASS: stash: leaving the tree while holding releases and saves
+PASS: a pick of an empty cell leaves origin untouched
+stack split tests: 197 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_quick_keys.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: meds are in the Heal category
+PASS: frag is in the Throw category
+PASS: scrap is in no quick category
+PASS: Heal always lists Auto, even with no meds
+PASS: Throw and Use are empty with nothing in the bag
+PASS: Heal entries: Auto, then one per item id in registry order (two medkits are one entry)
+PASS: a selected item in the bag applies
+PASS: one medkit left: still applies
+PASS: the last medkit gone: Heal falls back to Auto (read-only lookup)
+PASS: the lookup alone does not mutate the selection
+PASS: prune clears the stale selection
+PASS: Throw falls back to the first available item
+PASS: HOLD_OPENS_WHEEL (the H2 switch) exists and defaults to true
+PASS: index_for maps every sector direction back to its entry for n = 1
+PASS: index_for maps every sector direction back to its entry for n = 2
+PASS: index_for maps every sector direction back to its entry for n = 3
+PASS: index_for maps every sector direction back to its entry for n = 4
+PASS: index_for maps every sector direction back to its entry for n = 6
+PASS: four sectors: up, right, down, left clockwise from the top
+PASS: no entries: no sector
+PASS: best_med at 20 missing is the bandage (unchanged)
+PASS: Auto picks the bandage at 20 HP missing
+PASS: the HUD cell shows the bandage, marked Auto, at 20 missing
+PASS: best_med at 30 missing is the medkit (unchanged)
+PASS: Auto picks the medkit at 30 HP missing
+PASS: the HUD cell shows the medkit, marked Auto, at 30 missing
+PASS: best_med at 70 missing is the medkit (unchanged)
+PASS: Auto picks the medkit at 70 HP missing
+PASS: the HUD cell shows the medkit, marked Auto, at 70 missing
+PASS: a tap on Auto starts the bandage at 20 missing
+PASS: a short press does not open the wheel
+PASS: the tap acts on release: a med starts and no wheel opened
+PASS: a hold opens the Heal wheel
+PASS: opening the wheel starts no med
+PASS: the wheel lists Auto, bandage, medkit
+PASS: mouse motion toward sector 1 lights the bandage
+PASS: release closes the wheel
+PASS: release over an entry selects it
+PASS: release only selects: nothing was used
+PASS: inside the deadzone nothing is lit
+PASS: release with nothing lit keeps the old selection (cancel)
+PASS: at 20 missing Auto would pick the bandage
+PASS: the medkit was selected on the wheel
+PASS: the HUD cell now shows the medkit, not Auto
+PASS: a tap uses the selected medkit where Auto would use the bandage
+PASS: the medkit finished and healed to full
+PASS: the medkit was consumed, the bandage untouched
+PASS: with the last medkit gone the selection fell back to Auto
+PASS: the HUD is back on Auto's pick (bandage)
+PASS: selected medkit applies at 50 HP
+PASS: removing the selected item falls back to Auto at once
+PASS: mouse motion lights each of the three sectors in turn
+PASS: the wheel noted the mouse was used (the cursor is warped back on close)
+PASS: holding the pad's Heal button opens the wheel
+PASS: the right stick toward sector 2 lights the medkit
+PASS: the stick back at centre keeps the last entry lit
+PASS: releasing the button selects the lit entry
+PASS: holding LB opens the Throw wheel
+PASS: the stick picked the second throwable
+PASS: Throw lists every throwable in the bag (and not scrap)
+PASS: with no selection a tap throws the first listed throwable
+PASS: holding Q opens the Throw wheel
+PASS: the rock was selected; nothing was thrown
+PASS: a tap throws the selected throwable (the rock), not the frag
+PASS: the rock is gone: the selection fell back
+PASS: the next tap throws the frag
+PASS: no throwables: holding Q opens no wheel
+PASS: no throwables: the release throws nothing
+PASS: a tap on the empty Use key does nothing
+PASS: an empty Use category opens no wheel
+PASS: a Use item lists on the Use wheel (the category is read from ItemDef)
+PASS: a hold on Use opens its wheel once an item exists
+PASS: start_med refuses a stack that is not a med
+PASS: start_med refuses a med that is not in the bag
+PASS: throw_grenade refuses a non-throwable stack
+PASS: throw_grenade refuses a throwable not in the bag
+PASS: start_med accepts a med in the bag
+PASS: no wheel while looting
+PASS: a long F press while looting still starts a med on release (as before)
+PASS: Heal wheel open
+PASS: a Q tap during the Heal wheel throws nothing and opens no second wheel
+PASS: opening the loot panel closes the wheel without committing
+PASS: releasing the key after a forced close is not a tap
+PASS: quick cells sit right of the weapon bar, bottom-aligned
+PASS: all three cells fit on screen
+PASS: cells show F, Q and X
+PASS: the Auto entry names the med it would pick
+PASS: an item entry shows its name
+PASS: empty cells have no item
+PASS: the wheel is hidden while closed
+PASS: the wheel shows while a quick key is held
+PASS: HOLD_OPENS_WHEEL off: a hold opens no wheel
+PASS: HOLD_OPENS_WHEEL off: the hold acts as a tap on release
+PASS: the medkit is lit on an open wheel
+PASS: a consumed item is pruned from the open wheel
+PASS: the highlight on a pruned entry clears
+PASS: _draw and entry_label survive a stale entry
+PASS: entry_label tolerates a null player
+PASS: release after the prune selects nothing dead
+PASS: a hold in the Esc menu (mouse released) opens no wheel
+PASS: a tap in the Esc menu starts no med
+PASS: captured again: the hold opens the wheel
+PASS: releasing the capture closes an open wheel
+PASS: closing on release of capture commits and uses nothing
+PASS: a key released in the menu does not tap when the capture returns
+PASS: a hold with nothing to throw opens no wheel
+PASS: a frag picked up mid-hold does not pop the wheel
+PASS: a fresh hold after the release opens the wheel
+PASS: use_item is in the input map
+PASS: use_item is bound to X and the left trigger
+PASS: no other action is bound to X
+PASS: Controls lists Heal on F
+PASS: Controls lists Throw on Q
+PASS: Controls lists Use item on X
+PASS: Controls shows the pad trigger for Use item
+quick keys tests: 115 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_doors.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a closed door hides a point behind it from the fog's sight query
+PASS: a closed door still lets you see the floor in front of it
+PASS: a sliding door keeps blocking sight until the slide finishes
+PASS: the door is open once the 0.25 s slide has finished
+PASS: an open door does not block sight
+PASS: a closed door stops a bullet at its face like a wall ([{ "name": &"impact_wall", "positional": true, "pos": (1405.0, 1036.0), "muffled": false, "bus": &"SFX", "volume_db": 0.0, "pitch": 1.0, "map_wide": false, "max_distance": 900.0 }])
+PASS: an open door lets a bullet pass ([])
+PASS: E 30 px from the door does nothing
+PASS: E 20 px from the door opens it
+PASS: opening plays a positional door_open
+PASS: the opened door is passable after the slide
+PASS: E again closes it
+PASS: closing plays door_close
+PASS: the closed door blocks again after the slide
+PASS: E with a crate and a door in range opens the crate
+PASS: the door is left alone while a container is in range
+PASS: with no container in range E opens the door
+PASS: a patrolling mob opens the door in its way
+PASS: the mob walks on through the open door (x 1430)
+PASS: a mob is not alerted by its own door
+PASS: a crawler can't open doors
+PASS: a crawler leaves the door closed
+PASS: the crawler turns back at the door (max x 1399)
+PASS: a mob 100 px from the door hears it and goes ALERT
+PASS: a mob 150 px away does not hear it
+PASS: the level places 4 doors (got 4)
+PASS: door at (776.0, 1056.0) fills a 3-tile gap in a wall, on a solid floor
+PASS: door at (776.0, 1056.0) is on the middle or ground storey
+PASS: door at (1864.0, 1056.0) fills a 3-tile gap in a wall, on a solid floor
+PASS: door at (1864.0, 1056.0) is on the middle or ground storey
+PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
+PASS: door at (1128.0, 704.0) is on the middle or ground storey
+PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
+PASS: door at (2008.0, 704.0) is on the middle or ground storey
+PASS: main spawns the level's doors (got 4 of 4)
+door tests: 35 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_vault.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: the pool has a vault room (got 1)
+PASS: vault room vault_strongroom passes room validation ([])
+PASS: vault room vault_strongroom has one door and 2+ crate spots
+PASS: vault room vault_strongroom has no 1-tile floor notch
+PASS: a vault room with no door is reported
+PASS: each of 20 seeds has exactly one vault room
+PASS: the vault is at least 3 rooms from the start on every seed
+PASS: the vault door sits inside the vault room
+PASS: the vault has 2-3 crate spots inside its room
+PASS: a vault door starts locked
+PASS: E at a locked vault door is taken (it answers)
+PASS: it stays shut and solid without the card
+PASS: it says LOCKED — captain's ID (got 'LOCKED — captain's ID')
+PASS: the message is showing
+PASS: the message fades after a moment
+PASS: other items do not open it
+PASS: E with the card in the bag is taken
+PASS: the door opens and stops colliding
+PASS: no locked message when it opens
+PASS: the card is still in the bag after opening
+PASS: the card in the secure pouch opens it
+PASS: the card is still in the pouch after opening
+PASS: a mob cannot open a locked vault door
+PASS: an opened vault door stays open on a second E
+PASS: nothing closes it again
+PASS: the vault table has none of the common crate items
+PASS: each vault has 2-3 crates, one per vault crate spot
+PASS: each vault crate holds at least 2 stacks
+PASS: every stack in a vault crate comes from the top-tier table
+PASS: the crates stand inside the vault room
+jump at weight 1.0: max rise 37.0 px (2.31 tiles), full-run gap 60.8 px (3.80 tiles)
+PASS: the vault entrance is reachable from the start on 20 seeds
+PASS: the vault crates are reachable once the door gap counts as open
+vault tests: 32 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_meds.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: bandage is 1x1, +20 HP, 2 s
+PASS: medkit is 1x2, +60 HP, 5 s
+PASS: F starts using the bandage
+PASS: bandage heals 20 after 2 s (hp 70.0)
+PASS: medkit has not healed after ~3.4 s
+PASS: medkit heals 60 after 5 s (hp 70.0)
+PASS: missing 10: the smallest med that covers it (bandage)
+PASS: missing 20: bandage exactly covers it
+PASS: missing 30: bandage is too small, medkit
+PASS: missing 80: none covers it, the largest (medkit)
+PASS: medkit at 90 HP stops at max (hp 100.0)
+PASS: a med that overheals is still consumed
+PASS: bandage still in the inventory mid-use
+PASS: progress is about half after 1 s (0.5)
+PASS: bandage consumed when the use completes
+PASS: [fire] using before the cancel
+PASS: [fire] cancels the use
+PASS: [fire] the item is not consumed
+PASS: [fire] no heal after a cancel (hp 50.0)
+PASS: [jump] using before the cancel
+PASS: [jump] cancels the use
+PASS: [jump] the item is not consumed
+PASS: [jump] no heal after a cancel (hp 50.0)
+PASS: [damage] using before the cancel
+PASS: [damage] cancels the use
+PASS: [damage] the item is not consumed
+PASS: [damage] no heal after a cancel (hp 45.0)
+PASS: full HP: nothing happens
+PASS: reload started
+PASS: mid-reload: nothing happens
+PASS: no meds: nothing happens
+PASS: debug builds get no free meds
+PASS: run speed is 50% while using a med
+PASS: pulling the trigger ends the use rather than shooting through it
+PASS: full speed again once cancelled
+PASS: start sound plays
+PASS: finish sound plays, not cancel
+PASS: cancel sound plays
+PASS: throw_grenade is bound to Q only (G unbound)
+PASS: use_med is bound to F only (H unbound)
+PASS: ui_accept does not use Q or F
+PASS: ui_select does not use Q or F
+PASS: ui_cancel does not use Q or F
+PASS: ui_close_dialog does not use Q or F
+PASS: ui_close_dialog.macos does not use Q or F
+PASS: ui_focus_next does not use Q or F
+PASS: ui_focus_prev does not use Q or F
+PASS: ui_left does not use Q or F
+PASS: ui_right does not use Q or F
+PASS: ui_up does not use Q or F
+PASS: ui_down does not use Q or F
+PASS: ui_page_up does not use Q or F
+PASS: ui_page_down does not use Q or F
+PASS: ui_home does not use Q or F
+PASS: ui_end does not use Q or F
+PASS: ui_accessibility_drag_and_drop does not use Q or F
+PASS: ui_cut does not use Q or F
+PASS: ui_copy does not use Q or F
+PASS: ui_focus_mode does not use Q or F
+PASS: ui_paste does not use Q or F
+PASS: ui_undo does not use Q or F
+PASS: ui_redo does not use Q or F
+PASS: ui_text_completion_query does not use Q or F
+PASS: ui_text_completion_accept does not use Q or F
+PASS: ui_text_completion_replace does not use Q or F
+PASS: ui_text_newline does not use Q or F
+PASS: ui_text_newline_blank does not use Q or F
+PASS: ui_text_newline_above does not use Q or F
+PASS: ui_text_indent does not use Q or F
+PASS: ui_text_dedent does not use Q or F
+PASS: ui_text_backspace does not use Q or F
+PASS: ui_text_backspace_word does not use Q or F
+PASS: ui_text_backspace_word.macos does not use Q or F
+PASS: ui_text_backspace_all_to_left does not use Q or F
+PASS: ui_text_backspace_all_to_left.macos does not use Q or F
+PASS: ui_text_delete does not use Q or F
+PASS: ui_text_delete_word does not use Q or F
+PASS: ui_text_delete_word.macos does not use Q or F
+PASS: ui_text_delete_all_to_right does not use Q or F
+PASS: ui_text_delete_all_to_right.macos does not use Q or F
+PASS: ui_text_caret_left does not use Q or F
+PASS: ui_text_caret_word_left does not use Q or F
+PASS: ui_text_caret_word_left.macos does not use Q or F
+PASS: ui_text_caret_right does not use Q or F
+PASS: ui_text_caret_word_right does not use Q or F
+PASS: ui_text_caret_word_right.macos does not use Q or F
+PASS: ui_text_caret_up does not use Q or F
+PASS: ui_text_caret_down does not use Q or F
+PASS: ui_text_caret_line_start does not use Q or F
+PASS: ui_text_caret_line_start.macos does not use Q or F
+PASS: ui_text_caret_line_end does not use Q or F
+PASS: ui_text_caret_line_end.macos does not use Q or F
+PASS: ui_text_caret_page_up does not use Q or F
+PASS: ui_text_caret_page_down does not use Q or F
+PASS: ui_text_caret_document_start does not use Q or F
+PASS: ui_text_caret_document_start.macos does not use Q or F
+PASS: ui_text_caret_document_end does not use Q or F
+PASS: ui_text_caret_document_end.macos does not use Q or F
+PASS: ui_text_caret_add_below does not use Q or F
+PASS: ui_text_caret_add_below.macos does not use Q or F
+PASS: ui_text_caret_add_above does not use Q or F
+PASS: ui_text_caret_add_above.macos does not use Q or F
+PASS: ui_text_scroll_up does not use Q or F
+PASS: ui_text_scroll_up.macos does not use Q or F
+PASS: ui_text_scroll_down does not use Q or F
+PASS: ui_text_scroll_down.macos does not use Q or F
+PASS: ui_text_select_all does not use Q or F
+PASS: ui_text_select_word_under_caret does not use Q or F
+PASS: ui_text_select_word_under_caret.macos does not use Q or F
+PASS: ui_text_add_selection_for_next_occurrence does not use Q or F
+PASS: ui_text_skip_selection_for_next_occurrence does not use Q or F
+PASS: ui_text_clear_carets_and_selection does not use Q or F
+PASS: ui_text_toggle_insert_mode does not use Q or F
+PASS: ui_menu does not use Q or F
+PASS: ui_text_submit does not use Q or F
+PASS: ui_unicode_start does not use Q or F
+PASS: ui_graph_duplicate does not use Q or F
+PASS: ui_graph_delete does not use Q or F
+PASS: ui_graph_follow_left does not use Q or F
+PASS: ui_graph_follow_left.macos does not use Q or F
+PASS: ui_graph_follow_right does not use Q or F
+PASS: ui_graph_follow_right.macos does not use Q or F
+PASS: ui_filedialog_delete does not use Q or F
+PASS: ui_filedialog_up_one_level does not use Q or F
+PASS: ui_filedialog_refresh does not use Q or F
+PASS: ui_filedialog_show_hidden does not use Q or F
+PASS: ui_filedialog_find does not use Q or F
+PASS: ui_filedialog_focus_path does not use Q or F
+PASS: ui_filedialog_focus_path.macos does not use Q or F
+PASS: ui_swap_input_direction does not use Q or F
+PASS: ui_colorpicker_delete_preset does not use Q or F
+PASS: move_left does not use Q or F
+PASS: move_right does not use Q or F
+PASS: move_up does not use Q or F
+PASS: move_down does not use Q or F
+PASS: jump does not use Q or F
+PASS: fire does not use Q or F
+PASS: reload does not use Q or F
+PASS: use_item does not use Q or F
+PASS: weapon_1 does not use Q or F
+PASS: weapon_2 does not use Q or F
+PASS: weapon_3 does not use Q or F
+PASS: weight_down does not use Q or F
+PASS: weight_up does not use Q or F
+PASS: interact does not use Q or F
+PASS: inventory does not use Q or F
+PASS: restart does not use Q or F
+PASS: debug_damage does not use Q or F
+PASS: debug_short_timer does not use Q or F
+PASS: debug_event does not use Q or F
+PASS: sfx_volume_down does not use Q or F
+PASS: sfx_volume_up does not use Q or F
+PASS: toggle_minimap does not use Q or F
+PASS: toggle_shake does not use Q or F
+PASS: toggle_ambience does not use Q or F
+PASS: flashlight does not use Q or F
+PASS: aim_left does not use Q or F
+PASS: aim_right does not use Q or F
+PASS: aim_up does not use Q or F
+PASS: aim_down does not use Q or F
+PASS: melee does not use Q or F
+PASS: swap_battery does not use Q or F
+PASS: distress_beacon does not use Q or F
+PASS: sector_map does not use Q or F
+meds tests: 164 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_grenades.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: frag is a 1x1, 0.4 kg item that stacks to 3
+PASS: G is bound to a throw_grenade action
+PASS: cursor on the player: the minimum throw, 120 px/s
+PASS: cursor 200 px away: 200 px/s
+PASS: a far cursor clamps to 320 px/s
+PASS: no drag: 200 px/s for 0.5 s is 100 px across (x 100.00)
+PASS: gravity drops it about 1/2 g t^2 = 75 px in 0.5 s (dropped 77.5)
+PASS: downward speed is about g t = 300 px/s (300.0)
+PASS: a grenade dropped on the floor bounces
+PASS: restitution 0.4: 100 px/s down leaves at 40 px/s up (-40.00)
+PASS: it stays above the floor (y -2.00)
+PASS: a wall bounces it back at 0.4 of the speed (-60.00)
+PASS: it falls through a one-way platform (y -42.5, vy 300.0)
+PASS: still ticking before 2.0 s
+PASS: gone after the 2.0 s fuse
+PASS: it exploded exactly once (1)
+PASS: 0 px from the centre deals about 80.0 (dealt 80.00)
+PASS: 24 px from the centre deals about 45.0 (dealt 45.00)
+PASS: 47 px from the centre deals about 11.5 (dealt 11.46)
+PASS: 49 px away is outside the 48 px radius (dealt 0.00)
+PASS: the open mob is hurt (hp 26.8)
+PASS: a mob behind a solid tile takes nothing (hp 60.0)
+PASS: a blast on your own centre deals the full 80 (hp 100.0 -> 20.0)
+PASS: you can kill yourself (hp 0.0)
+PASS: a mob 190 px away is alerted (state 1)
+PASS: a mob behind a wall within 200 px still hears it
+PASS: a mob 260 px away does not hear it (state 0)
+PASS: a dead mob stays dead
+PASS: the alert is not dropped the next moment (state 1)
+PASS: fixture: three frags
+PASS: G throws one and consumes one frag (2 left)
+PASS: one grenade is in flight
+PASS: thrown at 120..320 px/s (120.0)
+PASS: no throw while looting
+PASS: fixture: using a med
+PASS: no throw while using a med
+PASS: fixture: reloading
+PASS: no throw while reloading
+PASS: no throw while dead
+PASS: no frag, no throw
+PASS: a positional explosion sound
+PASS: a big camera shake (4.0)
+PASS: a particle burst and a fog-proof ping spawn (2 new)
+PASS: with shake off the camera stays still
+PASS: frag sits in the crate table at weight 6
+PASS: frag is in the crate loot table
+grenade tests: 46 checks, 0 failed
+exit=0
+# $ godot --headless --path . -s tests/test_profile.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: stash is 10x8
+PASS: pouch is a secure 2x2
+PASS: loadout is 10x6
+PASS: save succeeds
+PASS: rotated rifle restored at its position
+PASS: ammo count restored
+PASS: loadout restored
+PASS: pouch restored
+PASS: file carries the current version (3)
+PASS: loadout items land in the stash
+PASS: pouch items land in the stash
+PASS: loadout and pouch are emptied
+PASS: extract was saved
+PASS: items from a separate raid inventory reach the stash
+PASS: death clears the loadout
+PASS: death keeps the pouch
+PASS: death keeps the existing stash
+PASS: death was saved
+PASS: item that does not fit stays in the loadout
+PASS: overflow item is not in the stash
+PASS: free kit issued with no gun
+PASS: kit is a pistol and 24 ammo
+PASS: no free kit when carrying pistol
+PASS: no ammo added when carrying pistol
+PASS: no free kit when carrying rifle
+PASS: no ammo added when carrying rifle
+PASS: no free kit when carrying smg
+PASS: no ammo added when carrying smg
+PASS: click moves stash -> loadout
+PASS: click moves loadout -> stash
+PASS: shift-click moves to pouch
+PASS: shift-click that does not fit leaves item put
+PASS: missing file gives a fresh profile
+ERROR: Parse JSON failed. Error at line 0: Expected key
+   at: parse_string (core/io/json.cpp:624)
+   GDScript backtrace (most recent call first):
+       [0] load_profile (res://scripts/meta/profile.gd:83)
+       [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
+       [2] _initialize (res://tests/test_profile.gd:22)
+PASS: corrupt file gives a fresh profile
+PASS: non-object file gives a fresh profile
+PASS: version mismatch gives a fresh profile
+PASS: malformed grid gives a fresh profile
+PASS: carried guns equip in slot order, pistol then rifle (got [&"pistol", &"rifle"])
+PASS: an empty bag carries no guns
+profile tests: 39 checks, 0 failed
+exit=0
+# $ git diff --exit-code main -- <W4.1 test files>
+exit=0

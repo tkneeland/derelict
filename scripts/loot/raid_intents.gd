@@ -1,0 +1,356 @@
+class_name RaidIntents
+extends RefCounted
+## Raid intents (#259, docs/design.md "Networking" N3a): the one way a player changes an inventory, a container or a
+## door in a raid. An intent is a Dictionary that names an action and ids only (item instance ids, a container or door
+## id, a grid of the actor's own, a cell): never a position, a count result or an outcome. apply() validates it for the
+## actor (well-formed, reach from the actor's position, ownership of every named stack, current state) and then applies
+## it, or rejects it with nothing changed and counts the rejection on the actor. Offline the Looting session sends its
+## own intents straight here; a server will run the same apply() on the intents it receives (S5).
+##
+## The actor is a Looting session: one player's body, bag, secure pouch, the container it has open and the stack on its
+## cursor (`hold`). Grids are named relative to the actor (BAG, POUCH, CONTAINER), so an intent can never name another
+## player's bag or a container the actor has not opened.
+##
+## Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the Looting tick
+## closing a container out of CLOSE_RANGE) and med/grenade use, which Player re-checks today and become intents in S5.
+
+# Actions and their fields (besides "action"). Every listed field is required, with exactly that type; no extra keys.
+const OPEN := &"open" ## container: int. Open that container (in OPEN_RANGE, nothing else open).
+const CLOSE := &"close" ## Close the open container.
+const BAG := &"bag" ## open: bool. Open or close the actor's own bag (Tab).
+const TRANSFER := &"transfer" ## item: int, from: grid. Quick-move between the open container and the bag.
+const BAG_MOVE := &"bag_move" ## item: int, from: grid. Quick-move between the bag and the pouch (bag open).
+const DROP := &"drop" ## item: int, from: grid. Drop a bag or pouch stack at the actor's feet as a pile (bag open).
+const WEAR := &"wear" ## item: int, from: grid. Start wearing an armor piece from the bag or pouch (bag open).
+const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int. A click with the cursor (#179).
+const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
+const RELEASE := &"release" ## The held stack goes back (origin, bag, pouch), else to the floor. Always allowed.
+const DOOR := &"door" ## door: int, open: bool. Open or close a door in reach (the vault door: open only).
+
+# Grids, named relative to the actor.
+const GRID_BAG := &"bag"
+const GRID_POUCH := &"pouch"
+const GRID_CONTAINER := &"container"
+
+## Most cells one paint intent may name (a drag over every cell of two 10x7 grids fits).
+const MAX_PAINT := 160
+
+const FIELDS := {
+	OPEN: {"container": TYPE_INT},
+	CLOSE: {},
+	BAG: {"open": TYPE_BOOL},
+	TRANSFER: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
+	BAG_MOVE: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
+	DROP: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
+	WEAR: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
+	CELL: {"grid": TYPE_STRING_NAME, "cell": TYPE_VECTOR2I, "right": TYPE_BOOL, "item": TYPE_INT, "held": TYPE_INT},
+	PAINT: {"targets": TYPE_ARRAY, "one_each": TYPE_BOOL, "held": TYPE_INT},
+	RELEASE: {},
+	DOOR: {"door": TYPE_INT, "open": TYPE_BOOL},
+}
+
+# Rejection reasons (Looting.last_rejection).
+const OK := &""
+const MALFORMED := &"malformed" ## not a Dictionary, unknown action, a missing, extra or mistyped field
+const NO_ACTOR := &"no_actor" ## no live player or bag behind the session
+const DEAD := &"dead"
+const STATE := &"state" ## the action does not fit the session or entity state (nothing open, already open, a repeat)
+const UNKNOWN := &"unknown" ## no container or door with that id in the actor's world
+const REACH := &"reach" ## the container, door or grid is out of the actor's reach
+const NOT_OWNED := &"not_owned" ## the stack or grid is not one the actor may touch, or the id is not where it says
+const DUPLICATE := &"duplicate" ## more than one stack carries that instance id: refuse rather than move a copy
+
+
+## Validates `intent` for `actor` and applies it. False (and counted on the actor) when it is rejected; then nothing
+## changed. An accepted intent returns what the action returns (a quick-move that only partly fits is false).
+static func apply(actor: Looting, intent: Variant) -> bool:
+	if actor == null:
+		return false
+	var why := validate(actor, intent)
+	if why != OK:
+		actor.intents_rejected += 1
+		actor.last_rejection = why
+		return false
+	actor.intents_applied += 1
+	return _apply(actor, intent)
+
+
+## The rejection reason for `intent` (OK when it would be applied). Changes nothing.
+static func validate(actor: Looting, intent: Variant) -> StringName:
+	if not _well_formed(intent):
+		return MALFORMED
+	var a: StringName = intent.action
+	# Giving up access never needs a live body: these close what is open and put a held stack down.
+	if a == CLOSE:
+		return OK if actor._has_current() else STATE
+	if a == RELEASE:
+		return OK # never refused: a held stack must always land somewhere (raid end, death, the panel gone)
+	if a == BAG and not intent.open:
+		return OK if actor.bag_open else STATE
+	if not is_instance_valid(actor.player) or actor.player.inventory == null:
+		return NO_ACTOR
+	var p := actor.player
+	var alive := p.hp > 0.0
+	match a:
+		OPEN:
+			if not alive:
+				return DEAD
+			if actor._has_current() or actor.bag_open:
+				return STATE
+			var c := find_container(actor, intent.container)
+			if c == null:
+				return UNKNOWN
+			if not c.in_reach(p.global_position, p.get_world_2d(), Looting.OPEN_RANGE):
+				return REACH
+		BAG: # open: true (closing returned above)
+			if not alive:
+				return DEAD
+			if actor.bag_open or actor._has_current():
+				return STATE
+		TRANSFER, BAG_MOVE, DROP, WEAR:
+			if not alive:
+				return DEAD
+			var from: StringName = intent.from
+			var allowed := [GRID_BAG, GRID_CONTAINER] if a == TRANSFER else [GRID_BAG, GRID_POUCH]
+			if not allowed.has(from):
+				return NOT_OWNED
+			if a == TRANSFER:
+				if not is_instance_valid(actor.current) or actor.bag_open:
+					return STATE
+				if not actor.grid_reachable(actor.current.inventory):
+					return REACH
+			else:
+				if not actor.bag_open:
+					return STATE
+				if a == BAG_MOVE and actor.pouch == null:
+					return STATE
+				if a == DROP and p.get_parent() == null:
+					return STATE
+			var src := grid(actor, from)
+			if src == null:
+				return NOT_OWNED
+			if not actor.grid_reachable(src):
+				return REACH
+			var why := _owns(actor, src, intent.item)
+			if why != OK:
+				return why
+		CELL:
+			if not alive:
+				return DEAD
+			if actor.hold == null:
+				return STATE
+			var inv := grid(actor, intent.grid)
+			if inv == null:
+				return NOT_OWNED
+			if not actor.grid_reachable(inv):
+				return REACH
+			var cell: Vector2i = intent.cell
+			if cell.x < 0 or cell.y < 0 or cell.x >= inv.width or cell.y >= inv.height:
+				return MALFORMED
+			var at := inv.item_at(cell)
+			if (at.uid if at != null else 0) != intent.item:
+				return STATE # what the actor clicked is no longer there (or never was): a stale or repeated click
+			if at != null and _count_uid(actor, at.uid) != 1:
+				return DUPLICATE
+			var why := _holds(actor, intent.held)
+			if why != OK:
+				return why
+		PAINT:
+			if not alive:
+				return DEAD
+			if actor.hold == null or not actor.hold.is_holding() or intent.held == 0:
+				return STATE
+			var why := _holds(actor, intent.held)
+			if why != OK:
+				return why
+			var targets: Array = intent.targets
+			if targets.is_empty() or targets.size() > MAX_PAINT:
+				return MALFORMED
+			for t in targets:
+				if typeof(t) != TYPE_ARRAY or t.size() != 2 or typeof(t[0]) != TYPE_STRING_NAME or typeof(t[1]) != TYPE_VECTOR2I:
+					return MALFORMED
+				var inv := grid(actor, t[0])
+				if inv == null:
+					return NOT_OWNED
+				if not actor.grid_reachable(inv):
+					return REACH
+				var c: Vector2i = t[1]
+				if c.x < 0 or c.y < 0 or c.x >= inv.width or c.y >= inv.height:
+					return MALFORMED
+		DOOR:
+			if not alive:
+				return DEAD
+			if actor._has_current() or actor.bag_open:
+				return STATE
+			var d := find_door(actor, intent.door)
+			if d == null:
+				return UNKNOWN
+			if not d.in_reach(p.global_position, p.get_world_2d()):
+				return REACH
+			if not d.accepts_intent(intent.open):
+				return STATE
+	return OK
+
+
+## The actor's grid called `name`, or null (an unknown name, no pouch, nothing open).
+static func grid(actor: Looting, name: StringName) -> Inventory:
+	match name:
+		GRID_BAG:
+			return actor.player.inventory if is_instance_valid(actor.player) else null
+		GRID_POUCH:
+			return actor.pouch
+		GRID_CONTAINER:
+			return actor.current.inventory if is_instance_valid(actor.current) else null
+	return null
+
+
+## The name the actor uses for `inv` (&"" when it is none of the actor's grids).
+static func grid_name(actor: Looting, inv: Inventory) -> StringName:
+	if inv == null:
+		return &""
+	for n in [GRID_BAG, GRID_POUCH, GRID_CONTAINER]:
+		if grid(actor, n) == inv:
+			return n
+	return &""
+
+
+## The live container with id `id` in the actor's tree, or null.
+static func find_container(actor: Looting, id: int) -> LootContainer:
+	if not actor.is_inside_tree():
+		return null
+	for n in actor.get_tree().get_nodes_in_group(LootContainer.GROUP):
+		var c := n as LootContainer
+		if c != null and c.uid == id:
+			return c
+	return null
+
+
+## The door with id `id` in the actor's tree, or null.
+static func find_door(actor: Looting, id: int) -> Door:
+	if not actor.is_inside_tree():
+		return null
+	for n in actor.get_tree().get_nodes_in_group(Door.GROUP):
+		var d := n as Door
+		if d != null and d.uid == id:
+			return d
+	return null
+
+
+# --- validation helpers -----------------------------------------------------
+
+static func _well_formed(intent: Variant) -> bool:
+	if typeof(intent) != TYPE_DICTIONARY:
+		return false
+	var a: Variant = intent.get("action")
+	if typeof(a) != TYPE_STRING_NAME or not FIELDS.has(a):
+		return false
+	var fields: Dictionary = FIELDS[a]
+	if intent.size() != fields.size() + 1:
+		return false
+	for k in fields:
+		if not intent.has(k) or typeof(intent[k]) != fields[k]:
+			return false
+	return true
+
+
+## OK when stack `id` is in `src` exactly once and nowhere else the actor can touch.
+static func _owns(actor: Looting, src: Inventory, id: int) -> StringName:
+	if id <= 0 or src.with_uid(id).is_empty():
+		return NOT_OWNED
+	if _count_uid(actor, id) != 1:
+		return DUPLICATE
+	return OK
+
+
+## OK when the actor's hand holds exactly stack `id` (0 = an empty hand) and that id is unique.
+static func _holds(actor: Looting, id: int) -> StringName:
+	var held := actor.hold.held if actor.hold != null else null
+	if (held.uid if held != null else 0) != id:
+		return STATE
+	if held != null and _count_uid(actor, id) != 1:
+		return DUPLICATE
+	return OK
+
+
+## Stacks with instance id `id` across every grid the actor has (bag, pouch, open container) and its hand.
+static func _count_uid(actor: Looting, id: int) -> int:
+	var n := 0
+	var seen: Array[Inventory] = []
+	for name in [GRID_BAG, GRID_POUCH, GRID_CONTAINER]:
+		var inv := grid(actor, name)
+		if inv != null and not seen.has(inv):
+			seen.append(inv)
+			n += inv.with_uid(id).size()
+	if actor.hold != null and actor.hold.held != null and actor.hold.held.uid == id:
+		n += 1
+	return n
+
+
+static func _stack(actor: Looting, from: StringName, id: int) -> ItemStack:
+	return grid(actor, from).with_uid(id)[0]
+
+
+# --- application (only after validate() said OK) ----------------------------
+
+static func _apply(actor: Looting, intent: Dictionary) -> bool:
+	match intent.action:
+		OPEN:
+			actor._enter_container(find_container(actor, intent.container))
+			return true
+		CLOSE:
+			actor._leave_container()
+			return true
+		BAG:
+			if intent.open:
+				actor._enter_bag()
+			else:
+				actor._leave_bag()
+			return true
+		TRANSFER:
+			var s := _stack(actor, intent.from, intent.item)
+			var dest := actor.current.inventory if intent.from == GRID_BAG else actor.player.inventory
+			return dest.auto_place(s)
+		BAG_MOVE:
+			var s := _stack(actor, intent.from, intent.item)
+			var dest := actor.pouch if intent.from == GRID_BAG else actor.player.inventory
+			return dest.auto_place(s)
+		DROP:
+			actor.last_drop = _drop(actor, grid(actor, intent.from), _stack(actor, intent.from, intent.item))
+			return actor.last_drop != null
+		WEAR:
+			return actor.player.start_equip(_stack(actor, intent.from, intent.item))
+		CELL:
+			var inv := grid(actor, intent.grid)
+			return actor.hold.right(inv, intent.cell) if intent.right else actor.hold.left(inv, intent.cell)
+		PAINT:
+			var targets: Array = []
+			for t in intent.targets:
+				targets.append({"inv": grid(actor, t[0]), "cell": t[1]})
+			return actor.hold.paint(targets, intent.one_each)
+		RELEASE:
+			return actor._release_hold()
+		DOOR:
+			var d := find_door(actor, intent.door)
+			var v := d as VaultDoor
+			if v != null:
+				v.interact(actor.player, [actor.player.inventory, actor.pouch]) # the card is checked here, in the simulation, never by a client
+			else:
+				d.toggle(actor.player)
+			return true
+	return false
+
+
+## `stack` leaves `src` and lies at the player's feet as a PILE container; back in place if the pile cannot hold it.
+static func _drop(actor: Looting, src: Inventory, stack: ItemStack) -> LootContainer:
+	var p := actor.player
+	var pos := stack.pos
+	var rot := stack.rotated
+	src.remove(stack)
+	var pile := LootContainer.pile()
+	if not pile.inventory.auto_place(stack):
+		src.place(stack, pos, rot)
+		pile.free()
+		return null
+	p.get_parent().add_child(pile)
+	pile.global_position = p.global_position
+	return pile

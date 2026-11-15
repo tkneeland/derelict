@@ -3,7 +3,8 @@ extends Control
 ## HUD loot panel (#5, and the Tab bag view #57): the open container's grid and the player's grid side by side, one cell per grid
 ## cell, items drawn as icons with the stack count (ItemIcons). Click an item to quick-move it to the other grid (Looting
 ## does the move). E or Esc closes it; it consumes that key in _input, before Player._input feeds
-## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only.
+## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only: every gesture goes to
+## Looting, which sends it as a raid intent (#259, RaidIntents); the panel never touches a grid itself.
 
 const CELL := 18 # item rect 16 px: icons draw 1:1 and an "x60" count in the 8 px pixel font fits (#56)
 const GAP := 24
@@ -105,7 +106,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if mb.ctrl_pressed and mb.button_index == MOUSE_BUTTON_LEFT and looting.bag_open and player != null:
 		var worn: ItemStack = hit.inv.item_at(hit.cell) # #180: ctrl-click armor in the bag wears it (2.5 s, a hit cancels)
-		if worn != null and player.start_equip(worn):
+		if worn != null and looting.wear(worn): # a raid intent (#259): Looting / RaidIntents decide
 			looting.close_bag()
 			return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to

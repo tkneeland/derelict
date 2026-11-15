@@ -159,6 +159,16 @@ func auto_place(stack: ItemStack) -> bool:
 	return place(stack, fit.pos, fit.rotated)
 
 
+## Every stack in this grid with instance id `uid` (#259): one normally, none when it is elsewhere; more than one
+## only if something duplicated a stack, which RaidIntents refuses to touch.
+func with_uid(uid: int) -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	for s in _items:
+		if s.uid == uid:
+			out.append(s)
+	return out
+
+
 ## Total units of item `id` in this grid.
 func count_of(id: StringName) -> int:
 	var n := 0
