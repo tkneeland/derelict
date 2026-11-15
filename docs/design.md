@@ -487,6 +487,15 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
   pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
   durability with no perk, so the profile version is unchanged.
+- **Changing armor in a raid** (#180): allowed. Ctrl-click armor in the open bag to start wearing it
+  (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
+  Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
+  only on completion: the new piece is worn and the replaced one goes into the bag, so soak and weight update then.
+  A swap whose old piece cannot fit back in the bag is refused up front (and again at completion if the bag filled
+  meanwhile). The HUD draws a blue ring around the crosshair like the med ring. Default taken (switch
+  `Player.EQUIP_REFUSES_POCKETS`): a swap that wears or removes a pockets piece is refused mid-raid, because the raid
+  bag cannot change rows yet. The decision lives where damage is decided, so the server will own the outcome; the
+  client only sends the intent.
 - **UI**: the stash screen shows four armor boxes (head, chest, legs, boots) under the stash, each with the piece,
   its perk and a durability bar. Clicking armor in the stash or loadout wears it in its own slot (the piece there goes
   back to where the new one came from, else the stash); shift-click wears it (ctrl-click sends other items to the pouch); clicking a box takes
