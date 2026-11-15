@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await test_m_opens_and_closes_the_sector_map()
 	await test_sector_map_lists_every_dock()
 	await test_first_undock_hint_shows_once_and_is_saved()
+	await test_undock_hint_rewords_on_device_change()
 	await test_hint_survives_the_map_and_tow_screen()
 	await test_pad_opens_and_closes_the_sector_map()
 	test_old_save_without_the_flag_loads_unseen()
@@ -47,6 +48,24 @@ func check(cond: bool, msg: String) -> void:
 		_failures += 1
 		printerr("FAIL: " + msg)
 
+
+
+func test_undock_hint_rewords_on_device_change() -> void:
+	InputDevice.current = InputDevice.KBM
+	var m := make_space(true, false)
+	await process_frame
+	check(m._undock_hint.visible and m._undock_hint_text.text.contains("M: sector map"), "the undock hint names the map key on keyboard")
+	var b := InputEventJoypadButton.new()
+	b.button_index = JOY_BUTTON_A
+	b.pressed = true
+	InputDevice.note(b)
+	check(m._undock_hint_text.text.contains("L3: sector map") and not m._undock_hint_text.text.contains("M: sector map"), "while shown, the hint re-words for the pad")
+	var k := InputEventKey.new()
+	k.keycode = KEY_E
+	k.pressed = true
+	InputDevice.note(k)
+	check(m._undock_hint_text.text.contains("M: sector map"), "and back to the key")
+	await finish(m)
 
 
 func make_space(tutorial_done := true, seen := true) -> SpaceMap:
@@ -353,7 +372,8 @@ func test_hint_and_map_labels_fit() -> void:
 	check(ok, "every map row stays left of the map and every dock label stays inside it")
 	var worst := NavMap.header_text(ShipState.MAX_FUEL)
 	check(NavMap.LIST_X + NavInfo.text_width(worst) <= 640.0, "the map header is %d px" % NavInfo.text_width(worst))
-	check(NavMap.LIST_X + NavInfo.text_width(NavMap.FOOTER) <= 640.0, "the map footer fits")
+	for pad in [false, true]:
+		check(NavMap.LIST_X + NavInfo.text_width(NavMap.footer_text(pad)) <= 640.0, "the %s map footer fits (%s)" % ["pad" if pad else "keyboard", NavMap.footer_text(pad)])
 	check(NavMap.LIST_X + NavInfo.text_width("SECTOR MAP", 16) <= 640.0, "the 16 px title fits (%d px)" % NavInfo.text_width("SECTOR MAP", 16))
 	check(NavMap.MAP_RECT.end.x <= 640.0 and NavMap.MAP_RECT.end.y <= 360.0, "the map rect is inside the viewport")
 	var yr := NavMap.ship_label_rect(NavMap.map_point(Vector2(4000, 3000)))

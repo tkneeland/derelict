@@ -36,6 +36,18 @@ var _undock_hint_left := 0.0
 var _undock_hint_active := false
 
 
+var _ok_button: Button
+
+
+## The tow panel's Continue button follows the active device (#152).
+func _on_device_changed(_device: int) -> void:
+	if _ok_button != null:
+		_ok_button.text = InputGlyphs.fill("Continue ({interact})")
+	if _undock_hint_active and _undock_hint_text != null: # the first-undock hint re-words while it is on screen
+		_undock_hint_text.text = undock_hint_text()
+		_center_undock_hint()
+
+
 func _ready() -> void:
 	MouseCapture.release()
 	ship = ShipState.new()
@@ -65,10 +77,14 @@ func _maybe_show_undock_hint() -> void:
 		return
 	_undock_hint_text.text = undock_hint_text()
 	_undock_hint.visible = true
-	# Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
-	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
+	_center_undock_hint()
 	_undock_hint_left = UNDOCK_HINT_SECONDS
 	_undock_hint_active = true
+
+
+## Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
+func _center_undock_hint() -> void:
+	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
 
 
 ## The hint hides while the sector map or the tow screen covers the HUD, and its clock stops with it. It counts as
@@ -87,7 +103,7 @@ func _tick_undock_hint(delta: float) -> void:
 
 
 static func undock_hint_text() -> String:
-	return "Raids are at the derelicts:\n%s\nFollow the edge arrows. M: sector map." % " and ".join(NavInfo.derelict_titles())
+	return "Raids are at the derelicts:\n%s\nFollow the edge arrows. %s: sector map." % [" and ".join(NavInfo.derelict_titles()), InputGlyphs.label(&"sector_map")]
 
 
 func _build_hud() -> void:
@@ -128,7 +144,9 @@ func _build_hud() -> void:
 	_tow_text.add_theme_font_size_override("font_size", 8)
 	box.add_child(_tow_text)
 	var ok := Button.new()
-	ok.text = "Continue (E)"
+	_ok_button = ok
+	ok.text = InputGlyphs.fill("Continue ({interact})")
+	InputDevice.hub.device_changed.connect(_on_device_changed)
 	ok.add_theme_font_size_override("font_size", 8)
 	ok.pressed.connect(_close_tow_panel)
 	box.add_child(ok)
@@ -164,10 +182,10 @@ func _refresh_hud() -> void:
 	_credits.text = "CREDITS %d" % Profile.get_current().credits
 	_nav_markers.refresh(ship.position, ship.fuel)
 	var d := Sector.nearest_dock(ship.position)
-	_hint.text = "" if d == null else "E: dock at %s" % d.title
+	_hint.text = "" if d == null else InputGlyphs.fill("{interact}: dock at %s") % d.title
 	if not ship.has_fuel():
 		_hint.text = "Out of fuel: drifting" + ("" if d == null else "  |  " + _hint.text)
-		_hint.text += "  |  Distress beacon: B (tow %d cr)" % ship.tow_fee(Sector.dock_by_id(&"hub").position)
+		_hint.text += InputGlyphs.fill("  |  Distress beacon: {distress_beacon} (tow %d cr)") % ship.tow_fee(Sector.dock_by_id(&"hub").position)
 
 
 ## Saves the ship (fuel, position, last dock) into the profile and writes it, so quitting in space resumes here.
