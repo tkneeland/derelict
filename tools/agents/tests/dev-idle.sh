@@ -136,13 +136,26 @@ printf '#!/bin/bash\nexit 2\n' > "$T/bin/pfd-fail"; chmod +x "$T/bin/pfd-fail"; 
 HIVE_DISCORD_SH=$T/bin/pfd-fail bash "$AL" carol 50 "#900" --post >/dev/null 2>&1; rc=$?
 check "T10 transient post failure exits non-zero" "$rc" 1
 check "T10 transient post failure clears the throttle" "$([ -e "$T/state/.dev-idle-carol" ] && echo kept || echo cleared)" cleared
-# not configured: no token -> non-zero, stamp kept, and the watcher does not wake DEV_IDLE again within 2 h
+# not configured: exits 2, nothing posted, stamp kept, and the watcher does not wake DEV_IDLE again within 2 h
+notcfg() { # <name> <hive.conf to use> <grep for the reason>
+  echo "$now 1" > "$T/state/.dev-idle-carol"; : > "$HIVE_TEST_LOG"
+  HIVE_CONF=$2 HIVE_DISCORD_SH=$T/bin/pfd bash "$AL" carol 50 "#900" --post >/dev/null 2>"$T/err.txt"; rc=$?
+  check "T10 $1 exits 2" "$rc" 2
+  check "T10 $1 keeps the throttle" "$([ -e "$T/state/.dev-idle-carol" ] && echo kept || echo cleared)" kept
+  check "T10 $1 posts nothing" "$(grep -c '^post ' "$HIVE_TEST_LOG")" 0
+  check "T10 $1 says why" "$(grep -c "$3" "$T/err.txt")" 1
+}
 printf 'HIVE_DISCORD_ID_carol=123456789
-' > "$T/state/discord.conf"; echo "$now 1" > "$T/state/.dev-idle-carol"
-HIVE_DISCORD_SH=$T/bin/pfd bash "$AL" carol 50 "#900" --post >/dev/null 2>"$T/err.txt"; rc=$?
-check "T10 no token exits non-zero" "$rc" 1
-check "T10 no token keeps the throttle" "$([ -e "$T/state/.dev-idle-carol" ] && echo kept || echo cleared)" kept
-check "T10 no token says why" "$(grep -c 'not configured' "$T/err.txt")" 1
+' > "$T/state/discord.conf"
+sed 's/^DISCORD=.*/DISCORD=1/' "$HIVE_CONF" > "$T/on.conf"
+sed 's/^DISCORD=.*/DISCORD=0/' "$HIVE_CONF" > "$T/off.conf"
+grep -v '^DISCORD_DEV_CHANNEL=' "$HIVE_CONF" > "$T/nodev.conf"
+notcfg "no token" "$T/on.conf" "no HIVE_DISCORD_TOKEN"
+printf 'HIVE_DISCORD_TOKEN=x
+HIVE_DISCORD_ID_carol=123456789
+' > "$T/state/discord.conf"
+notcfg "DISCORD=0" "$T/off.conf" "Discord is off"
+notcfg "empty DISCORD_DEV_CHANNEL" "$T/nodev.conf" "no DISCORD_DEV_CHANNEL"
 reset_state; hello 120; beacon 10 20 "$far" 3000; echo "$now 1" > "$T/state/.dev-idle-bob"
 check "T10 stamp kept: no DEV_IDLE re-wake within 2h" "$(HIVE_NOW=$((now + 1800)) run "$ISS_READY")" ""
 rm -f "$T/state/.dev-idle-bob"
