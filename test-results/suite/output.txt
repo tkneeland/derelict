@@ -1,4 +1,4 @@
-# full suite at 0df4d5b: bash tests/run_all.sh
+# full suite at ce1daa9: bash tests/run_all.sh
 PASS import
 PASS tests/test_ambience.gd
 PASS tests/test_armor.gd
@@ -19,6 +19,7 @@ PASS tests/test_extracts.gd
 PASS tests/test_feedback.gd
 PASS tests/test_flow.gd
 PASS tests/test_fog.gd
+PASS tests/test_fog_worlds.gd
 PASS tests/test_font.gd
 PASS tests/test_footsteps.gd
 PASS tests/test_glyphs.gd
@@ -67,7 +68,7 @@ PASS tests/test_vault.gd
 PASS tests/test_weapon_bar.gd
 PASS tests/test_workbench.gd
 PASS tests/test_xp.gd
-ALL PASSED (67 test files)
+ALL PASSED (68 test files)
 === import ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -442,7 +443,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (43)
+PASS: lights elsewhere on the map are untouched (34)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -510,10 +511,12 @@ PASS: no brute in the start room or within 2 rooms of it (40 seeds)
 PASS: brutes are rare but real: 26 of 40 maps have some, 14 have none
 PASS: gunner, crawler, scavenger, spitter, crate and door picks are the same with or without brute markers
 PASS: the guided first raid clears every brute spawn
-PASS: main spawns one brute per Level.brute_spawns (1)
-PASS: brute at (1362.503, 127.9253) stands on a walkable floor
+PASS: main spawns one brute per Level.brute_spawns (2)
+PASS: brute at (1122.503, 127.924) stands on a walkable floor
 PASS: spawned brute hunts the player
-brute tests: 62 checks, 0 failed
+PASS: brute at (306.1502, 271.9253) stands on a walkable floor
+PASS: spawned brute hunts the player
+brute tests: 64 checks, 0 failed
 === tests/test_camera.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -1005,7 +1008,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(5, 0), (3, 0), (4, 0)])
+PASS: the raid map has empty hull cells ([(0, 0), (7, 2), (7, 1), (2, 0)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -1048,14 +1051,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (1844.0, 271.9253) stands on a walkable floor
-PASS: crawler at (1844.0, 271.9253) is below the top floor
+PASS: crawler at (84.00003, 271.9253) stands on a walkable floor
+PASS: crawler at (84.00003, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (580.0005, 415.9253) stands on a walkable floor
-PASS: crawler at (580.0005, 415.9253) is below the top floor
+PASS: crawler at (408.0, 415.9253) stands on a walkable floor
+PASS: crawler at (408.0, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1140.0, 559.9252) stands on a walkable floor
-PASS: crawler at (1140.0, 559.9252) is below the top floor
+PASS: crawler at (1924.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1924.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 === tests/test_dark.gd ===
@@ -1167,7 +1170,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 4 of 4)
+PASS: main spawns the level's doors (got 5 of 5)
 door tests: 35 checks, 0 failed
 === tests/test_durability.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1206,7 +1209,7 @@ PASS: gun durability and max survive save and load
 PASS: a save without durability fields loads full
 PASS: each shot wears 1 point (1 shots, durability 799.000000)
 PASS: fixture: fired a burst (13)
-PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.550023)
+PASS: worn gun scatters past its base 1.5 deg but within x1.5 (got 1.990720)
 PASS: the last point of durability fires one shot
 PASS: at 0 the gun jams: no shot, no ammo spent
 PASS: a jam clicks
@@ -1383,7 +1386,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1185.526, 328.008))
+PASS: it stays in world space over the target ((1185.778, 328.034))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -1470,7 +1473,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 696.0), S: (704.0, 424.0)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -1502,9 +1505,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=962 beyond_view=38 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 962 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (38)
+U12: frames=120 ticks=936 beyond_view=37 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 936 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (37)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -1530,6 +1533,31 @@ PASS: U13 reveal remembered: no jump larger than one tick's step 0.167 (max 0.16
 PASS: U13 reveal remembered: reaches 0.00 within 7 ticks (tick 3)
 PASS: U13 reveal remembered: and stays at 0.00 (last 0.000)
 fog tests: 79 checks, 0 failed
+=== tests/test_fog_worlds.gd ===
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: fixture: the two viewports have different World2Ds
+PASS: A: dummy behind cover is hidden on spawn (control)
+PASS: B: dummy at the same point stays visible on spawn
+PASS: A: dummy behind cover stays hidden after frames (control)
+PASS: B: dummy stays visible after frames (A's fog pass does not hide it)
+PASS: B: projectile at the hidden point is visible on spawn
+PASS: B: projectile stays visible after a frame (if still alive)
+PASS: point_in_sight(p, B node) is true
+PASS: hiding_active(B node) is false
+PASS: point_in_sight(p, A node) is false
+PASS: hiding_active(A node) is true
+PASS: point_in_sight(p) with no scope keeps any-world behaviour (false)
+PASS: a World2D can be passed as the scope
+PASS: sound in B is not muffled by A's fog
+PASS: same sound in A is muffled (control)
+PASS: compute_sight returns a polygon
+PASS: compute_sight equals the fog's sight polygon
+PASS: fixture: the door is in world B
+PASS: a closed door in world B leaves world A's sight polygon unchanged
+PASS: A still sees the point behind world B's door
+PASS: control: the same door in world A hides that point
+fog worlds tests: 21 checks, 0 failed
 === tests/test_font.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -2147,13 +2175,13 @@ PASS: one line per hitch (appended)
 PASS: line carries frame ms
 PASS: line carries scene and events
 PASS: line carries the newest event
-PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-15T22:51:32 frame=450.0ms scene=none run=73136:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1574 draw_calls=0 vmem=0MB] events=[ev2@1513, ev3@1513, ev4@1513, ev5@1513, ev6@1513, ev7@1513, ev8@1513, ev9@1513])
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-16T01:21:41 frame=450.0ms scene=none run=61604:script tests/test_hitch.gd phases=[] mon=[nodes=6 objects=1574 draw_calls=0 vmem=0MB] events=[ev2@544, ev3@544, ev4@544, ev5@544, ev6@544, ev7@544, ev8@544, ev9@544])
 PASS: line carries engine monitors
 PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
 PASS: a 150 ms stall in process is logged with phases
-PASS: a stall in process is attributed to process (got { "process": 152.2, "render": 0.0, "os": 0.0, "physics": 0.1 })
+PASS: a stall in process is attributed to process (got { "process": 150.8, "render": 0.0, "os": 0.0, "physics": 0.0 })
 PASS: a 150 ms stall in physics is logged with phases
-PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 153.6 })
+PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.6 })
 phase checks ran for: process, physics (headless)
 hitch tests: 0 failed
 === tests/test_hud.gd ===
@@ -2176,7 +2204,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: CARGO HATCH, LOADING DOCK)
+PASS: the objective hint shows at raid start (EXTRACT: CARGO HATCH, SHUTTLE DOCK, SERVICE HATCH)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -2387,8 +2415,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -2403,7 +2430,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 === tests/test_meds.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -2944,36 +2971,36 @@ PASS: the visible correction is drawn as a decaying offset
 PASS: the correction offset decays within 0.1 s
 PASS: sample_local aim equals _update_aim (-1.7920 vs -1.7920)
 PASS: sample_local aim equals _update_aim (-1.3938 vs -1.3938)
-NET: server listening on 127.0.0.1:36782 seed 4242
+NET: server listening on 127.0.0.1:44680 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: joined as peer 1307568279 seed 4242
-NET: joined as peer 299071855 seed 4242
+NET: joined as peer 1818904507 seed 4242
+NET: joined as peer 1790629667 seed 4242
 PASS: both clients built the server's map (seed 4242)
 PASS: fixture: 96 px of open floor each side of the spawn
 -- two_clients_see_each_other
-PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 29 < seq 34)
-PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (16 snapshots checked, 0 off)
+PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 31 < seq 34)
+PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
 PASS: (b) the server's A moved 85.3 px right (>= 40)
-PASS: (d) B sees A: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.390 px, over bound by 0.000)
+PASS: (d) B sees A: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.389 px, over bound by 0.000)
 PASS: (d) B's starved ticks during the move: 0 (stalled ticks 0)
 PASS: (e) 60 frames after A stops, B sees A within 1.0 px (0.000)
 PASS: (e) A's prediction within 0.5 px of the server's A (0.000)
 PASS: (f) the server's B moved 85.3 px left (>= 40)
 PASS: (f) B: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
-PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.390 px, over bound by 0.000)
+PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.389 px, over bound by 0.000)
 PASS: (f) A's starved ticks: 0 (stalled ticks 0)
 PASS: (f) 60 frames after B stops, A sees B within 1.0 px (0.000)
 PASS: (f) B's prediction within 0.5 px of the server's B (0.000)
 PASS: (g) the server raid has no Mob, LootContainer, Door or Projectile ([])
 -- forged_position_ignored
-ERROR: Attempt to call RPC with unknown peer ID: 1307568279.
+ERROR: Attempt to call RPC with unknown peer ID: 1818904507.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] scenario_forged_position_ignored (res://tests/test_net.gd:662)
        [1] _ticks (res://tests/test_net.gd:489)
-ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 299071855. Mode is "authority", authority is 1.
+ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 1790629667. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
 PASS: (1)-(3) the server's B stays at its spawn (moved 0.0000 px)
 PASS: (1)-(3) A's puppet of B never moves (worst 0.0000 px)
@@ -2983,7 +3010,7 @@ PASS: (4) move_x = 50 for 30 ticks moves B 63.67 px in 40 ticks (<= 87.7)
 PASS: (5) an 8-frame burst moves B 16.00 px, the one-per-tick control 16.00 px (within 2.2)
 -- hardening
 PASS: (1) the stale-version client starts
-NET: refused peer 2124585276 (protocol mismatch (client 999, server 2))
+NET: refused peer 2078502390 (protocol mismatch (client 999, server 2))
 NET: disconnected
 PASS: (1) the server spawned no avatar for the mismatched version (peers 2, avatars 2)
 PASS: (1) the mismatched client never got raid_info
@@ -3017,29 +3044,29 @@ net tests: 121 checks, 0 failed
 === tests/test_net_processes.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: server started (port 33502)
+PASS: server started (port 42819)
 PASS: all three children have exited
----- net_server_76716_70389.log ----
+---- net_server_48592_81611.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: server listening on 127.0.0.1:33502 seed 4242
----- end net_server_76716_70389.log ----
-PASS: net_server_76716_70389.log has no script or parse errors
----- net_a_76716_70389.log ----
+NET: server listening on 127.0.0.1:42819 seed 4242
+---- end net_server_48592_81611.log ----
+PASS: net_server_48592_81611.log has no script or parse errors
+---- net_a_48592_81611.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 963726906 seed 4242
----- end net_a_76716_70389.log ----
-PASS: net_a_76716_70389.log has no script or parse errors
----- net_b_76716_70389.log ----
+NET: joined as peer 1833052870 seed 4242
+---- end net_a_48592_81611.log ----
+PASS: net_a_48592_81611.log has no script or parse errors
+---- net_b_48592_81611.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 1393286384 seed 4242
----- end net_b_76716_70389.log ----
-PASS: net_b_76716_70389.log has no script or parse errors
-PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 192)
+NET: joined as peer 917527843 seed 4242
+---- end net_b_48592_81611.log ----
+PASS: net_b_48592_81611.log has no script or parse errors
+PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 144)
 PASS: B saw A move 85.3 px right of where B first saw it (>= 32)
-PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 264)
+PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 222)
 net process tests: 8 checks, 0 failed
 === tests/test_overworld.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -3918,9 +3945,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (1337.501, 415.9253) stands on a floor
+PASS: scavenger at (105.5001, 127.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1063.168, 559.9252) stands on a floor
+PASS: scavenger at (121.5001, 479.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 === tests/test_settings.gd ===
@@ -4080,7 +4107,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (284)
+PASS: voices were really started on the audio driver (126)
 sfx tests: 103 checks, 0 failed
 === tests/test_shadow_budget.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -4136,11 +4163,11 @@ PASS: every map has 3 spitters (20 seeds)
 PASS: no spitter spawns in the start room (20 seeds)
 PASS: gunner, crawler, scavenger, crate and door picks are the same with or without spitter markers
 PASS: main spawns 3 spitters (got 3)
-PASS: spitter at (630.0002, 127.924) stands on a walkable floor
+PASS: spitter at (326.0002, 127.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
 PASS: spitter at (1910.0, 271.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (678.0002, 415.9253) stands on a walkable floor
+PASS: spitter at (630.0002, 415.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
 spitter tests: 49 checks, 0 failed
 === tests/test_stack_split.gd ===
@@ -4377,7 +4404,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((480.8668, 127.9253))
+PASS: main's stalker starts outside the start room ((1072.867, 271.9253))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -4471,7 +4498,7 @@ PASS: swarms are common enough: 26 of 40 maps have one
 PASS: every other pick is the same with or without swarm markers
 PASS: found a seed whose map has a swarm
 PASS: Level carries a feet position and a count per swarm
-PASS: main spawns every swarm crawler (16 of 16)
+PASS: main spawns every swarm crawler (5 of 5)
 swarm tests: 50 checks, 0 failed
 === tests/test_trader.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -4876,3 +4903,5 @@ PASS: a v1 save migrates the same way
 PASS: an empty-stash old save stays at 0 XP
 xp tests: 80 checks, 0 failed
 suite exit=0
+## smoke: godot --headless --path . --quit-after 300 (count of SCRIPT ERROR|Parse Error lines)
+0

@@ -47,7 +47,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch, loot crates and doors are
     world features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
-    extraction.
+    extraction. The fog is scoped to its World2D (#261): it hides and reveals only entities in its own world, so two client
+    views in one process never hide each other's entities. Sight and muffle queries given a node or world
+    (`FogOfWar.point_in_sight(p, where)`, `Sfx.play_at(..., where)`) answer for that world only; a query without one
+    still counts every world's fog (most `Sfx.play_at` callers, until the network slices pass their world). The sight
+    polygon is a pure function of (eye, view rect, space state) that the server can call without a camera.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
   128Ã—64 px window of the map at 1 px per tile that follows the player, clamped to the real map bounds (#184: the
   bounding box of the placed rooms, not the whole grid, so empty grid cells never show as filler; if the map is smaller

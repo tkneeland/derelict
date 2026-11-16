@@ -44,7 +44,7 @@ static func on_hit(target: Object, at: Vector2, damage: float, killed: bool, sho
 	var parent: Node = (target as Node).get_parent() if target is Node else null
 	if parent == null:
 		parent = (shooter as Node).get_parent()
-	if damage_numbers and parent != null and FogOfWar.point_in_sight(at):
+	if damage_numbers and parent != null and FogOfWar.point_in_sight(at, parent):
 		Fx.number(parent, at + Vector2(0, -8), damage, KILL_COLOR if killed else HIT_COLOR)
 
 
