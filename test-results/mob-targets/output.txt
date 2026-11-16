@@ -1,0 +1,48 @@
+# #263 W2 verification at 1502f49 (base 55d9af1), Windows, Godot 4.6.2 headless
+## build
+build done
+## W2.1 / D7 unchanged: git diff --exit-code 55d9af1 -- <8 mob tests>
+diff exit=0
+## D6: git diff --exit-code 55d9af1 -- project.godot
+diff exit=0
+## red check (W2.2): every candidate loop in mob.gd and stalker.gd limited to the first registered candidate (the old one-target rule); test_mob_targets must fail
+scripts/mob/mob.gd:3
+scripts/mob/stalker.gd:4
+red exit=1
+FAIL: mob engages the avatar it notices (A), not the unseen one registered first
+FAIL: mob fights the noticed avatar (state PATROL)
+FAIL: mob re-targets B once A is dead
+FAIL: mob keeps fighting, now B (state PATROL)
+FAIL: B is the one being shot
+FAIL: mob picks the farther avatar in sight over the nearer one behind a wall
+FAIL: mob noticed A (state PATROL)
+FAIL: mob hears B's footsteps although A is its first target (state PATROL)
+FAIL: crawler re-targets B once A is dead (state PATROL)
+FAIL: scavenger hears B's gunshot although A is its first target (state PATROL)
+FAIL: it turns toward B's gunshot
+FAIL: the stalker strikes B, the avatar in reach
+FAIL: mob re-targets the visible B once A is lost for its memory time
+FAIL: mob is still fighting (state PATROL)
+FAIL: mob re-targets B once A has left and been freed (state PATROL)
+FAIL: B, alive with a clear view, still sees the stalker when A is dead
+mob target tests: 34 checks, 16 failed
+(240 identical lines collapsed by the orchestrator: "SCRIPT ERROR: Trying to assign invalid previously freed instance." They come from the sabotage itself, whose typed loop variable `for p: Player in targets.slice(0, 1)` receives the freed avatar of the "leaves" case; the restored code has none, see bad=0 below.)
+restored: clean
+## tests/test_mob_targets.gd exit=0 bad=0
+mob target tests: 34 checks, 0 failed
+## tests/test_mob.gd exit=0 bad=0
+mob tests: 43 checks, 0 failed
+## tests/test_crawler.gd exit=0 bad=0
+crawler tests: 44 checks, 0 failed
+## tests/test_scav.gd exit=0 bad=0
+scav tests: 82 checks, 0 failed
+## tests/test_spitter.gd exit=0 bad=0
+spitter tests: 49 checks, 0 failed
+## tests/test_brute.gd exit=0 bad=0
+brute tests: 60 checks, 0 failed
+## tests/test_boss.gd exit=0 bad=0
+boss tests: 133 checks, 0 failed
+## tests/test_stalker.gd exit=0 bad=0
+stalker tests: 71 checks, 0 failed
+## tests/test_swarm.gd exit=0 bad=0
+swarm tests: 50 checks, 0 failed
