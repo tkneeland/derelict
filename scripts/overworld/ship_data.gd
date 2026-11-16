@@ -15,8 +15,8 @@ const SCHEME_ROTATE_THRUST := &"rotate_thrust"
 ## The data of one ship type: id, title, scheme and weight (1.0 = the starter; heavier accelerates and brakes slower).
 static func get_ship(id: StringName) -> Dictionary:
 	match id:
-		&"starter":
-			return {"id": &"starter", "title": "Starter Shuttle", "scheme": SCHEME_FOUR_JET, "weight": 1.0}
+		STARTER:
+			return {"id": STARTER, "title": "Starter Shuttle", "scheme": SCHEME_FOUR_JET, "weight": 1.0}
 		_:
 			return get_ship(STARTER)
 

@@ -39,6 +39,7 @@ func _initialize() -> void:
 	await test_waypoint_in_the_sector_map()
 	await test_waypoint_markers()
 	await test_labels_fit()
+	test_space_actions_do_not_clash()
 	for s in _ships:
 		s.free()
 	if FileAccess.file_exists(TMP):
@@ -270,7 +271,7 @@ func test_input_bindings() -> void:
 	for a in [&"jet_up", &"jet_down", &"jet_left", &"jet_right"]:
 		check(binding_names(a).has("L Stick"), "the left stick fires %s (analog)" % a)
 	check(binding_names(&"ship_boost").has("Shift") and binding_names(&"ship_boost").has("LB"), "Shift and the left bumper boost")
-	check(binding_names(&"flight_assist").has("F") and binding_names(&"flight_assist").size() == 2, "F and a face button toggle flight assist")
+	check(binding_names(&"flight_assist").has("F") and binding_names(&"flight_assist").has("A"), "F and the pad A button toggle flight assist")
 	check(binding_names(&"ship_fire").has("Mouse L") and binding_names(&"ship_fire").has("RT"), "the left mouse button and the right trigger fire the turret")
 	check(binding_names(&"aim_right").has("R Stick") and binding_names(&"aim_up").has("R Stick"), "the right stick aims the turret")
 
@@ -509,3 +510,23 @@ func test_labels_fit() -> void:
 	await finish(m)
 
 
+
+
+## Actions used while flying must not share a key or pad button, or one press would do two things in space (a pad
+## player pressing X to dock must not toggle flight assist).
+func test_space_actions_do_not_clash() -> void:
+	var actions: Array[StringName] = [&"jet_up", &"jet_down", &"jet_left", &"jet_right", &"ship_boost", &"flight_assist",
+		&"ship_fire", &"interact", &"distress_beacon", &"sector_map"] # ui_accept and ui_cancel only act under the map, which swallows every other key
+	var seen := {}
+	var clash := ""
+	for a in actions:
+		for e in InputMap.action_get_events(a):
+			var key := ""
+			if e is InputEventKey:
+				key = "key %d" % (e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode)
+			elif e is InputEventJoypadButton:
+				key = "pad button %d" % e.button_index
+			if key != "" and seen.has(key) and seen[key] != a:
+				clash += "%s: %s and %s; " % [key, seen[key], a]
+			seen[key] = a
+	check(clash == "", "no key or pad button is shared between the actions used in space (%s)" % clash)

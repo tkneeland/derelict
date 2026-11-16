@@ -290,7 +290,7 @@ func test_relaunch_restores_fuel_and_position() -> void:
 	root.add_child(back)
 	await process_frame
 	check(back.ship.fuel == 33.0, "relaunch restores the fuel")
-	check(back.ship.position == Vector2(2100, 1700) and is_equal_approx(back.ship.heading, 0.8), "relaunch restores the position and heading")
+	check(back.ship.position == Vector2(2100, 1700) and back.ship.heading == 0.0, "relaunch restores the position, and a four-jet hull loads upright (heading 0, #201)")
 	check(back.ship.last_dock == &"derelict_a", "relaunch restores the last dock")
 	await finish(back)
 	# Drifting dry when you quit: still dry on return.

@@ -55,8 +55,7 @@ var position := Vector2.ZERO
 ## Id of the dock point the ship last left or was towed to.
 var last_dock := &"hub"
 var bounds := Rect2(0, 0, 4000, 3000)
-## The ship's type (ShipData): its flight scheme and weight come from there, never from a player setting.
-var ship_id := ShipData.STARTER
+## The flight scheme and weight come from the ship type (ShipData), never from a player setting.
 var scheme := ShipData.SCHEME_FOUR_JET
 var weight := 1.0
 ## Flight assist (four-jet scheme): with no key held on an axis the opposing jet fires by itself to stop the ship.
@@ -79,9 +78,8 @@ func _init() -> void:
 	apply_data(ShipData.starter())
 
 
-## Takes the type's scheme and weight from ship data (ShipData.get_ship).
+## Takes the ship type's scheme and weight from ship data (ShipData.get_ship).
 func apply_data(d: Dictionary) -> void:
-	ship_id = d.get("id", ShipData.STARTER)
 	scheme = d.get("scheme", ShipData.SCHEME_FOUR_JET)
 	weight = maxf(0.1, float(d.get("weight", 1.0)))
 

@@ -23,7 +23,7 @@ const BOOST_FLAME_COLOR := Color(0.6, 0.9, 1.0)
 const FLAME_LENGTH := 14.0
 ## The turret is aimed at the right stick only past this deflection.
 const PAD_AIM_DEADZONE := 0.25
-const WAYPOINT_COLOR := Color(1.0, 0.9, 0.3)
+
 
 signal docked(dock_id: StringName)
 
@@ -77,6 +77,8 @@ func _ready() -> void:
 	if not ship.load_snapshot():
 		var hub := Sector.dock_by_id(&"hub")
 		ship.place(hub.position + Sector.UNDOCK_OFFSET, 0.0)
+	if ship.scheme == ShipData.SCHEME_FOUR_JET:
+		ship.heading = 0.0 # a four-jet hull never turns: a slice 1 save with a turned ship loads upright
 	camera = Camera2D.new()
 	add_child(camera)
 	camera.position = ship.position
@@ -202,7 +204,7 @@ func _build_jet_sound() -> void:
 		var loop := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
 		loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		loop.loop_begin = 0
-		loop.loop_end = loop.data.size() / 2 # 16-bit mono
+		loop.loop_end = roundi(loop.get_length() * loop.mix_rate) # samples (the import may compress the data)
 		_jet_player = AudioStreamPlayer.new()
 		_jet_player.stream = loop
 		_jet_player.bus = Sfx.BUS
@@ -316,7 +318,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("sector_map") or event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 			_nav_map.close()
-		elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
+		elif (event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up")) and not event is InputEventJoypadMotion: # the left stick wobbles: only keys and the D-pad pick a row
 			get_viewport().set_input_as_handled() # pick a row (pad or keyboard)
 			_nav_map.step_selection(1 if event.is_action_pressed("ui_down") else -1)
 		elif event.is_action_pressed("ui_accept"):
@@ -447,9 +449,9 @@ func _draw() -> void:
 		draw_circle(d.position, 20.0 if d.kind == Sector.HUB else 14.0, col)
 		draw_arc(d.position, Sector.DOCK_RADIUS, 0.0, TAU, 32, col * Color(1, 1, 1, 0.4))
 		var is_wp: bool = d.id == ship.waypoint # the waypoint (#201): a yellow ring and a WP tag on its dock
-		draw_string(ThemeDB.fallback_font, d.position + Vector2(-40, -30), ("WP " if is_wp else "") + d.title, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, WAYPOINT_COLOR if is_wp else col)
+		draw_string(ThemeDB.fallback_font, d.position + Vector2(-40, -30), ("WP " if is_wp else "") + d.title, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, NavMap.WAYPOINT_COLOR if is_wp else col)
 		if is_wp:
-			draw_arc(d.position, Sector.DOCK_RADIUS + 6.0, 0.0, TAU, 40, WAYPOINT_COLOR, 1.0)
+			draw_arc(d.position, Sector.DOCK_RADIUS + 6.0, 0.0, TAU, 40, NavMap.WAYPOINT_COLOR, 1.0)
 	var p := ship.position
 	if ship.scheme == ShipData.SCHEME_FOUR_JET:
 		_draw_four_jet_ship(p)
@@ -471,10 +473,10 @@ func _draw_four_jet_ship(p: Vector2) -> void:
 		draw_rect(Rect2(nozzle - Vector2(3, 3) + dir * 1.0, Vector2(6, 6)), Color(0.45, 0.47, 0.55)) # the visible thruster
 		var power: float = ship.jets[j]
 		if power > 0.0:
-			var len := FLAME_LENGTH * power * (1.0 + 0.25 * sin(Time.get_ticks_msec() * 0.05)) + 3.0
+			var flame_len := FLAME_LENGTH * power * (1.0 + 0.25 * sin(Time.get_ticks_msec() * 0.05)) + 3.0
 			var base := nozzle + dir * 3.0
-			draw_colored_polygon(PackedVector2Array([base + side * 2.5, base + dir * len, base - side * 2.5]), flame_col)
-			draw_colored_polygon(PackedVector2Array([base + side * 1.2, base + dir * len * 0.55, base - side * 1.2]), Color(1, 1, 0.85))
+			draw_colored_polygon(PackedVector2Array([base + side * 2.5, base + dir * flame_len, base - side * 2.5]), flame_col)
+			draw_colored_polygon(PackedVector2Array([base + side * 1.2, base + dir * flame_len * 0.55, base - side * 1.2]), Color(1, 1, 0.85))
 	draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), Color(0.9, 0.9, 0.95))
 	draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), Color(0.35, 0.37, 0.45), false, 1.0)
 	draw_circle(p, 4.0, Color(0.3, 0.32, 0.4))

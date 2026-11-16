@@ -1130,7 +1130,7 @@ management** (deciding what each peer may know).
   trigger). The turret's tracer bolts are cosmetic (no damage, 0.25 s cooldown): shooting at ships and pirates is the
   pirates ticket (#161).
 - **Inertia:** the four-jet ship has no drag and keeps its momentum, as in space.
-- **Flight assist** (toggle, **F**, pad face button X; on by default; the HUD, top right, shows ON or OFF): with no key
+- **Flight assist** (toggle, **F**, pad A, which does nothing else in space; on by default; the HUD, top right, shows ON or OFF): with no key
   held on an axis, the jet that pushes against the motion fires by itself (visibly and audibly) just hard enough to stop
   within the tick, so the ship comes to a dead stop without overshooting. It works per axis (holding D does not stop
   the sideways motion but still brakes any vertical drift). It burns fuel like a key press, so it suits short precise
