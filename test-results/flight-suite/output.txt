@@ -49,7 +49,7 @@ PASS: the left stick fires jet_down (analog)
 PASS: the left stick fires jet_left (analog)
 PASS: the left stick fires jet_right (analog)
 PASS: Shift and the left bumper boost
-PASS: F and a face button toggle flight assist
+PASS: F and the pad A button toggle flight assist
 PASS: the left mouse button and the right trigger fire the turret
 PASS: the right stick aims the turret
 PASS: the starter ship flies with its four jets (the hull stays at heading 0)
@@ -103,9 +103,6 @@ PASS: the flight HUD font is a multiple of 8 (8)
 PASS: the map's waypoint footer fits (322 px)
 PASS: map and marker text is 8 px
 PASS: a waypoint row's title fits left of the map (121 px)
-flight tests: 103 checks, 0 failed
-WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-   at: cleanup (core/object/object.cpp:2641)
-ERROR: 1 resources still in use at exit (run with --verbose for details).
-   at: clear (core/io/resource.cpp:810)
+PASS: no key or pad button is shared between the actions used in space ()
+flight tests: 104 checks, 0 failed
 exit 0
