@@ -72,6 +72,7 @@ const DARK_NOTICE_MULT := 0.6
 var target: Player: set = _set_target
 ## Every avatar this mob may notice (#263): the engaged one is `target`, picked from here. Fill with add_target.
 var targets: Array[Player] = []
+var _shot_listened: Array = [] # candidates whose shot_fired is already connected (_listen_gunfire)
 ## Seed for its body's loot (#5), set by whoever spawns it (level loot seed + index).
 var loot_seed := 0
 var state := State.PATROL
@@ -324,6 +325,26 @@ func add_target(p: Player) -> void:
 	targets.append(p)
 	if target == null:
 		target = p
+
+
+## Gunfire hearing: a subclass that listens for shots returns its range here (0 = deaf, like the base gunner).
+func _gunfire_range() -> float:
+	return 0.0
+
+
+## Connects to every candidate's shot_fired exactly once; call each physics frame (cheap when nothing changed).
+func _listen_gunfire() -> void:
+	if _gunfire_range() <= 0.0:
+		return
+	for p in targets:
+		if is_instance_valid(p) and not _shot_listened.has(p):
+			_shot_listened.append(p)
+			p.shot_fired.connect(_on_candidate_shot.bind(p))
+
+
+func _on_candidate_shot(_dir: Vector2, p: Player) -> void:
+	if _live(p) and p.global_position.distance_to(global_position) <= _gunfire_range():
+		hear(p.global_position)
 
 
 ## Live = not freed, still in the tree and not dead. Freed or removed avatars have "left".

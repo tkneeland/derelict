@@ -50,7 +50,6 @@ var tactic := Tactic.TO_COVER
 
 var _goal_x := NAN
 var _timer := 0.0
-var _heard_shots_from: Player
 var _light: PointLight2D
 var _light_holder: Node2D
 
@@ -97,25 +96,15 @@ func flashlight() -> PointLight2D:
 
 
 func _physics_process(delta: float) -> void:
-	_listen()
+	_listen_gunfire()
 	super(delta)
 	_sync_light()
 
 
 # --- hearing --------------------------------------------------------------------
 
-func _listen() -> void:
-	if target != _heard_shots_from:
-		if is_instance_valid(_heard_shots_from) and _heard_shots_from.shot_fired.is_connected(_on_shot):
-			_heard_shots_from.shot_fired.disconnect(_on_shot)
-		_heard_shots_from = target
-		if target != null:
-			target.shot_fired.connect(_on_shot)
-
-
-func _on_shot(_dir: Vector2) -> void:
-	if _target_alive() and target.global_position.distance_to(global_position) <= GUNFIRE_RANGE:
-		hear(target.global_position)
+func _gunfire_range() -> float:
+	return GUNFIRE_RANGE
 
 
 # --- fight ----------------------------------------------------------------------

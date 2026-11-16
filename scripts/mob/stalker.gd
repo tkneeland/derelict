@@ -63,7 +63,6 @@ var _stagger := 0.0
 var _vent_to := Vector2.ZERO
 var _heard_while_venting := false
 var _turn_left := 0.0
-var _shots_from: Player
 
 
 func _init() -> void:
@@ -199,32 +198,26 @@ func player_sees(p: Vector2) -> bool:
 		return false
 	if FogOfWar.hiding_active(self):
 		return FogOfWar.point_in_sight(p, self)
-	var eye := target.global_position + target.shoulder_local()
-	if eye.distance_to(p) > PLAYER_SIGHT:
-		return false
-	var q := PhysicsRayQueryParameters2D.create(eye, p, MASK_WORLD)
-	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+	for c in targets:
+		if not _live(c):
+			continue
+		var eye := c.global_position + c.shoulder_local()
+		if eye.distance_to(p) > PLAYER_SIGHT:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(eye, p, MASK_WORLD)
+		if get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			return true
+	return false
 
 
-func _listen() -> void:
-	if target == _shots_from:
-		return
-	if is_instance_valid(_shots_from) and _shots_from.shot_fired.is_connected(_on_shot):
-		_shots_from.shot_fired.disconnect(_on_shot)
-	_shots_from = target
-	if target != null:
-		target.shot_fired.connect(_on_shot)
-
-
-func _on_shot(_dir: Vector2) -> void:
-	if _target_alive() and target.global_position.distance_to(global_position) <= GUNFIRE_RANGE:
-		hear(target.global_position)
+func _gunfire_range() -> float:
+	return GUNFIRE_RANGE
 
 
 # --- loop -----------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	_listen()
+	_listen_gunfire()
 	_flash = maxf(_flash - delta, 0.0)
 	_shake = move_toward(_shake, 0.0, 20.0 * delta)
 	cooldown_left = maxf(cooldown_left - delta, 0.0)
@@ -407,13 +400,32 @@ func _emerge_ok(p: Vector2) -> bool:
 
 
 func _player_dist(p: Vector2) -> float:
-	return target.global_position.distance_to(p) if _target_alive() else INF
+	var best := INF
+	for c in targets:
+		if _live(c):
+			best = minf(best, c.global_position.distance_to(p))
+	return best
 
 
 func _in_reach(extra := 0.0) -> bool:
-	if not _target_alive():
+	if _target_alive() and _within_reach(target, extra):
+		return true
+	var best: Player = null
+	var best_d := INF
+	for c in targets:
+		if _live(c) and _within_reach(c, extra):
+			var d := c.global_position.distance_to(global_position)
+			if d < best_d:
+				best = c
+				best_d = d
+	if best == null:
 		return false
-	var d := target.global_position - global_position
+	target = best # the strike lands on the avatar in reach
+	return true
+
+
+func _within_reach(p: Player, extra: float) -> bool:
+	var d := p.global_position - global_position
 	return absf(d.x) <= STRIKE_REACH.x + extra and absf(d.y) <= STRIKE_REACH.y
 
 

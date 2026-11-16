@@ -20,6 +20,8 @@ func _initialize() -> void:
 	await test_ignores_one_behind_a_wall()
 	await test_hears_footsteps_of_a_non_target()
 	await test_crawler_switches_when_that_one_dies()
+	await test_scavenger_hears_gunfire_of_a_non_target()
+	await test_stalker_strikes_the_avatar_in_reach()
 	print("mob target tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -155,4 +157,34 @@ func test_crawler_switches_when_that_one_dies() -> void:
 	w.a.hp = 0.0
 	await frames(60)
 	check(c.target == w.b and c.state == Mob.State.FIGHT, "crawler re-targets B once A is dead (state %s)" % Mob.State.keys()[c.state])
+	await teardown(w)
+
+
+func test_scavenger_hears_gunfire_of_a_non_target() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(78, GROUND)) # A far out of earshot; B 128 px west behind a wall
+	add_solid(w, Rect2(82 * TILE, GROUND * TILE - 200, 8, 200))
+	await frames(2) # let the wall register in the physics space before the mob looks
+	var s: Scavenger = spawn(w, preload("res://scenes/scavenger.tscn"), feet_on(86, GROUND))
+	s.patrol_speed = 0.0
+	s.facing = 1.0
+	await frames(10)
+	check(s.target == w.a and s.state == Mob.State.PATROL, "fixture: the scavenger patrols, A its first target and out of earshot")
+	w.b.shot_fired.emit(Vector2.RIGHT)
+	check(s.state == Mob.State.ALERT, "scavenger hears B's gunshot although A is its first target (state %s)" % Mob.State.keys()[s.state])
+	check(s.facing < 0.0, "it turns toward B's gunshot")
+	await teardown(w)
+
+
+func test_stalker_strikes_the_avatar_in_reach() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(87, GROUND)) # A far away; B right beside the stalker
+	var s: Stalker = spawn(w, preload("res://scenes/stalker.tscn"), feet_on(86, GROUND))
+	check(s.target == w.a, "fixture: A is the stalker's first target")
+	var hit := false
+	for i in 300:
+		await physics_frame
+		if w.b.hp < w.b.max_hp:
+			hit = true
+			break
+	check(hit, "the stalker strikes B, the avatar in reach")
+	check(w.a.hp == w.a.max_hp, "A, far away, is untouched")
 	await teardown(w)
