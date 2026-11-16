@@ -243,7 +243,7 @@ func is_over() -> bool:
 
 ## Every run has ended: the clock stops.
 func is_finished() -> bool:
-	return runs.all(func(r: RaidRun) -> bool: return r.is_over())
+	return not runs.is_empty() and runs.all(func(r: RaidRun) -> bool: return r.is_over())
 
 
 func _unhandled_input(event: InputEvent) -> void:

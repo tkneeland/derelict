@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_two_runs_extract_independently()
 	test_damage_resets_only_its_own_runs_progress()
 	test_timeout_makes_every_unfinished_run_mia()
+	test_freed_avatar_and_late_damage()
 	test_another_runs_death_does_not_end_mine()
 	test_my_death_does_not_end_another_run()
 	test_each_run_counts_only_its_own_kills()
@@ -141,6 +142,24 @@ func test_timeout_makes_every_unfinished_run_mia() -> void:
 	check(w.run_b.stats.outcome == Raid.Outcome.MIA, "B, still in the raid at 0, is MIA")
 	check(run_c.stats.outcome == Raid.Outcome.EXTRACTED, "C's extract stands after the timeout")
 	check(w.raid.is_finished(), "the timeout finishes the raid")
+	teardown(w)
+
+
+## Review fixes: an avatar freed mid-raid (a server peer gone) neither crashes the timeout nor blocks the other runs, and
+## damage after a run ended leaves its frozen result alone.
+func test_freed_avatar_and_late_damage() -> void:
+	var w := make_world()
+	var zone := zone_named(w.raid, "GROUND EAST")
+	zone.body_entered.emit(w.a)
+	tick(w.raid, 8.5)
+	check(w.run_a.stats.outcome == Raid.Outcome.EXTRACTED, "A extracts")
+	w.a.take_damage(5.0)
+	check(w.run_a.stats.damage_taken == 0.0, "damage to A after its run ended is not added to its frozen result")
+	w.b.free()
+	w.raid.time_left = 1.0
+	tick(w.raid, 2.0)
+	check(w.run_b.stats.outcome == Raid.Outcome.MIA and w.run_b.stats.inventory == null, "B, freed mid-raid, ends MIA at the timeout")
+	check(w.raid.is_finished(), "the raid finishes with a freed avatar's run in it")
 	teardown(w)
 
 

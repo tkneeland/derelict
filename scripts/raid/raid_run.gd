@@ -61,7 +61,7 @@ func register_kill(xp: int, mob: Node = null) -> void:
 
 ## One raid tick with time still on the clock: extract progress in an open zone holding this avatar.
 func tick(delta: float) -> void:
-	if is_over():
+	if is_over() or not is_instance_valid(player): # an avatar freed mid-raid makes no progress; the clock ends it MIA
 		return
 	var zone := _zone_with_player()
 	if zone != current_zone:
@@ -97,7 +97,7 @@ func end(o: Raid.Outcome) -> void:
 	elif o == Raid.Outcome.MIA:
 		stats.record_items(_lost_stacks())
 	stats.event_line = _raid.events.result_text() if _raid.events != null else ""
-	stats.inventory = player.inventory
+	stats.inventory = player.inventory if is_instance_valid(player) else null
 	stats.finish(o, xp_earned, levels_gained, level_after)
 	ended.emit(self)
 
@@ -116,6 +116,8 @@ func _reset_progress() -> void:
 
 
 func _on_damaged(amount: float) -> void:
+	if is_over():
+		return # a finished run's result is frozen, even if its avatar is still standing in the level
 	stats.record_damage(amount)
 	if current_zone != null and extract_progress > 0.0:
 		_reset_progress()
@@ -135,7 +137,7 @@ func _on_died() -> void:
 ## The stacks in the raid inventory (empty with none).
 func _bag_stacks() -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
-	if player.inventory != null:
+	if is_instance_valid(player) and player.inventory != null:
 		out.append_array(player.inventory.items())
 	return out
 
@@ -143,7 +145,7 @@ func _bag_stacks() -> Array[ItemStack]:
 ## What death or MIA costs: the raid inventory plus worn armor (the pouch is kept).
 func _lost_stacks() -> Array[ItemStack]:
 	var out := _bag_stacks()
-	if player.armor != null:
+	if is_instance_valid(player) and player.armor != null:
 		out.append_array(player.armor.pieces())
 	return out
 
