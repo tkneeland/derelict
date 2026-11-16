@@ -51,6 +51,8 @@ var brute_spawns: Array[Vector2] = []
 ## Crawler swarm spawns (#188): feet positions on `w` spots (at least 2 rooms from the start) and the crawler count of each (none on the fixed debug map).
 var swarm_spawns: Array[Vector2] = []
 var swarm_sizes: Array[int] = []
+## Vent moth perches (#190): the moth's body centre when hanging, 5 px under the ceiling tile above a `v` marker (none on the fixed debug map). Not in all_mob_spawns: a flyer is no floor spot.
+var moth_spawns: Array[Vector2] = []
 
 
 ## Every mob spawn spot (gunners, crawlers, scavengers, spitters, brutes and swarms), one entry per marker. The one place
@@ -171,6 +173,9 @@ func _build_assembled() -> void:
 	brute_spawns = _all_feet(l.brutes)
 	swarm_spawns = _all_feet(l.swarms)
 	swarm_sizes = l.swarm_sizes.duplicate()
+	moth_spawns = []
+	for t in l.moths:
+		moth_spawns.append(Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + VentMoth.PERCH_HITBOX.y / 2.0))
 	crate_spawns = _all_feet(l.crates)
 	door_spawns = _all_feet(l.doors)
 	enemy_spawn = mob_spawns[0] if not mob_spawns.is_empty() else player_spawn

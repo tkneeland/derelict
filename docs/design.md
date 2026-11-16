@@ -188,7 +188,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `w` crawler swarm, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `w` crawler swarm, `v` vent moth perch (big rooms only, on an empty cell directly under a solid tile), `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -415,6 +415,38 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - **Spawns:** 0-2 per map (`RoomLayout.brutes`, `Level.brute_spawns`; the count is a seeded roll), from `b` markers (11 normal
     rooms) in rooms at least 3 rooms from the start (`RoomLayout.BRUTE_MIN_ROOMS`), spread over the floors; the last pick, so
     every earlier pick is unchanged. None on the fixed debug map or in the guided first raid.
+- **Vent moth** (#190, `scripts/mob/vent_moth.gd`, `scenes/vent_moth.tscn`, `class_name VentMoth extends Mob`): a flying
+  ambusher that hangs on the ceiling of a big room (#118) and breaks up their height. It reuses `Mob`'s hearing
+  (`Mob.hear`), the flashlight notice rule (`Mob.notice_range_for`, #61), hit/death plumbing and fog registration, and
+  replaces the walking brain: no gravity, no patrol, no gun. **20 HP** (two pistol hits), a 14x10 body hanging 5 px under
+  the ceiling tile, drawn as a placeholder (grey-violet body, blurring wings; amber eyes perched, red once awake). 15 XP a
+  kill, and no loot body. Its origin is its body centre (it flies).
+  - **Phases** (`VentMoth.Phase`): PERCH (hangs nearly still, a 0.6 px sway, never patrols) → TELEGRAPH (it let go: wings
+    blur, it trembles (draw only: the body stays on its perch), a red mark over it, `crawler_skitter`; 0.4 s) → SWOOP → CLIMB → REST (2 s hanging, deaf to everything)
+    → PERCH. A hit or a sound only wakes it from PERCH, so it cannot be chain-baited mid-swoop or while resting.
+  - **Waking:** a gunshot within **400 px** (the player's `shot_fired`), or any `Mob.hear` (a grenade, a door, a melee
+    swing, footsteps within the player's footstep radius), a hit, or noticing the player within its base **140 px** through
+    `Mob.notice_range_for`: a **lit flashlight pointed at it (within the cone half-angle + 10 degrees) doubles that to
+    280 px**, a dark flashlight cuts it to 84 px, a lit one pointed elsewhere leaves 140 px. Noticing needs a clear line to
+    the player (the fog's rule: solid tiles block, platforms do not).
+  - **Swoop:** deterministic. At the end of the telegraph it locks the player's body centre when it has a clear line to it, else the heard spot (nothing seen or heard: it just climbs back)
+    and flies pos(u) = lerp(perch, aim, u) + (0, 28 * sin(pi * u)), u = elapsed / duration, at **260 px/s** along the arc
+    (a dip below the straight line). It moves with `move_and_collide` against solid tiles only (`collision_mask =
+    WORLD`: it ignores one-way platforms and gravity, not solid walls), so a **solid wall cancels the swoop** on contact and
+    it climbs back. Contact (body centres within 9 px) deals **10** damage **once per swoop** and ends it. The arc is the
+    same every time for the same start and aim.
+  - **Climb and rest:** it climbs at 130 px/s straight back to its perch; if a wall is in the way it hangs under the nearest
+    ceiling above it (or to either side), which becomes its new perch; a climb that has not arrived after 3 s settles on the ceiling above it. It then rests 2 s before it can wake again. A moth killed in the air falls to the floor and lies there.
+  - **Hard to hit mid-swoop:** the hitbox shrinks from 14x10 to **7x5** while swooping (and it moves 260 px/s), with no
+    aim assist: a fixed 8-shot burst aimed at its position hits a perched moth 8 times and a moth crossing the shot at most once (0 in practice)
+    (`tests/test_vent_moth.gd`).
+  - **Spawns:** 0-3 per map (`RoomLayout.MOTHS`, `RoomLayout.moths`, `Level.moth_spawns`; the count is a seeded roll) from
+    `v` markers, spread over the floors; the last pick of all, so every earlier pick is unchanged. A `v` is a **ceiling
+    marker**: it sits on an empty cell with a solid tile directly above it, needs no floor, and is **only valid in a big
+    room** (`RoomChunk.errors` rejects it elsewhere); each of the 8 big rooms carries one or two on its top row. A perch is
+    not a floor spot, so `Level.all_mob_spawns` (and the stalker's roam spots) leave it out. None on the fixed debug map or in
+    the guided first raid. Simulation only: waking, damage and death are decided in the simulation, never on a client; sounds
+    are positional. All numbers are tunable (`@export`/constants).
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
