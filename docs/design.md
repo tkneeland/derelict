@@ -418,23 +418,23 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   the ceiling tile, drawn as a placeholder (grey-violet body, blurring wings; amber eyes perched, red once awake). 15 XP a
   kill, and no loot body. Its origin is its body centre (it flies).
   - **Phases** (`VentMoth.Phase`): PERCH (hangs nearly still, a 0.6 px sway, never patrols) → TELEGRAPH (it let go: wings
-    blur, it trembles, a red mark over it, `crawler_skitter`; 0.4 s) → SWOOP → CLIMB → REST (2 s hanging, deaf to everything)
+    blur, it trembles (draw only: the body stays on its perch), a red mark over it, `crawler_skitter`; 0.4 s) → SWOOP → CLIMB → REST (2 s hanging, deaf to everything)
     → PERCH. A hit or a sound only wakes it from PERCH, so it cannot be chain-baited mid-swoop or while resting.
   - **Waking:** a gunshot within **400 px** (the player's `shot_fired`), or any `Mob.hear` (a grenade, a door, a melee
     swing, footsteps within the player's footstep radius), a hit, or noticing the player within its base **140 px** through
     `Mob.notice_range_for`: a **lit flashlight pointed at it (within the cone half-angle + 10 degrees) doubles that to
     280 px**, a dark flashlight cuts it to 84 px, a lit one pointed elsewhere leaves 140 px. Noticing needs a clear line to
     the player (the fog's rule: solid tiles block, platforms do not).
-  - **Swoop:** deterministic. At the end of the telegraph it locks the player's body centre (or the heard spot with no
-    player) and flies pos(u) = lerp(perch, aim, u) + (0, 28 * sin(pi * u)), u = elapsed / duration, at **260 px/s** along the arc
+  - **Swoop:** deterministic. At the end of the telegraph it locks the player's body centre when it has a clear line to it, else the heard spot (nothing seen or heard: it just climbs back)
+    and flies pos(u) = lerp(perch, aim, u) + (0, 28 * sin(pi * u)), u = elapsed / duration, at **260 px/s** along the arc
     (a dip below the straight line). It moves with `move_and_collide` against solid tiles only (`collision_mask =
     WORLD`: it ignores one-way platforms and gravity, not solid walls), so a **solid wall cancels the swoop** on contact and
     it climbs back. Contact (body centres within 9 px) deals **10** damage **once per swoop** and ends it. The arc is the
     same every time for the same start and aim.
   - **Climb and rest:** it climbs at 130 px/s straight back to its perch; if a wall is in the way it hangs under the nearest
-    ceiling above it (or to either side), which becomes its new perch. It then rests 2 s before it can wake again.
+    ceiling above it (or to either side), which becomes its new perch; a climb that has not arrived after 3 s settles on the ceiling above it. It then rests 2 s before it can wake again. A moth killed in the air falls to the floor and lies there.
   - **Hard to hit mid-swoop:** the hitbox shrinks from 14x10 to **7x5** while swooping (and it moves 260 px/s), with no
-    aim assist: a fixed 8-shot burst aimed at its position hits a perched moth 8 times and a moth crossing the shot 0 times
+    aim assist: a fixed 8-shot burst aimed at its position hits a perched moth 8 times and a moth crossing the shot at most once (0 in practice)
     (`tests/test_vent_moth.gd`).
   - **Spawns:** 0-3 per map (`RoomLayout.MOTHS`, `RoomLayout.moths`, `Level.moth_spawns`; the count is a seeded roll) from
     `v` markers, spread over the floors; the last pick of all, so every earlier pick is unchanged. A `v` is a **ceiling

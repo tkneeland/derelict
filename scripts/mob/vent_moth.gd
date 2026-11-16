@@ -30,8 +30,14 @@ const COLOR := Color(0.5, 0.42, 0.6)
 const GUNFIRE_RANGE := 400.0
 ## Distance to the target body at which the bite lands (centre to centre).
 const BITE_REACH := 9.0
-## A climb or swoop arrival counts within this many px.
+## A climb arrives within this many px of its target.
 const ARRIVE := 3.0
+## A climb that has not arrived after this long (a lip catching the body) settles on the ceiling above it.
+const CLIMB_TIMEOUT := 3.0
+## The player's body centre relative to its feet (the gunner's aim point too).
+const BODY_CENTRE_DY := -14.0
+## A dead moth falls at this acceleration (px/s^2).
+const DEAD_GRAVITY := 900.0
 const SWAY_AMPLITUDE := 0.6
 
 @export_group("Moth")
@@ -59,7 +65,8 @@ var _phase_left := 0.0
 var _climb_to := Vector2.ZERO
 var _sway := 0.0
 var _heard_shots_from: Player
-var _rng_phase := 0.0 # deterministic sway offset from the perch position
+var _climb_time := 0.0
+var _sway_phase := 0.0 # deterministic sway offset hashed from the perch position
 var _perch_set := false # the perch is where the spawner puts it, read on the first physics tick
 
 
@@ -106,10 +113,6 @@ func is_telegraphing() -> bool:
 	return phase == Phase.TELEGRAPH
 
 
-func is_swooping() -> bool:
-	return phase == Phase.SWOOP
-
-
 ## Wakes a perched moth: it lets go and telegraphs the swoop. Public so a test or a script can force one. A moth that
 ## is not perched (already waking, swooping, climbing or resting) ignores it.
 func wake() -> void:
@@ -151,10 +154,12 @@ func _physics_process(delta: float) -> void:
 	if not _perch_set:
 		_perch_set = true
 		perch = global_position
-		_rng_phase = fposmod(perch.x * 0.13 + perch.y * 0.07, TAU)
+		_sway_phase = fposmod(perch.x * 0.13 + perch.y * 0.07, TAU)
 	_track_shots()
 	if state == State.DEAD:
-		velocity = Vector2.ZERO
+		velocity.y = minf(velocity.y + DEAD_GRAVITY * delta, max_fall_speed) # the corpse drops to the floor
+		if move_and_collide(Vector2(0.0, velocity.y * delta)) != null:
+			velocity = Vector2.ZERO
 		queue_redraw()
 		return
 	match phase:
@@ -187,18 +192,18 @@ func _on_shot(_dir: Vector2) -> void:
 		hear(target.global_position)
 
 
-func _perch(_delta: float) -> void:
+func _perch(delta: float) -> void:
 	velocity = Vector2.ZERO
-	_sway += _delta
+	_sway += delta
 	state = State.PATROL
-	global_position = perch + Vector2(sin(_sway * 1.4 + _rng_phase) * SWAY_AMPLITUDE, 0.0)
+	global_position = perch + Vector2(sin(_sway * 1.4 + _sway_phase) * SWAY_AMPLITUDE, 0.0)
 	_listen_footsteps()
 	if phase == Phase.PERCH and _sees_target(_notice_px()):
 		wake()
 
 
 func _telegraph(delta: float) -> void:
-	global_position = perch + Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 0.5)) # trembles, still hanging
+	global_position = perch # the tremble is draw-only (_draw), so the swoop starts exactly at the perch
 	_phase_left -= delta
 	if _phase_left > 0.0:
 		return
@@ -209,11 +214,11 @@ func _telegraph(delta: float) -> void:
 	begin_swoop(point)
 
 
-## The point to swoop at: the target's body centre when it is in sight or alive and noticed; else where the sound came
-## from; NAN when neither (a dead or missing target and nothing heard).
+## The point to swoop at: the target's body centre when it has a clear line to it; else where the sound came from;
+## NAN when neither (nothing in sight and nothing heard).
 func _aim_now() -> Vector2:
-	if _target_alive():
-		return target.global_position + Vector2(0, -14)
+	if _target_alive() and _sees_target(INF):
+		return target.global_position + Vector2(0, BODY_CENTRE_DY)
 	if _heard > 0.0:
 		return _heard_at
 	return Vector2(NAN, NAN)
@@ -246,7 +251,7 @@ func _swoop(delta: float) -> void:
 		swoop_cancelled = true # a solid wall: the swoop is over
 		_start_climb()
 		return
-	if not _swoop_hit and _target_alive() and global_position.distance_to(target.global_position + Vector2(0, -14)) <= BITE_REACH:
+	if not _swoop_hit and _target_alive() and global_position.distance_to(target.global_position + Vector2(0, BODY_CENTRE_DY)) <= BITE_REACH:
 		_swoop_hit = true # one bite per swoop
 		target.take_damage(bite_damage, (target.global_position - global_position).normalized(), global_position)
 		_start_climb()
@@ -257,6 +262,7 @@ func _swoop(delta: float) -> void:
 
 func _start_climb() -> void:
 	phase = Phase.CLIMB
+	_climb_time = 0.0
 	_set_hitbox(PERCH_HITBOX)
 	_climb_to = _climb_target()
 
@@ -294,7 +300,12 @@ func _ceiling_above(p: Vector2) -> Vector2:
 func _climb(delta: float) -> void:
 	var to := _climb_to - global_position
 	var step := climb_speed * delta
-	if to.length() <= maxf(step, ARRIVE):
+	_climb_time += delta
+	# Arrived, or stuck (a box edge catching a lip the centre ray misses): either way it settles on its ceiling target.
+	if to.length() <= maxf(step, ARRIVE) or _climb_time >= CLIMB_TIMEOUT:
+		var up := _ceiling_above(global_position)
+		if _climb_time >= CLIMB_TIMEOUT and not is_nan(up.x):
+			_climb_to = up
 		global_position = _climb_to
 		perch = _climb_to # a nearest-ceiling climb re-perches here
 		phase = Phase.REST
@@ -341,6 +352,8 @@ func _draw() -> void:
 		draw_rect(Rect2(-5, -2, 10, 4), COLOR.darkened(0.5))
 		return
 	var off := Vector2(randf_range(-_shake, _shake), 0.0)
+	if phase == Phase.TELEGRAPH:
+		off += Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 0.5)) # trembles (draw only: the body stays exactly on its perch)
 	var col := Color.WHITE if _flash > 0.0 else COLOR
 	var flap := 0.0
 	if phase == Phase.TELEGRAPH or phase == Phase.SWOOP:

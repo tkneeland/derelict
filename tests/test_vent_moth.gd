@@ -31,6 +31,10 @@ func _initialize() -> void:
 	await test_bite_once_then_climb_and_rest()
 	await test_dies_in_two_pistol_hits()
 	await test_swooping_moth_is_hit_less_often()
+	await test_telegraph_swoop_starts_at_perch_and_locks_aim()
+	await test_sound_wake_aims_at_the_sound_when_player_unseen()
+	await test_stuck_climb_settles_on_a_ceiling()
+	await test_corpse_falls_to_the_floor()
 	test_marker_rules()
 	test_moths_only_in_big_rooms_and_by_seed()
 	test_earlier_picks_unchanged()
@@ -210,10 +214,8 @@ func test_swoop_follows_arc() -> void:
 	var path := await trace_swoop(m)
 	check(path[0].distance_to(perch) < 2.0, "the swoop starts at the perch (%.1f px off)" % path[0].distance_to(perch))
 	var closest := INF
-	var lowest := -INF
 	for p in path:
 		closest = minf(closest, p.distance_to(aim))
-		lowest = maxf(lowest, p.y)
 	check(closest <= 4.0, "it reaches the player's former position (closest %.1f px)" % closest)
 	var mid := path[path.size() / 2]
 	var straight := perch.lerp(aim, 0.5)
@@ -292,7 +294,7 @@ func test_bite_once_then_climb_and_rest() -> void:
 	var p: Player = w.player
 	m.wake()
 	var hp0 := p.hp
-	await frames(int(VentMoth.new().telegraph_time * 60.0) + 2)
+	await frames(int(m.telegraph_time * 60.0) + 2)
 	check(m.phase == VentMoth.Phase.SWOOP or m.phase == VentMoth.Phase.CLIMB, "after the telegraph it swoops (phase %d)" % m.phase)
 	for i in 120:
 		await physics_frame
@@ -379,7 +381,7 @@ func test_swooping_moth_is_hit_less_often() -> void:
 	var perched := await burst_hits(false)
 	var swooping := await burst_hits(true)
 	check(perched == 8, "a fixed aimed burst of 8 hits a perched moth every time (%d of 8)" % perched)
-	check(swooping <= perched - 4, "the same burst hits a swooping moth far less (%d of 8)" % swooping)
+	check(swooping <= 1, "the same burst hits a swooping moth far less (%d of 8)" % swooping)
 
 
 # --- AC4: the marker and the spawns --------------------------------------------------------
@@ -521,3 +523,71 @@ func test_level_and_main_spawn_moths() -> void:
 		check(not _ray_up_clear(m, 12.0), "a spawned moth at %s hangs under a ceiling tile" % m.global_position)
 	main.queue_free()
 	await frames(2)
+
+
+# --- review fixes: telegraph, aim, stuck climb, corpse ----------------------------------------
+
+func test_telegraph_swoop_starts_at_perch_and_locks_aim() -> void:
+	var w := make_world()
+	var m := spawn_moth(w, 250.0)
+	var p: Player = w.player
+	await frames(2)
+	var perch := m.perch
+	var seen := p.global_position + Vector2(0, -14)
+	m.wake()
+	for i in 200:
+		await physics_frame
+		if m.phase == VentMoth.Phase.SWOOP:
+			break
+	check(m.phase == VentMoth.Phase.SWOOP, "a woken moth swoops after its telegraph")
+	check(m._swoop_from == perch, "the swoop starts exactly at the perch, the telegraph's tremble is draw-only")
+	check(m.aim_point.distance_to(seen) < 1.0, "it locks the player's position at the end of the telegraph")
+	p.global_position += Vector2(200.0, 0.0) # the player moves away mid-swoop
+	var closest := INF
+	for i in 120:
+		await physics_frame
+		closest = minf(closest, m.global_position.distance_to(seen))
+		if m.phase != VentMoth.Phase.SWOOP:
+			break
+	check(closest <= 4.0, "it still reaches the player's former position (closest %.1f px)" % closest)
+	await teardown(w)
+
+
+func test_sound_wake_aims_at_the_sound_when_player_unseen() -> void:
+	var w := make_world()
+	var m := spawn_moth(w, 250.0)
+	add_solid(w, Rect2(X0 - 100.0, CEIL_Y, 16, 200)) # a wall between the moth and the player
+	await frames(2)
+	var sound := Vector2(X0 - 200.0, SLAB_TOP - 10.0) # a door on the moth's side
+	m.hear(sound)
+	for i in 200:
+		await physics_frame
+		if m.phase == VentMoth.Phase.SWOOP:
+			break
+	check(m.phase == VentMoth.Phase.SWOOP and m.aim_point.distance_to(sound) < 1.0, "with the player out of sight it swoops at the sound, not through the wall at the player")
+	await teardown(w)
+
+
+func test_stuck_climb_settles_on_a_ceiling() -> void:
+	var w := make_world()
+	var m := spawn_moth(w, 250.0)
+	m.target = null
+	await frames(2)
+	m.global_position = Vector2(X0 - 100.0, SLAB_TOP - 80.0)
+	m._start_climb()
+	m._climb_to = Vector2(X0 - 100.0, SLAB_TOP + 400.0) # an unreachable target below the floor: the climb can never arrive
+	await frames(int(VentMoth.CLIMB_TIMEOUT * 60.0) + 10)
+	check(m.phase == VentMoth.Phase.REST, "a climb that cannot arrive times out into REST (phase %d)" % m.phase)
+	check(not _ray_up_clear(m, 12.0), "hanging under a ceiling, not stuck mid-air (y %.0f)" % m.global_position.y)
+	await teardown(w)
+
+
+func test_corpse_falls_to_the_floor() -> void:
+	var w := make_world()
+	var m := spawn_moth(w, 250.0)
+	m.target = null
+	await frames(2)
+	m.take_damage(100.0, Vector2.RIGHT)
+	await frames(90)
+	check(m.state == Mob.State.DEAD and m.global_position.y > SLAB_TOP - 12.0, "a dead moth drops to the floor (y %.0f, floor %.0f)" % [m.global_position.y, SLAB_TOP])
+	await teardown(w)
