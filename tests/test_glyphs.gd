@@ -103,7 +103,7 @@ func test_melee_has_a_pad_binding() -> void:
 	check(pad.size() == 1 and pad[0].axis == JOY_AXIS_TRIGGER_RIGHT, "melee is bound to the right trigger")
 	var clash := false
 	for a in InputMap.get_actions():
-		if a == &"melee":
+		if a == &"melee" or a == &"ship_fire": # ship_fire is the RT in the overworld, a different scene from the raid (#201)
 			continue
 		for e in InputMap.action_get_events(a):
 			if e is InputEventJoypadMotion and e.axis == JOY_AXIS_TRIGGER_RIGHT:

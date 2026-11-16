@@ -2,6 +2,7 @@
 # Sends this account's usage beacon, in the foreground, when it is due: a USAGE message on the private channel (hive-msg.sh),
 # the only usage beacon (nothing is posted on GitHub). Built from $HIVE_STATE/usage-snapshot.json (saved by statusline.sh or
 # hive-usage.sh). Format: "<5h>% <7d>% <7d reset ISO> r5=<5h reset ISO> agents=<n> at=<snapshot ISO> [claude_at=<ISO>]".
+# pace=<AHEAD|ON_PACE|BEHIND> [win5=<last window's final 5h %> idle=<its idle minutes with ready work>] come from hive-pace.sh (issue #274).
 # claude_at = newest Claude transcript write on this account (hive_claude_at), omitted when unknown; the triagemaster wakes
 # DEV_IDLE when it is old while work waits.
 # Change-only gate (issue #111, the ntfy daily quota): due when the 5h % or the 7d % moved 5 points or more, the 5h reset
@@ -16,10 +17,13 @@
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >> "$HIVE_STATE/beacon.log"; }
 snap=$HIVE_STATE/usage-snapshot.json
 [ -s "$snap" ] || { log "no usage snapshot yet (status line not run?)"; exit 1; }
-[ -f "$HIVE_STATE/msg.conf" ] || { log "no channel configured (hive-msg.sh init); USAGE not sent"; exit 1; }
 t=${HIVE_NOW:-$(date -u +%s)}
 # running worker agents = live worktrees on an issue branch (hive_live_agents; the status line counts them the same way)
 agents=$(hive_live_agents | wc -l | tr -d " "); agents=${agents:-0}
+# Pace telemetry (issue #274, zero tokens): one row per tick in pace-log.csv, and a window close + tuning when the 5h window rolled.
+# Runs on every tick, before the send gate and even with no channel, so the log is dense; failures never stop the beacon.
+bash "$HIVE_DIR/hive-pace.sh" log "$agents" >/dev/null 2>>"$HIVE_STATE/beacon.log" || true
+[ -f "$HIVE_STATE/msg.conf" ] || { log "no channel configured (hive-msg.sh init); USAGE not sent"; exit 1; }
 cur=$(jq -r '"\(.rate_limits.five_hour.used_percentage // 0|floor) \(.rate_limits.seven_day.used_percentage // 0|floor) \(.rate_limits.five_hour.resets_at // 0|floor)"' "$snap") \
   || { log "bad snapshot"; exit 1; }
 read -r p5 p7 r5 <<EOT
@@ -42,6 +46,10 @@ fi
 sat=$(hive_mtime "$snap")
 msg=$(jq -r --arg ag "$agents" --argjson sat "${sat:-0}" '"\(.rate_limits.five_hour.used_percentage // 0|floor)% \(.rate_limits.seven_day.used_percentage // 0|floor)% \(.rate_limits.seven_day.resets_at // 0|floor|todate) r5=\(.rate_limits.five_hour.resets_at // 0|floor|todate) agents=\($ag) at=\($sat|todate)"' "$snap") \
   || { log "bad snapshot"; exit 1; }
+# pace=<state> and the last closed window's final used5 and idle minutes (win5=, idle=): the triagemaster sees who paces well
+msg="$msg pace=$(bash "$HIVE_DIR/hive-pace.sh" state 2>/dev/null || echo ON_PACE)"
+lw=$(bash "$HIVE_DIR/hive-pace.sh" lastwin 2>/dev/null)
+[ -n "$lw" ] && msg="$msg win5=${lw% *} idle=${lw#* }"
 ca=$(hive_claude_at)
 [ -n "$ca" ] && msg="$msg claude_at=$(TZ=UTC hive_fmt "$ca" +%Y-%m-%dT%H:%M:%SZ)"
 # hive-msg.sh logs its own failures (budget drop, 429 backoff, HTTP code) to beacon.log

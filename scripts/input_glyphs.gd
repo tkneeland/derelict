@@ -13,6 +13,7 @@ const PSEUDO := {
 	&"climb": ["W / S", "L Stick"],
 	&"menu": ["Esc", "Menu"],
 	&"dpad": ["Arrows", "D-pad"],
+	&"jets": ["W A S D", "L Stick"], # the four jets of the overworld ship (#201)
 }
 const PAD_BUTTONS := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",

@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/mob/vent_moth.gd" id="1_moth"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_moth"]
+size = Vector2(14, 10)
+
+[node name="VentMoth" type="CharacterBody2D"]
+motion_mode = 1
+script = ExtResource("1_moth")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_moth")

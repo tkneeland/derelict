@@ -8,6 +8,7 @@ const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const SPITTER_SCENE := preload("res://scenes/spitter.tscn")
 const BRUTE_SCENE := preload("res://scenes/brute.tscn")
+const MOTH_SCENE := preload("res://scenes/vent_moth.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 const STALKER_SCENE := preload("res://scenes/stalker.tscn")
 
@@ -149,7 +150,7 @@ static func raid_guns(inv: Inventory) -> Array:
 
 
 func _spawn_mobs() -> void:
-	HitchLog.note("spawn mobs %d" % (level.all_mob_spawns().size() - level.swarm_spawns.size() + level.swarm_sizes.reduce(func(a: int, b: int) -> int: return a + b, 0)))
+	HitchLog.note("spawn mobs %d" % (level.all_mob_spawns().size() - level.swarm_spawns.size() + level.swarm_sizes.reduce(func(a: int, b: int) -> int: return a + b, 0) + level.moth_spawns.size()))
 	for i in level.mob_spawns.size():
 		var at := level.mob_spawns[i]
 		var m: Mob = MOB_SCENE.instantiate()
@@ -187,6 +188,11 @@ func _spawn_mobs() -> void:
 	for i in level.swarm_spawns.size(): # #188: a pack of small fast crawlers from one marker
 		for c in Crawler.spawn_swarm(CRAWLER_SCENE, self, level.swarm_spawns[i], level.swarm_sizes[i], player, level.loot_seed, 800 + i * RoomLayout.SWARM_MAX):
 			_register_avatars(c)
+	for i in level.moth_spawns.size(): # #190: a flyer hanging from the ceiling of a big room
+		var mo: VentMoth = MOTH_SCENE.instantiate()
+		add_child(mo)
+		mo.global_position = level.moth_spawns[i]
+		_register_avatars(mo)
 	if level.has_lair(): # #34: the captain spawns every raid for now
 		captain = CAPTAIN_SCENE.instantiate()
 		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)

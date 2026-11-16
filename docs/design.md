@@ -188,7 +188,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - Exports must include `*.txt` (`data/rooms/` is not a Godot resource).
 - **How to add a room:** copy a file in `data/rooms/`, give it a unique `id`, `tags` and a `theme`, and draw the 9
   rows of 16 characters. Legend: `#` solid, `-` one-way platform, `H` ladder (a `-` right above an `H` is its top),
-  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `w` crawler swarm, `C` crate, `?`
+  `.` empty; markers on empty cells: `P` spawn (start rooms, exactly one), `m` gunner (or scavenger), `c` crawler, `a` spitter, `b` brute, `w` crawler swarm, `v` vent moth perch (big rooms only, on an empty cell directly under a solid tile), `C` crate, `?`
   crate half the time, `X` extract zone (one run of 3+ on a row, extract rooms), `S` power switch (power rooms,
   exactly one), `L` emergency light, `l` light half the time, `D` door (needs a 3-tile gap under a solid tile), `B`
   the captain's spawn and `V` a crawler vent (boss rooms: exactly one `B` and at least two `V`, both standing).
@@ -416,6 +416,38 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - **Spawns:** 0-2 per map (`RoomLayout.brutes`, `Level.brute_spawns`; the count is a seeded roll), from `b` markers (11 normal
     rooms) in rooms at least 3 rooms from the start (`RoomLayout.BRUTE_MIN_ROOMS`), spread over the floors; the last pick, so
     every earlier pick is unchanged. None on the fixed debug map or in the guided first raid.
+- **Vent moth** (#190, `scripts/mob/vent_moth.gd`, `scenes/vent_moth.tscn`, `class_name VentMoth extends Mob`): a flying
+  ambusher that hangs on the ceiling of a big room (#118) and breaks up their height. It reuses `Mob`'s hearing
+  (`Mob.hear`), the flashlight notice rule (`Mob.notice_range_for`, #61), hit/death plumbing and fog registration, and
+  replaces the walking brain: no gravity, no patrol, no gun. **20 HP** (two pistol hits), a 14x10 body hanging 5 px under
+  the ceiling tile, drawn as a placeholder (grey-violet body, blurring wings; amber eyes perched, red once awake). 15 XP a
+  kill, and no loot body. Its origin is its body centre (it flies).
+  - **Phases** (`VentMoth.Phase`): PERCH (hangs nearly still, a 0.6 px sway, never patrols) → TELEGRAPH (it let go: wings
+    blur, it trembles (draw only: the body stays on its perch), a red mark over it, `crawler_skitter`; 0.4 s) → SWOOP → CLIMB → REST (2 s hanging, deaf to everything)
+    → PERCH. A hit or a sound only wakes it from PERCH, so it cannot be chain-baited mid-swoop or while resting.
+  - **Waking:** a gunshot within **400 px** (the player's `shot_fired`), or any `Mob.hear` (a grenade, a door, a melee
+    swing, footsteps within the player's footstep radius), a hit, or noticing the player within its base **140 px** through
+    `Mob.notice_range_for`: a **lit flashlight pointed at it (within the cone half-angle + 10 degrees) doubles that to
+    280 px**, a dark flashlight cuts it to 84 px, a lit one pointed elsewhere leaves 140 px. Noticing needs a clear line to
+    the player (the fog's rule: solid tiles block, platforms do not).
+  - **Swoop:** deterministic. At the end of the telegraph it locks the player's body centre when it has a clear line to it, else the heard spot (nothing seen or heard: it just climbs back)
+    and flies pos(u) = lerp(perch, aim, u) + (0, 28 * sin(pi * u)), u = elapsed / duration, at **260 px/s** along the arc
+    (a dip below the straight line). It moves with `move_and_collide` against solid tiles only (`collision_mask =
+    WORLD`: it ignores one-way platforms and gravity, not solid walls), so a **solid wall cancels the swoop** on contact and
+    it climbs back. Contact (body centres within 9 px) deals **10** damage **once per swoop** and ends it. The arc is the
+    same every time for the same start and aim.
+  - **Climb and rest:** it climbs at 130 px/s straight back to its perch; if a wall is in the way it hangs under the nearest
+    ceiling above it (or to either side), which becomes its new perch; a climb that has not arrived after 3 s settles on the ceiling above it. It then rests 2 s before it can wake again. A moth killed in the air falls to the floor and lies there.
+  - **Hard to hit mid-swoop:** the hitbox shrinks from 14x10 to **7x5** while swooping (and it moves 260 px/s), with no
+    aim assist: a fixed 8-shot burst aimed at its position hits a perched moth 8 times and a moth crossing the shot at most once (0 in practice)
+    (`tests/test_vent_moth.gd`).
+  - **Spawns:** 0-3 per map (`RoomLayout.MOTHS`, `RoomLayout.moths`, `Level.moth_spawns`; the count is a seeded roll) from
+    `v` markers, spread over the floors; the last pick of all, so every earlier pick is unchanged. A `v` is a **ceiling
+    marker**: it sits on an empty cell with a solid tile directly above it, needs no floor, and is **only valid in a big
+    room** (`RoomChunk.errors` rejects it elsewhere); each of the 8 big rooms carries one or two on its top row. A perch is
+    not a floor spot, so `Level.all_mob_spawns` (and the stalker's roam spots) leave it out. None on the fixed debug map or in
+    the guided first raid. Simulation only: waking, damage and death are decided in the simulation, never on a client; sounds
+    are positional. All numbers are tunable (`@export`/constants).
 - **Infested captain** (#34, `scripts/mob/captain.gd`, `class_name Captain extends Mob`): the first boss, a dread
   payoff rather than a bullet sponge. It lives in the bridge lair (`data/rooms/bridge_lair.txt`, tag `boss`, its `B`
   marker; `Level.lair_rect`, `Level.boss_spawn`, `Level.vent_spawns`) and spawns every raid for now (a few times a
@@ -1098,17 +1130,105 @@ management** (deciding what each peer may know).
   `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/test_net.gd`). Process level: three
   Godot processes with the real flags (`tests/test_net_processes.gd`).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
-  crates, doors, extracts, raid timer, fog, darkness, HUD or profile reads and writes on the network path. On connect the
-  client's first message is a hello (protocol version, plus the debug token), sent as a reliable custom packet
-  (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer` method. The server spawns
-  nothing for a peer until a matching hello arrives: a different protocol version, a wrong token or a malformed hello
-  gets the peer disconnected (`NET: refused peer ...`), as does a peer silent for 5 s. Then the server creates the
-  avatar and sends `raid_info` (protocol version, seed, your peer id, server tick, room ids); the client still refuses
-  a different protocol version (`NET: protocol mismatch`) or a map whose room ids differ (`NET: map mismatch`). The
-  client type- and shape-checks `raid_info` and every snapshot field; a malformed one disconnects it (`NET: malformed
-  raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
-  avoid are empty for now; that soft avoid moves to the server with server-side profiles.
+  crates, doors, extracts, raid timer, fog, darkness or HUD. The client never reads or writes a local profile file and
+  never writes the profile: it holds a pushed read-only mirror (the server owns the profile: see "Server-owned profile
+  (#155)"). On connect the client's first message is a hello (protocol version, login credential and debug token: see "Login (#156)"), sent
+  as a reliable custom packet (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer`
+  method. The server spawns nothing for a peer until a matching hello arrives: a different protocol version, a wrong
+  token or a malformed hello gets the peer disconnected (`NET: refused peer ...`), as does a peer silent for 5 s. Then
+  the server creates the avatar and sends `raid_info` (protocol version, seed, your peer id, server tick, room ids); the
+  client still refuses a different protocol version (`NET: protocol mismatch`) or a map whose room ids differ
+  (`NET: map mismatch`). The client type- and shape-checks `raid_info` and every snapshot field; a malformed one
+  disconnects it (`NET: malformed raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
+  avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
+  `last_rooms`.
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
+
+### Server-owned profile (#155)
+
+The server owns the profile (stash, pouch, loadout, credits, XP, level; #1 round 12). The local `profile.json` stays for
+single-player, dev and offline tests only.
+
+- **Store.** `ProfileStore` (`scripts/net/profile_store.gd`) keeps one `Profile` per player id, loaded on join from
+  `user://server_profiles/<id>.json` on the server (a missing or bad file gives a fresh profile) and saved by the
+  `Profile` methods themselves. A profile has an optional explicit `path` (empty = `Profile.save_path`, today's local
+  behaviour, and Boot's headless path, are unchanged), plus `to_dict()` / `from_dict()` shared by the file and the wire.
+- **Player id.** Derived by the server from a validated login (see "Login (#156)" below).
+  Every id is checked against `^[A-Za-z0-9_-]{1,32}$` (anchored at the end of the string, so a trailing newline fails; this
+  also keeps a path out of the file name), and an id already in use by a connected peer is refused. A client never names
+  its own id.
+- **Join push.** After the hello is accepted the server sends `raid_info`, then the profile by the `authority` reliable
+  RPC `_net_profile` (a client calling it is dropped by the engine; the input RPC stays the only `any_peer` method). The
+  client keeps a read-only mirror (`NetRaid.profile`): `save()` writes nothing, and a `--connect` client never writes
+  `user://profile.json`, credits, items or XP. A malformed push disconnects (`NET: malformed profile`). The server pushes
+  again after every intent and every raid result.
+- **Intents** travel as reliable `send_bytes` packets (`NetIntent`: magic `0x49` plus a JSON object of at most 256 bytes),
+  never an RPC. Exactly three exist: `sell` (`inv` stash or pouch, cell `x`,`y`), `move` (`inv` stash, loadout or pouch,
+  cell, `pouch` bool: `Profile.quick_move`) and `buy` (trader stock item id). The server checks types, whole-number cells
+  inside the named grid, exact field sets and known ids, then applies it with `Profile.sell` / `quick_move` / `buy`
+  (which save) to its own profile.
+- **Rejection.** Anything else (a forged "set credits" or "add item", an unknown type, an extra field, a malformed or
+  oversized packet, a cell with no item, an unaffordable buy) is counted in `NetServer.intents_rejected` and changes
+  nothing; the server pushes its profile back so the client's mirror snaps to the truth. Accepted ones count in
+  `intents_applied`. A packet from a peer with no avatar is ignored (`NetServer.ignored`).
+- **Raid results.** The networked raid has no loot or extract yet (slice 2), so `NetRaid.resolve_raid(peer_id, kind, xp)`
+  is a server-side API: `extract` calls `Profile.apply_extract`, then awards `Profile.extract_xp` of the bag (50 plus 10%
+  of its value) unless a server-side `xp` overrides it; `death` and `mia` (MIA is the death rule) call
+  `Profile.apply_death` (loadout lost, pouch kept); a death or MIA awards nothing unless the server passes an explicit
+  XP amount. Each peer carries a raid inventory (`NetServer.Peer.raid_inventory`, the profile's loadout carried in)
+  that server code places loot on. No client message reaches it.
+- **Trading is a between-raids action.** A peer is `in_raid` from the moment it is accepted, and while it is, the server
+  rejects every intent (counted in `intents_rejected`, nothing changes, the profile is pushed back): the raid inventory
+  is the profile's loadout, so a mid-raid move or sell would let a client decide what it extracts. A raid result from
+  `resolve_raid` ends the raid (`in_raid` false); then the profile is pushed and sell, move and buy are accepted.
+- **Disconnect mid-raid.** A peer that drops while still `in_raid` gets the MIA rule (the same code as
+  `resolve_raid(..., &"mia")`, saved) before its profile is closed, as an offline mid-raid quit counts as a death. A
+  reconnect with the same id gets the post-MIA profile.
+- **Intent budget.** Each peer may send `NetServer.MAX_INTENTS_PER_SECOND` (10) intents per window of
+  `INTENT_WINDOW_TICKS` (60) server ticks (fixed windows keyed on the server tick). Packets over the budget are dropped
+  without being applied and without a profile push-back, counted in `intents_throttled`, so a flood cannot force a push
+  and a disk save per packet.
+- **Offline unchanged.** Without `--connect` the game uses the local profile path exactly as before; old v1 and v2 files
+  still load.
+
+### Login (#156)
+
+Owner decision (#1, round 12): **Steam login only**, no passwords of our own, plus a debug login for dev and tests. The
+server derives the player id; a client never names one.
+
+- **Hello (protocol version 4).** `[magic 0x48, version u32, kind u8, credential length u16, credential, token]`. `kind`
+  is `KIND_STEAM` (1: the credential is a Steam auth session ticket, at most 1024 bytes) or `KIND_DEV` (0: the credential
+  is the dev-login name). The v3 debug player id is gone. Code: `NetAuth` (`scripts/net/net_auth.gd`), the hello codec in
+  `NetRaid`.
+- **Steam login.** The client gets an auth session ticket from GodotSteam (`SteamTicket.fetch`, which needs the `Steam`
+  singleton and Steam running) and sends it in the hello. The server hands it to its `AuthValidator`
+  (`NetRaid.auth`); the real one, `SteamWebValidator`, calls Steam's Web API `ISteamUserAuth/AuthenticateUserTicket`. A
+  ticket is accepted only on result `OK` with a 17-digit SteamID64 and no publisher ban. The player id is
+  `steam_<SteamID64>`, the same for every session and every ticket of that account, so the profile store key is stable. The
+  same account twice at once is refused (`in_use`). Validation is asynchronous: the peer has no avatar until it
+  finishes, and a peer that leaves meanwhile is dropped without one.
+- **Steam configuration (owner step).** The server needs the Steam app id and a publisher Web API key, read from the
+  environment (`DERELICT_STEAM_APP_ID`, `DERELICT_STEAM_WEB_KEY`) and never from the command line, a file in the repo, or a
+  log line (the key travels only in the HTTPS request URL, which is never printed). Until both are set the server logs
+  `NET: steam login is not configured` and refuses every ticket as `unavailable`, so it fails closed. The client also
+  needs the GodotSteam extension and `steam_appid.txt` for local runs. **Neither the Steam path nor GodotSteam is verified
+  against real Steam yet**: the server logic is tested with a stubbed validator and canned Web API replies, and the real
+  call waits for the app id (a `needs-human` step on the ticket).
+- **Debug login.** `--dev-login <name>` on a client sends `KIND_DEV`; the server derives `dev_<name>` (name
+  `[A-Za-z0-9_-]{1,28}`, so the id is fixed per name). It works only when **both** the client and the server are debug
+  builds **and** the server was started with `--allow-dev-login`. A release build refuses either flag at launch (`NET: bad
+  launch flags`, and a release `--server` exits non-zero) and never honours a dev credential even if one arrives; a debug
+  server without `--allow-dev-login` refuses a dev login with `dev_disabled` and does not consult Steam. A dev name cannot
+  pose as a Steam account: the ids live in different namespaces (`dev_steam_<id>` is not `steam_<id>`). All headless tests
+  use it (`--allow-dev-login` on the server, `--dev-login <name>` on clients).
+- **Failure.** A refused peer is sent one reliable reject packet (magic `0x52` plus a short code: `bad_hello`, `version`,
+  `token`, `timeout`, `dev_disabled`, `bad_name`, `invalid_ticket`, `unavailable`, `in_use`) and disconnected 0.3 s later
+  so the code arrives first. The client turns the code into a message (`NetAuth.message_for`), logs `NET: login failed:
+  ...`, and a windowed client shows the `LoginFailed` screen with that message and a Back to title button (Boot, with the
+  net flags ignored for the rest of the run). A client with neither a dev login nor a Steam ticket reports `no_steam`
+  without connecting. A headless client just exits non-zero.
+- **Secrets.** No Steam app id, key or ticket is committed or logged. The server logs only `NET: login accepted for peer N
+  (steam|debug)`, never the id, ticket or key.
 
 ## Overworld slice 2 (#160)
 
@@ -1120,7 +1240,7 @@ management** (deciding what each peer may know).
   refuel: 5 fuel and 40 credits gives 45 fuel; 0 credits sells nothing). A full tank is free. The result shows as a
   notice on the stash screen that the dock opens, once; you can always dock and sell loot. Fuel is a credit sink (#1),
   and a tow always costs more than the same refuel at the hub.
-- **Drifting:** at 0 fuel thrust does nothing; the ship coasts to a stop under drag. Turning is still free.
+- **Drifting:** at 0 fuel thrust does nothing; the ship coasts (rotate_thrust: to a stop under drag; four-jet: with its momentum, no jet or assist fires). Turning is still free.
 - **Distress beacon:** `distress_beacon` action, B (pad: Y), in space, only when the tank is dry. A tow ship answers (75%): the fee is 25 credits
   plus 5 per 100 px from the hub (at most what you have, so a broke ship is never stranded). With a 25% chance
   pirates answer instead: a stub that shows "Pirates answered!" and tows you anyway, free (the fight is the pirates
@@ -1146,3 +1266,43 @@ management** (deciding what each peer may know).
   once). It is shown only once ever.
 - Every label is 8 px, except the map title (16 px), and is measured against 640x360 in `tests/test_navmap.gd`. The
   flight controls are not part of this (#201).
+
+## Overworld flight (#201)
+
+- **Control scheme is per ship, in ship data, never a player setting.** `ShipData.get_ship(id)` names each ship's
+  `scheme` and `weight`. The starter shuttle is `four_jet`. The slice 1 flight (A/D turn, W thrust, drag when coasting)
+  is kept as the second scheme, `rotate_thrust` (`ShipState.step`), for a later fast interceptor with sharp turning;
+  that ship is not built yet. `SpaceMap` flies whichever scheme `ship.scheme` names. Unknown ship ids fall back to the starter.
+- **Four visible jets** (`ShipState.step_jets`): one thruster on each side of the hull, drawn as a nozzle. Holding a
+  key fires that jet, with a flame and a sound, and pushes the ship the opposite way: **W** the bottom jet (ship goes
+  up), **S** the top jet (down), **A** the right jet (left), **D** the left jet (right). The jets are held
+  independently and combine (W + D flies diagonally; W + S fires both and cancels, burning fuel for nothing). A jet gives
+  90 px/s^2 (`JET_ACCEL`) divided by the ship's weight; top speed stays 130 px/s. Pad: the left stick fires the jets,
+  analog (a half-pushed stick is a half-power jet).
+- **Keys and mouse are separate.** The hull keeps a fixed orientation (heading 0) and never turns. Only the **turret**
+  follows the mouse (pad: the right stick, which holds its last aim) and fires on the left mouse button (pad: right
+  trigger). The turret's tracer bolts are cosmetic (no damage, 0.25 s cooldown): shooting at ships and pirates is the
+  pirates ticket (#161).
+- **Inertia:** the four-jet ship has no drag and keeps its momentum, as in space.
+- **Flight assist** (toggle, **F**, pad A, which does nothing else in space; on by default; the HUD, top right, shows ON or OFF): with no key
+  held on an axis, the jet that pushes against the motion fires by itself (visibly and audibly) just hard enough to stop
+  within the tick, so the ship comes to a dead stop without overshooting. It works per axis (holding D does not stop
+  the sideways motion but still brakes any vertical drift). It burns fuel like a key press, so it suits short precise
+  moves. With assist off the ship coasts for free, which is the cheap way across a long distance.
+- **Fuel:** each jet burns 1.5 units per second at full power (the same rate as the rotate_thrust engine, so the
+  distance and fuel numbers on the nav map, a straight single-jet burn, still hold; a diagonal or an assist-braked trip
+  costs more), whether a key or flight assist fires it. With the tank empty no jet fires, assist included, and the ship coasts.
+- **Boost:** **Shift** (pad: left bumper) fires the held jets 2x as hard and burns 2.5x the fuel. It does not raise the top speed.
+  Assist braking is not boosted.
+- **Weight:** a heavier ship accelerates and brakes proportionally slower (a weight 2 ship is half as quick); agility
+  trades against firepower. The starter is weight 1.0.
+- **Jet sound:** one looped `jet_thrust` sound, louder with more jets firing (+3 dB and a higher pitch on boost),
+  silent at rest. Generated by `tools/sfx/gen_jet.gd` (no Python needed).
+- **Waypoint:** in the M sector map a click on a location (its list row or its dot; pad and keyboard: Up/Down pick a
+  row, accept sets it) sets a waypoint on that dock, shown as a yellow `[WP]` and ring on the map, a `WP`-tagged
+  yellow-outlined edge marker on the HUD (and a ring and `WP` tag on the dock in the world); clicking it again clears
+  it, as does docking there. One waypoint at a time. It is saved in the ship snapshot (`waypoint` dock id, missing in older
+  saves = none). There is still no autopilot (a late-game unlock).
+- Actions (project.godot): `jet_up/down/left/right` (WASD, left stick), `ship_boost`, `flight_assist`, `ship_fire`.
+  The overworld and the raid are different scenes, so F (raid: use medkit) and the mouse button do not clash.
+- Every new label is 8 px and measured against 640x360 in `tests/test_flight.gd`.

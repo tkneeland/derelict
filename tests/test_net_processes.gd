@@ -61,7 +61,7 @@ func _run() -> bool:
 	var server_pid := -1
 	for attempt in 2: # one retry on a bind failure
 		port = randi_range(20000, 45000)
-		server_pid = OS.create_process(exe, ["--headless", "--path", proj, "--log-file", slog, "--server",
+		server_pid = OS.create_process(exe, ["--headless", "--path", proj, "--log-file", slog, "--server", "--allow-dev-login",
 			"--bind", "127.0.0.1", "--port", str(port), "--seed", str(SEED), "--net-token", token,
 			"--net-quit-after", "40"])
 		_pids.append(server_pid)
@@ -75,11 +75,11 @@ func _run() -> bool:
 		return false
 	# Client A: game flags after `--` (OS.get_cmdline_user_args); --log-file stays before it.
 	_pids.append(OS.create_process(exe, ["--headless", "--path", proj, "--log-file", alog, "--",
-		"--connect", "127.0.0.1", "--port", str(port), "--net-token", token,
+		"--connect", "127.0.0.1", "--port", str(port), "--net-token", token, "--dev-login", "proc_a",
 		"--net-autopilot", "right:%d" % AUTOPILOT_TICKS, "--net-report", arep, "--net-quit-after", "35"]))
 	# Client B: game flags before `--` (OS.get_cmdline_args).
 	_pids.append(OS.create_process(exe, ["--headless", "--path", proj, "--log-file", blog,
-		"--connect", "127.0.0.1", "--port", str(port), "--net-token", token,
+		"--connect", "127.0.0.1", "--port", str(port), "--net-token", token, "--dev-login", "proc_b",
 		"--net-report", brep, "--net-quit-after", "35"]))
 
 	var result := {}

@@ -254,7 +254,7 @@ func test_key_bindings() -> void:
 	check(_keys_of(&"throw_grenade") == [KEY_Q], "throw_grenade is bound to Q only (G unbound)")
 	check(_keys_of(&"use_med") == [KEY_F], "use_med is bound to F only (H unbound)")
 	for a in InputMap.get_actions():
-		if a == &"throw_grenade" or a == &"use_med":
+		if a == &"throw_grenade" or a == &"use_med" or a == &"flight_assist": # flight_assist is F in the overworld, a different scene (#201)
 			continue
 		var ks := _keys_of(a)
 		check(not ks.has(KEY_Q) and not ks.has(KEY_F), "%s does not use Q or F" % a)

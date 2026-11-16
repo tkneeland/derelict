@@ -394,6 +394,8 @@ func _branch(branch_name: String) -> NetRaid:
 	var raid := NetRaid.new()
 	raid.standalone = false
 	raid.config = NetLaunch.parse(PackedStringArray(), false)
+	raid.config["allow_dev_login"] = true # #156: the harness server accepts dev logins
+	raid.config["dev_login"] = "t_" + branch_name.to_lower()
 	vp.add_child(raid)
 	raid.level_ready.connect(func() -> void: raid.client.input_override = NetInput.new())
 	return raid
@@ -728,7 +730,7 @@ func scenario_hardening() -> void:
 		"(1) the server spawned no avatar for the mismatched version (peers %d, avatars %d)"
 		% [S.server.peers.size(), S.avatars_node.get_child_count()])
 	check(_c.client == null, "(1) the mismatched client never got raid_info")
-	var c_status := _c.multiplayer.multiplayer_peer.get_connection_status()
+	var c_status: int = _c.multiplayer.multiplayer_peer.get_connection_status() if _c.multiplayer.multiplayer_peer != null else MultiplayerPeer.CONNECTION_DISCONNECTED # a rejected client closes its own side (#156)
 	check(c_status != MultiplayerPeer.CONNECTION_CONNECTED, "(1) the server disconnected the mismatched client (status %d)" % c_status)
 	check(S.server.peers.has(a_id) and S.server.peers.has(b_id) and A.client != null and B.client != null,
 		"(1) the matching clients are unaffected")

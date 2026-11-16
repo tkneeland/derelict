@@ -31,6 +31,8 @@ const SWARMS := 2
 const SWARM_MIN_ROOMS := 2
 const SWARM_MIN := 5
 const SWARM_MAX := 8
+## Vent moths per map (#190): 0 to MOTHS (rolled by seed) from the `v` ceiling spots in big rooms (a `v` is only valid in a big room). Picked after the swarms so every earlier pick is unchanged.
+const MOTHS := 3
 ## Crates per map (the design's 8), spread over the floors from the `C` spots and the `?` spots that rolled in.
 const CRATES := 8
 ## The vault sits at least this many rooms from the start.
@@ -92,6 +94,8 @@ var brutes: Array[Vector2i] = []
 ## Crawler swarm spots (#188) and the crawler count of each (parallel arrays).
 var swarms: Array[Vector2i] = []
 var swarm_sizes: Array[int] = []
+## Vent moth perches (#190): the `v` cells (empty, directly under a ceiling tile) picked for this map.
+var moths: Array[Vector2i] = []
 var crates: Array[Vector2i] = []
 var lights: Array[Vector2i] = []
 var doors: Array[Vector2i] = []
@@ -156,7 +160,7 @@ func signature() -> String:
 				continue
 			var r: RoomChunk = rooms[c]
 			placed.append("%s%s@%s" % [r.id, "~" if r.is_mirrored else "", origins[c]])
-	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates, spitters, brutes, swarms, swarm_sizes]]
+	return "%s|%s|%s" % [tiles.get_string_from_ascii(), placed, [spawn, switch, mobs, crawlers, scavs, crates, lights, doors, extracts, boss, vents, vault_door, vault_crates, spitters, brutes, swarms, swarm_sizes, moths]]
 
 
 func is_open(a: Vector2i, b: Vector2i) -> bool:
@@ -608,6 +612,9 @@ func _paint() -> void:
 					"w":
 						if role != "start":
 							swarms.append(t)
+					"v":
+						if role != "start":
+							moths.append(t)
 					"a":
 						if role != "start":
 							spitters.append(t)
@@ -689,7 +696,8 @@ func _pick_mobs() -> void:
 	_pick_scavs(m_spots) # last, so every earlier pick stays what it was before scavengers (#106)
 	spitters = _spread(spitters, SPITTERS, 0) # after the scavengers: earlier picks are unchanged (#187)
 	_pick_brutes()
-	_pick_swarms() # last, so every earlier pick is unchanged (#188)
+	_pick_swarms() # so every earlier pick is unchanged (#188)
+	_pick_moths() # last, so every earlier pick is unchanged (#190)
 
 
 ## SCAVS scavenger spots from the `m` spots the gunners left: each has a SCAV_CHANCE roll in seeded order until SCAVS
@@ -750,3 +758,10 @@ func _pick_swarms() -> void:
 	swarm_sizes = []
 	for i in swarms.size():
 		swarm_sizes.append(_rng.randi_range(SWARM_MIN, SWARM_MAX))
+
+
+## 0 to MOTHS vent moths (#190, a seeded roll) from the `v` ceiling spots (big rooms only), spread over the floors.
+## Last pick of all, so every earlier pick is unchanged.
+func _pick_moths() -> void:
+	var count := _rng.randi_range(0, MOTHS)
+	moths = _spread(moths, count, 0)

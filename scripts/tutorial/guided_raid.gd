@@ -48,6 +48,7 @@ static func trim(level: Level) -> void:
 	level.brute_spawns.clear()
 	level.swarm_spawns.clear()
 	level.swarm_sizes.clear()
+	level.moth_spawns.clear()
 	level.lair_rect = Rect2()
 	level.vent_spawns.clear()
 	level.vault_rect = Rect2()

@@ -9,6 +9,7 @@ const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
 const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
 const STALKER_SCENE := preload("res://scenes/stalker.tscn")
 const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
+const MOTH_SCENE := preload("res://scenes/vent_moth.tscn")
 const TILE := 16
 const GROUND := 66 # ground storey floor row (feet y = 1056)
 
@@ -30,6 +31,8 @@ func _initialize() -> void:
 	await test_a_hit_from_a_non_target_engages_that_avatar()
 	await test_stalker_sees_through_a_live_avatar_when_the_target_is_dead()
 	await test_vent_crawlers_inherit_the_captains_candidates()
+	await test_moth_hears_gunfire_of_a_non_target()
+	await test_moth_wakes_on_the_avatar_it_notices()
 	print("mob target tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -271,4 +274,25 @@ func test_vent_crawlers_inherit_the_captains_candidates() -> void:
 		both = both and v.targets.has(w.a) and v.targets.has(w.b)
 	check(both, "every vent crawler has both avatars as candidates")
 	check(vents.is_empty() or vents[0].target == c.target, "and is engaged on the captain's target")
+	await teardown(w)
+
+
+func test_moth_hears_gunfire_of_a_non_target() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(78, GROUND)) # A far out of earshot; B 128 px west behind a wall
+	add_solid(w, Rect2(82 * TILE, GROUND * TILE - 200, 8, 200))
+	await frames(2)
+	var m: VentMoth = spawn(w, MOTH_SCENE, feet_on(86, GROUND) + Vector2(0, -40))
+	await frames(5)
+	check(m.target == w.a and m.phase == VentMoth.Phase.PERCH, "fixture: the moth hangs, A its first target and out of earshot")
+	w.b.shot_fired.emit(Vector2.RIGHT)
+	check(m.phase == VentMoth.Phase.TELEGRAPH, "moth wakes on B's gunshot although A is its first target (phase %d)" % m.phase)
+	await teardown(w)
+
+
+func test_moth_wakes_on_the_avatar_it_notices() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(83, GROUND)) # A far away; B 48 px west in clear sight
+	var m: VentMoth = spawn(w, MOTH_SCENE, feet_on(86, GROUND) + Vector2(0, -40))
+	await frames(5)
+	check(m.phase == VentMoth.Phase.TELEGRAPH, "moth wakes on B in sight although A is its first target (phase %d)" % m.phase)
+	check(m.target == w.b, "and B becomes the avatar it swoops at")
 	await teardown(w)
