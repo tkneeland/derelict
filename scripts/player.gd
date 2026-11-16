@@ -280,9 +280,14 @@ func _sync_weight() -> void:
 		weight = 0.0 if empty else 1.0
 
 
-func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
+## Whatever dealt the last hit (a mob, a grenade...), kept for the raid summary's killer (#139). Null = unknown.
+var last_damage_source: Node = null
+
+
+func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if amount <= 0.0 or hp <= 0.0:
 		return
+	last_damage_source = source
 	if armor != null:
 		amount = armor.absorb(amount) # worn armor soaks part of the hit and wears (#14)
 	hp = maxf(hp - amount, 0.0)
@@ -1297,7 +1302,7 @@ func melee_strike(dir: Vector2) -> Node2D:
 		backstab = t is Mob and (t as Mob).state == Mob.State.PATROL # not yet noticed you (not ALERT or FIGHT)
 		dmg = MELEE_DAMAGE * (MELEE_BACKSTAB_MULT if backstab else 1.0)
 		var c: Vector2 = t.call("damage_center")
-		t.call("take_damage", dmg, dir, c)
+		t.call("take_damage", dmg, dir, c, self)
 		var killed := (t is Mob and (t as Mob).state == Mob.State.DEAD) or ("hp" in t and float(t.get("hp")) <= 0.0)
 		Fx.spark(get_parent(), c, -dir, Color(1, 1, 1))
 		CombatFeedback.on_hit(t, c, dmg, killed, self)

@@ -19,12 +19,17 @@ var is_open := false
 var target_open := false
 ## True once a brute has smashed it (#189): permanently open, never closes.
 var broken := false
+## Entity id (#259): a player's door intent names the door by it. Unique in this process, never saved.
+var uid := 0
+static var _next_uid := 0
 
 var _t := 0.0 # panel slide, 0 closed .. 1 open
 var _occluder: LightOccluder2D # blocks light while the door is closed (#96)
 
 
 func _init() -> void:
+	_next_uid += 1
+	uid = _next_uid
 	collision_layer = Layers.WORLD
 	collision_mask = 0
 	var shape := CollisionShape2D.new()
@@ -51,6 +56,17 @@ static func spawn_all(level: Level) -> Array[Door]:
 		d.global_position = at
 		out.append(d)
 	return out
+
+
+## True when a body with its feet at `at` in `world` can reach this door with E (raid intent reach, #259).
+func in_reach(at: Vector2, world: World2D) -> bool:
+	return is_inside_tree() and get_world_2d() == world and global_position.distance_to(at) <= INTERACT_RANGE
+
+
+## True when a player's door intent asking for `want_open` would change something (#259): a broken door never moves
+## and asking for the side it is already sliding to is a repeat. VaultDoor overrides it.
+func accepts_intent(want_open: bool) -> bool:
+	return not broken and want_open != target_open
 
 
 func centre_global() -> Vector2:

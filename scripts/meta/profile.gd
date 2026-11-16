@@ -70,6 +70,9 @@ var path := ""
 var read_only := false
 ## A profile kept in memory only (a release-build guest on the server): save() writes nothing.
 var volatile := false
+## Set by resolve_abandoned_raid for the boot summary (#139): what the quit raid's death cost (the loadout and worn
+## armor, captured before the wipe). Empty when nothing was resolved. Boot turns it into a RaidStats.
+var abandoned_loss: Array[ItemStack] = []
 
 
 static func get_current() -> Profile:
@@ -302,8 +305,11 @@ func mark_raid_started() -> void:
 ## Next-launch check: a raid still marked in progress was quit, so it counts as a death (loadout lost,
 ## pouch kept). Returns true if one was resolved.
 func resolve_abandoned_raid() -> bool:
+	abandoned_loss = []
 	if not raid_in_progress:
 		return false
+	abandoned_loss = loadout.items()
+	abandoned_loss.append_array(armor.pieces())
 	apply_death()
 	return true
 

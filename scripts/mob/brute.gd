@@ -64,6 +64,11 @@ func _init() -> void:
 	can_open_doors = false # it breaks them instead, see _open_door_ahead
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Brute"
+
+
 func xp_reward() -> int:
 	return 60
 
@@ -102,10 +107,10 @@ func _enter_fight() -> void:
 
 
 ## A hit does not turn it while it winds up or charges: the charge keeps its locked direction (_charge_dir).
-func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	var locked := action == Action.WINDUP or action == Action.CHARGE
 	var keep := facing
-	super(amount, dir, at)
+	super(amount, dir, at, source)
 	if locked and state != State.DEAD:
 		facing = keep
 
@@ -197,7 +202,7 @@ func _charge() -> void:
 		var d := target.global_position - global_position
 		if absf(d.x) <= body_size.x / 2.0 + 8.0 and absf(d.y) < body_size.y:
 			_hit = true # once per charge
-			target.take_damage(charge_damage, Vector2(_charge_dir, 0.0), centre_global())
+			target.take_damage(charge_damage, Vector2(_charge_dir, 0.0), centre_global(), self)
 			target.knockback(Vector2(_charge_dir * charge_knockback, -knockback_hop), knockback_frames)
 			_end_charge(hit_recover_time)
 			return

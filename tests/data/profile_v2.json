@@ -1,0 +1,23 @@
+{
+	"version": 2,
+	"stash": [
+		{"id": "rifle", "count": 1, "x": 3, "y": 1, "rot": true, "dur": 512.5, "max_dur": 800.0},
+		{"id": "ammo", "count": 42, "x": 0, "y": 7, "rot": false},
+		{"id": "vest", "count": 1, "x": 8, "y": 0, "rot": false, "perk": "", "dur": 30.0, "max_dur": 60.0}
+	],
+	"loadout": [
+		{"id": "pistol", "count": 1, "x": 5, "y": 2, "rot": false, "dur": 600.0, "max_dur": 600.0},
+		{"id": "ammo", "count": 24, "x": 0, "y": 0, "rot": false},
+		{"id": "bandage", "count": 1, "x": 1, "y": 0, "rot": false}
+	],
+	"pouch": [
+		{"id": "medkit", "count": 1, "x": 1, "y": 0, "rot": false}
+	],
+	"credits": 735,
+	"xp": 40,
+	"raid_in_progress": false,
+	"armor": {
+		"head": {"id": "helmet", "perk": "", "dur": 45.0, "max_dur": 60.0}
+	},
+	"last_rooms": ["v2_room_a", "v2_room_b"]
+}

@@ -92,6 +92,11 @@ func _init() -> void:
 	can_open_doors = false # it keeps to its lair
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Captain (boss)"
+
+
 func xp_reward() -> int:
 	return 250
 
@@ -149,10 +154,10 @@ func vent_crawlers() -> Array[Crawler]:
 	return _vent_crawlers
 
 
-func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if state == State.DEAD:
 		return
-	super(amount, dir, at)
+	super(amount, dir, at, source)
 	if state != State.DEAD:
 		_update_phase()
 
@@ -273,7 +278,7 @@ func _swipe_hit() -> void:
 		return
 	var d := target.global_position - global_position
 	if absf(d.x) <= SWIPE_RANGE + 6.0 and absf(d.y) < body_size.y:
-		target.take_damage(swipe_damage, Vector2(facing, 0.0), centre_global())
+		target.take_damage(swipe_damage, Vector2(facing, 0.0), centre_global(), self)
 
 
 func _dash(delta: float) -> void:
@@ -288,7 +293,7 @@ func _dash(delta: float) -> void:
 		var d := target.global_position - global_position
 		if absf(d.x) <= body_size.x / 2.0 + 8.0 and absf(d.y) < body_size.y:
 			_dash_hit = true # once per dash
-			target.take_damage(dash_damage, Vector2(facing, 0.0), centre_global())
+			target.take_damage(dash_damage, Vector2(facing, 0.0), centre_global(), self)
 
 
 func _spit() -> void:
@@ -296,6 +301,7 @@ func _spit() -> void:
 	var aim := target.global_position + Vector2(0, -14)
 	var s := AcidSpit.new()
 	s.hit_mask = BULLET_MASK
+	s.shooter = self
 	s.gravity = spit_gravity
 	s.setup(origin, origin, AcidSpit.launch_velocity(origin, aim, spit_speed, spit_gravity), spit_damage, [get_rid()])
 	get_parent().add_child(s)

@@ -36,7 +36,7 @@ func fog_sample_points() -> PackedVector2Array:
 		p + Vector2(-5, -15), p + Vector2(5, -15)])
 
 
-func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, _source: Node = null) -> void:
 	if _dead:
 		return
 	hp -= amount
