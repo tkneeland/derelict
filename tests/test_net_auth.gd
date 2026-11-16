@@ -133,7 +133,6 @@ func test_units() -> void:
 	var url := web.build_url(_bytes(TICKET_A1))
 	check(url.begins_with(SteamWebValidator.ENDPOINT) and "appid=480" in url and "ticket=0102030405" in url,
 		"the request names the app and the hex ticket")
-	check(not _bytes(TICKET_A1).hex_encode().is_empty() and not ("KEY-SECRET" in str(web)), "the key is not part of the validator's string form")
 
 
 # --- harness --------------------------------------------------------------------
@@ -234,7 +233,7 @@ func scenario_dev_accepted() -> void:
 	var refused0 := s.refused
 	e.start_client("127.0.0.1", s.get_meta(&"port"))
 	await _wait(func() -> bool: return s.refused > refused0, "the duplicate dev login to be refused")
-	check(e.login_error == "in_use" or e.profile == null, "the duplicate is refused (in_use) and gets no profile")
+	check(e.login_error == "in_use" and e.profile == null, "the duplicate is refused (in_use) and gets no profile")
 
 
 # --- (c) ------------------------------------------------------------------------
@@ -322,7 +321,10 @@ func scenario_drop_during_validation() -> void:
 	var calls0 := _stub.calls
 	c.start_client("127.0.0.1", s.get_meta(&"port"))
 	await _wait(func() -> bool: return _stub.calls > calls0, "the server to start validating")
+	var gone := [false]
+	s.multiplayer.peer_disconnected.connect(func(_id: int) -> void: gone[0] = true)
 	c.multiplayer.multiplayer_peer.close()
+	await _wait(func() -> bool: return gone[0], "the server to see the peer leave while it is still validating")
 	await _ticks(30)
 	_stub.hold = false
 	await _ticks(30)

@@ -8,7 +8,7 @@ extends SceneTree
 ##   (d) a legit sell, pouch move and buy are applied, persisted and pushed back
 ##   (e) a bad or duplicate player id is refused
 ##   (f) offline mode: an old local profile file still loads, and the explicit-path refactor leaves save_path alone
-## Server profiles are written under user://server_profiles/t155_*.json and removed at the end.
+## Server profiles are written under user://server_profiles/dev_t155_*.json and removed at the end.
 
 const SEED := 4242
 const WATCHDOG_SEC := 60.0

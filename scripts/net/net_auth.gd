@@ -13,7 +13,7 @@ const MAX_TICKET_BYTES := 1024
 const REJECT_MAGIC := 0x52
 ## The dev name is the id minus the "dev_" prefix, so the whole id stays within ProfileStore's 32 characters.
 const DEV_NAME_PATTERN := "^[A-Za-z0-9_-]{1,28}\\z"
-const STEAM_ID_PATTERN := "^[0-9]{17}\\z"
+const STEAM_ID_LENGTH := 17
 
 ## Reject code -> what the client shows.
 const MESSAGES := {
@@ -30,7 +30,6 @@ const MESSAGES := {
 }
 
 static var _dev_regex: RegEx
-static var _steam_regex: RegEx
 
 
 ## `dev_<name>` for a valid dev-login name, else "".
@@ -46,9 +45,12 @@ static func dev_player_id(login_name: Variant) -> String:
 static func steam_player_id(steam_id: Variant) -> String:
 	if typeof(steam_id) != TYPE_STRING:
 		return ""
-	if _steam_regex == null:
-		_steam_regex = RegEx.create_from_string(STEAM_ID_PATTERN)
-	return "steam_" + steam_id if _steam_regex.search(steam_id) != null else ""
+	if steam_id.length() != STEAM_ID_LENGTH:
+		return ""
+	for c in steam_id: # digits only (String.is_valid_int would also take a sign)
+		if c < "0" or c > "9":
+			return ""
+	return "steam_" + steam_id
 
 
 ## Server: the debug login. {ok, player_id, error (a reject code)}. Refused unless this is a debug build AND the server was

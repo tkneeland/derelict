@@ -26,6 +26,8 @@ const REJECT_GRACE_SEC := 0.3
 const MAX_PEERS := 8
 ## A client that has not joined (connected and received raid_info) within this fails.
 const CONNECT_TIMEOUT_SEC := 10.0
+## A peer whose Steam ticket is still being validated after this long is refused (the validator itself gives up at 8 s).
+const VALIDATE_TIMEOUT_SEC := 12.0
 ## SERVER and headless CLIENT processes cap their frame rate so a headless process does not spin a full core.
 const HEADLESS_MAX_FPS := 120
 ## Debug autopilot: start once another avatar has been seen for this many consecutive ticks.
@@ -55,16 +57,16 @@ var _connect_timer := 0.0
 var hello_version := PROTOCOL_VERSION
 ## Server: connected peers that have not yet sent a valid hello (peer id -> seconds waiting). They have no avatar.
 var _unaccepted := {}
-## Server: peers refused (bad or mismatched hello, or no hello in time).
+## Server: peers refused (bad or mismatched hello, no hello in time, or a login that failed).
 var refused := 0
 ## Server: every player's profile, keyed by player id (#155).
 var profiles := ProfileStore.new()
 ## Server: checks Steam tickets (#156). Null = SteamWebValidator.from_env at start_server; tests set a stub first.
 var auth: AuthValidator
-## Server: peers whose Steam ticket is being validated (peer id -> true). They have no avatar and are not timed out
+## Server: peers whose Steam ticket is being validated (peer id -> seconds validating). They have no avatar and are not timed out
 ## (the validator bounds its own wait).
 var _validating := {}
-## Client: supplies the Steam ticket (a Callable returning PackedByteArray); null = SteamTicket.fetch. Tests set a stub.
+## Client: supplies the Steam ticket (a Callable returning PackedByteArray); invalid (the default) = SteamTicket.fetch. Tests set a stub.
 var ticket_provider := Callable()
 ## Client: the reject code of a failed login ("" while none), and its signal.
 var login_error := ""
@@ -115,7 +117,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 	if auth == null:
 		var web := SteamWebValidator.from_env(self)
 		if not web.is_configured():
-			print("NET: steam login is not configured (set %s and %s); only --allow-dev-login logins work"
+			print("NET: steam login is not configured (set %s and %s); every Steam ticket is refused"
 				% [SteamWebValidator.ENV_APP_ID, SteamWebValidator.ENV_KEY])
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
@@ -165,7 +167,7 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 			return
 		player_id = dev.player_id
 	elif int(hello[1]) == NetAuth.KIND_STEAM:
-		_validating[id] = true
+		_validating[id] = 0.0
 		var res: Dictionary = await _validate_ticket(credential)
 		if not _validating.has(id):
 			return # the peer left while Steam was being asked
@@ -173,7 +175,7 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 		if not res.ok:
 			_refuse_peer(id, "steam login refused (%s)" % res.error, str(res.error))
 			return
-		player_id = NetAuth.steam_player_id(res.steam_id)
+		player_id = NetAuth.steam_player_id(res.get("steam_id", ""))
 	else:
 		_refuse_peer(id, "bad hello (credential kind)", "bad_hello")
 		return
@@ -357,11 +359,15 @@ func _process(delta: float) -> void:
 			_unaccepted[id] += delta
 			if _unaccepted[id] >= HELLO_TIMEOUT_SEC:
 				_refuse_peer(id, "no hello", "timeout")
+		for id: int in _validating.keys():
+			_validating[id] += delta
+			if _validating[id] >= VALIDATE_TIMEOUT_SEC:
+				_refuse_peer(id, "steam validation timed out", "unavailable")
 		return
 	if mode != NetLaunch.Mode.CLIENT or client != null or multiplayer.multiplayer_peer == null:
 		return
 	_connect_timer += delta
-	if _connect_timer >= CONNECT_TIMEOUT_SEC:
+	if _connect_timer >= CONNECT_TIMEOUT_SEC + (VALIDATE_TIMEOUT_SEC + 2.0 if connected else 0.0): # connected: the server may be asking Steam
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
 		_connection_failed()
