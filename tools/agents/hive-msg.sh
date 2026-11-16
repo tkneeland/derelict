@@ -10,7 +10,7 @@
 #                                   lines already there; hive_usage_backfill runs it when the inbox is missing or 6h+ stale
 #   hive-msg.sh claimed <n>           exit 0 when another account CLAIMed <n> in the last 24h and has not RELEASEd it
 #   hive-msg.sh heartbeat             one pass: send HELLO when this account sent nothing for 60 min; wake (MSG FIRE peer-silent)
-#                                   when a peer sent nothing (any type) for 2h+; ASK a peer whose USAGE has no real numbers to
+#                                   when a peer sent nothing (any type) for 2h+; ASK a peer whose USAGE has no real weekly numbers (7d ? or reset 1970; r5=1970 alone is fine) to
 #                                   fix its status line (every 6h at most)
 #   hive-msg.sh run                   supervisor: keeps `listen` alive and runs `heartbeat` every 60 s (screen/launchd/systemd;
 #                                   windows/hive-supervise.sh msg on Windows). hive-join.sh restarts it when it is down.
@@ -178,10 +178,14 @@ EOT
     ok=$(last_sent)
     for peer in $(hive_peers); do
       [ -f "$INBOX" ] || break
-      # A peer whose USAGE carries no real numbers (reset 1970 or ?%) has a broken status line: ask it to fix, every 6h at most.
+      # A peer whose USAGE has no real WEEKLY numbers (7d % "?", or the 7d reset 1970) has a broken status line: ask it to fix,
+      # every 6h at most. r5=1970 alone is NOT broken: no 5h window has started yet (0% used); 21 of 25 ASKs in one day were that (#274).
       u=$(awk -F'|' -v p="$peer" '$2==p && $3=="USAGE" {l=$4} END {print l}' "$INBOX")
+      read -r _ uw7 ur7 _ <<EOT
+$u
+EOT
       nl=$(hive_mtime "$HIVE_STATE/.msg-usage-nudge-$peer" || true); nl=${nl:-0}
-      if [ -z "${HIVE_MSG_NOSEND:-}" ] && { [[ "$u" == *1970-01-01* ]] || [[ "$u" == *"?%"* ]]; } && [ $(( $(date -u +%s) - nl )) -gt 21600 ]; then
+      if [ -z "${HIVE_MSG_NOSEND:-}" ] && [ -n "$u" ] && { [ "$uw7" = "?%" ] || [ "$uw7" = "?" ] || [[ "$ur7" == 1970-01-01* ]]; } && [ $(( $(date -u +%s) - nl )) -gt 21600 ]; then
         send ASK "@$peer your USAGE reports no real numbers ($u). Point your Claude statusLine at tools/agents/statusline.sh with HIVE_ACCOUNT=$peer (Windows: the Git Bash command in tools/agents/windows/README.md), restart Claude, then reply ANSWER." \
           && touch "$HIVE_STATE/.msg-usage-nudge-$peer"
       fi
