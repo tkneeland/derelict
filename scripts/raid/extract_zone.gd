@@ -26,7 +26,7 @@ var progress := 0.0: # 0..1, set by the Raid for drawing
 		progress = value
 		queue_redraw()
 
-var _player_inside := false
+var _inside: Array[Node2D] = [] # the players standing in the zone (one run each, #260)
 var _drawn_label := ""
 var _pay_text := "" # the filled pay prompt, rebuilt only when the active device changes (label() runs every frame)
 var _pay_device := -1
@@ -57,8 +57,12 @@ func setup(p_name: String, rect: Rect2, p_conditional: bool, p_kind := "", p_hid
 
 
 func _on_body(body: Node2D, entered: bool) -> void:
-	if body is Player:
-		_player_inside = entered
+	if not body is Player:
+		return
+	if entered and not _inside.has(body):
+		_inside.append(body)
+	elif not entered:
+		_inside.erase(body)
 
 
 func open() -> void:
@@ -87,8 +91,12 @@ func breach() -> void:
 	queue_redraw()
 
 
-func has_player() -> bool:
-	return _player_inside
+## True while `player` stands in the zone; with no player given, while any player does.
+func has_player(player: Node2D = null) -> bool:
+	for i in range(_inside.size() - 1, -1, -1): # a freed player has left
+		if not is_instance_valid(_inside[i]):
+			_inside.remove_at(i)
+	return _inside.has(player) if player != null else not _inside.is_empty()
 
 
 ## What the zone says: its kind, the smuggler's price and the player's balance, or SEALED.
