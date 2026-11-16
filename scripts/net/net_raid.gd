@@ -3,15 +3,18 @@ extends Node2D
 ## The networked raid root (#154, design.md "Networking"): the same node name (NetRaid) on every peer, so RPC paths
 ## match. It holds every @rpc method (one script on both sides, so the RPC configs match), builds the Level from the
 ## server's seed, owns the avatars and drives the tick order. Server logic lives in NetServer, client logic in
-## NetClient. Slice 1 is movement only: no mobs, loot, doors, shooting, fog, HUD or profile on this path.
+## NetClient. Slice 1 is movement only: no mobs, loot, doors, shooting, fog or HUD. The profile is server-owned (#155):
+## the server loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror
+## and sends validated intents (NetIntent), never a profile, credits, items or XP.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 2
-## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC stays
-## the only any_peer method): HELLO_MAGIC, the protocol version (u32), then the debug token as UTF-8. The server spawns
-## nothing for a peer until a matching hello arrives, and disconnects one that sends a bad hello or none.
+const PROTOCOL_VERSION := 3 # v3 (#155): the hello carries a player id; profile push and intent packets
+## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
+## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the player id length (u8) and id (UTF-8),
+## then the debug token as UTF-8. The server spawns nothing for a peer until a matching hello arrives, and disconnects
+## one that sends a bad hello or none.
 const HELLO_MAGIC := 0x48
 const MAX_HELLO_BYTES := 128
 ## A connected peer that has not said hello within this is disconnected.
@@ -50,6 +53,11 @@ var hello_version := PROTOCOL_VERSION
 var _unaccepted := {}
 ## Server: peers refused (bad or mismatched hello, or no hello in time).
 var refused := 0
+## Server: every player's profile, keyed by player id (#155).
+var profiles := ProfileStore.new()
+## Client: the server's profile as last pushed (a read-only mirror: save() never writes). Null until the first push.
+var profile: Profile
+var profiles_received := 0
 
 
 func _ready() -> void:
@@ -101,10 +109,16 @@ func _on_peer_connected(id: int) -> void:
 	_unaccepted[id] = 0.0 # no avatar and no raid_info until the peer's hello checks out
 
 
-## A custom packet from a peer (the hello): accept the peer (avatar, then raid_info) or refuse it before anything spawns.
+## A custom packet from a peer: the hello (accept the peer, or refuse it before anything spawns), or, once accepted, a
+## profile intent (#155).
 func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
-	if not is_server() or not _unaccepted.has(id):
-		return # only a peer still waiting to be accepted may send one
+	if not is_server():
+		return
+	if server.peers.has(id):
+		_on_intent_packet(id, bytes)
+		return
+	if not _unaccepted.has(id):
+		return # a peer that is neither waiting nor accepted
 	_unaccepted.erase(id)
 	var hello := decode_hello(bytes)
 	if hello.is_empty():
@@ -114,26 +128,94 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 		_refuse_peer(id, "protocol mismatch (client %d, server %d)" % [int(hello[0]), PROTOCOL_VERSION])
 		return
 	var token: String = config.get("token", "") if OS.is_debug_build() else ""
-	if not token.is_empty() and str(hello[1]) != token:
+	if not token.is_empty() and str(hello[2]) != token:
 		_refuse_peer(id, "token mismatch")
 		return
+	# The player id (#155). DEBUG PLACEHOLDER: #156 replaces it with the SteamID from the auth ticket. A client-chosen id
+	# is trusted only in a debug build; a release server ignores it and gives the peer a guest id with an in-memory
+	# profile, so a release client can never name (and so open) another player's profile.
+	var debug_id := OS.is_debug_build()
+	var player_id: String = str(hello[1]) if debug_id else "guest_%d" % id
+	if not ProfileStore.valid_id(player_id):
+		_refuse_peer(id, "bad player id")
+		return
+	for other: NetServer.Peer in server.peers.values():
+		if other.player_id == player_id:
+			_refuse_peer(id, "player id in use")
+			return
+	var opened := profiles.open(player_id, debug_id)
 	var avatar := _spawn_avatar(id, Player.NetRole.SERVER)
 	server.add_peer(id, avatar)
+	var p: NetServer.Peer = server.peers[id]
+	p.player_id = player_id
+	p.profile = opened
+	p.raid_inventory = opened.loadout # the loadout carried in (NetServer.Peer.raid_inventory); server-placed loot lands here
 	_net_raid_info.rpc_id(id, [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token])
+	push_profile(id)
 
 
-static func encode_hello(version: int, token: String) -> PackedByteArray:
-	var b := PackedByteArray([HELLO_MAGIC, 0, 0, 0, 0])
+## An accepted peer's intent: validate, apply to its server-side profile, and push the profile back (also on a
+## rejection, so the client's mirror snaps back to the server's truth).
+func _on_intent_packet(id: int, bytes: PackedByteArray) -> void:
+	var throttled0 := server.intents_throttled
+	server.receive_intent(id, bytes)
+	if server.intents_throttled == throttled0: # a throttled packet gets no push-back
+		push_profile(id)
+
+
+## Send `id` its profile as the server holds it (reliable, authority-only RPC).
+func push_profile(id: int) -> void:
+	var p: NetServer.Peer = server.peers.get(id)
+	if p == null or p.profile == null or not p.remote:
+		return
+	_net_profile.rpc_id(id, p.profile.to_dict())
+
+
+## Server-side raid result for peer `id` (#155): `kind` is &"extract", &"death" or &"mia" (MIA is the death rule). Applies
+## Profile.apply_extract / apply_death with the avatar's raid inventory, awards XP from a SERVER-side amount (an extract
+## is worth Profile.extract_xp of the bag unless `xp` >= 0 overrides it; a death or MIA awards nothing unless `xp` > 0),
+## saves, ends the raid (the peer is no longer in_raid, so trading intents are accepted) and pushes the profile. No
+## network message reaches this: the slice-2 raid calls it when the server decides the outcome.
+func resolve_raid(id: int, kind: StringName, xp := -1) -> bool:
+	var p: NetServer.Peer = server.peers.get(id) if server != null else null
+	if p == null or p.profile == null or kind not in [&"extract", &"death", &"mia"]:
+		return false
+	_apply_result(p, kind, xp)
+	p.in_raid = false
+	push_profile(id)
+	return true
+
+
+## Apply a raid result to `p`'s profile (shared by resolve_raid and the mid-raid disconnect MIA).
+func _apply_result(p: NetServer.Peer, kind: StringName, xp: int) -> void:
+	if kind == &"extract":
+		var earned := Profile.extract_xp(p.raid_inventory) if xp < 0 else xp
+		p.profile.apply_extract(p.raid_inventory)
+		p.profile.award_xp(earned)
+	else:
+		p.profile.apply_death(p.raid_inventory)
+		if xp > 0:
+			p.profile.award_xp(xp)
+	p.raid_inventory = p.profile.loadout # a death clears it in place; an extract leaves the emptied loadout
+
+
+static func encode_hello(version: int, token: String, player_id := "") -> PackedByteArray:
+	var id_bytes := player_id.to_utf8_buffer()
+	var b := PackedByteArray([HELLO_MAGIC, 0, 0, 0, 0, id_bytes.size()])
 	b.encode_u32(1, version)
+	b.append_array(id_bytes)
 	b.append_array(token.to_utf8_buffer())
 	return b
 
 
-## [version, token] from a hello packet, or [] when it is malformed (wrong magic or size).
+## [version, player id, token] from a hello packet, or [] when it is malformed (wrong magic, size or id length).
 static func decode_hello(b: PackedByteArray) -> Array:
-	if b.size() < 5 or b.size() > MAX_HELLO_BYTES or b[0] != HELLO_MAGIC:
+	if b.size() < 6 or b.size() > MAX_HELLO_BYTES or b[0] != HELLO_MAGIC:
 		return []
-	return [int(b.decode_u32(1)), b.slice(5).get_string_from_utf8()]
+	var id_len := int(b[5])
+	if 6 + id_len > b.size():
+		return []
+	return [int(b.decode_u32(1)), b.slice(6, 6 + id_len).get_string_from_utf8(), b.slice(6 + id_len).get_string_from_utf8()]
 
 
 func _refuse_peer(id: int, why: String) -> void:
@@ -147,6 +229,12 @@ func _on_peer_disconnected(id: int) -> void:
 	if not is_server():
 		return
 	_unaccepted.erase(id)
+	var gone: NetServer.Peer = server.peers.get(id)
+	if gone != null and gone.profile != null:
+		if gone.in_raid:
+			_apply_result(gone, &"mia", -1) # a mid-raid disconnect is a death (saved before the profile closes)
+			gone.in_raid = false
+		profiles.close(gone.player_id)
 	var avatar := server.remove_peer(id)
 	if avatar != null:
 		avatar.queue_free()
@@ -205,7 +293,35 @@ func _process(delta: float) -> void:
 
 func _send_hello() -> void:
 	var token: String = config.get("token", "") if OS.is_debug_build() else ""
-	_mp().send_bytes(encode_hello(hello_version, token), 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+	# DEBUG PLACEHOLDER id (#156 replaces it with the SteamID); a release client sends an empty id (a release server
+	# ignores the id and assigns a guest id; a debug server refuses an empty one as a bad player id).
+	var pid := ""
+	if OS.is_debug_build():
+		pid = str(config.get("player_id", ""))
+		if pid.is_empty():
+			pid = "dbg_%d" % (randi() & 0xffffff)
+	_mp().send_bytes(encode_hello(hello_version, token, pid), 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+## Client: send a profile intent (NetIntent.sell / move / buy) to the server. Never a profile, credits, items or XP.
+func send_intent(bytes: PackedByteArray) -> void:
+	var peer := multiplayer.multiplayer_peer
+	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	_mp().send_bytes(bytes, 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+## Client: keep the server's profile as a read-only mirror. A malformed one disconnects, like a malformed snapshot.
+func _on_profile(data: Variant) -> void:
+	var p: Profile = null
+	if typeof(data) == TYPE_DICTIONARY:
+		p = Profile.from_dict(data)
+	if p == null:
+		_refuse("NET: malformed profile")
+		return
+	p.read_only = true
+	profile = p
+	profiles_received += 1
 
 
 ## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String].
@@ -306,6 +422,14 @@ func _net_raid_info(info: Variant) -> void:
 	if multiplayer.is_server():
 		return
 	_on_raid_info(info)
+
+
+## Server -> client: the player's profile (join, and after every intent or raid result). authority, so a client cannot call it.
+@rpc("authority", "call_remote", "reliable")
+func _net_profile(data: Variant) -> void:
+	if multiplayer.is_server():
+		return
+	_on_profile(data)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")

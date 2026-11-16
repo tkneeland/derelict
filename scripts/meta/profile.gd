@@ -63,6 +63,13 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
+## static save_path, today's local behaviour.
+var path := ""
+## A client mirror of the server profile (#155): save() writes nothing, ever.
+var read_only := false
+## A profile kept in memory only (a release-build guest on the server): save() writes nothing.
+var volatile := false
 ## Set by resolve_abandoned_raid for the boot summary (#139): what the quit raid's death cost (the loadout and worn
 ## armor, captured before the wipe). Empty when nothing was resolved. Boot turns it into a RaidStats.
 var abandoned_loss: Array[ItemStack] = []
@@ -74,25 +81,44 @@ static func get_current() -> Profile:
 	return current
 
 
-## Loads the saved profile; a missing, corrupt or wrong-version file gives a fresh one.
-static func load_profile() -> Profile:
+## Loads the saved profile; a missing, corrupt or wrong-version file gives a fresh one. `from_path` (default: the static
+## save_path) loads and later saves that file instead (#155: the server's per-player files).
+static func load_profile(from_path := "") -> Profile:
+	var src := from_path if not from_path.is_empty() else save_path
 	var p := Profile.new()
+	p.path = from_path
 	p.tutorial_done = false # a new player: the first raid is the guided one (#103)
-	if not FileAccess.file_exists(save_path):
+	if not FileAccess.file_exists(src):
 		return p
-	var f := FileAccess.open(save_path, FileAccess.READ)
+	var f := FileAccess.open(src, FileAccess.READ)
 	if f == null:
 		return p
 	var data = JSON.parse_string(f.get_as_text())
 	f.close()
-	if typeof(data) != TYPE_DICTIONARY or int(data.get("version", -1)) not in [1, 2, VERSION]:
+	if typeof(data) != TYPE_DICTIONARY:
 		return p
+	var loaded := from_dict(data)
+	if loaded == null:
+		return p
+	loaded.path = from_path
+	if int(data["version"]) < VERSION:
+		# One-time migration (#100): a save from before XP maps its past play onto a level by stash value. Never
+		# lowers XP; saving at once stamps the new version so it is never granted twice.
+		loaded.xp = clampi(maxi(loaded.xp, bag_value(loaded.stash) * MIGRATION_XP_PERCENT / 100), 0, MAX_XP)
+		loaded.save()
+	return loaded
+
+
+## A profile from its saved dictionary (a file's contents, or what the server pushes), or null when it is not a valid one.
+static func from_dict(data: Dictionary) -> Profile:
+	if typeof(data.get("version")) not in [TYPE_INT, TYPE_FLOAT] or int(data["version"]) not in [1, 2, VERSION]:
+		return null
 	var loaded := Profile.new()
 	if not _read_armor(loaded, data.get("armor", {})): # missing in older files = nothing worn
-		return p
+		return null
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
-		return p
+		return null
 	# v1 files have no credits: migrate with the starting balance. v2 stores them.
 	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
 	loaded.xp = clampi(int(data.get("xp", 0)), 0, MAX_XP) # missing in older v2 and v1 files = 0
@@ -106,11 +132,6 @@ static func load_profile() -> Profile:
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
 			loaded.last_rooms.append(str(id))
-	if int(data["version"]) < VERSION:
-		# One-time migration (#100): a save from before XP maps its past play onto a level by stash value. Never
-		# lowers XP; saving at once stamps the new version so it is never granted twice.
-		loaded.xp = clampi(maxi(loaded.xp, bag_value(loaded.stash) * MIGRATION_XP_PERCENT / 100), 0, MAX_XP)
-		loaded.save()
 	loaded.tutorial_done = bool(data.get("tutorial_done", true)) # missing in saves from before #103 = done
 	var seen = data.get("tutorial_seen", [])
 	if typeof(seen) == TYPE_ARRAY:
@@ -119,9 +140,9 @@ static func load_profile() -> Profile:
 	return loaded
 
 
-func save() -> bool:
-	HitchLog.note("profile save")
-	var data := {
+## The saved form (what save() writes and what the server pushes to a client).
+func to_dict() -> Dictionary:
+	return {
 		"version": VERSION,
 		"stash": _write_grid(stash),
 		"loadout": _write_grid(loadout),
@@ -137,10 +158,18 @@ func save() -> bool:
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
 	}
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
+
+
+func save() -> bool:
+	if read_only:
+		return false # a client mirror never writes (#155)
+	if volatile:
+		return true
+	HitchLog.note("profile save")
+	var f := FileAccess.open(path if not path.is_empty() else save_path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(data))
+	f.store_string(JSON.stringify(to_dict()))
 	f.close()
 	return true
 

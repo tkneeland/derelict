@@ -1,0 +1,51 @@
+class_name ProfileStore
+extends RefCounted
+## The dedicated server's profile store (#155, design.md "Server-owned profile"): one Profile per player id, persisted
+## on the server at `<dir>/<id>.json` with Profile's own (de)serialization. A client never writes any of it.
+## The id is a DEBUG placeholder carried in the hello; #156 replaces it with the SteamID.
+
+const DIR := "user://server_profiles"
+## Ends with an end-of-subject anchor, not $: PCRE's $ also matches before a trailing newline, which would let an id
+## with a newline through.
+const ID_PATTERN := "^[A-Za-z0-9_-]{1,32}\\z"
+
+var dir := DIR
+var _loaded := {} # id -> Profile
+static var _id_regex: RegEx
+
+
+## True when `id` is a safe file name and key: 1-32 of A-Z a-z 0-9 _ -. This is also what keeps a path out of the id.
+static func valid_id(id: Variant) -> bool:
+	if typeof(id) != TYPE_STRING:
+		return false
+	if _id_regex == null:
+		_id_regex = RegEx.create_from_string(ID_PATTERN)
+	return _id_regex.search(id) != null
+
+
+func path_for(id: String) -> String:
+	return "%s/%s.json" % [dir, id]
+
+
+## The profile for `id`: the cached one, else loaded from its file (a missing or bad file gives a fresh profile).
+## `persist` false keeps it in memory only (a release-build guest). Null for an invalid id.
+func open(id: String, persist := true) -> Profile:
+	if not valid_id(id):
+		return null
+	if _loaded.has(id):
+		return _loaded[id]
+	var p: Profile
+	if persist:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+		p = Profile.load_profile(path_for(id))
+	else:
+		p = Profile.new()
+		p.tutorial_done = false
+		p.volatile = true
+	_loaded[id] = p
+	return p
+
+
+## Forget the cached profile (the player left); the file stays.
+func close(id: String) -> void:
+	_loaded.erase(id)
