@@ -1,9 +1,10 @@
 class_name NetInput
 extends RefCounted
 ## One input frame (#154, design.md "Networking" N3): the only gameplay message a client sends the server.
-## Movement reads a NetInput instead of the global Input, so the server can drive an avatar from a peer's frames
-## and a client can replay its unacked frames. An OFFLINE Player samples one per physics tick (sample_local).
-## Wire form: [seq: int, move_x: float, move_y: float, buttons: int, aim: float].
+## Movement and combat read a NetInput instead of the global Input, so the server can drive an avatar from a peer's
+## frames and a client can replay its unacked frames. An OFFLINE Player samples one per physics tick (sample_local).
+## Wire form (v2, sent today): [seq: int, move_x: float, move_y: float, buttons: int, aim: float].
+## Wire form v3 (N3b, #262; encode_v3 / decode_v3, not sent until S2): the same plus [slot: int], and the combat buttons.
 
 const JUMP_HELD := 1
 const UP_HELD := 2
@@ -11,9 +12,17 @@ const DOWN_HELD := 4
 const JUMP_PRESSED := 8
 const UP_PRESSED := 16
 const ALL_BUTTONS := JUMP_HELD | UP_HELD | DOWN_HELD | JUMP_PRESSED | UP_PRESSED
+## v3 combat buttons (N3b): fire held, and "pressed this tick" edges for fire, reload, melee and the flashlight.
+const FIRE_HELD := 32
+const FIRE_PRESSED := 64
+const RELOAD_PRESSED := 128
+const MELEE_PRESSED := 256
+const FLASHLIGHT_PRESSED := 512
+const ALL_BUTTONS_V3 := ALL_BUTTONS | FIRE_HELD | FIRE_PRESSED | RELOAD_PRESSED | MELEE_PRESSED | FLASHLIGHT_PRESSED
 ## "Pressed this tick" edges: cleared when the server repeats a held frame, folded forward when it drops frames.
-const PRESSED_MASK := JUMP_PRESSED | UP_PRESSED
+const PRESSED_MASK := JUMP_PRESSED | UP_PRESSED | FIRE_PRESSED | RELOAD_PRESSED | MELEE_PRESSED | FLASHLIGHT_PRESSED
 const FIELDS := 5
+const FIELDS_V3 := 6
 ## A packet holds 1..MAX_FRAMES frames; anything else is rejected whole.
 const MAX_FRAMES := 8
 
@@ -25,6 +34,8 @@ var move_y := 0.0
 var buttons := 0
 ## Shoulder-relative aim angle (radians). Used only by network roles; OFFLINE aim stays Player._update_aim.
 var aim := 0.0
+## The selected weapon slot, 0..Player.MAX_SLOTS - 1 (v3).
+var slot := 0
 
 
 func jump_held() -> bool:
@@ -47,8 +58,34 @@ func up_pressed() -> bool:
 	return buttons & UP_PRESSED != 0
 
 
+func fire_held() -> bool:
+	return buttons & FIRE_HELD != 0
+
+
+func fire_pressed() -> bool:
+	return buttons & FIRE_PRESSED != 0
+
+
+func reload_pressed() -> bool:
+	return buttons & RELOAD_PRESSED != 0
+
+
+func melee_pressed() -> bool:
+	return buttons & MELEE_PRESSED != 0
+
+
+func flashlight_pressed() -> bool:
+	return buttons & FLASHLIGHT_PRESSED != 0
+
+
+## The v2 wire form (sent today): the v2 buttons only, so the v3 combat bits are never sent before S2.
 func encode() -> Array:
-	return [seq, move_x, move_y, buttons, aim]
+	return [seq, move_x, move_y, buttons & ALL_BUTTONS, aim]
+
+
+## The v3 wire form (N3b): the v2 fields plus the weapon slot.
+func encode_v3() -> Array:
+	return [seq, move_x, move_y, buttons, aim, slot]
 
 
 func copy() -> NetInput:
@@ -58,17 +95,19 @@ func copy() -> NetInput:
 	f.move_y = move_y
 	f.buttons = buttons
 	f.aim = aim
+	f.slot = slot
 	return f
 
 
-## This frame held one more tick: the same axes and held buttons, no "pressed this tick" edges.
+## This frame held one more tick: the same axes, held buttons and slot, no "pressed this tick" edges.
 func held() -> NetInput:
 	var f := copy()
 	f.buttons &= ~PRESSED_MASK
 	return f
 
 
-## This frame with the controls released: no movement, no buttons, same seq and aim (a stalled peer's decayed input).
+## This frame with the controls released: no movement, no buttons, same seq, aim and slot (a stalled peer's decayed
+## input).
 func neutral() -> NetInput:
 	var f := copy()
 	f.move_x = 0.0
@@ -82,13 +121,29 @@ func merge_edges(older: NetInput) -> void:
 	buttons |= older.buttons & PRESSED_MASK
 
 
-## A frame from the wire, or null when malformed. Numbers must be finite; move axes are clamped to -1..1, unknown
-## button bits are masked and aim is wrapped to -PI..PI.
+## A v2 frame from the wire, or null when malformed. Numbers must be finite; move axes are clamped to -1..1, unknown
+## button bits (the v3 combat bits too) are masked and aim is wrapped to -PI..PI.
 static func decode(v: Variant) -> NetInput:
+	return _decode(v, FIELDS, ALL_BUTTONS)
+
+
+## A v3 frame from the wire (N3b), or null when malformed: decode's rules, plus an int slot clamped to the weapon slots.
+static func decode_v3(v: Variant) -> NetInput:
+	var f := _decode(v, FIELDS_V3, ALL_BUTTONS_V3)
+	if f == null:
+		return null
+	var a: Array = v
+	if typeof(a[5]) != TYPE_INT:
+		return null
+	f.slot = clampi(int(a[5]), 0, Player.MAX_SLOTS - 1)
+	return f
+
+
+static func _decode(v: Variant, fields: int, mask: int) -> NetInput:
 	if typeof(v) != TYPE_ARRAY:
 		return null
 	var a: Array = v
-	if a.size() != FIELDS or typeof(a[0]) != TYPE_INT or typeof(a[3]) != TYPE_INT:
+	if a.size() != fields or typeof(a[0]) != TYPE_INT or typeof(a[3]) != TYPE_INT:
 		return null
 	for i in [1, 2, 4]:
 		if not _is_finite_number(a[i]):
@@ -99,7 +154,7 @@ static func decode(v: Variant) -> NetInput:
 	f.seq = a[0]
 	f.move_x = clampf(float(a[1]), -1.0, 1.0)
 	f.move_y = clampf(float(a[2]), -1.0, 1.0)
-	f.buttons = int(a[3]) & ALL_BUTTONS
+	f.buttons = int(a[3]) & mask
 	f.aim = wrapf(float(a[4]), -PI, PI)
 	return f
 
@@ -131,6 +186,15 @@ static func _is_finite_number(x: Variant) -> bool:
 ## The local player's input this physics tick, read from the global Input once (keyboard or pad). `player` is the
 ## Player whose shoulder the aim is measured from.
 static func sample_local(player: Player) -> NetInput:
+	var f := sample_controls(player)
+	f.aim = aim_toward(player.aim_target(), player.global_position + player.shoulder_local(), player.aim_angle)
+	return f
+
+
+## The local player's controls read from the global Input right now: axes, buttons and the selected slot, no aim.
+## The weapon keys and the flashlight still act through Player._unhandled_input offline, so `slot` is the slot those
+## events already selected and the flashlight bit only records the press.
+static func sample_controls(player: Player) -> NetInput:
 	var f := NetInput.new()
 	f.move_x = Input.get_axis("move_left", "move_right")
 	f.move_y = Input.get_axis("move_up", "move_down")
@@ -144,7 +208,17 @@ static func sample_local(player: Player) -> NetInput:
 		f.buttons |= JUMP_PRESSED
 	if Input.is_action_just_pressed("move_up"):
 		f.buttons |= UP_PRESSED
-	f.aim = aim_toward(player.aim_target(), player.global_position + player.shoulder_local(), player.aim_angle)
+	if Input.is_action_pressed("fire"):
+		f.buttons |= FIRE_HELD
+	if Input.is_action_just_pressed("fire"):
+		f.buttons |= FIRE_PRESSED
+	if Input.is_action_just_pressed("reload"):
+		f.buttons |= RELOAD_PRESSED
+	if Input.is_action_just_pressed("melee"):
+		f.buttons |= MELEE_PRESSED
+	if Input.is_action_just_pressed("flashlight"):
+		f.buttons |= FLASHLIGHT_PRESSED
+	f.slot = player.slot
 	return f
 
 

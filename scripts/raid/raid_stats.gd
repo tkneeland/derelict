@@ -1,7 +1,8 @@
 class_name RaidStats
 extends RefCounted
-## What a raid was worth (#139): filled by Raid from its signals and hooks, read by RaidSummary. All stat logic and
-## the summary wording live here; the UI only displays. Simulation-side, so it can move to the server with Raid.
+## What a raid was worth (#139): filled by one avatar's RaidRun from its signals and hooks, read by RaidSummary. Since
+## #260 it is also that run's result value (outcome, exit, inventory, XP, kills, killer), which Main banks. All stat
+## logic and the summary wording live here; the UI only displays. Simulation-side, so it can move to the server with Raid.
 
 ## Shown for a time or kill count nobody recorded (a raid quit mid-way).
 const NOT_KNOWN := "unknown"
@@ -33,6 +34,9 @@ var exit_kind := ""
 var exit_time_left := 0.0
 ## The raid event this raid rolled (#107), as RaidEvents.result_text() gives it ("Event: Blackout"); "" = none.
 var event_line := ""
+## The avatar's raid inventory when its run ended (#260): kept on an extract, lost on death or MIA. Null for a raid
+## quit mid-way.
+var inventory: Inventory
 
 var _item_values: Array[int] = [] # value of each entry of item_lines
 
