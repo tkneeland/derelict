@@ -70,6 +70,7 @@ const SOUNDS := {
 	&"boss_charge": [1, 0.0],
 	&"boss_spit": [2, 0.06],
 	&"stalker_breath": [1, 0.0], # looped by StalkerDread on its own player (#141)
+	&"jet_thrust": [1, 0.0], # looped by SpaceMap on its own player (#201); written by tools/sfx/gen_jet.gd
 }
 
 ## Test sink: when an Array, every call appends

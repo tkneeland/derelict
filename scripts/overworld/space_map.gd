@@ -13,6 +13,18 @@ const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
 const UNDOCK_HINT_SECONDS := 12.0
 const UNDOCK_HINT_Y := 120.0
 
+## Four-jet flight (#201): flame look, jet loop volume, and the aim reticle.
+const JET_SILENT_DB := -80.0
+const JET_MIN_DB := -22.0
+const JET_MAX_DB := -8.0
+const JET_BOOST_DB := 3.0
+const FLAME_COLOR := Color(1.0, 0.6, 0.2)
+const BOOST_FLAME_COLOR := Color(0.6, 0.9, 1.0)
+const FLAME_LENGTH := 14.0
+## The turret is aimed at the right stick only past this deflection.
+const PAD_AIM_DEADZONE := 0.25
+const WAYPOINT_COLOR := Color(1.0, 0.9, 0.3)
+
 signal docked(dock_id: StringName)
 
 var ship: ShipState
@@ -34,13 +46,19 @@ var _undock_hint: PanelContainer
 var _undock_hint_text: Label
 var _undock_hint_left := 0.0
 var _undock_hint_active := false
-
+var _flight_label: Label
+var _jet_player: AudioStreamPlayer
+## Jet loop volume in dB, computed headless too (tests read it).
+var jet_db := JET_SILENT_DB
+## The last pad aim (right stick): the turret keeps it while the stick rests.
+var _pad_aim := Vector2.UP
 
 var _ok_button: Button
 
 
 ## The tow panel's Continue button follows the active device (#152).
 func _on_device_changed(_device: int) -> void:
+	_refresh_flight_label()
 	if _ok_button != null:
 		_ok_button.text = InputGlyphs.fill("Continue ({interact})")
 	if _undock_hint_active and _undock_hint_text != null: # the first-undock hint re-words while it is on screen
@@ -67,6 +85,7 @@ func _ready() -> void:
 	for i in 260:
 		_stars.append(Vector2(rng.randf() * Sector.SIZE.x, rng.randf() * Sector.SIZE.y))
 	_build_hud()
+	_build_jet_sound()
 	_maybe_show_undock_hint()
 
 
@@ -163,24 +182,114 @@ func _build_hud() -> void:
 	_undock_hint_text = Label.new()
 	_undock_hint_text.add_theme_font_size_override("font_size", 8)
 	_undock_hint.add_child(_undock_hint_text)
+	_flight_label = Label.new() # top right, above the edge markers: flight assist state and the jet keys
+	_flight_label.position = Vector2(352, 6)
+	_flight_label.size = Vector2(280, 20)
+	_flight_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_flight_label.add_theme_font_size_override("font_size", 8)
+	layer.add_child(_flight_label)
 	_nav_map = NavMap.new() # last: it covers the HUD
 	layer.add_child(_nav_map)
+	_nav_map.waypoint_toggled.connect(_on_waypoint_toggled)
+
+
+## The jet loop, on its own player like the stalker's breath (none headless, so tests stay silent).
+func _build_jet_sound() -> void:
+	if DisplayServer.get_name() == "headless" and not Sfx.play_headless:
+		return
+	var s := Sfx.stream(&"jet_thrust")
+	if s is AudioStreamWAV:
+		var loop := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
+		loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		loop.loop_begin = 0
+		loop.loop_end = loop.data.size() / 2 # 16-bit mono
+		_jet_player = AudioStreamPlayer.new()
+		_jet_player.stream = loop
+		_jet_player.bus = Sfx.BUS
+		_jet_player.volume_db = JET_SILENT_DB
+		add_child(_jet_player)
+
+
+## Jet loop volume for `power` (total jet power fired, 0 to 4): silent at 0, louder with more jets, +3 dB on boost.
+static func jet_volume_db(power: float, boost: bool) -> float:
+	if power <= 0.0:
+		return JET_SILENT_DB
+	return lerpf(JET_MIN_DB, JET_MAX_DB, clampf(power / 2.0, 0.0, 1.0)) + (JET_BOOST_DB if boost else 0.0)
 
 
 func _physics_process(delta: float) -> void:
-	if not _tow_panel.visible and not _nav_map.visible: # the tow screen and the sector map hold the ship still
-		ship.step(delta, Input.get_action_strength("move_up"), Input.get_axis("move_left", "move_right"))
+	if _tow_panel.visible or _nav_map.visible: # the tow screen and the sector map hold the ship still
+		ship.clear_jets()
+	else:
+		_fly(delta)
+	_update_jet_sound()
 	_tick_undock_hint(delta)
 	camera.position = ship.position
 	_refresh_hud()
 	queue_redraw()
 
 
+## One tick of flight under the ship's own control scheme (ShipData): four jets, or rotate and thrust.
+func _fly(delta: float) -> void:
+	if ship.scheme == ShipData.SCHEME_ROTATE_THRUST:
+		ship.step(delta, Input.get_action_strength("move_up"), Input.get_axis("move_left", "move_right"))
+		return
+	ship.step_jets(delta, Input.get_action_strength("jet_up"), Input.get_action_strength("jet_down"),
+		Input.get_action_strength("jet_left"), Input.get_action_strength("jet_right"), Input.is_action_pressed("ship_boost"))
+	ship.aim_turret(aim_direction())
+	ship.tick_turret(delta, Input.is_action_pressed("ship_fire"))
+
+
+## Where the turret points: at the mouse on keyboard and mouse, along the right stick on a pad (the last aim holds
+## while the stick rests). Independent of the hull, which never turns.
+func aim_direction() -> Vector2:
+	if InputDevice.is_pad():
+		var v := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+		if v.length() > PAD_AIM_DEADZONE:
+			_pad_aim = v.normalized()
+		return _pad_aim
+	return get_global_mouse_position() - ship.position
+
+
+func _update_jet_sound() -> void:
+	jet_db = jet_volume_db(ship.jet_power(), ship.boosting)
+	if _jet_player == null:
+		return
+	_jet_player.volume_db = jet_db
+	_jet_player.pitch_scale = 1.25 if ship.boosting else 1.0
+	if jet_db > JET_SILENT_DB and not _jet_player.playing:
+		_jet_player.play()
+	elif jet_db <= JET_SILENT_DB and _jet_player.playing:
+		_jet_player.stop()
+
+
+## "F: flight assist ON  BOOST" and the jet keys (follows the active device); empty for a ship that rotates.
+func flight_hud_text() -> String:
+	if ship.scheme != ShipData.SCHEME_FOUR_JET:
+		return ""
+	var assist := InputGlyphs.fill("{flight_assist}: flight assist ") + ("ON" if ship.flight_assist else "OFF")
+	return assist + ("  BOOST" if ship.boosting else "") + "\n" + InputGlyphs.fill("{jets}: jets  {ship_boost}: boost  {ship_fire}: fire")
+
+
+func _refresh_flight_label() -> void:
+	if _flight_label != null:
+		_flight_label.text = flight_hud_text()
+
+
+## Sets or clears the waypoint on `id` (a click or A in the sector map), and saves it with the ship.
+func _on_waypoint_toggled(id: StringName) -> void:
+	ship.toggle_waypoint(id)
+	_nav_map.waypoint = ship.waypoint
+	_nav_map.queue_redraw()
+	persist()
+
+
 func _refresh_hud() -> void:
 	_fuel_bar.value = ship.fuel
 	_fuel_fill.bg_color = LOW_FUEL_COLOR if ship.is_low() else FUEL_COLOR
 	_credits.text = "CREDITS %d" % Profile.get_current().credits
-	_nav_markers.refresh(ship.position, ship.fuel)
+	_nav_markers.refresh(ship.position, ship.fuel, ship.waypoint)
+	_refresh_flight_label()
 	var d := Sector.nearest_dock(ship.position)
 	_hint.text = "" if d == null else InputGlyphs.fill("{interact}: dock at %s") % d.title
 	if not ship.has_fuel():
@@ -207,12 +316,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("sector_map") or event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 			_nav_map.close()
+		elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
+			get_viewport().set_input_as_handled() # pick a row (pad or keyboard)
+			_nav_map.step_selection(1 if event.is_action_pressed("ui_down") else -1)
+		elif event.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled() # set or clear the waypoint on the picked row
+			_nav_map.toggle_selected()
 		elif event.is_action_pressed("interact") or event.is_action_pressed("distress_beacon"):
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("sector_map") and not _tow_panel.visible:
 		get_viewport().set_input_as_handled()
 		open_sector_map()
+		return
+	if event.is_action_pressed("flight_assist") and not _tow_panel.visible and ship.scheme == ShipData.SCHEME_FOUR_JET:
+		get_viewport().set_input_as_handled()
+		toggle_flight_assist()
 		return
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
@@ -224,8 +343,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled() # only when it acted: B is also the battery swap in a raid
 
 
+## Flight assist on or off (F, a pad face button). Only a four-jet ship has it.
+func toggle_flight_assist() -> void:
+	ship.flight_assist = not ship.flight_assist
+	_refresh_flight_label()
+
+
 func open_sector_map() -> void:
-	_nav_map.open(ship.position, ship.heading, ship.fuel)
+	_nav_map.open(ship.position, ship.heading, ship.fuel, ship.waypoint)
 	_tick_undock_hint(0.0) # hides the hint now, not next frame
 
 
@@ -267,6 +392,8 @@ func dock() -> bool:
 		return false
 	docked.emit(d.id)
 	ship.last_dock = d.id
+	if ship.waypoint == d.id: # arrived: the waypoint is done
+		ship.waypoint = &""
 	if d.kind == Sector.HUB:
 		buy_fuel()
 		ship.place(d.position + Sector.UNDOCK_OFFSET, 0.0)
@@ -319,8 +446,41 @@ func _draw() -> void:
 		var col := Color(0.3, 0.8, 1.0) if d.kind == Sector.HUB else Color(0.9, 0.5, 0.3)
 		draw_circle(d.position, 20.0 if d.kind == Sector.HUB else 14.0, col)
 		draw_arc(d.position, Sector.DOCK_RADIUS, 0.0, TAU, 32, col * Color(1, 1, 1, 0.4))
-		draw_string(ThemeDB.fallback_font, d.position + Vector2(-40, -30), d.title, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, col)
+		var is_wp: bool = d.id == ship.waypoint # the waypoint (#201): a yellow ring and a WP tag on its dock
+		draw_string(ThemeDB.fallback_font, d.position + Vector2(-40, -30), ("WP " if is_wp else "") + d.title, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, WAYPOINT_COLOR if is_wp else col)
+		if is_wp:
+			draw_arc(d.position, Sector.DOCK_RADIUS + 6.0, 0.0, TAU, 40, WAYPOINT_COLOR, 1.0)
 	var p := ship.position
+	if ship.scheme == ShipData.SCHEME_FOUR_JET:
+		_draw_four_jet_ship(p)
+		return
 	var fwd := Vector2.UP.rotated(ship.heading)
 	var side := fwd.orthogonal()
 	draw_colored_polygon(PackedVector2Array([p + fwd * 10, p - fwd * 7 + side * 6, p - fwd * 4, p - fwd * 7 - side * 6]), Color(0.9, 0.9, 0.95))
+
+
+## The four-jet ship (#201): a hull that keeps its orientation, a nozzle on each side with a flame while its jet fires
+## (the flame points away from the hull; the ship goes the other way), and a turret that follows the aim.
+func _draw_four_jet_ship(p: Vector2) -> void:
+	var outward := {ShipState.JET_BOTTOM: Vector2.DOWN, ShipState.JET_TOP: Vector2.UP, ShipState.JET_RIGHT: Vector2.RIGHT, ShipState.JET_LEFT: Vector2.LEFT}
+	var flame_col := BOOST_FLAME_COLOR if ship.boosting else FLAME_COLOR
+	for j in ShipState.JETS:
+		var dir: Vector2 = outward[j]
+		var side := dir.orthogonal()
+		var nozzle := p + dir * 8.0
+		draw_rect(Rect2(nozzle - Vector2(3, 3) + dir * 1.0, Vector2(6, 6)), Color(0.45, 0.47, 0.55)) # the visible thruster
+		var power: float = ship.jets[j]
+		if power > 0.0:
+			var len := FLAME_LENGTH * power * (1.0 + 0.25 * sin(Time.get_ticks_msec() * 0.05)) + 3.0
+			var base := nozzle + dir * 3.0
+			draw_colored_polygon(PackedVector2Array([base + side * 2.5, base + dir * len, base - side * 2.5]), flame_col)
+			draw_colored_polygon(PackedVector2Array([base + side * 1.2, base + dir * len * 0.55, base - side * 1.2]), Color(1, 1, 0.85))
+	draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), Color(0.9, 0.9, 0.95))
+	draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), Color(0.35, 0.37, 0.45), false, 1.0)
+	draw_circle(p, 4.0, Color(0.3, 0.32, 0.4))
+	draw_line(p, p + ship.turret_dir() * 12.0, Color(0.95, 0.4, 0.3), 2.0)
+	for b in ship.bolts:
+		draw_circle(b.pos, 1.5, Color(1.0, 0.85, 0.4))
+	if not InputDevice.is_pad(): # aim reticle at the mouse
+		var m := get_global_mouse_position()
+		draw_arc(m, 4.0, 0.0, TAU, 12, Color(0.95, 0.4, 0.3, 0.8), 1.0)

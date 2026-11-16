@@ -22,7 +22,7 @@ func _init() -> void:
 
 ## One marker per off-screen dock for a ship at `ship_pos` (the camera is centred on it): id, kind, dir (unit vector
 ## from the ship), tip (arrow tip on screen), lines (name, then "N km  fuel F"), text_rect, color, reachable.
-static func layout(ship_pos: Vector2, fuel: float, view := NavInfo.VIEW) -> Array[Dictionary]:
+static func layout(ship_pos: Vector2, fuel: float, view := NavInfo.VIEW, waypoint := &"") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var center := view * 0.5
 	for e in NavInfo.entries(ship_pos):
@@ -36,7 +36,8 @@ static func layout(ship_pos: Vector2, fuel: float, view := NavInfo.VIEW) -> Arra
 		if absf(dir.y) > 0.0001:
 			t = minf(t, ((AREA.end.y - center.y) if dir.y > 0.0 else (center.y - AREA.position.y)) / absf(dir.y))
 		var tip := center + dir * t
-		var lines := PackedStringArray([e.title, NavInfo.detail(e)])
+		var is_wp: bool = e.id == waypoint # the player's waypoint (#201) carries a "WP" tag and a yellow outline
+		var lines := PackedStringArray([("WP " if is_wp else "") + e.title, NavInfo.detail(e)])
 		var size := Vector2(NavInfo.text_width("\n".join(lines)), LINE_H * 2.0)
 		var mid := tip - Vector2(dir.x * (size.x * 0.5 + GAP), dir.y * (size.y * 0.5 + GAP))
 		var pos := mid - size * 0.5
@@ -66,12 +67,13 @@ static func layout(ship_pos: Vector2, fuel: float, view := NavInfo.VIEW) -> Arra
 			"text_rect": Rect2(pos, size),
 			"color": NavInfo.dock_color(e.kind) if reachable else NavInfo.LOW_COLOR,
 			"reachable": reachable,
+			"waypoint": is_wp,
 		})
 	return out
 
 
-func refresh(ship_pos: Vector2, fuel: float) -> void:
-	markers = layout(ship_pos, fuel, size if size.x > 0.0 else NavInfo.VIEW)
+func refresh(ship_pos: Vector2, fuel: float, waypoint := &"") -> void:
+	markers = layout(ship_pos, fuel, size if size.x > 0.0 else NavInfo.VIEW, waypoint)
 	queue_redraw()
 
 
@@ -83,6 +85,8 @@ func _draw() -> void:
 		var tip: Vector2 = m.tip
 		var col: Color = m.color
 		draw_colored_polygon(PackedVector2Array([tip, tip - dir * 9.0 + side * 5.0, tip - dir * 6.0, tip - dir * 9.0 - side * 5.0]), col)
+		if m.waypoint:
+			draw_polyline(PackedVector2Array([tip, tip - dir * 9.0 + side * 5.0, tip - dir * 6.0, tip - dir * 9.0 - side * 5.0, tip]), NavMap.WAYPOINT_COLOR, 1.0)
 		var r: Rect2 = m.text_rect
 		draw_rect(r.grow(1.0), Color(0, 0, 0, 0.55))
 		for i in 2:

@@ -356,6 +356,7 @@ SOUNDS = {
     # --- stalker (#141) ---
     # Breath: a 4 s loop, a low drone and slow breathing; StalkerDread raises it as the stalker gets near.
     "stalker_breath": lambda: stalker_breath_loop(),
+    # jet_thrust (#201) is not here: tools/sfx/gen_jet.gd writes it (no Python needed).
 }
 
 

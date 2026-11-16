@@ -1,0 +1,111 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: W fires the bottom jet and the ship goes up
+PASS: S fires the top jet and the ship goes down
+PASS: A fires the right jet and the ship goes left
+PASS: D fires the left jet and the ship goes right
+PASS: a jet accelerates the ship JET_ACCEL px/s^2 (45.0 after 0.5 s)
+PASS: the hull keeps its orientation
+PASS: W + D fires two jets and flies diagonally up-right
+PASS: both jets show a flame
+PASS: W + S fires both jets and they cancel
+PASS: W + A flies up-left
+PASS: with assist off the ship keeps its velocity (inertia)
+PASS: and keeps moving: 360 px in 4 s
+PASS: coasting fires no jet and burns no fuel
+PASS: with assist on and no key the ship brakes to a dead stop (60 ticks)
+PASS: the braking never overshoots into the other direction
+PASS: it brakes with the opposing jets: moving up fires the top jet, moving right fires the right one
+PASS: a stopped ship fires nothing
+PASS: assist brakes the axis with no key and leaves the held one alone
+PASS: one jet burns JET_FUEL_PER_SEC per second
+PASS: two jets burn twice as much
+PASS: a half-pushed stick burns half
+PASS: assist braking burns fuel (1.33)
+PASS: coasting with assist off burns no fuel
+PASS: a ship at rest burns nothing with assist on
+PASS: boost fires the held jet 2.0x harder
+PASS: and burns 2.5x the fuel
+PASS: boost with no jet held does nothing
+PASS: a ship twice as heavy accelerates half as fast
+PASS: and brakes more slowly (107 ticks vs 54)
+PASS: an empty tank fires no jet, not even the assist, and the ship coasts
+PASS: the last drops of fuel give a weak burn and clamp at zero
+PASS: the turret aims at the cursor direction
+PASS: flying never turns the hull or the turret, and aiming never turns the hull
+PASS: a zero aim vector keeps the last aim
+PASS: aiming does not push the ship
+PASS: firing launches a tracer bolt
+PASS: the turret has a cooldown
+PASS: the bolt flies along the aim
+PASS: bolts expire
+PASS: the starter ship's data names the four-jet scheme
+PASS: a new ship takes its scheme and weight from the starter data
+PASS: another ship's data selects rotate_thrust
+PASS: an unknown ship id falls back to the starter
+PASS: W/S/A/D are the jet keys
+PASS: the left stick fires jet_up (analog)
+PASS: the left stick fires jet_down (analog)
+PASS: the left stick fires jet_left (analog)
+PASS: the left stick fires jet_right (analog)
+PASS: Shift and the left bumper boost
+PASS: F and a face button toggle flight assist
+PASS: the left mouse button and the right trigger fire the turret
+PASS: the right stick aims the turret
+PASS: the starter ship flies with its four jets (the hull stays at heading 0)
+PASS: the old turn keys do nothing to a four-jet hull
+PASS: a rotate_thrust ship still turns with A/D and thrusts with W (selected by its ship data)
+PASS: a rotate_thrust ship has no flight assist HUD
+PASS: the right stick aims the turret
+PASS: the last stick aim holds while the stick rests
+PASS: on keyboard and mouse the turret aims at the cursor
+PASS: a half-pushed stick fires the jet at half power
+PASS: flight assist is on by default and the HUD says so
+PASS: F toggles it off, and the HUD shows OFF
+PASS: F toggles it back on
+PASS: the HUD names the jet and boost keys
+PASS: and re-words them for a pad
+PASS: F does nothing under the sector map
+PASS: no jet, no sound
+PASS: more jets are louder
+PASS: boost is louder
+PASS: the jet loop loads
+PASS: a held key shows a flame on its jet and plays the sound
+PASS: assist braking fires its jet visibly and audibly too
+PASS: at rest it is silent
+PASS: no waypoint at first
+PASS: a waypoint is set on a dock
+PASS: setting another moves it
+PASS: setting it on the same dock clears it
+PASS: an unknown dock sets nothing
+PASS: the waypoint is saved with the ship
+PASS: an older save without one loads with none
+PASS: a saved waypoint on a dock that no longer exists is dropped
+PASS: the M map lists every location in the sector: [&"hub", &"derelict_a", &"derelict_b"]
+PASS: clicking a location's dot on the map sets the waypoint
+PASS: and it is saved at once
+PASS: clicking it again clears it
+PASS: clicking a row in the list sets it too
+PASS: clicking empty map space changes nothing
+PASS: reopening the map shows the waypoint
+PASS: Down then accept sets the waypoint on the second row
+PASS: accept again clears it
+PASS: Up moves back
+PASS: docking at the waypoint clears it
+PASS: an off-screen waypoint gets a flagged HUD marker
+PASS: tagged WP, still pointing at the dock
+PASS: only the waypoint is flagged
+PASS: the WP-tagged marker text stays inside the marker area
+PASS: the live HUD marks the waypoint
+PASS: the flight HUD lines fit their label (208 of 280 px)
+PASS: the flight HUD is on screen and clear of the edge markers
+PASS: the flight HUD font is a multiple of 8 (8)
+PASS: the map's waypoint footer fits (322 px)
+PASS: map and marker text is 8 px
+PASS: a waypoint row's title fits left of the map (121 px)
+flight tests: 103 checks, 0 failed
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+   at: cleanup (core/object/object.cpp:2641)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
+exit 0
