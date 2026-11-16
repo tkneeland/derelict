@@ -15,8 +15,7 @@ func _initialize() -> void:
 	await process_frame
 	await test_fog_is_scoped_to_its_world()
 	await test_compute_sight_matches_fog_polygon()
-	# Not covered: a closed Door in world B leaving A's polygon unchanged. Door needs a full Level/Looting
-	# setup (see tests/test_doors.gd); the door filter in FogOfWar._compute is a one-line world compare.
+	await test_door_in_other_world_does_not_change_sight()
 	print("fog worlds tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -49,7 +48,7 @@ func make_viewport() -> SubViewport:
 
 
 ## World A: level + player + enabled fog (no camera). World B: level only.
-func make_worlds() -> Dictionary:
+func make_worlds(player_feet := feet_on(80, 22)) -> Dictionary:
 	var va := make_viewport()
 	var vb := make_viewport()
 	var ra := Node2D.new()
@@ -61,7 +60,7 @@ func make_worlds() -> Dictionary:
 	ra.add_child(level_a)
 	ra.add_child(player)
 	va.add_child(ra)
-	player.global_position = feet_on(80, 22)
+	player.global_position = player_feet
 	var fog := FogOfWar.new()
 	fog.setup(level_a, player, null)
 	ra.add_child(fog)
@@ -138,4 +137,26 @@ func test_compute_sight_matches_fog_polygon() -> void:
 	var poly := FogOfWar.compute_sight(los, space, eye, fog.view_rect())
 	check(poly.size() >= 3, "compute_sight returns a polygon")
 	check(poly == fog.sight_polygon(), "compute_sight equals the fog's sight polygon")
+	teardown(w)
+
+
+## A closed door in world B must not add its corners to world A's sight polygon (the door filter in _compute).
+## Geometry from tests/test_doors.gd: player on the ground storey at column 82, door at column 88.
+func test_door_in_other_world_does_not_change_sight() -> void:
+	var w := await make_worlds(feet_on(82, 66))
+	var fog: FogOfWar = w.fog
+	var behind := Vector2(1440, 1048) # low, just past the door
+	var before := fog.sight_polygon()
+	var db := Door.new()
+	w.rb.add_child(db)
+	db.global_position = feet_on(88, 66)
+	await step()
+	check(db.get_world_2d() == w.vb.world_2d, "fixture: the door is in world B")
+	check(fog.sight_polygon() == before, "a closed door in world B leaves world A's sight polygon unchanged")
+	check(fog.is_point_visible(behind), "A still sees the point behind world B's door")
+	var da := Door.new()
+	w.ra.add_child(da)
+	da.global_position = feet_on(88, 66)
+	await step()
+	check(not fog.is_point_visible(behind), "control: the same door in world A hides that point")
 	teardown(w)

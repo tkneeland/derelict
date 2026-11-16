@@ -12,10 +12,11 @@ extends Node2D
 ## alpha moves linearly toward its state's target (LIT 0, REMEMBERED
 ## remembered_alpha, UNSEEN 1): reveal in REVEAL_TIME, re-fog in REFOG_TIME.
 ## The fade is cosmetic; entity hiding stays instant and exact.
-## Scoped to its World2D (#261): a fog hides, reveals and answers sight queries
-## only for nodes and doors in its own world, so two views in one process never
-## affect each other. The sight polygon is a pure function of (eye, view rect,
-## space state): see compute_sight().
+## Scoped to its World2D (#261): a fog hides and reveals only nodes in its own
+## world and casts only around its own world's doors, so two views in one process
+## never hide each other's entities. The static queries answer for one world when
+## given a node or World2D, and for every world when given none. The sight polygon
+## is a pure function of (eye, view rect, space state): see compute_sight().
 
 enum { LIT, REMEMBERED, UNSEEN }
 
@@ -176,8 +177,12 @@ static func register(node: CanvasItem) -> void:
 ## or texture, so the server can call it. door_corners: closed-door corners (#45).
 static func compute_sight(los: LineOfSight, space: PhysicsDirectSpaceState2D, eye: Vector2, view: Rect2,
 		door_corners := PackedVector2Array()) -> PackedVector2Array:
-	var merged := view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
-	return los.polygon(space, eye, merged, door_corners)
+	return los.polygon(space, eye, sight_view(view, eye), door_corners)
+
+
+## The rect the sight polygon is cast in: the view merged with the EYE_BOX around the eye.
+static func sight_view(view: Rect2, eye: Vector2) -> Rect2:
+	return view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
 
 
 # --- test / query API ---------------------------------------------------------
@@ -278,7 +283,7 @@ func _compute() -> void:
 		view = LineOfSight.screen_rect(_camera, get_viewport().get_visible_rect().size).grow(VIEW_GROW)
 	else:
 		view = Rect2(eye - FALLBACK_VIEW / 2.0, FALLBACK_VIEW)
-	_view = view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
+	_view = sight_view(view, eye)
 	var world := get_world_2d()
 	var door_corners := PackedVector2Array()
 	for d in get_tree().get_nodes_in_group(Door.GROUP):
