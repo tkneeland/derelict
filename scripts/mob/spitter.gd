@@ -45,6 +45,11 @@ func _init() -> void:
 	can_open_doors = false
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Spitter"
+
+
 func xp_reward() -> int:
 	return 15
 
@@ -109,6 +114,7 @@ func spit() -> AcidSpit:
 	var s := AcidSpit.new()
 	s.hit_mask = BULLET_MASK
 	s.gravity = spit_gravity
+	s.shooter = self # the raid summary names the killer (#139)
 	s.setup(origin, origin, v, spit_damage, [get_rid()])
 	get_parent().add_child(s)
 	Sfx.play_at(&"boss_spit", origin)

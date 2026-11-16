@@ -1,0 +1,89 @@
+class_name RaidSummary
+extends CanvasLayer
+## The raid summary screen (#139): shown when a raid ends, and at boot for a raid that was quit mid-way. It only
+## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc and R).
+
+signal continued
+
+const FONT := 8
+const MARGIN := 40 # px each side of the text column on the 640 px screen (#185)
+const GREEN := Color(0.3, 1.0, 0.5)
+const AMBER := Color(1.0, 0.7, 0.25)
+const RED := Color(1.0, 0.3, 0.25)
+
+var continue_button: Button
+## The text column (title and body lines); tests measure it against the Continue button.
+var box: VBoxContainer
+var _done := false
+
+
+func _init() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS # the tree is paused when a raid ends
+
+
+func setup(stats: RaidStats) -> void:
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.8)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var col := RED
+	if stats.is_extracted():
+		col = GREEN
+	elif stats.outcome == Raid.Outcome.MIA:
+		col = AMBER
+
+	box = VBoxContainer.new()
+	box.position = Vector2(MARGIN, 32)
+	box.custom_minimum_size = Vector2(640 - 2 * MARGIN, 0)
+	box.add_theme_constant_override("separation", 2)
+	add_child(box)
+	box.add_child(_label(stats.title(), 16, col, HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(_label("", FONT, col))
+	for line in stats.lines():
+		var l := _label(line, FONT, Color(0.9, 0.95, 1.0))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # long exit lines (zone names, #185) wrap inside the column
+		box.add_child(l)
+
+	continue_button = Button.new()
+	continue_button.text = "Continue"
+	continue_button.add_theme_font_size_override("font_size", FONT)
+	continue_button.position = Vector2(280, 312)
+	continue_button.size = Vector2(80, 20)
+	continue_button.focus_mode = Control.FOCUS_NONE # Enter is handled here, not by a focused button (as the stash screen, #100)
+	continue_button.pressed.connect(continue_now)
+	add_child(continue_button)
+	var hint := _label("Enter / Space / Esc / R", FONT, Color(0.6, 0.65, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
+	hint.position = Vector2(160, 336)
+	hint.custom_minimum_size = Vector2(320, 0)
+	add_child(hint)
+
+
+func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = align
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 2)
+	return l
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	var plain_restart := event.is_action_pressed("restart") and not k.shift_pressed # Shift+R is the debug restart (Raid)
+	if plain_restart or k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+		continue_now()
+
+
+## The one way out of the summary (button, Enter, Space, Esc, R): fires `continued` once.
+func continue_now() -> void:
+	if _done:
+		return
+	_done = true
+	continued.emit()

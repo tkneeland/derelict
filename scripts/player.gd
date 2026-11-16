@@ -91,6 +91,11 @@ var armor: ArmorSet:
 @export var air_spread_deg := 4.0
 @export var crouch_spread_mult := 0.5
 @export var muzzle_distance := 15.0
+## The spread angle source (#262, design.md "Networking" N12): called with the shot's spread (degrees), returns the
+## angle offset (degrees). Unset (OFFLINE): randf_range(-spread, spread), exactly as before; a server sets its hash.
+var spread_provider := Callable()
+## What this player's next bullets collide with (#262; S2 adds other players for PvP). Default: Projectile.HIT_MASK.
+var shot_hit_mask := Projectile.HIT_MASK
 
 @export_group("Health")
 @export var max_hp := 100.0
@@ -280,9 +285,14 @@ func _sync_weight() -> void:
 		weight = 0.0 if empty else 1.0
 
 
-func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
+## Whatever dealt the last hit (a mob, a grenade...), kept for the raid summary's killer (#139). Null = unknown.
+var last_damage_source: Node = null
+
+
+func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if amount <= 0.0 or hp <= 0.0:
 		return
+	last_damage_source = source
 	if armor != null:
 		amount = armor.absorb(amount) # worn armor soaks part of the hit and wears (#14)
 	hp = maxf(hp - amount, 0.0)
@@ -382,9 +392,9 @@ func _physics_process(delta: float) -> void:
 	_tick_move_timers(delta)
 	_tick_gun_timers(delta)
 	_update_aim()
-	_update_melee(delta)
-	_update_med(delta)
-	_update_equip(delta)
+	_update_melee(delta, input)
+	_update_med(delta, input)
+	_update_equip(delta, input)
 	if battery.tick(delta, flashlight_on, inventory):
 		flashlight_on = false # ran dry (#143)
 		Sfx.play(&"empty_click")
@@ -393,7 +403,7 @@ func _physics_process(delta: float) -> void:
 		_ladder_physics(delta)
 	else:
 		_normal_physics(delta)
-	_update_gun(delta)
+	_update_gun(delta, input)
 	queue_redraw()
 
 
@@ -658,6 +668,32 @@ func step_movement(frame: NetInput, delta: float) -> void:
 	queue_redraw()
 
 
+## One combat step on `frame` (#262 W1; S2 calls it for a SERVER avatar after step_movement): gun timers, the frame's
+## weapon slot and flashlight press, melee, the med and armor-equip cancels, and the gun, all read from `frame`, never
+## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
+## flashlight act as input events in _unhandled_input there). Not stepped here yet: the battery drain and the quick
+## keys (they still read Input through QuickSlots.sample_keys); S2/S5 bring them onto the frame or intents.
+func step_combat(frame: NetInput, delta: float) -> void:
+	_tick_gun_timers(delta)
+	if frame.slot != slot:
+		select_slot(frame.slot)
+	if frame.flashlight_pressed():
+		toggle_flashlight()
+	_update_melee(delta, frame)
+	_update_med(delta, frame)
+	_update_equip(delta, frame)
+	_update_gun(delta, frame)
+
+
+## The frame a combat step reads: `frame` when given; otherwise an OFFLINE player's controls read from Input right now
+## (a call outside the physics tick, such as the bag UI starting an equip, sees what Input shows at that moment), or a
+## network role's last frame.
+func _combat_frame(frame: NetInput) -> NetInput:
+	if frame != null:
+		return frame
+	return NetInput.sample_controls(self) if net_role == NetRole.OFFLINE else input
+
+
 ## A silent re-simulation of an unacked frame after a reconciliation (PREDICTED).
 func replay_movement(frame: NetInput, delta: float) -> void:
 	_replaying = true
@@ -874,11 +910,13 @@ func _finish_reload() -> void:
 		ammo += n
 
 
-func _update_gun(delta: float) -> void:
+## The gun on one tick of `frame` (default: see _combat_frame).
+func _update_gun(delta: float, frame: NetInput = null) -> void:
+	var f := _combat_frame(frame)
 	if med_using or equipping or quick.is_open():
-		_prev_fire = Input.is_action_pressed("fire")
+		_prev_fire = f.fire_held()
 		return # no shooting while using a med (a fire press cancels it in _update_med)
-	var down := Input.is_action_pressed("fire")
+	var down := f.fire_held()
 	if down and not _prev_fire:
 		_semi_pending = true
 	elif not down:
@@ -901,7 +939,7 @@ func _update_gun(delta: float) -> void:
 		return
 	if switching:
 		return
-	if Input.is_action_just_pressed("reload") and _can_reload() and not _pad_in_panel():
+	if f.reload_pressed() and _can_reload() and not _pad_in_panel():
 		_start_reload()
 		return
 	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
@@ -947,10 +985,18 @@ func _fire() -> void:
 		spread *= crouch_spread_mult
 	if worn != null:
 		spread *= worn.spread_mult() # a worn gun scatters (#99)
-	var ang := aim_angle + deg_to_rad(randf_range(-spread, spread))
+	var offset_deg := 0.0
+	if spread_provider.is_valid(): # a non-number or non-finite offset fires straight instead of a NaN bullet
+		var given: Variant = spread_provider.call(spread)
+		if (given is float or given is int) and is_finite(float(given)):
+			offset_deg = float(given)
+	else:
+		offset_deg = randf_range(-spread, spread) # OFFLINE: exactly as before (N12)
+	var ang := aim_angle + deg_to_rad(offset_deg)
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
 	b.setup(global_position + shoulder_local(), muzzle_global(), dir * gun.bullet_speed, gun.damage, [get_rid()])
+	b.hit_mask = shot_hit_mask
 	b.shooter = self
 	get_parent().add_child(b)
 	_recoil = gun.recoil_kick
@@ -1016,10 +1062,12 @@ func cancel_med() -> void:
 	Sfx.play(&"med_cancel")
 
 
-func _update_med(delta: float) -> void:
+## The med on one tick of `frame` (default: see _combat_frame): fire held, or a jump or up press, cancels it.
+func _update_med(delta: float, frame: NetInput = null) -> void:
 	if not med_using:
 		return # a med starts from the Heal quick key's tap (_update_quick_keys, #182)
-	if Input.is_action_pressed("fire") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+	var f := _combat_frame(frame)
+	if f.fire_held() or f.jump_pressed() or f.up_pressed():
 		cancel_med()
 		return
 	_med_timer -= delta
@@ -1077,12 +1125,13 @@ func can_equip(stack: ItemStack) -> bool:
 
 
 ## Start wearing `stack` from the bag. Refused when dead, busy (med, equip, reload) or when can_equip is false (full bag).
-func start_equip(stack: ItemStack) -> bool:
+## `frame` (default: see _combat_frame) says whether fire is already down, so that press does not cancel the equip.
+func start_equip(stack: ItemStack, frame: NetInput = null) -> bool:
 	if equipping or med_using or reloading or not can_equip(stack):
 		return false
 	_equip_stack = stack
 	_equip_timer = EQUIP_TIME
-	_equip_fire_held = Input.is_action_pressed("fire")
+	_equip_fire_held = _combat_frame(frame).fire_held()
 	equipping = true
 	equip_progress = 0.0
 	Sfx.play(&"med_start")
@@ -1099,13 +1148,15 @@ func cancel_equip() -> void:
 	Sfx.play(&"med_cancel")
 
 
-func _update_equip(delta: float) -> void:
+## The armor equip on one tick of `frame` (default: see _combat_frame): a new fire press, or a jump or up press, cancels it.
+func _update_equip(delta: float, frame: NetInput = null) -> void:
 	if not equipping:
 		return
-	var fire := Input.is_action_pressed("fire")
+	var f := _combat_frame(frame)
+	var fire := f.fire_held()
 	if not fire:
 		_equip_fire_held = false
-	if (fire and not _equip_fire_held) or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+	if (fire and not _equip_fire_held) or f.jump_pressed() or f.up_pressed():
 		cancel_equip()
 		return
 	_equip_timer -= delta
@@ -1184,7 +1235,7 @@ func use_quick(cat: StringName) -> bool:
 
 func _update_quick_keys(delta: float) -> void:
 	var was_open := quick.is_open()
-	for cat in quick.tick(delta, self):
+	for cat in quick.tick(delta, self, QuickSlots.sample_keys()):
 		use_quick(cat)
 	if was_open and not quick.is_open() and quick.mouse_used:
 		get_viewport().warp_mouse(_wheel_mouse_origin) # the cursor flicked during the pick; put it back so the aim does not jump
@@ -1248,7 +1299,8 @@ func melee() -> bool:
 	return true
 
 
-func _update_melee(delta: float) -> void:
+## Melee on one tick of `frame` (default: see _combat_frame): steps the swing timers, and a melee press swings.
+func _update_melee(delta: float, frame: NetInput = null) -> void:
 	_melee_cd = maxf(_melee_cd - delta, 0.0)
 	_slash_left = maxf(_slash_left - delta, 0.0)
 	if _melee_windup > 0.0:
@@ -1256,7 +1308,7 @@ func _update_melee(delta: float) -> void:
 		if _melee_windup <= 0.0:
 			_melee_windup = 0.0
 			melee_strike(_melee_dir)
-	if Input.is_action_just_pressed("melee"):
+	if _combat_frame(frame).melee_pressed():
 		melee()
 
 
@@ -1297,7 +1349,7 @@ func melee_strike(dir: Vector2) -> Node2D:
 		backstab = t is Mob and (t as Mob).state == Mob.State.PATROL # not yet noticed you (not ALERT or FIGHT)
 		dmg = MELEE_DAMAGE * (MELEE_BACKSTAB_MULT if backstab else 1.0)
 		var c: Vector2 = t.call("damage_center")
-		t.call("take_damage", dmg, dir, c)
+		t.call("take_damage", dmg, dir, c, self)
 		var killed := (t is Mob and (t as Mob).state == Mob.State.DEAD) or ("hp" in t and float(t.get("hp")) <= 0.0)
 		Fx.spark(get_parent(), c, -dir, Color(1, 1, 1))
 		CombatFeedback.on_hit(t, c, dmg, killed, self)

@@ -220,17 +220,19 @@ func _spawn_surge(positions: Array) -> void:
 		c.target = player
 
 
-## Persist the raid result: extract keeps the loot, death/MIA loses the loadout (pouch kept).
-func _on_raid_ended(outcome: Raid.Outcome) -> void:
+## Persist the raid result, read from this machine's one run's RaidStats (#260): extract keeps the loot, death/MIA
+## loses the loadout (pouch kept).
+func _on_raid_ended(_outcome: Raid.Outcome) -> void:
 	var held_looting := get_node_or_null("Looting") as Looting
 	if held_looting != null:
 		held_looting.release_hold() # a stack on the loot cursor is in no grid: put it back before the profile banks the bag (#179)
+	var result := ($Raid as Raid).run.stats
 	var profile := Profile.get_current()
 	profile.battery_charge = player.battery.charge # saved by apply_extract / apply_death below (#143)
-	if outcome == Raid.Outcome.EXTRACTED:
-		profile.apply_extract(player.inventory)
+	if result.is_extracted():
+		profile.apply_extract(result.inventory)
 	else:
-		profile.apply_death(player.inventory)
+		profile.apply_death(result.inventory)
 	if guided:
 		profile.finish_tutorial() # extract or death: back to normal raids
-	profile.award_xp(($Raid as Raid).xp_earned) # decided by the Raid; the profile only banks it (#53)
+	profile.award_xp(result.xp_gained) # decided by the run; the profile only banks it (#53)

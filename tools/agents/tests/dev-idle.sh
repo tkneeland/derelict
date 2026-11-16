@@ -75,6 +75,23 @@ reset_state; hello 120; beacon 10 20 "$far" 7500   # 125 min idle
 echo "$((now - 4800)) 1" > "$T/state/.dev-idle-bob"   # stage-1 wake 80 min ago, same stretch
 check "T4 stage-2 wake at 2h idle" "$(run "$ISS_READY")" "DEV_IDLE bob 125"
 check "T4 stage-2 once" "$(run "$ISS_READY")" ""
+# --- T4b (#255): claude_at moving forward hourly while idle stays 45+ min never re-wakes within 2 h
+reset_state; hello 120; beacon 10 20 "$far" 3000
+check "T4b first wake" "$(run "$ISS_READY")" "DEV_IDLE bob 50"
+# poll_at <seconds after now>: fresh heartbeats at that moment, claude_at 50 min before it (moved forward), then the check
+poll_at() { local n=$((now + $1)); : > "$INBOX"; echo "$((n - 120))|bob|HELLO|hi" >> "$INBOX"
+  echo "$((n - 300))|bob|USAGE|10% 20% $far r5=$r5 agents=1 at=$(iso $((n - 300))) claude_at=$(iso $((n - 3000)))" >> "$INBOX"
+  HIVE_NOW=$n run "$ISS_READY"; }
+check "T4b +30 min, claude_at moved" "$(poll_at 1800)" ""
+check "T4b +60 min, claude_at moved" "$(poll_at 3600)" ""
+check "T4b +119 min, claude_at moved" "$(poll_at 7140)" ""
+check "T4b after 2h a new wake" "$(poll_at 7200)" "DEV_IDLE bob 50"
+# stage-2 still fires once when idle reaches 2 h in one stretch (claude_at unchanged)
+reset_state; hello 120; beacon 10 20 "$far" 3000
+check "T4b stretch: stage-1 wake" "$(run "$ISS_READY")" "DEV_IDLE bob 50"
+check "T4b stretch: none at 90 min" "$(HIVE_NOW=$((now + 2400)) run "$ISS_READY")" ""
+check "T4b stretch: stage-2 at 2h idle" "$(HIVE_NOW=$((now + 4200)) run "$ISS_READY")" "DEV_IDLE bob 120"
+check "T4b stretch: stage-2 once" "$(HIVE_NOW=$((now + 4300)) run "$ISS_READY")" ""
 # --- T5: no work, or the ticket has a PR
 reset_state; hello 120; beacon 10 20 "$far" 3000
 check "T5 no ready ticket" "$(run "$ISS_NONE")" ""

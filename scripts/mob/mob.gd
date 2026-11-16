@@ -146,7 +146,7 @@ func centre_global() -> Vector2:
 	return global_position + Vector2(0, -body_size.y / 2.0)
 
 
-func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, _source: Node = null) -> void:
 	if state == State.DEAD:
 		return
 	hp -= amount * (1.0 - (soak if _blast_soak_now < 0.0 else _blast_soak_now))
@@ -165,9 +165,9 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 
 
 ## A blast (grenade) hit: take_damage, but soaked by blast_soak instead of soak (#189).
-func take_blast_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO) -> void:
+func take_blast_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	_blast_soak_now = blast_soak
-	take_damage(amount, dir, at)
+	take_damage(amount, dir, at, source)
 	_blast_soak_now = -1.0
 
 
@@ -283,12 +283,17 @@ func _die() -> void:
 	_sound_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
-	get_tree().call_group(&"raid", &"register_kill", xp_reward()) # the raid tallies kill XP (#53)
+	get_tree().call_group(&"raid", &"register_kill", xp_reward(), self) # the raid tallies kill XP (#53)
 
 
 ## Its hit and death sounds: positional world sounds. The captain (#34) overrides it to be heard map-wide.
 func _sound_at(sound: StringName, pos: Vector2) -> void:
 	Sfx.play_at(sound, pos)
+
+
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Gunner"
 
 
 ## XP a kill is worth (#53): the gunner's. Subclasses override.
@@ -412,6 +417,7 @@ func _shoot() -> void:
 	var muzzle := origin + dir * MUZZLE_DISTANCE
 	var b := Projectile.new()
 	b.hit_mask = BULLET_MASK
+	b.shooter = self
 	b.color = Color(1.0, 0.45, 0.35)
 	b.setup(origin, muzzle, dir * bullet_speed, bullet_damage, [get_rid()])
 	get_parent().add_child(b)

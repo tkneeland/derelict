@@ -12,6 +12,11 @@ extends Node2D
 ## alpha moves linearly toward its state's target (LIT 0, REMEMBERED
 ## remembered_alpha, UNSEEN 1): reveal in REVEAL_TIME, re-fog in REFOG_TIME.
 ## The fade is cosmetic; entity hiding stays instant and exact.
+## Scoped to its World2D (#261): a fog hides and reveals only nodes in its own
+## world and casts only around its own world's doors, so two views in one process
+## never hide each other's entities. The static queries answer for one world when
+## given a node or World2D, and for every world when given none. The sight polygon
+## is a pure function of (eye, view rect, space state): see compute_sight().
 
 enum { LIT, REMEMBERED, UNSEEN }
 
@@ -116,32 +121,68 @@ func _exit_tree() -> void:
 	_live.erase(self)
 
 
-## True while any live FogOfWar is enabled.
-static func hiding_active() -> bool:
+## The World2D `where` names: a World2D itself, a CanvasItem or other Node inside
+## the tree (its viewport's world), or null when `where` is null or not in the tree.
+static func _world_of(where: Variant) -> World2D:
+	if where is World2D:
+		return where
+	if where is Node and is_instance_valid(where) and (where as Node).is_inside_tree():
+		if where is CanvasItem:
+			return (where as CanvasItem).get_world_2d()
+		var vp := (where as Node).get_viewport()
+		return vp.find_world_2d() if vp != null else null
+	return null
+
+
+## True while a live FogOfWar is enabled. `where` (see _world_of) limits it to
+## fogs of that world; null (or a node outside the tree) counts every world.
+static func hiding_active(where: Variant = null) -> bool:
+	var world := _world_of(where)
 	for f in _live:
-		if f.enabled:
+		if f.enabled and (world == null or f.get_world_2d() == world):
 			return true
 	return false
 
 
-## True when no enabled fog is live, or p is in sight of an enabled live fog.
-## Sound uses it to muffle out-of-sight sources (#20).
-static func point_in_sight(p: Vector2) -> bool:
-	if not hiding_active():
-		return true
+## True when no enabled fog is live (in `where`'s world), or p is in sight of an
+## enabled live fog of that world. Sound uses it to muffle out-of-sight sources (#20).
+static func point_in_sight(p: Vector2, where: Variant = null) -> bool:
+	var world := _world_of(where)
+	var any := false
 	for f in _live:
-		if f.enabled and f.is_point_visible(p):
-			return true
-	return false
+		if f.enabled and (world == null or f.get_world_2d() == world):
+			any = true
+			if f.is_point_visible(p):
+				return true
+	return not any
 
 
 ## Called by fog-occluded entities before or on entering the tree. Hides the node
-## until the next fog pass, but only while an enabled fog is live (D8), so a
-## node spawned outside physics never flashes for a frame.
+## until the next fog pass, but only while an enabled fog is live in its world (D8),
+## so a node spawned outside physics never flashes for a frame. Outside the tree
+## the check waits for tree_entered, when the node's world is known.
 static func register(node: CanvasItem) -> void:
 	node.add_to_group(GROUP)
-	if hiding_active():
-		node.visible = false
+	if node.is_inside_tree():
+		if hiding_active(node):
+			node.visible = false
+	else:
+		node.tree_entered.connect(func() -> void:
+			if hiding_active(node):
+				node.visible = false, CONNECT_ONE_SHOT)
+
+
+## The exact sight polygon for an eye: the view rect is merged with the EYE_BOX
+## around the eye, then LineOfSight casts against `space`. Needs no camera, node
+## or texture, so the server can call it. door_corners: closed-door corners (#45).
+static func compute_sight(los: LineOfSight, space: PhysicsDirectSpaceState2D, eye: Vector2, view: Rect2,
+		door_corners := PackedVector2Array()) -> PackedVector2Array:
+	return los.polygon(space, eye, sight_view(view, eye), door_corners)
+
+
+## The rect the sight polygon is cast in: the view merged with the EYE_BOX around the eye.
+static func sight_view(view: Rect2, eye: Vector2) -> Rect2:
+	return view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
 
 
 # --- test / query API ---------------------------------------------------------
@@ -201,16 +242,20 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if not enabled:
 		if not _revealed:
+			var world := get_world_2d()
 			for n in get_tree().get_nodes_in_group(GROUP):
-				(n as CanvasItem).visible = true
+				if (n as CanvasItem).get_world_2d() == world:
+					(n as CanvasItem).visible = true
 			_revealed = true
 			queue_redraw() # clears the fog
 		return
 	if _revealed:
 		_revealed = false
 		queue_redraw()
+	var world := get_world_2d()
 	for n in get_tree().get_nodes_in_group(GROUP):
-		(n as CanvasItem).visible = _entity_visible(n)
+		if (n as CanvasItem).get_world_2d() == world:
+			(n as CanvasItem).visible = _entity_visible(n)
 
 
 ## One texture rect over the whole level; the texture's content changes, the
@@ -238,11 +283,13 @@ func _compute() -> void:
 		view = LineOfSight.screen_rect(_camera, get_viewport().get_visible_rect().size).grow(VIEW_GROW)
 	else:
 		view = Rect2(eye - FALLBACK_VIEW / 2.0, FALLBACK_VIEW)
-	_view = view.merge(Rect2(eye - Vector2.ONE * EYE_BOX / 2.0, Vector2.ONE * EYE_BOX))
+	_view = sight_view(view, eye)
+	var world := get_world_2d()
 	var door_corners := PackedVector2Array()
 	for d in get_tree().get_nodes_in_group(Door.GROUP):
-		door_corners.append_array((d as Door).sight_corners())
-	_poly = _los.polygon(get_world_2d().direct_space_state, eye, _view, door_corners)
+		if (d as Door).get_world_2d() == world:
+			door_corners.append_array((d as Door).sight_corners())
+	_poly = compute_sight(_los, world.direct_space_state, eye, view, door_corners)
 	_terrain = _grow(_poly)
 	var was_lit := _lit_cells
 	_classify() # queues newly lit tiles that are not yet clear

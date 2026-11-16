@@ -47,7 +47,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch, loot crates and doors are
     world features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
-    extraction.
+    extraction. The fog is scoped to its World2D (#261): it hides and reveals only entities in its own world, so two client
+    views in one process never hide each other's entities. Sight and muffle queries given a node or world
+    (`FogOfWar.point_in_sight(p, where)`, `Sfx.play_at(..., where)`) answer for that world only; a query without one
+    still counts every world's fog (most `Sfx.play_at` callers, until the network slices pass their world). The sight
+    polygon is a pure function of (eye, view rect, space state) that the server can call without a camera.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
   128Ã—64 px window of the map at 1 px per tile that follows the player, clamped to the real map bounds (#184: the
   bounding box of the placed rooms, not the whole grid, so empty grid cells never show as filler; if the map is smaller
@@ -212,11 +216,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     player, so it simply works once.
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
     seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
-  - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
+  - Zone labels and the HUD countdown show the kind; the raid summary says how you left (the exit line, #139). Tests: `tests/test_extracts.gd`.
 - **Raid events** (#107, first slice of #78; `RaidEvents`, `scripts/raid/raid_events.gd`, owned by `Raid`): about 40% of
   raids roll one event from the level's `layout_seed` (evenly among four), decided in the simulation; lights, sounds and
   the HUD line only present it. The roll is announced at raid start ("EVENT: ...", top-centre HUD) and again when it
-  triggers; the result screen carries "Event: ...". **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
+  triggers; the raid summary carries "Event: ..." (#139). **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
   the ambience drone drops 12 dB; flipping the power switch restores them early. **Infestation surge:** 3-12 min in, a
   map-wide crawler screech, then 3 extra crawlers 3 s later at out-of-sight room spawn points 128-640 px from the player
   (Main instantiates them). **Hull breach:** from the start one extract (`ExtractZone.breach()`, labelled BREACHED, not
@@ -624,6 +628,41 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
+- **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
+  overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
+  `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
+  (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
+  out with their total trader value (`Profile.sell_price`). **KIA**: KILLED IN ACTION, "Killed by: <label>", raid time,
+  kills, XP and the value of what was lost (bag plus worn armor, read before the body strips it).
+  **Item list**: one line per item type (stacks merged, most valuable first), at most 8 lines, then "+N more (X cr)";
+  it comes last, after every fixed-size line, so a big bag can never push the XP lines or Continue off the screen.
+  **Names**: a mob or grenade names itself with `kill_label()` ("Gunner", "Crawler", "Scavenger", "Captain (boss)",
+  "Grenade"); `RaidStats` calls it, so it never needs the class names. **Killer attribution**: every `take_damage`
+  takes an optional 4th `source` (a projectile passes its `shooter`, a grenade itself, a crawler lunge or captain
+  swipe/dash `self`); the Player keeps `last_damage_source` and the killer label comes from it. The debug damage key
+  reads "Unknown". **Raid time** is `raid_duration - time_left` when the raid ends, shown in whole seconds, so MIA reads
+  exactly the full duration. **MIA** uses the KIA layout, titled MISSING IN ACTION, cause "the raid timer".
+  **Quit mid-raid**: no screen can show at quit time, so `Boot` shows the KIA summary at the next launch (cause "You
+  quit mid-raid (counts as death, #40)", the lost loadout's value, raid time and kills "unknown";
+  `Profile.abandoned_loss` is captured before the death wipes it). Headless boots skip that screen (the raid is still
+  resolved). One **Continue** (`RaidSummary.continue_now()`: the button, Enter, Space, Esc or plain R, once) goes to the
+  stash screen; the debug Shift+R still restarts straight into a raid. The cursor is visible (#55).
+  Tests: `tests/test_raid_summary.gd`.
+- **Shared raid, per-avatar runs (#260, #36 W3)**: `Raid` (`scripts/raid/raid.gd`) is what every avatar in one raid
+  shares: the clock (and MIA at timeout), the extract zones, the power switch, the raid event and the smuggler. Each
+  avatar has one `RaidRun` (`scripts/raid/raid_run.gd`) for what is its own: extract progress, outcome, kills, XP and
+  the body drop on death. A run's `RaidStats` is its result value: outcome, exit zone, the raid inventory it ended
+  with (`RaidStats.inventory`), XP, kills and killer. Runs end independently: one avatar extracting or dying does not
+  end another's run, an extract zone tracks each player standing in it (`ExtractZone.has_player(player)`), and when
+  the clock reaches 0 every run still in the raid is MIA (a run that already ended keeps its outcome). A mob kill is
+  credited to the run of the avatar named as killer (`Raid.register_kill(xp, mob, killer)`); a kill naming no avatar
+  is the only run's in a one-run raid and nobody's when several runs share it. Single player is unchanged: `Raid.run`
+  is the one local run (the player at `player_path`), the Raid's old fields (`outcome`, `stats`, `kill_xp`,
+  `xp_earned`, ...) read through to it, its end pauses the game and shows the summary, and `Main` banks the result
+  from `Raid.run.stats`. Other runs (`Raid.add_run(player)`, for the server's other avatars) end silently and are
+  reported by `Raid.run_ended`; only the local run reads the profile for the level-up. Tests:
+  `tests/test_raid_runs.gd`.
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
@@ -1015,6 +1054,46 @@ management** (deciding what each peer may know).
     ENet times out. When the buffer stays above 6 frames for 10
     ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
     *(default, H6: tune in the first remote playtest)*.
+- **N3a Intents (#36 plan; the offline seam is #259, the `_net_intent` RPC comes with networked loot).** Discrete
+  actions that are not per-tick controls go as intents: a Dictionary naming an action and ids only (item instance ids,
+  a container or door id, a grid of the actor's own, a cell), never a position, a count result, HP or an outcome.
+  `RaidIntents.apply(actor, intent) -> bool` (`scripts/loot/raid_intents.gd`) is the one place a player changes an
+  inventory, a container or a door in a raid: it validates the intent (well-formed with exactly the action's fields;
+  reach from the actor's position: OPEN_RANGE to open a container, CLOSE_RANGE while it is open, the door's 24 px;
+  ownership: every named stack is in one of the actor's own grids, `bag`, `pouch` while the bag is open, or the
+  `container` it has open; state: the cell still holds the stack the click named, the hand holds what the intent says,
+  a door is not already going that way) and then applies it, or rejects it with nothing changed and counts it on the
+  actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
+  builds each intent from what the player pointed at and applies it through the same validator, so single-player and
+  the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and
+  bag, bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so
+  a held stack always lands), and a door (the vault door: open only, the card checked by the simulation).
+  - **Item instance ids.** Every `ItemStack` gets a `uid` when it is made (a split makes a new one); containers and
+    doors get one too. They are unique in the process, so within a raid, and never saved: the profile save format is
+    unchanged and a loaded stack gets a fresh id. An intent whose stack id is held by more than one stack the actor can
+    touch is refused, so a duplicated stack can never be moved on.
+  - A repeated intent is refused by the state check (the stack has left the named grid, the cell changed, the door is
+    already going that way), so applying one twice never moves anything twice.
+  - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
+    container out of reach or the bag of a dead player). Quick-use meds, grenades and the flashlight battery swap
+    (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
+    loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
+    `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
+- **N3b Input frame v3 (#36 plan; the offline seam is #262, sent from S2 with protocol 3).** Per-tick combat controls
+  go in the input frame, not intents: `[seq, move_x, move_y, buttons, aim, slot]`. The buttons add fire held, fire
+  pressed, reload pressed, melee pressed and flashlight pressed; `slot` is the selected weapon slot (0-2, clamped).
+  `NetInput.encode_v3` / `decode_v3` carry it (decode rejects a malformed frame the way v2 does, requires an int slot,
+  masks unknown bits); until S2 the wire stays v2 (`encode` sends the v2 buttons only) and `PROTOCOL_VERSION` is
+  unchanged. A held repeat clears the new "pressed" edges and dropped frames fold them forward, like jump.
+  - Offline seam: `Player` combat and its cancels read a frame, not `Input` directly: the gun (fire held, reload), melee, the
+    med cancel (fire held, jump or up pressed) and the armor-equip cancel (a new fire press, jump or up pressed).
+    OFFLINE samples that frame from `Input` once per tick exactly as before (a direct call outside the tick, such as
+    the bag UI starting an equip, samples it then); the weapon keys, wheel and flashlight stay input events offline.
+    `Player.step_combat(frame, delta)` runs the same pieces (gun timers, the frame's slot and flashlight press,
+    melee, med, equip, gun) for a server avatar (not yet the battery drain or quick keys: S2/S5). `QuickSlots.tick` reads its keys from `QuickSlots.sample_keys()` (still `Input` offline).
+  - Spread (N12) comes from `Player.spread_provider` (shot spread in, angle offset out; a non-number or non-finite offset counts as 0); unset, offline keeps
+    `randf_range(-spread, spread)` exactly. Each shot's bullet takes `Player.shot_hit_mask` (default
+    `Projectile.HIT_MASK`, world and enemies), so S2 can add players for PvP.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
   keeps its unacked frames with the predicted state after each. At the start of each physics tick it compares the
   newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it

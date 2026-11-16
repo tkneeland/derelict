@@ -1,0 +1,146 @@
+# #262 full verification at e1573fa (feat/262 merged with main 55d9af1), Windows, Godot 4.6.2 headless
+## build
+build done
+## smoke: godot --headless --path . --quit-after 300
+exit=0 errors=0
+## bash tests/run_all.sh
+PASS import
+PASS tests/test_ambience.gd
+PASS tests/test_armor.gd
+PASS tests/test_bag.gd
+PASS tests/test_battery.gd
+PASS tests/test_boss.gd
+PASS tests/test_brute.gd
+PASS tests/test_camera.gd
+PASS tests/test_chunks.gd
+PASS tests/test_combat_frame.gd
+PASS tests/test_combat_trace.gd
+PASS tests/test_crawler.gd
+PASS tests/test_dark.gd
+PASS tests/test_doors.gd
+PASS tests/test_durability.gd
+PASS tests/test_equip.gd
+PASS tests/test_equip_raid.gd
+PASS tests/test_events.gd
+PASS tests/test_extracts.gd
+PASS tests/test_feedback.gd
+PASS tests/test_flow.gd
+PASS tests/test_fog.gd
+PASS tests/test_fog_worlds.gd
+PASS tests/test_font.gd
+PASS tests/test_footsteps.gd
+PASS tests/test_glyphs.gd
+PASS tests/test_grenades.gd
+PASS tests/test_guns.gd
+PASS tests/test_hitch.gd
+PASS tests/test_hud.gd
+PASS tests/test_inventory.gd
+PASS tests/test_items.gd
+PASS tests/test_labels.gd
+PASS tests/test_level.gd
+PASS tests/test_loot.gd
+PASS tests/test_meds.gd
+PASS tests/test_melee.gd
+PASS tests/test_minimap.gd
+PASS tests/test_minimap_bounds.gd
+PASS tests/test_mob.gd
+PASS tests/test_mouse_capture.gd
+PASS tests/test_move_trace.gd
+PASS tests/test_navmap.gd
+PASS tests/test_net.gd
+PASS tests/test_net_input_v3.gd
+PASS tests/test_net_processes.gd
+PASS tests/test_overworld.gd
+PASS tests/test_overworld2.gd
+PASS tests/test_pad.gd
+PASS tests/test_player.gd
+PASS tests/test_profile.gd
+PASS tests/test_quick_keys.gd
+PASS tests/test_quit_hint.gd
+PASS tests/test_raid.gd
+PASS tests/test_raid_intents.gd
+PASS tests/test_raid_runs.gd
+PASS tests/test_raid_summary.gd
+PASS tests/test_result_screen.gd
+PASS tests/test_scav.gd
+PASS tests/test_settings.gd
+PASS tests/test_sfx.gd
+PASS tests/test_shadow_budget.gd
+PASS tests/test_spitter.gd
+PASS tests/test_stack_split.gd
+PASS tests/test_stalker.gd
+PASS tests/test_swarm.gd
+PASS tests/test_trader.gd
+PASS tests/test_tutorial.gd
+PASS tests/test_vault.gd
+PASS tests/test_weapon_bar.gd
+PASS tests/test_workbench.gd
+PASS tests/test_xp.gd
+ALL PASSED (71 test files)
+ambience tests: 47 checks, 0 failed
+armor tests: 112 checks, 0 failed
+bag tests: 28 checks, 0 failed
+battery tests: 64 checks, 0 failed
+boss tests: 133 checks, 0 failed
+brute tests: 60 checks, 0 failed
+camera tests: 6 checks, 0 failed
+chunk tests: 477 checks, 0 failed
+combat frame tests: 28 checks, 0 failed
+crawler tests: 44 checks, 0 failed
+dark tests: 68 checks, 0 failed
+door tests: 35 checks, 0 failed
+durability tests: 44 checks, 0 failed
+equip tests: 15 checks, 0 failed
+equip_raid tests: 49 checks, 0 failed
+events tests: 35 checks, 0 failed
+extracts tests: 30 checks, 0 failed
+feedback tests: 41 checks, 0 failed
+flow tests: 34 checks, 0 failed
+fog tests: 79 checks, 0 failed
+fog worlds tests: 21 checks, 0 failed
+font tests: 270 checks, 0 failed
+footstep tests: 23 checks, 0 failed
+glyph tests: 199 checks, 0 failed
+grenade tests: 46 checks, 0 failed
+gun tests: 39 checks, 0 failed
+hud tests: 26 checks, 0 failed
+inventory tests: 149 checks, 0 failed
+item tests: 94 checks, 0 failed
+level tests: 12 checks, 0 failed
+loot tests: 61 checks, 0 failed
+meds tests: 164 checks, 0 failed
+melee tests: 34 checks, 0 failed
+minimap tests: 40 checks, 0 failed
+minimap bounds tests: 46 checks, 0 failed
+mob tests: 43 checks, 0 failed
+mouse capture tests: 17 checks, 0 failed
+navmap tests: 83 checks, 0 failed
+net tests: 121 checks, 0 failed
+net input v3 tests: 26 checks, 0 failed
+net process tests: 8 checks, 0 failed
+overworld tests: 26 checks, 0 failed
+overworld2 tests: 83 checks, 0 failed
+pad tests: 56 checks, 0 failed
+player tests: 54 checks, 0 failed
+profile tests: 39 checks, 0 failed
+quick keys tests: 115 checks, 0 failed
+quit hint tests: 15 checks, 0 failed
+raid tests: 30 checks, 0 failed
+raid intent tests: 149 checks, 0 failed
+raid run tests: 39 checks, 0 failed
+raid summary tests: 77 checks, 0 failed
+result screen tests: 54 checks, 0 failed
+scav tests: 82 checks, 0 failed
+settings tests: 48 checks, 0 failed
+sfx tests: 103 checks, 0 failed
+spitter tests: 49 checks, 0 failed
+stack split tests: 197 checks, 0 failed
+stalker tests: 71 checks, 0 failed
+swarm tests: 50 checks, 0 failed
+trader tests: 57 checks, 0 failed
+tutorial tests: 52 checks, 0 failed
+vault tests: 32 checks, 0 failed
+weapon bar tests: 53 checks, 0 failed
+workbench tests: 100 checks, 0 failed
+xp tests: 80 checks, 0 failed
+run_all exit=0

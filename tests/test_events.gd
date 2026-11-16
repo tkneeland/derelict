@@ -233,12 +233,16 @@ func test_result_line() -> void:
 	w.raid.time_left = 0.0
 	tick(w.raid, 1.0)
 	var text := ""
-	for c in w.raid.get_children():
-		if c is CanvasLayer:
-			for l in c.get_children():
-				if l is Label:
-					text = l.text
-	check(text.contains("Event: Blackout"), "the result screen shows 'Event: Blackout'")
+	check(w.raid.summary != null, "the raid ended on the summary")
+	var stack: Array[Node] = []
+	if w.raid.summary != null:
+		stack.append(w.raid.summary)
+	while not stack.is_empty(): # the raid summary (#139) puts each line in its own Label
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is Label:
+			text += (n as Label).text + "\n"
+	check(text.contains("Event: Blackout"), "the raid summary shows 'Event: Blackout'")
 	teardown(w)
 
 

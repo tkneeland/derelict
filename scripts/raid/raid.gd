@@ -1,10 +1,14 @@
 class_name Raid
 extends Node
-## Raid rules for one run: countdown timer, extract zones, the power switch
-## that opens the conditional extract, and the end-of-raid result screen.
-## All outcome decisions live here so this can move to the server later.
+## The shared raid (#260): the countdown timer, extract zones, the power switch that opens the conditional extract,
+## the raid event and the smuggler, plus one RaidRun per avatar (extract progress, outcome, kills, XP, body drop).
+## `run` is this machine's own run (Main keeps exactly one); its end shows the result screen. All outcome decisions
+## live here and in the runs, so this can move to the server later.
 
+## The local run ended (single player: the raid is over for this machine).
 signal ended(outcome: Outcome)
+## Any run ended, the local one included; read the result from its stats.
+signal run_ended(run: RaidRun)
 
 enum Outcome { NONE, EXTRACTED, MIA, KIA }
 
@@ -12,7 +16,6 @@ enum Outcome { NONE, EXTRACTED, MIA, KIA }
 const NORMAL_DURATION := 1200.0
 ## Hard cap of a raid on a boss derelict (the captain's bridge fight) in seconds (30 min).
 const BOSS_DURATION := 1800.0
-const RESULT_MARGIN := 40.0 # px each side of the result text (#185)
 
 ## Raid length in seconds. Defaults to the normal cap; a level with the captain's lair raises it to BOSS_DURATION
 ## (see duration_for) when the map is built, before the events and HUD read it.
@@ -27,11 +30,6 @@ const RESULT_MARGIN := 40.0 # px each side of the result text (#185)
 @export var player_path: NodePath
 
 var time_left := 0.0
-var extract_progress := 0.0 # seconds stood in the current zone
-var current_zone: ExtractZone
-var outcome := Outcome.NONE
-var extracted_at := ""
-var extracted_kind := ""
 ## The line-of-sight fog (#98): hidden extracts are revealed once it has seen their tiles. Null = no fog, all revealed.
 var fog: FogOfWar
 var zones: Array[ExtractZone] = []
@@ -39,17 +37,71 @@ var power_switch: PowerSwitch
 ## Seeded raid event (#107); built with the extracts.
 var events: RaidEvents
 
-## XP decided here, in the simulation (#53): kills so far, then the total once the raid ends.
-var kill_xp := 0
-var kills := 0
-var xp_earned := 0
-## Levels the profile gains from xp_earned (known when the result shows; Main applies the XP).
-var levels_gained := 0
-var level_after := 1
+## This machine's own avatar's run (the player at player_path). Main keeps exactly this one and reads its stats.
+var run := RaidRun.new()
+## Every avatar's run in this raid, the local run first.
+var runs: Array[RaidRun] = []
+## The local run's result screen, once it has ended.
+var summary: RaidSummary
+
+# The local run's state, read through here (the HUD, tests and older callers use the Raid's names).
+var extract_progress: float:
+	get:
+		return run.extract_progress
+	set(value):
+		run.extract_progress = value
+var current_zone: ExtractZone:
+	get:
+		return run.current_zone
+	set(value):
+		run.current_zone = value
+var outcome: Outcome:
+	get:
+		return run.outcome
+	set(value):
+		run.outcome = value
+var extracted_at: String:
+	get:
+		return run.extracted_at
+	set(value):
+		run.extracted_at = value
+var extracted_kind: String:
+	get:
+		return run.extracted_kind
+	set(value):
+		run.extracted_kind = value
+var kill_xp: int:
+	get:
+		return run.kill_xp
+	set(value):
+		run.kill_xp = value
+var kills: int:
+	get:
+		return run.kills
+var xp_earned: int:
+	get:
+		return run.xp_earned
+	set(value):
+		run.xp_earned = value
+var levels_gained: int:
+	get:
+		return run.levels_gained
+	set(value):
+		run.levels_gained = value
+var level_after: int:
+	get:
+		return run.level_after
+	set(value):
+		run.level_after = value
+## What the local run was worth (#139): its RaidStats, shown by RaidSummary.
+var stats: RaidStats:
+	get:
+		return run.stats
+	set(value):
+		run.stats = value
 
 var _level: Level
 var _player: Player
-var _result_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -58,8 +110,8 @@ func _ready() -> void:
 	time_left = raid_duration
 	_level = get_node(level_path) as Level
 	_player = get_node(player_path) as Player
-	_player.damaged.connect(_on_player_damaged)
-	_player.died.connect(_on_player_died)
+	run.local = true
+	_track(run, _player)
 	# Don't rely on sibling _ready order: build once the level says its map exists.
 	if _level.is_built:
 		_build_extracts()
@@ -70,6 +122,19 @@ func _ready() -> void:
 ## The hard cap for a raid on `level`: BOSS_DURATION when it has the captain's lair, else NORMAL_DURATION.
 static func duration_for(level: Level) -> float:
 	return BOSS_DURATION if level != null and level.has_lair() else NORMAL_DURATION
+
+
+## Adds another avatar's run to this raid (the server's other players); it shares the clock, zones and events.
+func add_run(avatar: Player) -> RaidRun:
+	var r := RaidRun.new()
+	_track(r, avatar)
+	return r
+
+
+func _track(r: RaidRun, avatar: Player) -> void:
+	r.setup(self, _level, avatar)
+	r.ended.connect(_on_run_ended)
+	runs.append(r)
 
 
 func _build_extracts() -> void:
@@ -91,12 +156,21 @@ func _build_extracts() -> void:
 	events.setup(self, _level, _player)
 
 
-## A mob died: tally its XP (called by Mob through the "raid" group).
-func register_kill(xp: int) -> void:
-	if is_over():
-		return
-	kills += 1
-	kill_xp += xp
+## A mob died: tally its XP for the run of the avatar that killed it (called by Mob through the "raid" group).
+## A kill naming no avatar is the only run's in a one-run raid, and nobody's when several runs share the raid.
+func register_kill(xp: int, mob: Node = null, killer: Node = null) -> void:
+	var r := _run_for(killer)
+	if r != null:
+		r.register_kill(xp, mob)
+
+
+func _run_for(avatar: Node) -> RaidRun:
+	if avatar == null:
+		return runs[0] if runs.size() == 1 else null
+	for r in runs:
+		if r.player == avatar:
+			return r
+	return null
 
 
 ## The interact key: flips the power switch, else pays the smuggler when standing in its zone.
@@ -107,7 +181,7 @@ func try_interact() -> bool:
 	if power_switch.try_flip():
 		return true
 	for z in zones:
-		if z.kind == "smuggler" and not z.is_open and not z.sealed and z.has_player():
+		if z.kind == "smuggler" and not z.is_open and not z.sealed and z.has_player(_player):
 			return _pay_smuggler(z)
 	return false
 
@@ -159,21 +233,25 @@ func _any_seen(seen: PackedByteArray, z: ExtractZone) -> bool:
 
 
 func extract_fraction() -> float:
-	return clampf(extract_progress / extract_time, 0.0, 1.0)
+	return run.extract_fraction()
 
 
+## The local run has ended (the raid is over for this machine).
 func is_over() -> bool:
-	return outcome != Outcome.NONE
+	return run.is_over()
+
+
+## Every run has ended: the clock stops.
+func is_finished() -> bool:
+	return not runs.is_empty() and runs.all(func(r: RaidRun) -> bool: return r.is_over())
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_over():
-		if event.is_action_pressed("restart"):
+		# Plain R (and Enter, Space, Esc) continue from the summary; only the debug Shift+R is handled here.
+		if event.is_action_pressed("restart") and DebugGate.on() and event is InputEventKey and event.shift_pressed:
 			get_viewport().set_input_as_handled()
-			if DebugGate.on() and event is InputEventKey and event.shift_pressed:
-				restart() # debug: straight back into a raid
-			else:
-				to_stash()
+			restart() # debug: straight back into a raid
 		return
 	if event.is_action_pressed("interact"):
 		try_interact()
@@ -188,12 +266,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_over():
+	if is_finished():
 		return
 	if time_left <= 0.0:
-		# Timed out last tick and nothing killed the player since: MIA. Resolving one tick
-		# late lets a lethal hit in the expiry frame (processed after us) win as KIA.
-		_end(Outcome.MIA)
+		# Timed out last tick: every run still in the raid is MIA. Resolving one tick late lets a lethal hit
+		# in the expiry frame (processed after us) win as KIA.
+		for r in runs:
+			r.end(Outcome.MIA) # a run that already ended keeps its outcome
 		return
 	_update_zones()
 	var before := time_left
@@ -203,23 +282,8 @@ func _physics_process(delta: float) -> void:
 		events.tick(delta)
 	if time_left <= 0.0:
 		return
-
-	var zone := _zone_with_player()
-	if zone != current_zone:
-		_reset_progress()
-		current_zone = zone
-	if current_zone != null:
-		var was := extract_progress
-		extract_progress += delta
-		if floorf(extract_progress) > floorf(was) and extract_progress < extract_time:
-			Sfx.play(&"extract_tick")
-		current_zone.progress = extract_fraction()
-		if extract_progress >= extract_time:
-			extracted_at = current_zone.zone_name
-			extracted_kind = current_zone.kind
-			if extracted_kind == "oneshot":
-				current_zone.seal()
-			_end(Outcome.EXTRACTED)
+	for r in runs:
+		r.tick(delta)
 
 
 ## Warning on entering the last minute, then one tick per second for the last 10 s.
@@ -251,53 +315,6 @@ func to_stash() -> void:
 	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
 
 
-func _zone_with_player() -> ExtractZone:
-	for z in zones:
-		if z.is_open and z.has_player():
-			return z
-	return null
-
-
-func _reset_progress() -> void:
-	extract_progress = 0.0
-	if current_zone != null:
-		current_zone.progress = 0.0
-
-
-func _on_player_damaged(_amount: float) -> void:
-	if current_zone != null and extract_progress > 0.0:
-		_reset_progress()
-
-
-## Death wins over a same-frame timer expiry; _end resolves the outcome once.
-func _on_player_died() -> void:
-	_drop_body()
-	_end(Outcome.KIA)
-
-
-## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
-func _drop_body() -> void:
-	var body := LootContainer.player_body(_player.inventory)
-	_strip_armor_into(body)
-	_level.add_child(body)
-	body.global_position = _player.global_position
-
-
-## Worn armor comes off into the body (#14): death drops everything you wore, like the bag. The body grows rows
-## if a piece doesn't fit, so nothing is lost.
-func _strip_armor_into(body: LootContainer) -> void:
-	if _player.armor == null:
-		return
-	for slot in ArmorSet.SLOTS:
-		var s := _player.armor.take_off(slot)
-		if s == null:
-			continue
-		if body.inventory == null:
-			body.inventory = Inventory.new(10, 6)
-		while not body.inventory.auto_place(s):
-			body.inventory.resize(body.inventory.width, body.inventory.height + 1)
-
-
 func _on_power_flipped() -> void:
 	HitchLog.note("power flipped")
 	for z in zones:
@@ -306,91 +323,24 @@ func _on_power_flipped() -> void:
 	events.restore_power()
 
 
+## Ends the local run with `o` (resolved once).
 func _end(o: Outcome) -> void:
-	if is_over():
-		return
-	outcome = o
-	HitchLog.note("raid end %d" % o)
-	_settle_xp()
-	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
-	get_tree().paused = true
-	MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
-	_show_result()
-	ended.emit(o)
+	run.end(o)
 
 
-## Kill XP always counts (death included); an extract adds 50 + 10% of the bag's value. The profile applies it.
-func _settle_xp() -> void:
-	xp_earned = kill_xp
-	if outcome == Outcome.EXTRACTED:
-		xp_earned += Profile.extract_xp(_player.inventory)
-	var profile := Profile.get_current()
-	var before := Profile.level_for_xp(profile.xp)
-	level_after = Profile.level_for_xp(profile.xp + xp_earned)
-	levels_gained = level_after - before
-
-
-func xp_text() -> String:
-	var t := "+%d XP" % xp_earned
-	if levels_gained > 0:
-		t += "\nLEVEL UP! Level %d" % level_after
-	return t
+## A run ended. The local run's end is the raid's end on this machine: sting, pause and the result screen.
+func _on_run_ended(r: RaidRun) -> void:
+	if r.local:
+		Sfx.play(&"extract_success" if r.outcome == Outcome.EXTRACTED else &"sting")
+		get_tree().paused = true
+		MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
+		_show_result()
+		ended.emit(r.outcome)
+	run_ended.emit(r)
 
 
 func _show_result() -> void:
-	_result_layer = CanvasLayer.new()
-	_result_layer.layer = 10
-	add_child(_result_layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.75)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_layer.add_child(bg)
-
-	var title: String
-	var detail: String
-	var col: Color
-	match outcome:
-		Outcome.EXTRACTED:
-			title = "EXTRACTED"
-			detail = result_detail()
-			col = Color(0.3, 1.0, 0.5)
-		Outcome.MIA:
-			title = "MISSING IN ACTION"
-			detail = "The raid timer ran out. Everything is lost."
-			col = Color(1.0, 0.7, 0.25)
-		_:
-			title = "KILLED IN ACTION"
-			detail = "You died. Everything is lost."
-			col = Color(1.0, 0.3, 0.25)
-
-	var label := Label.new()
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = RESULT_MARGIN # side margins plus word wrap keep long lines on the 640x360 screen (#185)
-	label.offset_right = -RESULT_MARGIN
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", col)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 3)
-	var event_line := events.result_text() if events != null else ""
-	if event_line != "":
-		detail += "\n" + event_line
-	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
-	label.name = "ResultLabel"
-	_result_layer.add_child(label)
-
-
-## How you left, for the result screen.
-func result_detail() -> String:
-	var how: String = {"open": "an open exit", "conditional": "the powered exit",
-		"smuggler": "the smuggler (paid %d cr)" % ExtractZone.SMUGGLER_FEE,
-		"oneshot": "a one-shot exit (now sealed)"}.get(extracted_kind, "an exit")
-	return "Exited via %s, %s, with %s left. You keep everything." % [extracted_at, how, format_time(time_left)]
-
-
-static func format_time(seconds: float) -> String:
-	var s := int(ceilf(seconds))
-	return "%02d:%02d" % [s / 60, s % 60]
+	summary = RaidSummary.new()
+	add_child(summary)
+	summary.setup(run.stats)
+	summary.continued.connect(to_stash)
