@@ -1,0 +1,18 @@
+commit: 5358330e74acb37991ff5d82f905fabebbb6a909 + working tree
+PASS ask.sh: ask: 28 passed, 0 failed
+PASS beacon-channel.sh: beacon-channel: 34 passed, 0 failed
+PASS dev-idle.sh: dev-idle: 63 passed, 0 failed
+PASS discord-admin.sh: discord-admin: 18 passed, 0 failed
+PASS discord-approvals.sh: discord-approvals: 24 passed, 0 failed
+PASS discord-bugs.sh: discord-bugs: 59 passed, 0 failed
+PASS discord-mentions.sh: PASS no allowlist pings nobody
+PASS hive-failover.sh: hive-failover: 46 passed, 0 failed
+PASS hive-join.sh: all passed
+PASS hive.sh: hive: 53 passed, 0 failed
+PASS msg-quota.sh: msg-quota: 62 passed, 0 failed
+PASS pace.sh: pace tests: 91 passed, 0 failed
+PASS repo-paths.sh: repo-paths: 10 passed, 0 failed
+PASS reserve-cap.sh: reserve-cap: 10 passed, 0 failed
+PASS triage-watch-in-progress.sh: triage-watch-in-progress: 20 passed, 0 failed
+all tests passed
+exit 0

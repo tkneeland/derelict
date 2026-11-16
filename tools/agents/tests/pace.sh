@@ -76,14 +76,17 @@ snap 20 9000 90 0;       check "weekly reset unknown: pace not judged" "$(st)" B
 # 6 missing, unreadable or stale snapshot: ON_PACE, never a burst
 rm -f "$SNAP";      check "missing snapshot ON_PACE" "$(st)" ON_PACE
 echo "not json" > "$SNAP"; check "garbage snapshot ON_PACE" "$(st)" ON_PACE
+echo "{\"model\":{\"display_name\":\"x\"}}" > "$SNAP"; check "snapshot without rate_limits ON_PACE" "$(st)" ON_PACE
+printf '{"rate_limits":{"five_hour":{"resets_at":%s},"seven_day":{"used_percentage":99,"resets_at":%s}}}' $((now + 9000)) $((now + HALFWK)) > "$SNAP"; check "5h used unknown: weekly guard still AHEAD" "$(st)" AHEAD
 snap 0 0 $W7 7200;  check "stale snapshot (2h, would be BEHIND) ON_PACE" "$(st)" ON_PACE
 snap 0 0 $W7 600;   check "10 min old snapshot still counts" "$(st)" BEHIND
 snap 0 0 $W7 0; touch -t "$(fmt_e $((now + 600)) +%Y%m%d%H%M.%S)" "$SNAP"; check "future mtime is fresh" "$(st)" BEHIND
 # 7 margin: PACE_MARGIN and the tuning override
-snap 40 9000 $W7; check "margin 10 mid 40 ON_PACE" "$(st)" ON_PACE
-check "margin 5 mid 40 BEHIND" "$(PACE_MARGIN=5 st)" BEHIND
+snap 56 9000 $W7; check "margin 10 mid 56 ON_PACE" "$(st)" ON_PACE
+check "AHEAD margin 5 mid 56 AHEAD" "$(PACE_MARGIN=5 st)" AHEAD
+snap 40 9000 $W7; check "AHEAD margin does not move the BEHIND edge" "$(PACE_MARGIN=5 st)" ON_PACE
 printf 'PACE_MARGIN=5\nMAX_WORKERS=2\n' > "$S/pace-tuning.conf"
-check "pace-tuning.conf overrides margin" "$(st)" BEHIND; check "pace-tuning.conf overrides max" "$(bash "$PACE" max)" 2
+snap 56 9000 $W7; check "pace-tuning.conf overrides margin" "$(st)" AHEAD; check "pace-tuning.conf overrides max" "$(bash "$PACE" max)" 2
 rm -f "$S/pace-tuning.conf"
 check "max defaults to DAY_AGENTS" "$(bash "$PACE" max)" 3
 check "max clamped to 4" "$(MAX_WORKERS=9 bash "$PACE" max)" 4
@@ -132,8 +135,8 @@ check "window row" "$(sed -n 2p "$S/pace-windows.csv")" "$ws,100,120,20,10,3"
 check "lastwin" "$(bash "$PACE" lastwin)" "100 20"
 tick $((we + 200)) 5 1 0 $((we + 18002))   # same window (reset jitter): no second close
 check "jitter does not close a window" "$(wc -l < "$S/pace-windows.csv" | tr -d ' ')" 2
-# window B has no hit-100, a fresh one-row window: still not enough history to tune
-check "tune needs 3 windows" "$(grep -c MAX_WORKERS "$S/pace-tuning.conf" 2>/dev/null)" "1"
+# one closed window is too little history to tune (needs 3)
+check "conf written after the first close" "$(grep -c MAX_WORKERS "$S/pace-tuning.conf" 2>/dev/null)" "1"
 check "no change with 1 window" "$(grep -c '^# last change: none' "$S/pace-tuning.conf")" 1
 export HIVE_NOW=$now
 
@@ -200,7 +203,7 @@ check "hive_beacon parses pace" "$(. "$AG/hive-env.sh"; echo "x|bob|USAGE|1% 2% 
 
 # 14 the false ASK: r5=1970 (no 5h window started yet) with a real weekly % never triggers the ASK; a missing weekly still does
 rm -f "$S"/.msg-* "$S/msg-inbox.log"; : > "$S/curl.log"; unset HIVE_NOW
-unset WATCH_PEERS; export WATCH_PEERS=bob
+
 sent_ask() { grep -c " ASK " "$S/curl.log"; }
 echo "$(date -u +%s)|bob|USAGE|0% 31% $far r5=1970-01-01T00:00:00Z agents=0 at=$(iso $now)" > "$S/msg-inbox.log"
 bash "$AG/hive-msg.sh" heartbeat >/dev/null 2>&1; check "r5=1970 with a real weekly: no ASK" "$(sent_ask)" 0
@@ -223,7 +226,7 @@ check "no claude command in hive-pace.sh" "$(printf '%s\n' "$code" | grep -Ec '(
 : > "$T/claude-calls.log"; export HIVE_NOW=$now; snap 34 10800 $W7
 for c in state target explain max "log 1 2" tune lastwin report; do bash "$PACE" $c >/dev/null 2>&1; done
 check "no claude shim call at run time" "$(wc -l < "$T/claude-calls.log" | tr -d ' ')" 0
-check "no network call from hive-pace.sh" "$(grep -c 'curl\|wget\|gh ' <<<"$code")" 0
+check "no network call from hive-pace.sh" "$(grep -Ec 'curl|wget|gh ' <<<"$code")" 0
 
 echo "pace tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

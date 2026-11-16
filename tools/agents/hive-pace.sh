@@ -3,8 +3,8 @@
 # Goal: use this machine's 5h window in exactly 5 hours (not 1-2 h and then dead, not under budget), without blowing the 7d cap.
 #   hive-pace.sh [state]   prints AHEAD | ON_PACE | BEHIND
 #       elapsed5 = (5h - (r5 - now)) / 5h; the target is used5 ~= elapsed5 x 100
-#       AHEAD   used5 > target + margin  (or the weekly guard below): start no new workers; prefer cheap work
-#       BEHIND  used5 < target - margin, or no 5h window yet (r5 = 1970 / past): start another worker, up to MAX_WORKERS
+#       AHEAD   used5 > target + PACE_MARGIN (the tuned knob, 5..20, default 10; or the weekly guard below): start no new workers; prefer cheap work
+#       BEHIND  used5 < target - PACE_BEHIND_MARGIN (fixed, default 10), or no 5h window yet (r5 = 1970 / past): start another worker, up to MAX_WORKERS
 #       ON_PACE otherwise: keep the current number of workers
 #       Weekly guard (wins over the 5h pace): used7 > elapsed7 x 100 + 5, or 100 - used7 <= MIN_WEEKLY_REMAINING_FOR_TICKETS -> AHEAD.
 #       Missing, unreadable or stale (> PACE_STALE_SECS, default 1800) snapshot -> ON_PACE (never start a burst on bad data).
@@ -29,7 +29,7 @@ now=${HIVE_NOW:-$(date -u +%s)}
 snap=$HIVE_STATE/usage-snapshot.json
 PLOG=$HIVE_STATE/pace-log.csv; PWIN=$HIVE_STATE/pace-windows.csv; PTUNE=$HIVE_STATE/pace-tuning.conf; PCUR=$HIVE_STATE/.pace-window
 WIN5=18000; WIN7=604800
-: "${PACE_MARGIN:=10}" "${PACE_STALE_SECS:=1800}"
+: "${PACE_MARGIN:=10}" "${PACE_BEHIND_MARGIN:=10}" "${PACE_STALE_SECS:=1800}"
 : "${MAX_WORKERS:=${DAY_AGENTS:-3}}"
 isnum() { case $1 in ''|*[!0-9]*) return 1;; esac; return 0; }
 # the local tuning override: only the two known keys, numbers only (never sourced)
@@ -37,7 +37,7 @@ tv() { local v; v=$(sed -n "s/^$1=\([0-9][0-9]*\).*/\1/p" "$PTUNE" 2>/dev/null |
 v=$(tv PACE_MARGIN) && PACE_MARGIN=$v
 v=$(tv MAX_WORKERS) && MAX_WORKERS=$v
 isnum "$PACE_MARGIN" || PACE_MARGIN=10
-isnum "$MAX_WORKERS" || MAX_WORKERS=3
+isnum "$MAX_WORKERS" || MAX_WORKERS=${DAY_AGENTS:-3}
 [ "$MAX_WORKERS" -lt 1 ] && MAX_WORKERS=1; [ "$MAX_WORKERS" -gt 4 ] && MAX_WORKERS=4
 
 # read_snap: sets s_ok (1 = fresh and readable), u5 r5 u7 r7 (integers, empty when unknown) and s_age
@@ -54,6 +54,7 @@ read_snap() {
 $line
 EOT
   [ "$u5" = - ] && u5=""; [ "$r5" = - ] && r5=""; [ "$u7" = - ] && u7=""; [ "$r7" = - ] && r7=""
+  [ -z "$r5" ] && [ -z "$u5" ] && return 0     # no five_hour data at all (status line before its first API response): not a window
   [ -n "$r5" ] && [ "$r5" -le 86400 ] && r5=""    # 1970: no 5h window started yet
   [ -n "$r7" ] && [ "$r7" -le 86400 ] && r7=""
   s_ok=1
@@ -71,9 +72,10 @@ compute() {
   if [ -z "$e5" ]; then state=BEHIND                      # no window yet, or it is over: nothing used, so catch up
   else
     tgt=$(awk -v e="$e5" 'BEGIN { printf "%d", e * 100 + 0.5 }')
-    [ -n "$u5" ] || return 0                              # window but no percentage: cannot judge
-    state=$(awk -v u="$u5" -v e="$e5" -v m="$PACE_MARGIN" 'BEGIN { t = e * 100;
-      if (u > t + m) print "AHEAD"; else if (u < t - m) print "BEHIND"; else print "ON_PACE" }')
+    # window but no percentage: the 5h pace cannot be judged (the weekly guard below still applies)
+    # PACE_MARGIN is the AHEAD margin (the knob the tuner moves); BEHIND uses its own fixed margin
+    [ -z "$u5" ] || state=$(awk -v u="$u5" -v e="$e5" -v m="$PACE_MARGIN" -v b="$PACE_BEHIND_MARGIN" 'BEGIN { t = e * 100;
+      if (u > t + m) print "AHEAD"; else if (u < t - b) print "BEHIND"; else print "ON_PACE" }')
   fi
   # weekly guard: the weekly pace wins over the 5h pace
   if [ -n "$u7" ]; then
@@ -131,7 +133,7 @@ EOT
   echo "tune: $what (margin $mg, max_workers $mw, $n windows)"
 }
 cmd_log() {
-  local ag=${1:-0} rdy=${2:-} cur=0 row stored sr5 smg smw
+  local ag=${1:-0} rdy=${2:-} cur=0 row sr5 smg smw d v
   isnum "$ag" || ag=0
   [ -n "$rdy" ] || rdy=$(ready_cached)
   compute; [ "$s_ok" = 1 ] || return 0

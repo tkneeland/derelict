@@ -77,11 +77,11 @@ Hot shared files (`HOT_FILES`): keep an edit minimal and local (add, don't restr
 
 | State | Rule | The AT session |
 |---|---|---|
-| `AHEAD` | `used5 > elapsed5 x 100 + margin` (`margin` default 10) | start no new worker; running ones finish; prefer cheap work (reviews, merges, Haiku/Sonnet-mechanical fixes) until back on pace |
+| `AHEAD` | `used5 > elapsed5 x 100 + margin` (`PACE_MARGIN`, default 10, the knob the tuner moves) | start no new worker; running ones finish; prefer cheap work (reviews, merges, Haiku/Sonnet-mechanical fixes) until back on pace |
 | `ON_PACE` | in between | keep the current number of workers (never zero while ready tickets exist, rule 2) |
-| `BEHIND` | `used5 < elapsed5 x 100 - margin`, or no 5h window yet (`r5` = 1970, 0% used) | start another worker, up to `MAX_WORKERS`; when nothing is ready take the next ticket from the queue or ask the triagemaster |
+| `BEHIND` | `used5 < elapsed5 x 100 - 10` (`PACE_BEHIND_MARGIN`, fixed), or no 5h window yet (`r5` = 1970, 0% used) | start another worker, up to `MAX_WORKERS`; when nothing is ready take the next ticket from the queue or ask the triagemaster |
 
-`elapsed5 = (5h - (r5 - now)) / 5h`. **Weekly guard (wins over the 5h pace):** with `elapsed7` the fraction of the week gone, `used7 > elapsed7 x 100 + 5`, or `100 - used7 <= MIN_WEEKLY_REMAINING_FOR_TICKETS`, makes the state `AHEAD`; the weekly limit binds too, so maxing every window would blow it mid-week. An unknown weekly % or reset skips that part of the guard. A missing, unreadable or stale snapshot (older than `PACE_STALE_SECS`, default 30 min) is `ON_PACE`, never `BEHIND`: bad data must not start a burst. The pace gate is in addition to the 5-hour and weekly throttles of rule 2; the stricter wins.
+`elapsed5 = (5h - (r5 - now)) / 5h`. **Weekly guard (wins over the 5h pace):** with `elapsed7` the fraction of the week gone, `used7 > elapsed7 x 100 + 5`, or `100 - used7 <= MIN_WEEKLY_REMAINING_FOR_TICKETS`, makes the state `AHEAD`; the weekly limit binds too, so maxing every window would blow it mid-week. An unknown weekly % or reset skips that part of the guard. A missing, unreadable, stale (older than `PACE_STALE_SECS`, default 30 min) or rate-limit-less snapshot is `ON_PACE`, never `BEHIND`: bad data must not start a burst. The pace gate is in addition to the 5-hour and weekly throttles of rule 2; the stricter wins.
 
 Where it shows: the status line (`5h 34% (r 3p) / 40% pace`, `hive-pace.sh target`), the `USAGE` beacon (`pace=<state>`, plus `win5=` and `idle=` once a window has closed), the peers line of the status cache and `hive.sh`. `bash tools/agents/hive-pace.sh report` prints a per-account table (5h used, pace, last window's final used5 and idle minutes, beacon age) from the channel inbox, so the owner or triagemaster can see who paces well and who is running `AHEAD` or `BEHIND`.
 
@@ -93,7 +93,7 @@ Where it shows: the status line (`5h 34% (r 3p) / 40% pace`, `hive-pace.sh targe
 
 ## Per-account settings (`tools/agents/accounts/<handle>.conf`)
 
-`ROLE`, `RESERVE`, `AUTO_FILE`, `TZ`, `NIGHT_START`, `NIGHT_END`, `MIN_WEEKLY_REMAINING_FOR_TICKETS`, `SUCCESSION_RANK`, `MAX_WORKERS` (pace governor ceiling, default `DAY_AGENTS`, 1-4), `PACE_MARGIN` (default 10);
+`ROLE`, `RESERVE`, `AUTO_FILE`, `TZ`, `NIGHT_START`, `NIGHT_END`, `MIN_WEEKLY_REMAINING_FOR_TICKETS`, `SUCCESSION_RANK`, `MAX_WORKERS` (pace governor ceiling, default `DAY_AGENTS`, 1-4; the running count is still capped by the mode target of rule 2, so a tuned value above `DAY_AGENTS`/`NIGHT_AGENTS` only matters once that target is raised), `PACE_MARGIN` (AHEAD margin, default 10), `PACE_BEHIND_MARGIN` (default 10);
 optional `DISPLAY_NAME`, `TZ_LABEL`, `REPO_PATH`, `INSTALL_CMD`, `WATCH_PEERS`. Shared thresholds are in
 `accounts/_shared.conf`. Files named `example-*` and `_*` are never accounts.
 
