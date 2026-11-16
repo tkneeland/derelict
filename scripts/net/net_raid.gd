@@ -10,18 +10,24 @@ extends Node2D
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 3 # v3 (#155): the hello carries a player id; profile push and intent packets
+const PROTOCOL_VERSION := 4 # v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
-## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the player id length (u8) and id (UTF-8),
-## then the debug token as UTF-8. The server spawns nothing for a peer until a matching hello arrives, and disconnects
-## one that sends a bad hello or none.
+## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
+## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
+## as UTF-8. The server derives the player id itself from the validated credential (#156); the client never names one.
+## The server spawns nothing for a peer until a valid hello arrives, and disconnects one that sends a bad hello or none,
+## after a one-packet reject (NetAuth.encode_reject) saying why.
 const HELLO_MAGIC := 0x48
-const MAX_HELLO_BYTES := 128
+const MAX_HELLO_BYTES := 8 + NetAuth.MAX_TICKET_BYTES + 64
 ## A connected peer that has not said hello within this is disconnected.
 const HELLO_TIMEOUT_SEC := 5.0
+## A refused peer is sent its reject code, then disconnected this long after (so the code arrives first).
+const REJECT_GRACE_SEC := 0.3
 const MAX_PEERS := 8
 ## A client that has not joined (connected and received raid_info) within this fails.
 const CONNECT_TIMEOUT_SEC := 10.0
+## A peer whose Steam ticket is still being validated after this long is refused (the validator itself gives up at 8 s).
+const VALIDATE_TIMEOUT_SEC := 12.0
 ## SERVER and headless CLIENT processes cap their frame rate so a headless process does not spin a full core.
 const HEADLESS_MAX_FPS := 120
 ## Debug autopilot: start once another avatar has been seen for this many consecutive ticks.
@@ -51,10 +57,22 @@ var _connect_timer := 0.0
 var hello_version := PROTOCOL_VERSION
 ## Server: connected peers that have not yet sent a valid hello (peer id -> seconds waiting). They have no avatar.
 var _unaccepted := {}
-## Server: peers refused (bad or mismatched hello, or no hello in time).
+## Server: peers refused (bad or mismatched hello, no hello in time, or a login that failed).
 var refused := 0
 ## Server: every player's profile, keyed by player id (#155).
 var profiles := ProfileStore.new()
+## Server: checks Steam tickets (#156). Null = SteamWebValidator.from_env at start_server; tests set a stub first.
+var auth: AuthValidator
+## Server: peers whose Steam ticket is being validated (peer id -> seconds validating). They have no avatar and are not timed out
+## (the validator bounds its own wait).
+var _validating := {}
+## Client: supplies the Steam ticket (a Callable returning PackedByteArray); invalid (the default) = SteamTicket.fetch. Tests set a stub.
+var ticket_provider := Callable()
+## Client: the reject code of a failed login ("" while none), and its signal.
+var login_error := ""
+signal login_failed(code: String)
+var _credential: Array = []
+const LOGIN_FAILED_SCENE := "res://scenes/login_failed.tscn"
 ## Client: the server's profile as last pushed (a read-only mirror: save() never writes). Null until the first push.
 var profile: Profile
 var profiles_received := 0
@@ -75,8 +93,9 @@ func _ready() -> void:
 	elif mode == NetLaunch.Mode.CLIENT:
 		err = start_client(config.host, config.port)
 	if err != OK:
-		print("NET: could not start (%s)" % error_string(err))
-		_quit(1)
+		if login_error.is_empty(): # a missing login credential is reported (and handled) by _login_failed instead
+			print("NET: could not start (%s)" % error_string(err))
+			_quit(1)
 
 
 func _mp() -> SceneMultiplayer:
@@ -95,6 +114,12 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 	_mp().server_relay = false
 	multiplayer.multiplayer_peer = peer
 	server = NetServer.new(self)
+	if auth == null:
+		var web := SteamWebValidator.from_env(self)
+		if not web.is_configured():
+			print("NET: steam login is not configured (set %s and %s); every Steam ticket is refused"
+				% [SteamWebValidator.ENV_APP_ID, SteamWebValidator.ENV_KEY])
+		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	_mp().peer_packet.connect(_on_peer_packet)
@@ -122,28 +147,47 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	_unaccepted.erase(id)
 	var hello := decode_hello(bytes)
 	if hello.is_empty():
-		_refuse_peer(id, "bad hello")
+		_refuse_peer(id, "bad hello", "bad_hello")
 		return
 	if int(hello[0]) != PROTOCOL_VERSION:
-		_refuse_peer(id, "protocol mismatch (client %d, server %d)" % [int(hello[0]), PROTOCOL_VERSION])
+		_refuse_peer(id, "protocol mismatch (client %d, server %d)" % [int(hello[0]), PROTOCOL_VERSION], "version")
 		return
 	var token: String = config.get("token", "") if OS.is_debug_build() else ""
-	if not token.is_empty() and str(hello[2]) != token:
-		_refuse_peer(id, "token mismatch")
+	if not token.is_empty() and str(hello[3]) != token:
+		_refuse_peer(id, "token mismatch", "token")
 		return
-	# The player id (#155). DEBUG PLACEHOLDER: #156 replaces it with the SteamID from the auth ticket. A client-chosen id
-	# is trusted only in a debug build; a release server ignores it and gives the peer a guest id with an in-memory
-	# profile, so a release client can never name (and so open) another player's profile.
-	var debug_id := OS.is_debug_build()
-	var player_id: String = str(hello[1]) if debug_id else "guest_%d" % id
+	# The player id (#156) is derived here, from a credential the server checks; a client never names its own id.
+	var credential: PackedByteArray = hello[2]
+	var player_id := ""
+	if int(hello[1]) == NetAuth.KIND_DEV:
+		var dev := NetAuth.dev_login(credential.get_string_from_utf8(), bool(config.get("allow_dev_login", false)),
+			OS.is_debug_build())
+		if not dev.ok:
+			_refuse_peer(id, "dev login refused (%s)" % dev.error, str(dev.error))
+			return
+		player_id = dev.player_id
+	elif int(hello[1]) == NetAuth.KIND_STEAM:
+		_validating[id] = 0.0
+		var res: Dictionary = await _validate_ticket(credential)
+		if not _validating.has(id):
+			return # the peer left while Steam was being asked
+		_validating.erase(id)
+		if not res.ok:
+			_refuse_peer(id, "steam login refused (%s)" % res.error, str(res.error))
+			return
+		player_id = NetAuth.steam_player_id(res.get("steam_id", ""))
+	else:
+		_refuse_peer(id, "bad hello (credential kind)", "bad_hello")
+		return
 	if not ProfileStore.valid_id(player_id):
-		_refuse_peer(id, "bad player id")
+		_refuse_peer(id, "bad player id", "bad_hello")
 		return
 	for other: NetServer.Peer in server.peers.values():
 		if other.player_id == player_id:
-			_refuse_peer(id, "player id in use")
+			_refuse_peer(id, "player id in use", "in_use")
 			return
-	var opened := profiles.open(player_id, debug_id)
+	print("NET: login accepted for peer %d (%s)" % [id, "debug" if int(hello[1]) == NetAuth.KIND_DEV else "steam"])
+	var opened := profiles.open(player_id, true)
 	var avatar := _spawn_avatar(id, Player.NetRole.SERVER)
 	server.add_peer(id, avatar)
 	var p: NetServer.Peer = server.peers[id]
@@ -199,36 +243,60 @@ func _apply_result(p: NetServer.Peer, kind: StringName, xp: int) -> void:
 	p.raid_inventory = p.profile.loadout # a death clears it in place; an extract leaves the emptied loadout
 
 
-static func encode_hello(version: int, token: String, player_id := "") -> PackedByteArray:
-	var id_bytes := player_id.to_utf8_buffer()
-	var b := PackedByteArray([HELLO_MAGIC, 0, 0, 0, 0, id_bytes.size()])
+static func encode_hello(version: int, token: String, kind := NetAuth.KIND_DEV, credential := PackedByteArray()) -> PackedByteArray:
+	var b := PackedByteArray([HELLO_MAGIC, 0, 0, 0, 0, kind, 0, 0])
 	b.encode_u32(1, version)
-	b.append_array(id_bytes)
+	b.encode_u16(6, credential.size())
+	b.append_array(credential)
 	b.append_array(token.to_utf8_buffer())
 	return b
 
 
-## [version, player id, token] from a hello packet, or [] when it is malformed (wrong magic, size or id length).
+## [version, kind, credential bytes, token] from a hello packet, or [] when it is malformed (wrong magic, size or
+## credential length).
 static func decode_hello(b: PackedByteArray) -> Array:
-	if b.size() < 6 or b.size() > MAX_HELLO_BYTES or b[0] != HELLO_MAGIC:
+	if b.size() < 8 or b.size() > MAX_HELLO_BYTES or b[0] != HELLO_MAGIC:
 		return []
-	var id_len := int(b[5])
-	if 6 + id_len > b.size():
+	var cred_len := int(b.decode_u16(6))
+	if 8 + cred_len > b.size():
 		return []
-	return [int(b.decode_u32(1)), b.slice(6, 6 + id_len).get_string_from_utf8(), b.slice(6 + id_len).get_string_from_utf8()]
+	return [int(b.decode_u32(1)), int(b[5]), b.slice(8, 8 + cred_len), b.slice(8 + cred_len).get_string_from_utf8()]
 
 
-func _refuse_peer(id: int, why: String) -> void:
+## Validate a Steam ticket with the server's validator (never throws: no validator = unavailable). `await` it.
+func _validate_ticket(ticket: PackedByteArray) -> Dictionary:
+	if auth == null or ticket.is_empty() or ticket.size() > NetAuth.MAX_TICKET_BYTES:
+		return {"ok": false, "steam_id": "", "error": "unavailable" if auth == null else "invalid_ticket"}
+	var res: Variant = await auth.validate(ticket)
+	if typeof(res) != TYPE_DICTIONARY or not bool(res.get("ok", false)):
+		return {"ok": false, "steam_id": "", "error": str(res.get("error", "invalid_ticket")) if typeof(res) == TYPE_DICTIONARY else "unavailable"}
+	return res
+
+
+## Refuse `id`: tell it why (a reject code, so the client can show a message), then disconnect. `why` is the server log
+## line and never holds a credential.
+func _refuse_peer(id: int, why: String, code := "") -> void:
 	refused += 1
 	print("NET: refused peer %d (%s)" % [id, why])
 	_unaccepted.erase(id)
-	_mp().disconnect_peer(id)
+	_validating.erase(id)
+	if code.is_empty() or not is_inside_tree():
+		_mp().disconnect_peer(id)
+		return
+	# The reject must reach the client before the link drops, or it only sees a bare disconnect: send it, give it a moment,
+	# then disconnect (the client closes its side on receiving it). The peer has no avatar and its packets are ignored meanwhile.
+	_mp().send_bytes(NetAuth.encode_reject(code), id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+	get_tree().create_timer(REJECT_GRACE_SEC, true, false, true).timeout.connect(func() -> void:
+		var peer := multiplayer.multiplayer_peer
+		if peer != null and id in multiplayer.get_peers():
+			_mp().disconnect_peer(id))
 
 
 func _on_peer_disconnected(id: int) -> void:
 	if not is_server():
 		return
 	_unaccepted.erase(id)
+	_validating.erase(id)
 	var gone: NetServer.Peer = server.peers.get(id)
 	if gone != null and gone.profile != null:
 		if gone.in_raid:
@@ -248,6 +316,11 @@ func is_server() -> bool:
 
 func start_client(host: String, port: int) -> Error:
 	mode = NetLaunch.Mode.CLIENT
+	_credential = _login_credential()
+	if _credential.is_empty():
+		login_error = "no_steam" # no Steam ticket and no debug login: say so instead of connecting
+		_login_failed.call_deferred("no_steam")
+		return ERR_UNAUTHORIZED
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(host, port)
 	if err != OK:
@@ -257,6 +330,7 @@ func start_client(host: String, port: int) -> Error:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_connection_failed)
 	multiplayer.server_disconnected.connect(_server_disconnected)
+	_mp().peer_packet.connect(_on_server_packet)
 	return OK
 
 
@@ -266,11 +340,15 @@ func _on_connected_to_server() -> void:
 
 
 func _connection_failed() -> void:
+	if not login_error.is_empty():
+		return
 	print("NET: connection failed")
 	_quit(1)
 
 
 func _server_disconnected() -> void:
+	if not login_error.is_empty():
+		return # a login failure already handled this (message + back to the title)
 	print("NET: disconnected")
 	_quit(0)
 
@@ -280,27 +358,64 @@ func _process(delta: float) -> void:
 		for id: int in _unaccepted.keys():
 			_unaccepted[id] += delta
 			if _unaccepted[id] >= HELLO_TIMEOUT_SEC:
-				_refuse_peer(id, "no hello")
+				_refuse_peer(id, "no hello", "timeout")
+		for id: int in _validating.keys():
+			_validating[id] += delta
+			if _validating[id] >= VALIDATE_TIMEOUT_SEC:
+				_refuse_peer(id, "steam validation timed out", "unavailable")
 		return
 	if mode != NetLaunch.Mode.CLIENT or client != null or multiplayer.multiplayer_peer == null:
 		return
 	_connect_timer += delta
-	if _connect_timer >= CONNECT_TIMEOUT_SEC:
+	if _connect_timer >= CONNECT_TIMEOUT_SEC + (VALIDATE_TIMEOUT_SEC + 2.0 if connected else 0.0): # connected: the server may be asking Steam
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
 		_connection_failed()
 
 
+## The login credential for the hello: `--dev-login <name>` (debug builds only) as [KIND_DEV, name bytes], else the Steam
+## auth ticket as [KIND_STEAM, ticket]; empty when neither exists (Steam not running). A release build never sends a dev
+## login, whatever the flags say.
+func _login_credential() -> Array:
+	var dev := str(config.get("dev_login", ""))
+	if OS.is_debug_build() and not dev.is_empty():
+		return [NetAuth.KIND_DEV, dev.to_utf8_buffer()]
+	var ticket: PackedByteArray = ticket_provider.call() if ticket_provider.is_valid() else SteamTicket.fetch()
+	if ticket.is_empty() or ticket.size() > NetAuth.MAX_TICKET_BYTES:
+		return []
+	return [NetAuth.KIND_STEAM, ticket]
+
+
 func _send_hello() -> void:
 	var token: String = config.get("token", "") if OS.is_debug_build() else ""
-	# DEBUG PLACEHOLDER id (#156 replaces it with the SteamID); a release client sends an empty id (a release server
-	# ignores the id and assigns a guest id; a debug server refuses an empty one as a bad player id).
-	var pid := ""
-	if OS.is_debug_build():
-		pid = str(config.get("player_id", ""))
-		if pid.is_empty():
-			pid = "dbg_%d" % (randi() & 0xffffff)
-	_mp().send_bytes(encode_hello(hello_version, token, pid), 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+	_mp().send_bytes(encode_hello(hello_version, token, int(_credential[0]), _credential[1]), 1,
+		MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+## Client: a packet from the server. Only a login reject is expected (the server's data goes by RPC).
+func _on_server_packet(_id: int, bytes: PackedByteArray) -> void:
+	var code := NetAuth.decode_reject(bytes)
+	if not code.is_empty() and client == null:
+		login_error = code
+		_login_failed(code)
+
+
+## Client: the login did not work. Say why and go back to the title (single-player) route; a headless client just exits.
+func _login_failed(code: String) -> void:
+	var message := NetAuth.message_for(code)
+	print("NET: login failed: %s" % message)
+	login_failed.emit(code)
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	if not standalone:
+		return
+	if DisplayServer.get_name() == "headless":
+		_quit(1)
+		return
+	NetLaunch.net_disabled = true
+	NetLaunch.login_error = message
+	get_tree().change_scene_to_file(LOGIN_FAILED_SCENE)
 
 
 ## Client: send a profile intent (NetIntent.sell / move / buy) to the server. Never a profile, credits, items or XP.
