@@ -1010,7 +1010,7 @@ management** (deciding what each peer may know).
   single-player as before (dev and offline tests). `--server` and `--connect` are the real launch path and work in
   release builds *(default, H5)*. Dev runs and tests bind 127.0.0.1; a real server binds `*`. A client that cannot
   connect in 10 s prints `NET: connection failed`; on a lost server a headless client prints `NET: disconnected` and
-  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`, `--net-id`) are read only
+  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`) are read only
   when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
   `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
   with `--server` it still exits non-zero, so a misconfigured server is loud.
@@ -1020,7 +1020,7 @@ management** (deciding what each peer may know).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
   crates, doors, extracts, raid timer, fog, darkness or HUD. The client never reads or writes a local profile file and
   never writes the profile: it holds a pushed read-only mirror (the server owns the profile: see "Server-owned profile
-  (#155)"). On connect the client's first message is a hello (protocol version, debug player id and debug token), sent
+  (#155)"). On connect the client's first message is a hello (protocol version, login credential and debug token: see "Login (#156)"), sent
   as a reliable custom packet (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer`
   method. The server spawns nothing for a peer until a matching hello arrives: a different protocol version, a wrong
   token or a malformed hello gets the peer disconnected (`NET: refused peer ...`), as does a peer silent for 5 s. Then
@@ -1041,14 +1041,10 @@ single-player, dev and offline tests only.
   `user://server_profiles/<id>.json` on the server (a missing or bad file gives a fresh profile) and saved by the
   `Profile` methods themselves. A profile has an optional explicit `path` (empty = `Profile.save_path`, today's local
   behaviour, and Boot's headless path, are unchanged), plus `to_dict()` / `from_dict()` shared by the file and the wire.
-- **Player id (placeholder).** The hello carries a DEBUG id: `[magic, version u32, id length u8, id, token]`, protocol
-  version 3. The server validates it against `^[A-Za-z0-9_-]{1,32}$` (anchored at the end of the string, so a trailing
-  newline fails) and refuses the peer like a bad hello (`NET: refused peer ... (bad player id)`); an id already in use by
-  a connected peer is refused too. A client-named id is trusted only when the server is a debug build
-  (`OS.is_debug_build()`, like the other debug hooks; `--net-id <id>`, default a random `dbg_...`). A release server
-  ignores the hello's id and gives the peer `guest_<peer id>` with an in-memory profile that is never written, so a
-  release client can never open another player's profile. A release client sends an empty id, which a debug server
-  refuses as a bad player id. #156 replaces all of this with the SteamID from the auth ticket.
+- **Player id.** Derived by the server from a validated login (see "Login (#156)" below).
+  Every id is checked against `^[A-Za-z0-9_-]{1,32}$` (anchored at the end of the string, so a trailing newline fails; this
+  also keeps a path out of the file name), and an id already in use by a connected peer is refused. A client never names
+  its own id.
 - **Join push.** After the hello is accepted the server sends `raid_info`, then the profile by the `authority` reliable
   RPC `_net_profile` (a client calling it is dropped by the engine; the input RPC stays the only `any_peer` method). The
   client keeps a read-only mirror (`NetRaid.profile`): `save()` writes nothing, and a `--connect` client never writes
@@ -1082,6 +1078,45 @@ single-player, dev and offline tests only.
   and a disk save per packet.
 - **Offline unchanged.** Without `--connect` the game uses the local profile path exactly as before; old v1 and v2 files
   still load.
+
+### Login (#156)
+
+Owner decision (#1, round 12): **Steam login only**, no passwords of our own, plus a debug login for dev and tests. The
+server derives the player id; a client never names one.
+
+- **Hello (protocol version 4).** `[magic 0x48, version u32, kind u8, credential length u16, credential, token]`. `kind`
+  is `KIND_STEAM` (1: the credential is a Steam auth session ticket, at most 1024 bytes) or `KIND_DEV` (0: the credential
+  is the dev-login name). The v3 debug player id is gone. Code: `NetAuth` (`scripts/net/net_auth.gd`), the hello codec in
+  `NetRaid`.
+- **Steam login.** The client gets an auth session ticket from GodotSteam (`SteamTicket.fetch`, which needs the `Steam`
+  singleton and Steam running) and sends it in the hello. The server hands it to its `AuthValidator`
+  (`NetRaid.auth`); the real one, `SteamWebValidator`, calls Steam's Web API `ISteamUserAuth/AuthenticateUserTicket`. A
+  ticket is accepted only on result `OK` with a 17-digit SteamID64 and no publisher ban. The player id is
+  `steam_<SteamID64>`, the same for every session and every ticket of that account, so the profile store key is stable. The
+  same account twice at once is refused (`in_use`). Validation is asynchronous: the peer has no avatar until it
+  finishes, and a peer that leaves meanwhile is dropped without one.
+- **Steam configuration (owner step).** The server needs the Steam app id and a publisher Web API key, read from the
+  environment (`DERELICT_STEAM_APP_ID`, `DERELICT_STEAM_WEB_KEY`) and never from the command line, a file in the repo, or a
+  log line (the key travels only in the HTTPS request URL, which is never printed). Until both are set the server logs
+  `NET: steam login is not configured` and refuses every ticket as `unavailable`, so it fails closed. The client also
+  needs the GodotSteam extension and `steam_appid.txt` for local runs. **Neither the Steam path nor GodotSteam is verified
+  against real Steam yet**: the server logic is tested with a stubbed validator and canned Web API replies, and the real
+  call waits for the app id (a `needs-human` step on the ticket).
+- **Debug login.** `--dev-login <name>` on a client sends `KIND_DEV`; the server derives `dev_<name>` (name
+  `[A-Za-z0-9_-]{1,28}`, so the id is fixed per name). It works only when **both** the client and the server are debug
+  builds **and** the server was started with `--allow-dev-login`. A release build refuses either flag at launch (`NET: bad
+  launch flags`, and a release `--server` exits non-zero) and never honours a dev credential even if one arrives; a debug
+  server without `--allow-dev-login` refuses a dev login with `dev_disabled` and does not consult Steam. A dev name cannot
+  pose as a Steam account: the ids live in different namespaces (`dev_steam_<id>` is not `steam_<id>`). All headless tests
+  use it (`--allow-dev-login` on the server, `--dev-login <name>` on clients).
+- **Failure.** A refused peer is sent one reliable reject packet (magic `0x52` plus a short code: `bad_hello`, `version`,
+  `token`, `timeout`, `dev_disabled`, `bad_name`, `invalid_ticket`, `unavailable`, `in_use`) and disconnected 0.3 s later
+  so the code arrives first. The client turns the code into a message (`NetAuth.message_for`), logs `NET: login failed:
+  ...`, and a windowed client shows the `LoginFailed` screen with that message and a Back to title button (Boot, with the
+  net flags ignored for the rest of the run). A client with neither a dev login nor a Steam ticket reports `no_steam`
+  without connecting. A headless client just exits non-zero.
+- **Secrets.** No Steam app id, key or ticket is committed or logged. The server logs only `NET: login accepted for peer N
+  (steam|debug)`, never the id, ticket or key.
 
 ## Overworld slice 2 (#160)
 

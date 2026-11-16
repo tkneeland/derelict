@@ -2,7 +2,7 @@ class_name ProfileStore
 extends RefCounted
 ## The dedicated server's profile store (#155, design.md "Server-owned profile"): one Profile per player id, persisted
 ## on the server at `<dir>/<id>.json` with Profile's own (de)serialization. A client never writes any of it.
-## The id is a DEBUG placeholder carried in the hello; #156 replaces it with the SteamID.
+## The id is derived by the server from a validated login (#156): `steam_<SteamID64>` or `dev_<name>` (NetAuth).
 
 const DIR := "user://server_profiles"
 ## Ends with an end-of-subject anchor, not $: PCRE's $ also matches before a trailing newline, which would let an id
@@ -28,7 +28,7 @@ func path_for(id: String) -> String:
 
 
 ## The profile for `id`: the cached one, else loaded from its file (a missing or bad file gives a fresh profile).
-## `persist` false keeps it in memory only (a release-build guest). Null for an invalid id.
+## `persist` false keeps it in memory only (no file; kept for callers that want a throwaway profile). Null for an invalid id.
 func open(id: String, persist := true) -> Profile:
 	if not valid_id(id):
 		return null

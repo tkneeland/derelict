@@ -394,6 +394,8 @@ func _branch(branch_name: String) -> NetRaid:
 	var raid := NetRaid.new()
 	raid.standalone = false
 	raid.config = NetLaunch.parse(PackedStringArray(), false)
+	raid.config["allow_dev_login"] = true # #156: the harness server accepts dev logins
+	raid.config["dev_login"] = "t_" + branch_name.to_lower()
 	vp.add_child(raid)
 	raid.level_ready.connect(func() -> void: raid.client.input_override = NetInput.new())
 	return raid

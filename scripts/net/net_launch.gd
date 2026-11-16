@@ -5,12 +5,19 @@ extends RefCounted
 ##   --connect <host> [--port N]                   join a server as a client
 ## No flag: single-player exactly as before. Flags work before or after `--` (both arg lists are read).
 ## Debug-only test hooks, honoured only when OS.is_debug_build(): --net-quit-after <seconds>, --net-token <t>,
-## --net-autopilot right:<ticks>, --net-report <path>, --net-id <debug player id> (#155; #156 replaces it with the SteamID).
+## --net-autopilot right:<ticks>, --net-report <path>.
+## Debug login (#156), DEBUG builds only (a release build reports an error instead of honouring them):
+##   --dev-login <name>   a client logs in as `dev_<name>` instead of with Steam
+##   --allow-dev-login    a server accepts dev logins (without it, it refuses them)
 
 enum Mode { OFFLINE, SERVER, CLIENT }
 
 const DEFAULT_PORT := 24600
-const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report", "--net-id"]
+const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report"]
+## Set when a client login failed: Boot then ignores the net flags and starts single-player (the title route).
+static var net_disabled := false
+## The message the login-failed screen shows (#156).
+static var login_error := ""
 
 
 ## Parse `args`. Returns {mode, host, port, bind, seed (-1 = roll one), error ("" when fine), and the debug hooks
@@ -19,7 +26,7 @@ const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--n
 static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dictionary:
 	var r := {
 		"mode": Mode.OFFLINE, "host": "", "port": DEFAULT_PORT, "bind": "*", "seed": -1, "error": "",
-		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "", "player_id": "",
+		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "", "dev_login": "", "allow_dev_login": false,
 	}
 	var i := 0
 	while i < args.size():
@@ -59,6 +66,19 @@ static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dict
 				else:
 					r.seed = int(value)
 				i += 1 if has_value else 0
+			"--dev-login":
+				if not debug:
+					r.error = "--dev-login is only available in debug builds"
+				elif not has_value or NetAuth.dev_player_id(value).is_empty():
+					r.error = "--dev-login needs 1-28 of A-Z a-z 0-9 _ -"
+				else:
+					r.dev_login = value
+				i += 1 if has_value else 0
+			"--allow-dev-login":
+				if not debug:
+					r.error = "--allow-dev-login is only available in debug builds"
+				else:
+					r.allow_dev_login = true
 			_:
 				if a in DEBUG_FLAGS:
 					if debug:
@@ -87,11 +107,6 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 				r.error = "--net-autopilot needs right:<ticks>"
 			else:
 				r.autopilot_ticks = int(parts[1])
-		"--net-id":
-			if not has_value or not ProfileStore.valid_id(value):
-				r.error = "--net-id needs 1-32 of A-Z a-z 0-9 _ -"
-			else:
-				r.player_id = value
 		"--net-report":
 			if not has_value or value.is_empty():
 				r.error = "--net-report needs a path"
@@ -101,6 +116,8 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 
 ## The flags this process was started with, from both arg lists (before and after `--`).
 static func current() -> Dictionary:
+	if net_disabled:
+		return parse(PackedStringArray())
 	var args := OS.get_cmdline_args()
 	args.append_array(OS.get_cmdline_user_args())
 	return parse(args)

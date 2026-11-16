@@ -14,7 +14,7 @@ const SEED := 4242
 const WATCHDOG_SEC := 60.0
 const NET_TIMEOUT_SEC := 10.0
 const LOCAL := "user://test_net_profile_local.json"
-const IDS := ["t155_alice", "t155_bob", "t155_carol"]
+const IDS := ["dev_t155_alice", "dev_t155_bob", "dev_t155_carol"] # player ids; the login names are these without dev_
 
 var _checks := 0
 var _failures := 0
@@ -90,11 +90,11 @@ func _stored(id: String) -> Profile:
 # --- units ----------------------------------------------------------------------
 
 func test_units() -> void:
-	var h := NetRaid.decode_hello(NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, "tok", "abc_1-Z"))
-	check(h == [NetRaid.PROTOCOL_VERSION, "abc_1-Z", "tok"], "hello round trip carries version, player id and token")
-	check(NetRaid.PROTOCOL_VERSION == 3, "the protocol version is bumped for the player id")
-	check(NetRaid.decode_hello(PackedByteArray([0x48, 3, 0, 0, 0, 9, 65])).is_empty(), "an id length past the packet is malformed")
-	check(NetRaid.decode_hello(PackedByteArray([0x48, 3, 0, 0, 0])).is_empty(), "a hello without the id length byte is malformed")
+	var h := NetRaid.decode_hello(NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, "tok", NetAuth.KIND_DEV, "abc_1-Z".to_utf8_buffer()))
+	check(h == [NetRaid.PROTOCOL_VERSION, NetAuth.KIND_DEV, "abc_1-Z".to_utf8_buffer(), "tok"], "hello round trip carries version, credential kind, credential and token")
+	check(NetRaid.PROTOCOL_VERSION == 4, "the protocol version is bumped for the login credential")
+	check(NetRaid.decode_hello(PackedByteArray([0x48, 4, 0, 0, 0, 0, 9, 0, 65])).is_empty(), "a credential length past the packet is malformed")
+	check(NetRaid.decode_hello(PackedByteArray([0x48, 4, 0, 0, 0, 0, 0])).is_empty(), "a hello without the credential length is malformed")
 	for good in ["a", "Alice_1", "x-y", "A".repeat(32)]:
 		check(ProfileStore.valid_id(good), "player id '%s' is valid" % good)
 	for bad in ["", "A".repeat(33), "a b", "../x", "a/b", "a.b", "é", "a\n", 5, null]:
@@ -168,7 +168,8 @@ func _branch(branch_name: String, player_id := "") -> NetRaid:
 	var raid := NetRaid.new()
 	raid.standalone = false
 	raid.config = NetLaunch.parse(PackedStringArray(), false)
-	raid.config["player_id"] = player_id
+	raid.config["allow_dev_login"] = true # #156
+	raid.config["dev_login"] = player_id.trim_prefix("dev_")
 	vp.add_child(raid)
 	raid.level_ready.connect(func() -> void: raid.client.input_override = NetInput.new())
 	return raid
@@ -447,8 +448,8 @@ func scenario_disconnect_mia() -> void:
 
 func scenario_bad_ids() -> void:
 	print("-- (e) bad player ids")
-	var cases := {"bad id!": "has a space and !", "../escape": "is a path traversal", "x".repeat(33): "is 33 characters",
-		"t155_alice": "is already in use"}
+	var cases := {"bad id!": "has a space and !", "../escape": "is a path traversal", "x".repeat(29): "is 29 characters",
+		"dev_t155_alice": "is already in use"}
 	var i := 0
 	for id: String in cases:
 		var refused0 := S.refused
