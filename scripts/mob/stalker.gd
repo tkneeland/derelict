@@ -79,6 +79,11 @@ func _ready() -> void:
 	_mode_left = roam_time
 
 
+## Name on the raid summary (#139): it never dies, but it can be the killer.
+func kill_label() -> String:
+	return "Stalker"
+
+
 func xp_reward() -> int:
 	return 0
 
@@ -164,7 +169,7 @@ func hear(at: Vector2) -> void:
 
 
 ## Unkillable: a hit only staggers it (knockback away from the shot and a flinch). Its HP never changes.
-func take_damage(_amount: float, dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO) -> void:
+func take_damage(_amount: float, dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, _source: Node = null) -> void:
 	if mode == Mode.VENT:
 		return
 	_flash = 0.07
@@ -317,7 +322,7 @@ func _windup(delta: float) -> void:
 	if _mode_left > 0.0:
 		return
 	if _target_alive() and _in_reach(8.0):
-		target.take_damage(heavy_hit(target.max_hp), Vector2(facing, 0.0), centre_global())
+		target.take_damage(heavy_hit(target.max_hp), Vector2(facing, 0.0), centre_global(), self)
 		Sfx.play_at(&"boss_swipe", centre_global())
 		cooldown_left = hit_cooldown
 		_enter(Mode.RETREAT)

@@ -78,12 +78,10 @@ hive_dev_idle_check() {
     ca=$(hive_peer_claude_at "$h"); [ -n "$ca" ] || continue
     idle=$((now - ca)); [ "$idle" -ge 2700 ] || continue
     st=$(cat "$HIVE_STATE/.dev-idle-$h" 2>/dev/null || echo "0 0"); t=${st%% *}; stage=${st##* }
-    ok=1
-    if [ "$t" -ge "$ca" ]; then   # already woken in this idle stretch: next at 2 h, or the one stage-2 wake when idle reaches 2 h
-      ok=0
-      [ $((now - t)) -ge 7200 ] && ok=1
-      [ "$stage" = 1 ] && [ "$idle" -ge 7200 ] && ok=1
-    fi
+    # rule 21: one wake per 2 h whatever claude_at does (it can move hourly with the dev away), plus one stage-2 wake when idle reaches 2 h
+    ok=0
+    [ $((now - t)) -ge 7200 ] && ok=1
+    [ "$stage" = 1 ] && [ "$t" -ge "$ca" ] && [ "$idle" -ge 7200 ] && ok=1
     [ "$ok" = 1 ] || continue
     hive_beacon "$h"; hive_dev_throttled && continue
     hive_dev_waiting "$h" "$1" "$2" "$3" || continue

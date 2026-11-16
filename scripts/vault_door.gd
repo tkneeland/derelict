@@ -71,6 +71,12 @@ func interact(by: Node, inventories: Array) -> void:
 	_msg_left = MESSAGE_TIME
 
 
+## A player's door intent (#259) can only ask to open it, and only while it is locked: the card check itself stays in
+## interact(), run by the simulation with the actor's own bag and pouch.
+func accepts_intent(want_open: bool) -> bool:
+	return want_open and not unlocked
+
+
 ## The vault door is never broken, not even by a brute (#189): only the captain's card opens it.
 func break_open(_by: Node = null) -> bool:
 	return false

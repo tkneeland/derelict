@@ -212,11 +212,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     player, so it simply works once.
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
     seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
-  - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
+  - Zone labels and the HUD countdown show the kind; the raid summary says how you left (the exit line, #139). Tests: `tests/test_extracts.gd`.
 - **Raid events** (#107, first slice of #78; `RaidEvents`, `scripts/raid/raid_events.gd`, owned by `Raid`): about 40% of
   raids roll one event from the level's `layout_seed` (evenly among four), decided in the simulation; lights, sounds and
   the HUD line only present it. The roll is announced at raid start ("EVENT: ...", top-centre HUD) and again when it
-  triggers; the result screen carries "Event: ...". **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
+  triggers; the raid summary carries "Event: ..." (#139). **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
   the ambience drone drops 12 dB; flipping the power switch restores them early. **Infestation surge:** 3-12 min in, a
   map-wide crawler screech, then 3 extra crawlers 3 s later at out-of-sight room spawn points 128-640 px from the player
   (Main instantiates them). **Hull breach:** from the start one extract (`ExtractZone.breach()`, labelled BREACHED, not
@@ -592,6 +592,27 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
+- **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
+  overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
+  `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
+  (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
+  out with their total trader value (`Profile.sell_price`). **KIA**: KILLED IN ACTION, "Killed by: <label>", raid time,
+  kills, XP and the value of what was lost (bag plus worn armor, read before the body strips it).
+  **Item list**: one line per item type (stacks merged, most valuable first), at most 8 lines, then "+N more (X cr)";
+  it comes last, after every fixed-size line, so a big bag can never push the XP lines or Continue off the screen.
+  **Names**: a mob or grenade names itself with `kill_label()` ("Gunner", "Crawler", "Scavenger", "Captain (boss)",
+  "Grenade"); `RaidStats` calls it, so it never needs the class names. **Killer attribution**: every `take_damage`
+  takes an optional 4th `source` (a projectile passes its `shooter`, a grenade itself, a crawler lunge or captain
+  swipe/dash `self`); the Player keeps `last_damage_source` and the killer label comes from it. The debug damage key
+  reads "Unknown". **Raid time** is `raid_duration - time_left` when the raid ends, shown in whole seconds, so MIA reads
+  exactly the full duration. **MIA** uses the KIA layout, titled MISSING IN ACTION, cause "the raid timer".
+  **Quit mid-raid**: no screen can show at quit time, so `Boot` shows the KIA summary at the next launch (cause "You
+  quit mid-raid (counts as death, #40)", the lost loadout's value, raid time and kills "unknown";
+  `Profile.abandoned_loss` is captured before the death wipes it). Headless boots skip that screen (the raid is still
+  resolved). One **Continue** (`RaidSummary.continue_now()`: the button, Enter, Space, Esc or plain R, once) goes to the
+  stash screen; the debug Shift+R still restarts straight into a raid. The cursor is visible (#55).
+  Tests: `tests/test_raid_summary.gd`.
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
@@ -983,6 +1004,31 @@ management** (deciding what each peer may know).
     ENet times out. When the buffer stays above 6 frames for 10
     ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
     *(default, H6: tune in the first remote playtest)*.
+- **N3a Intents (#36 plan; the offline seam is #259, the `_net_intent` RPC comes with networked loot).** Discrete
+  actions that are not per-tick controls go as intents: a Dictionary naming an action and ids only (item instance ids,
+  a container or door id, a grid of the actor's own, a cell), never a position, a count result, HP or an outcome.
+  `RaidIntents.apply(actor, intent) -> bool` (`scripts/loot/raid_intents.gd`) is the one place a player changes an
+  inventory, a container or a door in a raid: it validates the intent (well-formed with exactly the action's fields;
+  reach from the actor's position: OPEN_RANGE to open a container, CLOSE_RANGE while it is open, the door's 24 px;
+  ownership: every named stack is in one of the actor's own grids, `bag`, `pouch` while the bag is open, or the
+  `container` it has open; state: the cell still holds the stack the click named, the hand holds what the intent says,
+  a door is not already going that way) and then applies it, or rejects it with nothing changed and counts it on the
+  actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
+  builds each intent from what the player pointed at and applies it through the same validator, so single-player and
+  the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and
+  bag, bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so
+  a held stack always lands), and a door (the vault door: open only, the card checked by the simulation).
+  - **Item instance ids.** Every `ItemStack` gets a `uid` when it is made (a split makes a new one); containers and
+    doors get one too. They are unique in the process, so within a raid, and never saved: the profile save format is
+    unchanged and a loaded stack gets a fresh id. An intent whose stack id is held by more than one stack the actor can
+    touch is refused, so a duplicated stack can never be moved on.
+  - A repeated intent is refused by the state check (the stack has left the named grid, the cell changed, the door is
+    already going that way), so applying one twice never moves anything twice.
+  - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
+    container out of reach or the bag of a dead player). Quick-use meds, grenades and the flashlight battery swap
+    (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
+    loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
+    `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
   keeps its unacked frames with the predicted state after each. At the start of each physics tick it compares the
   newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it

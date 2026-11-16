@@ -1,5 +1,5 @@
 extends SceneTree
-## Raid result screen fits the 640x360 viewport (#185): every wrapped line is within the side margins and the text
+## Raid result screen (the #139 summary) fits the 640x360 viewport (#185): every wrapped line is within the screen and the text
 ## block stays under 360 px tall, for EXTRACTED (every exit kind, long zone name, event line), MIA and KIA.
 ## Run: godot --headless --path . -s tests/test_result_screen.gd
 
@@ -77,20 +77,28 @@ func check_outcome(o: int, kind: String, ev: int, zone := "") -> void:
 	raid._end(o)
 	for _i in 4:
 		await process_frame
-	var label: Label = raid.find_child("ResultLabel", true, false)
+	# The result screen is the raid summary since #139: every text line sits inside the 640x360 viewport and above
+	# the Continue button.
+	var ui: RaidSummary = raid.summary
 	var tag := "outcome %d kind '%s' event %d" % [o, kind, ev]
-	check(label != null, "%s: result label exists" % tag)
-	if label != null:
-		var vp := label.get_viewport().get_visible_rect().size
-		check(label.autowrap_mode != TextServer.AUTOWRAP_OFF, "%s: label wraps" % tag)
-		check(is_equal_approx(label.size.x, vp.x - 2.0 * Raid.RESULT_MARGIN),
-			"%s: label width %d == viewport %d - 2 * margin" % [tag, label.size.x, vp.x])
-		check(label.get_minimum_size().x <= label.size.x,
-			"%s: longest line %d fits label width %d" % [tag, label.get_minimum_size().x, label.size.x])
-		var lines := label.get_line_count()
-		var content_h := lines * (label.get_line_height() + label.get_theme_constant("line_spacing"))
-		check(label.global_position.y >= 0.0 and label.global_position.y + content_h <= vp.y,
-			"%s: %d lines, text height %d from y %d fits %d" % [tag, lines, content_h, label.global_position.y, vp.y])
+	check(ui != null, "%s: the raid summary is shown" % tag)
+	if ui != null:
+		var vp := Vector2(ui.get_viewport().get_visible_rect().size)
+		var all_fit := true
+		var worst := ""
+		for c in ui.box.get_children():
+			var label := c as Label
+			if label == null:
+				continue
+			var r := label.get_global_rect()
+			var fits := label.get_minimum_size().x <= label.size.x + 0.5 and r.position.x >= 0.0 and r.end.x <= vp.x
+			if not fits:
+				all_fit = false
+				worst = "'%s' (min %d, width %d, x %d..%d)" % [label.text, label.get_minimum_size().x, label.size.x, r.position.x, r.end.x]
+		check(all_fit, "%s: every line fits the %d px width %s" % [tag, vp.x, worst])
+		var bottom := ui.box.get_global_rect().end.y
+		check(bottom < ui.continue_button.position.y and ui.continue_button.get_rect().end.y <= vp.y,
+			"%s: text ends at %d, above Continue at %d, on the %d px screen" % [tag, bottom, ui.continue_button.position.y, vp.y])
 	paused = false
 	holder.get_parent().remove_child(holder)
 	holder.free()
