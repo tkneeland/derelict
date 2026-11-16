@@ -138,7 +138,7 @@ func _fight(delta: float) -> void:
 				action = Action.IDLE
 				_cd = charge_cooldown # the cooldown runs from the end of the stun
 			return
-	if not _target_alive():
+	if not _target_alive() and not _repick():
 		velocity.x = 0.0
 		state = State.PATROL
 		return
@@ -148,7 +148,7 @@ func _fight(delta: float) -> void:
 		_face_target()
 	else:
 		_unseen += delta
-		if _unseen >= lose_sight_time:
+		if _unseen >= lose_sight_time and not _repick():
 			velocity.x = 0.0
 			state = State.PATROL
 			return

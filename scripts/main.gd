@@ -158,34 +158,41 @@ func _spawn_mobs() -> void:
 		m.loot_seed = LootTable.seed_for(level.loot_seed, 100 + i) # bodies use indices after the crates'
 		add_child(m)
 		m.global_position = at
-		m.target = player
+		for a in _avatars():
+			m.add_target(a)
 	for i in level.crawler_spawns.size():
 		var c: Crawler = CRAWLER_SCENE.instantiate()
 		c.loot_seed = LootTable.seed_for(level.loot_seed, 200 + i) # crawler bodies use indices after the gunners'
 		add_child(c)
 		c.global_position = level.crawler_spawns[i]
-		c.target = player
+		for a in _avatars():
+			c.add_target(a)
 	for i in level.scav_spawns.size(): # #106: armed human raiders
 		var s: Scavenger = SCAV_SCENE.instantiate()
 		s.loot_seed = LootTable.seed_for(level.loot_seed, 400 + i)
 		s.level = level
 		add_child(s)
 		s.global_position = level.scav_spawns[i]
-		s.target = player
+		for a in _avatars():
+			s.add_target(a)
 	for i in level.spitter_spawns.size(): # #187: ranged acid, keeps its distance
 		var sp: Spitter = SPITTER_SCENE.instantiate()
 		sp.loot_seed = LootTable.seed_for(level.loot_seed, 600 + i)
 		add_child(sp)
 		sp.global_position = level.spitter_spawns[i]
-		sp.target = player
+		for a in _avatars():
+			sp.add_target(a)
 	for i in level.brute_spawns.size(): # #189: slow, armored, charges, breaks doors
 		var br: Brute = BRUTE_SCENE.instantiate()
 		br.loot_seed = LootTable.seed_for(level.loot_seed, 700 + i)
 		add_child(br)
 		br.global_position = level.brute_spawns[i]
-		br.target = player
+		for a in _avatars():
+			br.add_target(a)
 	for i in level.swarm_spawns.size(): # #188: a pack of small fast crawlers from one marker
-		Crawler.spawn_swarm(CRAWLER_SCENE, self, level.swarm_spawns[i], level.swarm_sizes[i], player, level.loot_seed, 800 + i * RoomLayout.SWARM_MAX)
+		for c in Crawler.spawn_swarm(CRAWLER_SCENE, self, level.swarm_spawns[i], level.swarm_sizes[i], player, level.loot_seed, 800 + i * RoomLayout.SWARM_MAX):
+			for a in _avatars():
+				c.add_target(a)
 	if level.has_lair(): # #34: the captain spawns every raid for now
 		captain = CAPTAIN_SCENE.instantiate()
 		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)
@@ -193,7 +200,8 @@ func _spawn_mobs() -> void:
 		captain.vents = level.vent_spawns
 		add_child(captain)
 		captain.global_position = level.boss_spawn
-		captain.target = player
+		for a in _avatars():
+			captain.add_target(a)
 	var stalker_at: Variant = Stalker.spawn_for(level, Stalker.forced()) # #141: about 1 raid in 8, at most one
 	if stalker_at != null:
 		stalker = STALKER_SCENE.instantiate()
@@ -201,7 +209,13 @@ func _spawn_mobs() -> void:
 		stalker.spots = Stalker.roam_spots(level)
 		add_child(stalker)
 		stalker.global_position = stalker_at
-		stalker.target = player
+		for a in _avatars():
+			stalker.add_target(a)
+
+
+## Every avatar mobs may notice (#263). Offline that is the one local player.
+func _avatars() -> Array[Player]:
+	return [player]
 
 
 ## Infestation surge (#107): the extra crawlers the simulation placed.
@@ -211,7 +225,8 @@ func _spawn_surge(positions: Array) -> void:
 		c.loot_seed = LootTable.seed_for(level.loot_seed, 500 + i)
 		add_child(c)
 		c.global_position = positions[i]
-		c.target = player
+		for a in _avatars():
+			c.add_target(a)
 
 
 ## Persist the raid result, read from this machine's one run's RaidStats (#260): extract keeps the loot, death/MIA

@@ -154,7 +154,7 @@ func _start_reload() -> void:
 
 
 func _fight(delta: float) -> void:
-	if not _target_alive():
+	if not _target_alive() and not _repick():
 		velocity.x = 0.0
 		state = State.PATROL
 		return
@@ -188,7 +188,7 @@ func _peek(delta: float, seen: bool) -> void:
 		_walk_to(_goal_x, peek_speed)
 		_timer -= delta
 		_unseen += delta
-		if _unseen >= lose_sight_time:
+		if _unseen >= lose_sight_time and not _repick():
 			velocity.x = 0.0
 			state = State.PATROL
 		elif _timer <= 0.0:

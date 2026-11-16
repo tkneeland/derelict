@@ -67,7 +67,7 @@ func _enter_fight() -> void:
 
 func _fight(delta: float) -> void:
 	velocity.x = 0.0
-	if not _target_alive():
+	if not _target_alive() and not _repick():
 		state = State.PATROL
 		return
 	var seen := _sees_target(fight_range)
@@ -76,7 +76,7 @@ func _fight(delta: float) -> void:
 		_face_target()
 	else:
 		_unseen += delta
-		if _unseen >= lose_sight_time:
+		if _unseen >= lose_sight_time and not _repick():
 			state = State.PATROL
 			return
 	_cooldown = maxf(_cooldown - delta, 0.0)
