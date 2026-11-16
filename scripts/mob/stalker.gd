@@ -197,8 +197,8 @@ func is_venting() -> bool:
 func player_sees(p: Vector2) -> bool:
 	if not _target_alive():
 		return false
-	if FogOfWar.hiding_active():
-		return FogOfWar.point_in_sight(p)
+	if FogOfWar.hiding_active(self):
+		return FogOfWar.point_in_sight(p, self)
 	var eye := target.global_position + target.shoulder_local()
 	if eye.distance_to(p) > PLAYER_SIGHT:
 		return false
