@@ -1,0 +1,74 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a plain mob is a Gunner
+PASS: a crawler is a Crawler
+PASS: a scavenger is a Scavenger
+PASS: the captain is the boss
+PASS: a grenade is a Grenade
+PASS: no source is Unknown
+PASS: any other node is Unknown
+PASS: kills are counted per type (got { "Gunner": 2, "Crawler": 1, "Scavenger": 1 })
+PASS: the total is 4
+PASS: outcome is EXTRACTED
+PASS: title is EXTRACTED
+PASS: raid time covers the 8 s extract (got 8.000000)
+PASS: items brought out total the trader value (got 134, want 134)
+PASS: one line per item stack
+PASS: xp gained is recorded (got 82)
+PASS: an extract has no killer
+PASS: the text shows kills, value and XP
+PASS: level-up recorded
+PASS: the text shows the level up
+PASS: no level-up line without one
+PASS: killed by a Scavenger (got 'Scavenger')
+PASS: KIA title and cause
+PASS: a real Projectile reports its shooter (got 'Scavenger')
+PASS: a crawler lunge kills as Crawler (got 'Crawler')
+PASS: the boss is credited
+PASS: a grenade is credited
+PASS: no source reads Unknown
+PASS: an armor piece is worn
+PASS: lost value is bag plus worn armor, read before the body strips it (got 450, want 450)
+PASS: the text says items were lost
+PASS: MIA title
+PASS: MIA cause is the raid timer (got 'Cause: the raid timer')
+PASS: damage taken sums hits (got 15.000000)
+PASS: an abandoned raid resolves
+PASS: the loadout is wiped
+PASS: shown as KIA
+PASS: the lost value was read before the wipe (got 134)
+PASS: cause reads as a quit
+PASS: time and kills are unknown
+PASS: no raid in progress gives no summary
+PASS: the summary works while paused
+PASS: the Continue button continues
+PASS: the tree is paused on the summary
+PASS: Continue reaches the stash screen
+PASS: and unpauses
+PASS: key Enter continues
+PASS: continues only once
+PASS: key Space continues
+PASS: continues only once
+PASS: key Escape continues
+PASS: continues only once
+PASS: other keys do nothing
+PASS: plain R continues from the summary
+PASS: Shift+R (the debug restart) is not a continue
+PASS: R reaches the stash
+PASS: fixture: more item types than fit (18)
+PASS: the text ends above Continue (bottom 293.000000, button 312.000000)
+PASS: the XP and level-up lines are still there
+PASS: MIA shows the full duration exactly (got 25:00)
+PASS: MIA lost value is the bag (got 426, want 426)
+PASS: the MIA text says what was lost
+PASS: no exit recorded, no exit line
+PASS: the exit line (got 'Exited via GROUND EAST, the smuggler (paid 250 cr), with 10:05 left. You keep everything.')
+PASS: the extract summary shows it
+PASS: a real gunner's bullet kills as Gunner (got 'Gunner')
+PASS: a real grenade past its fuse kills as Grenade (got 'Grenade')
+PASS: boot shows the abandoned-raid summary
+PASS: Continue reaches the stash from the boot summary
+PASS: headless boot shows no summary
+PASS: but the abandoned raid is still resolved
+PASS: and boot goes on to the stash
+raid summary tests: 71 checks, 0 failed

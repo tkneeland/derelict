@@ -212,11 +212,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     player, so it simply works once.
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
     seen one of their tiles (`Raid.fog`; no fog = everything revealed). Revealed stays revealed.
-  - Zone labels and the HUD countdown show the kind; the result screen says how you left. Tests: `tests/test_extracts.gd`.
+  - Zone labels and the HUD countdown show the kind; the raid summary says how you left (the exit line, #139). Tests: `tests/test_extracts.gd`.
 - **Raid events** (#107, first slice of #78; `RaidEvents`, `scripts/raid/raid_events.gd`, owned by `Raid`): about 40% of
   raids roll one event from the level's `layout_seed` (evenly among four), decided in the simulation; lights, sounds and
   the HUD line only present it. The roll is announced at raid start ("EVENT: ...", top-centre HUD) and again when it
-  triggers; the result screen carries "Event: ...". **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
+  triggers; the raid summary carries "Event: ..." (#139). **Blackout:** 3-8 min in, every emergency light is hidden for 60 s and
   the ambience drone drops 12 dB; flipping the power switch restores them early. **Infestation surge:** 3-12 min in, a
   map-wide crawler screech, then 3 extra crawlers 3 s later at out-of-sight room spawn points 128-640 px from the player
   (Main instantiates them). **Hull breach:** from the start one extract (`ExtractZone.breach()`, labelled BREACHED, not
@@ -592,6 +592,27 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   was quit mid-raid, so it is resolved as a death (loadout lost, pouch kept). It then opens the stash screen if a saved
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
+- **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
+  overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
+  `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
+  (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
+  out with their total trader value (`Profile.sell_price`). **KIA**: KILLED IN ACTION, "Killed by: <label>", raid time,
+  kills, XP and the value of what was lost (bag plus worn armor, read before the body strips it).
+  **Item list**: one line per item type (stacks merged, most valuable first), at most 8 lines, then "+N more (X cr)";
+  it comes last, after every fixed-size line, so a big bag can never push the XP lines or Continue off the screen.
+  **Names**: a mob or grenade names itself with `kill_label()` ("Gunner", "Crawler", "Scavenger", "Captain (boss)",
+  "Grenade"); `RaidStats` calls it, so it never needs the class names. **Killer attribution**: every `take_damage`
+  takes an optional 4th `source` (a projectile passes its `shooter`, a grenade itself, a crawler lunge or captain
+  swipe/dash `self`); the Player keeps `last_damage_source` and the killer label comes from it. The debug damage key
+  reads "Unknown". **Raid time** is `raid_duration - time_left` when the raid ends, shown in whole seconds, so MIA reads
+  exactly the full duration. **MIA** uses the KIA layout, titled MISSING IN ACTION, cause "the raid timer".
+  **Quit mid-raid**: no screen can show at quit time, so `Boot` shows the KIA summary at the next launch (cause "You
+  quit mid-raid (counts as death, #40)", the lost loadout's value, raid time and kills "unknown";
+  `Profile.abandoned_loss` is captured before the death wipes it). Headless boots skip that screen (the raid is still
+  resolved). One **Continue** (`RaidSummary.continue_now()`: the button, Enter, Space, Esc or plain R, once) goes to the
+  stash screen; the debug Shift+R still restarts straight into a raid. The cursor is visible (#55).
+  Tests: `tests/test_raid_summary.gd`.
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or

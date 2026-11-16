@@ -12,7 +12,6 @@ enum Outcome { NONE, EXTRACTED, MIA, KIA }
 const NORMAL_DURATION := 1200.0
 ## Hard cap of a raid on a boss derelict (the captain's bridge fight) in seconds (30 min).
 const BOSS_DURATION := 1800.0
-const RESULT_MARGIN := 40.0 # px each side of the result text (#185)
 
 ## Raid length in seconds. Defaults to the normal cap; a level with the captain's lair raises it to BOSS_DURATION
 ## (see duration_for) when the map is built, before the events and HUD read it.
@@ -41,15 +40,21 @@ var events: RaidEvents
 
 ## XP decided here, in the simulation (#53): kills so far, then the total once the raid ends.
 var kill_xp := 0
-var kills := 0
+## Kills so far, from the stats (the summary breaks them down by type).
+var kills: int:
+	get:
+		return stats.total_kills()
 var xp_earned := 0
 ## Levels the profile gains from xp_earned (known when the result shows; Main applies the XP).
 var levels_gained := 0
 var level_after := 1
 
+## What the raid was worth (#139), filled here and shown by RaidSummary.
+var stats := RaidStats.new()
+var summary: RaidSummary
+
 var _level: Level
 var _player: Player
-var _result_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -92,10 +97,10 @@ func _build_extracts() -> void:
 
 
 ## A mob died: tally its XP (called by Mob through the "raid" group).
-func register_kill(xp: int) -> void:
+func register_kill(xp: int, mob: Node = null) -> void:
 	if is_over():
 		return
-	kills += 1
+	stats.record_kill(mob)
 	kill_xp += xp
 
 
@@ -168,12 +173,10 @@ func is_over() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_over():
-		if event.is_action_pressed("restart"):
+		# Plain R (and Enter, Space, Esc) continue from the summary; only the debug Shift+R is handled here.
+		if event.is_action_pressed("restart") and DebugGate.on() and event is InputEventKey and event.shift_pressed:
 			get_viewport().set_input_as_handled()
-			if DebugGate.on() and event is InputEventKey and event.shift_pressed:
-				restart() # debug: straight back into a raid
-			else:
-				to_stash()
+			restart() # debug: straight back into a raid
 		return
 	if event.is_action_pressed("interact"):
 		try_interact()
@@ -264,15 +267,37 @@ func _reset_progress() -> void:
 		current_zone.progress = 0.0
 
 
-func _on_player_damaged(_amount: float) -> void:
+func _on_player_damaged(amount: float) -> void:
+	stats.record_damage(amount)
 	if current_zone != null and extract_progress > 0.0:
 		_reset_progress()
 
 
 ## Death wins over a same-frame timer expiry; _end resolves the outcome once.
 func _on_player_died() -> void:
+	if is_over():
+		return
+	var src := _player.last_damage_source
+	stats.record_death(src if is_instance_valid(src) else null)
+	stats.record_items(_lost_stacks()) # read before the body strips it
 	_drop_body()
 	_end(Outcome.KIA)
+
+
+## The stacks in the raid inventory (empty with none).
+func _bag_stacks() -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	if _player.inventory != null:
+		out.append_array(_player.inventory.items())
+	return out
+
+
+## What death or MIA costs: the raid inventory plus worn armor (the pouch is kept).
+func _lost_stacks() -> Array[ItemStack]:
+	var out := _bag_stacks()
+	if _player.armor != null:
+		out.append_array(_player.armor.pieces())
+	return out
 
 
 ## The dead player's raid inventory (not the pouch) stays in the level as a lootable body (#5).
@@ -312,6 +337,14 @@ func _end(o: Outcome) -> void:
 	outcome = o
 	HitchLog.note("raid end %d" % o)
 	_settle_xp()
+	stats.elapsed = raid_duration - time_left # exact (MIA is the full duration); the debug short timer shortens it
+	if o == Outcome.EXTRACTED:
+		stats.record_items(_bag_stacks())
+		stats.record_exit(extracted_at, extracted_kind, time_left)
+	elif o == Outcome.MIA:
+		stats.record_items(_lost_stacks())
+	stats.event_line = events.result_text() if events != null else ""
+	stats.finish(o, xp_earned, levels_gained, level_after)
 	Sfx.play(&"extract_success" if o == Outcome.EXTRACTED else &"sting")
 	get_tree().paused = true
 	MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
@@ -330,67 +363,8 @@ func _settle_xp() -> void:
 	levels_gained = level_after - before
 
 
-func xp_text() -> String:
-	var t := "+%d XP" % xp_earned
-	if levels_gained > 0:
-		t += "\nLEVEL UP! Level %d" % level_after
-	return t
-
-
 func _show_result() -> void:
-	_result_layer = CanvasLayer.new()
-	_result_layer.layer = 10
-	add_child(_result_layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.75)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_layer.add_child(bg)
-
-	var title: String
-	var detail: String
-	var col: Color
-	match outcome:
-		Outcome.EXTRACTED:
-			title = "EXTRACTED"
-			detail = result_detail()
-			col = Color(0.3, 1.0, 0.5)
-		Outcome.MIA:
-			title = "MISSING IN ACTION"
-			detail = "The raid timer ran out. Everything is lost."
-			col = Color(1.0, 0.7, 0.25)
-		_:
-			title = "KILLED IN ACTION"
-			detail = "You died. Everything is lost."
-			col = Color(1.0, 0.3, 0.25)
-
-	var label := Label.new()
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = RESULT_MARGIN # side margins plus word wrap keep long lines on the 640x360 screen (#185)
-	label.offset_right = -RESULT_MARGIN
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", col)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 3)
-	var event_line := events.result_text() if events != null else ""
-	if event_line != "":
-		detail += "\n" + event_line
-	label.text = "%s\n\n%s\n\n%s\n\nR to continue (stash)" % [title, detail, xp_text()]
-	label.name = "ResultLabel"
-	_result_layer.add_child(label)
-
-
-## How you left, for the result screen.
-func result_detail() -> String:
-	var how: String = {"open": "an open exit", "conditional": "the powered exit",
-		"smuggler": "the smuggler (paid %d cr)" % ExtractZone.SMUGGLER_FEE,
-		"oneshot": "a one-shot exit (now sealed)"}.get(extracted_kind, "an exit")
-	return "Exited via %s, %s, with %s left. You keep everything." % [extracted_at, how, format_time(time_left)]
-
-
-static func format_time(seconds: float) -> String:
-	var s := int(ceilf(seconds))
-	return "%02d:%02d" % [s / 60, s % 60]
+	summary = RaidSummary.new()
+	add_child(summary)
+	summary.setup(stats)
+	summary.continued.connect(to_stash)

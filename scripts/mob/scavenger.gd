@@ -82,6 +82,11 @@ func _exit_tree() -> void:
 		_light_holder.queue_free()
 
 
+## Name on the raid summary (#139).
+func kill_label() -> String:
+	return "Scavenger"
+
+
 func xp_reward() -> int:
 	return 30
 
