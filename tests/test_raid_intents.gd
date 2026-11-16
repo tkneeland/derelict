@@ -21,6 +21,7 @@ func _initialize() -> void:
 	await process_frame
 	await test_out_of_reach_intents_are_rejected()
 	await test_not_owned_intents_are_rejected()
+	await test_non_armor_wear_and_foreign_hand_are_rejected()
 	await test_duplicate_ids_are_rejected()
 	await test_double_applied_intents_are_rejected()
 	await test_malformed_intents_are_rejected()
@@ -249,6 +250,34 @@ func test_not_owned_intents_are_rejected() -> void:
 		"Looting.hold_click with another hand on B's bag returns false")
 	check(not a.hold_click(a.hold, b.player.inventory, Vector2i(0, 0), false) and a.last_rejection == RaidIntents.NOT_OWNED,
 		"Looting.hold_click on B's bag is rejected as not owned")
+	await teardown(w)
+
+
+func test_non_armor_wear_and_foreign_hand_are_rejected() -> void:
+	var w := await make_world()
+	var a: Looting = w.a
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag")
+	var bandage := a.player.inventory.item_at(Vector2i(0, 0))
+	expect_rejected(w, a, item_intent(RaidIntents.WEAR, bandage, RaidIntents.GRID_BAG), RaidIntents.NOT_WEARABLE,
+		"wearing a medkit stack")
+	var vest := stack(&"vest")
+	check(a.player.inventory.auto_place(vest), "fixture: A holds a vest")
+	var applied := a.intents_applied
+	a.player.armor = ArmorSet.new() # the bare test player has none
+	var wore := RaidIntents.apply(a, item_intent(RaidIntents.WEAR, vest, RaidIntents.GRID_BAG))
+	check(wore and a.intents_applied == applied + 1,
+		"wearing real armor is still accepted")
+	var foreign := StackCursor.new()
+	var rejected := a.intents_rejected
+	check(not a.hold_click(foreign, a.player.inventory, Vector2i(0, 0), false) and a.hold != foreign and a.hold_paint(foreign, [], false) == false,
+		"a foreign cursor is not the hand and is refused")
+	var fresh := Looting.new()
+	check(not fresh.hold_click(foreign, a.player.inventory, Vector2i(0, 0), false) and fresh.hold == null,
+		"a session with no registered hand does not adopt the first cursor that arrives")
+	fresh.register_hand(foreign)
+	check(fresh.hold == foreign, "the owner registers the hand explicitly")
+	fresh.free()
+	check(a.intents_rejected == rejected, "refusing a foreign hand is not an intent")
 	await teardown(w)
 
 

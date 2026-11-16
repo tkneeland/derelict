@@ -179,7 +179,7 @@ func grid_reachable(inv: Inventory) -> bool:
 
 
 ## Left (right = false) or right click on a cell with the cursor; refused on a grid out of reach. `cursor` must be this
-## session's hand (`hold`; adopted when none is set yet).
+## session's hand, the one its owner registered with `register_hand`; any other cursor is refused.
 func hold_click(cursor: StackCursor, inv: Inventory, cell: Vector2i, right: bool) -> bool:
 	if not _is_hand(cursor) or inv == null:
 		return false
@@ -201,9 +201,12 @@ func hold_paint(cursor: StackCursor, targets: Array, one_each: bool) -> bool:
 	return RaidIntents.apply(self, {"action": RaidIntents.PAINT, "targets": cells, "one_each": one_each, "held": _held_uid()})
 
 
+## The hand is registered once, by whatever owns the cursor (the loot panel's setup), never adopted from a caller.
+func register_hand(cursor: StackCursor) -> void:
+	hold = cursor
+
+
 func _is_hand(cursor: StackCursor) -> bool:
-	if hold == null:
-		hold = cursor
 	return cursor != null and cursor == hold
 
 

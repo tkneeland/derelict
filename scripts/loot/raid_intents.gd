@@ -58,6 +58,7 @@ const STATE := &"state" ## the action does not fit the session or entity state (
 const UNKNOWN := &"unknown" ## no container or door with that id in the actor's world
 const REACH := &"reach" ## the container, door or grid is out of the actor's reach
 const NOT_OWNED := &"not_owned" ## the stack or grid is not one the actor may touch, or the id is not where it says
+const NOT_WEARABLE := &"not_wearable" ## a WEAR naming a stack that is not armor (ammo, a med): Player.start_equip would refuse it
 const DUPLICATE := &"duplicate" ## more than one stack carries that instance id: refuse rather than move a copy
 
 
@@ -134,6 +135,8 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 			var why := _owns(actor, src, intent.item)
 			if why != OK:
 				return why
+			if a == WEAR and not ArmorSet.fits(_stack(actor, from, intent.item)):
+				return NOT_WEARABLE # the same armor test Player.can_equip starts with
 		CELL:
 			if not alive:
 				return DEAD

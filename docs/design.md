@@ -1004,8 +1004,10 @@ management** (deciding what each peer may know).
   - A repeated intent is refused by the state check (the stack has left the named grid, the cell changed, the door is
     already going that way), so applying one twice never moves anything twice.
   - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
-    container out of reach or the bag of a dead player). Quick-use meds and grenades are still re-checked by `Player`
-    and become intents with networked loot.
+    container out of reach or the bag of a dead player). Quick-use meds, grenades and the flashlight battery swap
+    (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
+    loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
+    `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
   keeps its unacked frames with the predicted state after each. At the start of each physics tick it compares the
   newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it

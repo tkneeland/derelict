@@ -27,7 +27,7 @@ func setup(p_looting: Looting, p_player: Player) -> void:
 	looting = p_looting
 	player = p_player
 	if looting != null:
-		looting.hold = cursor # the simulation releases it on extraction / death (#179)
+		looting.register_hand(cursor) # the simulation releases it on extraction / death (#179)
 
 
 func _ready() -> void:
