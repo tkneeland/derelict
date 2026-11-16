@@ -1035,13 +1035,13 @@ management** (deciding what each peer may know).
   `NetInput.encode_v3` / `decode_v3` carry it (decode rejects a malformed frame the way v2 does, requires an int slot,
   masks unknown bits); until S2 the wire stays v2 (`encode` sends the v2 buttons only) and `PROTOCOL_VERSION` is
   unchanged. A held repeat clears the new "pressed" edges and dropped frames fold them forward, like jump.
-  - Offline seam: `Player` combat and its cancels read a frame, never `Input`: the gun (fire held, reload), melee, the
+  - Offline seam: `Player` combat and its cancels read a frame, not `Input` directly: the gun (fire held, reload), melee, the
     med cancel (fire held, jump or up pressed) and the armor-equip cancel (a new fire press, jump or up pressed).
     OFFLINE samples that frame from `Input` once per tick exactly as before (a direct call outside the tick, such as
     the bag UI starting an equip, samples it then); the weapon keys, wheel and flashlight stay input events offline.
     `Player.step_combat(frame, delta)` runs the same pieces (gun timers, the frame's slot and flashlight press,
-    melee, med, equip, gun) for a server avatar. `QuickSlots.tick` reads its keys from `QuickSlots.sample_keys()`.
-  - Spread (N12) comes from `Player.spread_provider` (shot spread in, angle offset out); unset, offline keeps
+    melee, med, equip, gun) for a server avatar (not yet the battery drain or quick keys: S2/S5). `QuickSlots.tick` reads its keys from `QuickSlots.sample_keys()` (still `Input` offline).
+  - Spread (N12) comes from `Player.spread_provider` (shot spread in, angle offset out; a non-number or non-finite offset counts as 0); unset, offline keeps
     `randf_range(-spread, spread)` exactly. Each shot's bullet takes `Player.shot_hit_mask` (default
     `Projectile.HIT_MASK`, world and enemies), so S2 can add players for PvP.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and

@@ -670,8 +670,9 @@ func step_movement(frame: NetInput, delta: float) -> void:
 
 ## One combat step on `frame` (#262 W1; S2 calls it for a SERVER avatar after step_movement): gun timers, the frame's
 ## weapon slot and flashlight press, melee, the med and armor-equip cancels, and the gun, all read from `frame`, never
-## from Input. An OFFLINE player runs the same pieces from _physics_process on its sampled frame (its weapon keys and
-## flashlight act as input events in _unhandled_input there).
+## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
+## flashlight act as input events in _unhandled_input there). Not stepped here yet: the battery drain and the quick
+## keys (they still read Input through QuickSlots.sample_keys); S2/S5 bring them onto the frame or intents.
 func step_combat(frame: NetInput, delta: float) -> void:
 	_tick_gun_timers(delta)
 	if frame.slot != slot:
@@ -984,8 +985,14 @@ func _fire() -> void:
 		spread *= crouch_spread_mult
 	if worn != null:
 		spread *= worn.spread_mult() # a worn gun scatters (#99)
-	var off: float = spread_provider.call(spread) if spread_provider.is_valid() else randf_range(-spread, spread)
-	var ang := aim_angle + deg_to_rad(off)
+	var offset_deg := 0.0
+	if spread_provider.is_valid(): # a non-number or non-finite offset fires straight instead of a NaN bullet
+		var given: Variant = spread_provider.call(spread)
+		if (given is float or given is int) and is_finite(float(given)):
+			offset_deg = float(given)
+	else:
+		offset_deg = randf_range(-spread, spread) # OFFLINE: exactly as before (N12)
+	var ang := aim_angle + deg_to_rad(offset_deg)
 	var dir := Vector2.from_angle(ang)
 	var b := Projectile.new()
 	b.setup(global_position + shoulder_local(), muzzle_global(), dir * gun.bullet_speed, gun.damage, [get_rid()])
