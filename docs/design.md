@@ -596,7 +596,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
   simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
   `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
-  (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! → Lvl N", then the items brought
+  (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
   out with their total trader value (`Profile.sell_price`). **KIA**: KILLED IN ACTION, "Killed by: <label>", raid time,
   kills, XP and the value of what was lost (bag plus worn armor, read before the body strips it).
   **Item list**: one line per item type (stacks merged, most valuable first), at most 8 lines, then "+N more (X cr)";

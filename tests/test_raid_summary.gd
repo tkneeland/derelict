@@ -41,6 +41,7 @@ func _initialize() -> void:
 	test_exit_line_in_the_extract_summary()
 	test_event_line_in_the_summary()
 	await test_real_gunner_shot_kills_as_gunner()
+	await test_shot_from_a_freed_gunner_still_kills()
 	await test_real_grenade_kills_as_grenade()
 	await test_boot_quit_mid_raid_summary()
 	await test_boot_headless_skips_the_summary()
@@ -432,6 +433,25 @@ func test_real_gunner_shot_kills_as_gunner() -> void:
 			break
 		await physics_frame
 	check(w.raid.outcome == Raid.Outcome.KIA and w.raid.stats.killer == "Gunner", "a real gunner's bullet kills as Gunner (got '%s')" % w.raid.stats.killer)
+	teardown(w)
+
+
+## A bullet still in flight after its gunner is freed still lands (review fix: no freed source passed on).
+func test_shot_from_a_freed_gunner_still_kills() -> void:
+	var w := make_world()
+	w.player.global_position = w.level.player_spawn
+	var m := spawn(w, MOB_SCENE)
+	m.global_position = w.level.player_spawn + Vector2(60, 0)
+	m.target = w.player
+	m.spread_deg = 0.0
+	m.bullet_damage = 1000.0
+	m._shoot()
+	m.free()
+	for i in 60:
+		if w.raid.is_over():
+			break
+		await physics_frame
+	check(w.raid.outcome == Raid.Outcome.KIA, "a bullet whose gunner was freed mid-flight still kills (killer '%s')" % w.raid.stats.killer)
 	teardown(w)
 
 

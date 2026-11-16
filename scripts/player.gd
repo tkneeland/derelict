@@ -1302,7 +1302,7 @@ func melee_strike(dir: Vector2) -> Node2D:
 		backstab = t is Mob and (t as Mob).state == Mob.State.PATROL # not yet noticed you (not ALERT or FIGHT)
 		dmg = MELEE_DAMAGE * (MELEE_BACKSTAB_MULT if backstab else 1.0)
 		var c: Vector2 = t.call("damage_center")
-		t.call("take_damage", dmg, dir, c)
+		t.call("take_damage", dmg, dir, c, self)
 		var killed := (t is Mob and (t as Mob).state == Mob.State.DEAD) or ("hp" in t and float(t.get("hp")) <= 0.0)
 		Fx.spark(get_parent(), c, -dir, Color(1, 1, 1))
 		CombatFeedback.on_hit(t, c, dmg, killed, self)

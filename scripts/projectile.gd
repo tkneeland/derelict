@@ -54,9 +54,10 @@ func _physics_process(delta: float) -> void:
 			normal = -velocity.normalized() # inside hits report no normal
 		var collider: Object = hit.collider
 		if collider != null and collider.has_method("take_damage"):
-			collider.call("take_damage", damage, velocity.normalized(), at, shooter)
+			var src: Node = shooter if is_instance_valid(shooter) else null # the shooter may have died mid-flight
+			collider.call("take_damage", damage, velocity.normalized(), at, src)
 			var killed := collider.is_queued_for_deletion() or (collider.get("hp") != null and float(collider.get("hp")) <= 0.0)
-			CombatFeedback.on_hit(collider, at, damage, killed, shooter)
+			CombatFeedback.on_hit(collider, at, damage, killed, src)
 			Fx.spark(get_parent(), at, normal, Color(1, 0.4, 0.3))
 		else:
 			Fx.spark(get_parent(), at, normal)
