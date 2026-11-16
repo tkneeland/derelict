@@ -1,4 +1,4 @@
-# #263 W2 verification at 1502f49 (base 55d9af1), Windows, Godot 4.6.2 headless
+# #263 W2 verification at a1f1a8d (base 55d9af1), Windows, Godot 4.6.2 headless
 ## build
 build done
 ## W2.1 / D7 unchanged: git diff --exit-code 55d9af1 -- <8 mob tests>
@@ -7,7 +7,7 @@ diff exit=0
 diff exit=0
 ## red check (W2.2): every candidate loop in mob.gd and stalker.gd limited to the first registered candidate (the old one-target rule); test_mob_targets must fail
 scripts/mob/mob.gd:3
-scripts/mob/stalker.gd:4
+scripts/mob/stalker.gd:3
 red exit=1
 FAIL: mob engages the avatar it notices (A), not the unseen one registered first
 FAIL: mob fights the noticed avatar (state PATROL)

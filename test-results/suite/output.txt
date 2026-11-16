@@ -1,4 +1,4 @@
-# #263 full verification at 1502f49, Windows, Godot 4.6.2 headless
+# #263 full verification at a1f1a8d, Windows, Godot 4.6.2 headless
 ## smoke: godot --headless --path . --quit-after 300
 exit=0 errors=0
 ## bash tests/run_all.sh
