@@ -1029,6 +1029,21 @@ management** (deciding what each peer may know).
     (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
     loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
     `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
+- **N3b Input frame v3 (#36 plan; the offline seam is #262, sent from S2 with protocol 3).** Per-tick combat controls
+  go in the input frame, not intents: `[seq, move_x, move_y, buttons, aim, slot]`. The buttons add fire held, fire
+  pressed, reload pressed, melee pressed and flashlight pressed; `slot` is the selected weapon slot (0-2, clamped).
+  `NetInput.encode_v3` / `decode_v3` carry it (decode rejects a malformed frame the way v2 does, requires an int slot,
+  masks unknown bits); until S2 the wire stays v2 (`encode` sends the v2 buttons only) and `PROTOCOL_VERSION` is
+  unchanged. A held repeat clears the new "pressed" edges and dropped frames fold them forward, like jump.
+  - Offline seam: `Player` combat and its cancels read a frame, never `Input`: the gun (fire held, reload), melee, the
+    med cancel (fire held, jump or up pressed) and the armor-equip cancel (a new fire press, jump or up pressed).
+    OFFLINE samples that frame from `Input` once per tick exactly as before (a direct call outside the tick, such as
+    the bag UI starting an equip, samples it then); the weapon keys, wheel and flashlight stay input events offline.
+    `Player.step_combat(frame, delta)` runs the same pieces (gun timers, the frame's slot and flashlight press,
+    melee, med, equip, gun) for a server avatar. `QuickSlots.tick` reads its keys from `QuickSlots.sample_keys()`.
+  - Spread (N12) comes from `Player.spread_provider` (shot spread in, angle offset out); unset, offline keeps
+    `randf_range(-spread, spread)` exactly. Each shot's bullet takes `Player.shot_hit_mask` (default
+    `Projectile.HIT_MASK`, world and enemies), so S2 can add players for PvP.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
   keeps its unacked frames with the predicted state after each. At the start of each physics tick it compares the
   newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it

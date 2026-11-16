@@ -195,10 +195,24 @@ func commit() -> bool:
 
 # --- key state machine ----------------------------------------------------
 
-## Once per physics tick: reads the three quick-key actions and the right stick. Returns the categories TAPPED this
-## tick (pressed and released inside HOLD_TIME); opens, commits and closes the
+## The quick keys' controls this tick, read from Input once (#262): {"down": {action: bool}, "pressed": {action: bool}
+## (pressed this tick), "stick": right-stick Vector2}. Actions missing from the InputMap are left out.
+static func sample_keys() -> Dictionary:
+	var down := {}
+	var pressed := {}
+	for cat in CATEGORIES:
+		var act: StringName = ACTIONS[cat]
+		if InputMap.has_action(act):
+			down[act] = Input.is_action_pressed(act)
+			pressed[act] = Input.is_action_just_pressed(act)
+	return {"down": down, "pressed": pressed,
+		"stick": Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")}
+
+
+## Once per physics tick, on `keys` (sample_keys: the three quick-key actions and the right stick). Returns the
+## categories TAPPED this tick (pressed and released inside HOLD_TIME); opens, commits and closes the
 ## wheel itself.
-func tick(delta: float, p: Player) -> Array[StringName]:
+func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 	var tapped: Array[StringName] = []
 	if not MouseCapture.captured:
 		# The Esc menu owns the pointer: no wheel, no taps, and no stale key state for when the capture returns.
@@ -214,11 +228,11 @@ func tick(delta: float, p: Player) -> Array[StringName]:
 		var act: StringName = ACTIONS[cat]
 		if not InputMap.has_action(act):
 			continue
-		var down := Input.is_action_pressed(act)
+		var down: bool = keys.down.get(act, false)
 		var was: bool = _down.get(cat, false)
 		if is_open():
 			if cat == open_category:
-				point_stick(Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down"))
+				point_stick(keys.stick)
 				_suppress[cat] = down
 				if not down:
 					commit()
@@ -231,7 +245,7 @@ func tick(delta: float, p: Player) -> Array[StringName]:
 			continue
 		if down and not was:
 			_held[cat] = 0.0
-		elif not down and not was and Input.is_action_just_pressed(act):
+		elif not down and not was and keys.pressed.get(act, false):
 			tapped.append(cat) # pressed and released inside one tick
 		if down:
 			_held[cat] = float(_held.get(cat, 0.0)) + delta
