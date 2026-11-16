@@ -6,7 +6,7 @@ extends RefCounted
 ## Legend: `#` solid, `-` one-way platform, `H` ladder, `.` empty. Markers sit on empty cells:
 ## `P` player spawn, `m` gunner mob spawn, `c` crawler spawn, `C` crate, `?` crate (50%), `X` extract zone (a run on one
 ## row), `S` power switch, `L` emergency light, `l` emergency light (50%), `D` door (feet; the 3 cells above it must be
-## a gap under a solid tile), `B` the infested captain's spawn and `V` a crawler vent (#34, boss rooms only), `K` the vault's locked door (feet; same gap rule as `D`) and `T` a vault crate spot (#93, vault rooms only), `a` spitter spawn (#187), `b` brute spawn (#189), `w` a crawler swarm spawn (#188).
+## a gap under a solid tile), `B` the infested captain's spawn and `V` a crawler vent (#34, boss rooms only), `K` the vault's locked door (feet; same gap rule as `D`) and `T` a vault crate spot (#93, vault rooms only), `a` spitter spawn (#187), `b` brute spawn (#189), `w` a crawler swarm spawn (#188), `v` a vent moth perch (#190, big rooms only: on an empty cell directly under a solid tile).
 ## Sockets: row 0 and row 8 are the ceiling and floor, columns 0 and 15 the walls, all solid in the file. A left/right
 ## socket is rows 5-7 of a wall (carved when used); a top/bottom socket is a ladder in column 7, so columns 7-8 stay
 ## free of solid tiles in rows 1-7 (either mirroring keeps the shaft on 7-8).
@@ -25,7 +25,7 @@ const SHAFT_COL := 7
 const TAGS: Array[String] = ["start", "extract", "power", "set_piece", "boss", "vault", "normal"]
 const THEMES: Array[String] = ["quarters", "engine", "cargo", "medbay", "bridge"]
 const TILES := "#-H."
-const MARKERS := "PmcC?XSLlDBVKTabw"
+const MARKERS := "PmcC?XSLlDBVKTabwv"
 ## Markers that need a floor (solid or one-way) under them.
 const STANDING_MARKERS := "PmcC?XSDBVKTabw"
 
@@ -180,6 +180,10 @@ func errors() -> PackedStringArray:
 			var ch := at(x, y)
 			if STANDING_MARKERS.contains(ch) and not "#-".contains(at(x, y + 1)):
 				out.append("marker '%s' at %d,%d has no floor under it" % [ch, x, y])
+			if ch == "v" and at(x, y - 1) != "#":
+				out.append("vent moth perch at %d,%d has no ceiling tile above it" % [x, y])
+	if not is_big() and not cells_of("v").is_empty():
+		out.append("a vent moth perch (v) is only allowed in a big room")
 	for d in cells_of("D") + cells_of("K"):
 		if at(d.x, d.y - 1) == "#" or at(d.x, d.y - 2) == "#" or at(d.x, d.y - 3) != "#":
 			out.append("door at %d,%d needs a 3-tile gap under a solid tile" % [d.x, d.y])
