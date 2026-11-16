@@ -234,12 +234,12 @@ hive_pidlock() {
   return 1
 }
 hive_pidunlock() { [ "$(tr -d '\r ' 2>/dev/null < "$1")" = "$$" ] && rm -f "$1"; return 0; }
-# hive_beacon <handle>: sets b_age (s, 999999 if none) b_p5 b_r5 b_used b_reset (7d) b_at (ISO stamp) from the handle's newest
+# hive_beacon <handle>: sets b_pace (AHEAD/ON_PACE/BEHIND from pace=, empty if absent) b_age (s, 999999 if none) b_p5 b_r5 b_used b_reset (7d) b_at (ISO stamp) from the handle's newest
 # USAGE line, or from this account's own usage-snapshot.json. Percent values are floored and empty when unknown ("?", or a
 # 1970 reset). The age is from at= (when the snapshot was taken) when present. Run hive_usage_backfill first so a machine
 # that was off does not decide on an empty or stale inbox.
 hive_beacon() {
-  local line rest ts e w p7 r7; b_age=999999; b_p5=""; b_r5=""; b_used=""; b_reset=""; b_at=""
+  local line rest ts e w p7 r7; b_pace=""; b_age=999999; b_p5=""; b_r5=""; b_used=""; b_reset=""; b_at=""
   if [ "$1" = "$HIVE_ACCOUNT" ]; then
     local snap=$HIVE_STATE/usage-snapshot.json; [ -s "$snap" ] || return 0
     e=$(hive_mtime "$snap") || return 0
@@ -255,6 +255,7 @@ hive_beacon() {
 $rest
 EOT
   b_p5=${b_p5%\%}; b_p5=${b_p5%.*}; p7=${p7%\%}; p7=${p7%.*}
+  case $rest in *" pace="*) b_pace=${rest#* pace=}; b_pace=${b_pace%% *};; esac
   b_r5=$(echo "$rest" | sed -n 's/.*r5=\([0-9TZ:-]*\).*/\1/p')
   case $b_p5 in ''|*[!0-9]*) b_p5="";; esac
   case $b_r5 in 1970-01-01*) b_p5=""; b_r5="";; esac

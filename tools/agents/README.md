@@ -31,6 +31,7 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 - `hive-msg-leakcheck.sh [dir]`: exit 1 when the channel topic, its `HIVE_MSG_TOKEN` or the Discord token is in tracked files, the staged diff or unpushed commits; `hive-ship.sh` runs it before every push.
 - `hive-beacon.sh`: sends this account's `USAGE` beacon (the only beacon; nothing goes to GitHub) when it is due: the 5h or 7d % moved 5 points, the 5h reset moved, or `agents=` changed, else hourly; never within 10 min of the last. Everything that beacons goes through this gate.
 - `hive-usage.sh [--no-beacon]`: refreshes the usage snapshot from Anthropic's usage endpoint for machines with no status line, then runs the beacon gate.
+- `hive-pace.sh [state|target|explain|max|log|tune|lastwin|report]`: the pace governor (issue #274, zero tokens, no `claude` call): prints AHEAD / ON_PACE / BEHIND from the usage snapshot so each machine uses its 5h window in exactly 5 hours (weekly pace wins); the beacon tick logs `pace-log.csv`, closes each window into `pace-windows.csv` and self-tunes `pace-tuning.conf`; `report` shows every account's pace from the inbox. See hive.md, Pace governor.
 - `statusline.sh`: Claude Code statusLine command; saves the usage snapshot, runs the beacon gate every 5 min, and shows `msg:quota til HH:MM` while ntfy's quota blocks the channel.
 - `hive-status-refresh.sh`: background cache for status-line lines 2+; run by `statusline.sh`.
 - `hive-rate.sh`: source it to set `HIVE_RATE` / `HIVE_WEEK` for PR bodies.
