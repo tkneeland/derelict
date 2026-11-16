@@ -4,6 +4,9 @@ extends Node
 ## LootContainer (crate or body); transfer() quick-moves a stack between it and the player's inventory
 ## with the Inventory model; walking more than CLOSE_RANGE away closes it. The LootPanel only presents
 ## this and forwards clicks; it never decides what moves.
+## Every change a player asks for (open, close, the bag, quick-moves, drops, cursor clicks and drags, doors) is sent as
+## a raid intent (#259, RaidIntents): this session builds the intent from what the player pointed at, and
+## RaidIntents.apply validates it (reach, ownership, state) before anything changes. The session is the intent's actor.
 
 signal opened(container: LootContainer)
 signal closed(container: LootContainer)
@@ -20,6 +23,12 @@ var current: LootContainer
 var bag_open := false
 ## The secure pouch (Profile.current.pouch), or null with no profile (direct main.tscn launch).
 var pouch: Inventory
+## Raid intents (#259) this session applied and rejected, and why the last one was rejected (RaidIntents reasons).
+var intents_applied := 0
+var intents_rejected := 0
+var last_rejection: StringName = &""
+## The pile the last accepted drop intent made (RaidIntents sets it; drop() returns it).
+var last_drop: LootContainer
 
 
 func setup(p_player: Player) -> void:
@@ -51,15 +60,26 @@ func spawn_vault_crates(level: Level) -> Array[LootContainer]:
 func open_bag() -> bool:
 	if bag_open or _has_current() or player == null or player.hp <= 0.0:
 		return false
+	return RaidIntents.apply(self, {"action": RaidIntents.BAG, "open": true})
+
+
+func close_bag() -> void:
+	if not bag_open:
+		return
+	RaidIntents.apply(self, {"action": RaidIntents.BAG, "open": false})
+
+
+## Applied by RaidIntents only (a BAG intent).
+func _enter_bag() -> void:
 	bag_open = true
 	player.looting = true
 	_release_gui_focus()
 	Sfx.play(&"loot_open")
 	bag_opened.emit()
-	return true
 
 
-func close_bag() -> void:
+## Applied by RaidIntents (a BAG intent) and by the tick, which closes the bag of a dead player.
+func _leave_bag() -> void:
 	if not bag_open:
 		return
 	bag_open = false
@@ -101,51 +121,41 @@ func nearest_door() -> Door:
 	return best
 
 
-## Toggles the nearest door in range. Returns true if one toggled.
+## Sends a door intent for the nearest door in range: the other way from where it is going (the vault door: open; the
+## simulation checks the card). Returns true when there was a door to ask: E is taken even when the door refuses
+## (the locked vault door answers with its message, a broken door stays open).
 func toggle_door() -> bool:
 	if _has_current() or bag_open or player == null or player.hp <= 0.0:
 		return false
 	var d := nearest_door()
 	if d == null:
 		return false
-	var v := d as VaultDoor
-	if v != null:
-		v.interact(player, [player.inventory, pouch]) # the simulation decides; the card is checked here, never by a client
-		return true
-	d.toggle(player)
+	RaidIntents.apply(self, {"action": RaidIntents.DOOR, "door": d.uid, "open": d is VaultDoor or not d.target_open})
 	return true
 
 
 ## Click in the bag: a raid-grid stack goes to the pouch, a pouch stack back to the raid grid.
 func bag_move(stack: ItemStack) -> bool:
-	if not bag_open or stack == null or player == null or player.inventory == null or pouch == null:
-		return false
-	var src := stack.owner_inventory
-	if src == player.inventory:
-		return pouch.auto_place(stack)
-	if src == pouch:
-		return player.inventory.auto_place(stack)
-	return false
+	return stack != null and RaidIntents.apply(self, _item_intent(RaidIntents.BAG_MOVE, stack))
 
 
 ## Right-click in the bag: the stack leaves the bag or pouch and lies at the player's feet as a PILE container.
 func drop(stack: ItemStack) -> LootContainer:
-	if not bag_open or stack == null or player == null or player.get_parent() == null:
+	last_drop = null
+	if stack == null or not RaidIntents.apply(self, _item_intent(RaidIntents.DROP, stack)):
 		return null
-	var src := stack.owner_inventory
-	if src == null or (src != player.inventory and src != pouch):
-		return null
-	var pos := stack.pos
-	var rot := stack.rotated
-	src.remove(stack)
-	var pile := LootContainer.pile()
-	if not pile.inventory.auto_place(stack):
-		src.place(stack, pos, rot)
-		pile.free()
-		return null
-	player.get_parent().add_child(pile)
-	pile.global_position = player.global_position
-	return pile
+	return last_drop
+
+
+## Ctrl-click in the bag (#180): start wearing an armor piece from the bag or pouch. False when refused.
+func wear(stack: ItemStack) -> bool:
+	return stack != null and RaidIntents.apply(self, _item_intent(RaidIntents.WEAR, stack))
+
+
+## The intent for an item action on `stack`, named by its instance id and the grid of ours it is in (&"" when it is in
+## none of them: RaidIntents refuses that).
+func _item_intent(action: StringName, stack: ItemStack) -> Dictionary:
+	return {"action": action, "item": stack.uid, "from": RaidIntents.grid_name(self, stack.owner_inventory)}
 
 
 # --- the held stack (#179) ---------------------------------------------------
@@ -164,24 +174,56 @@ func grid_reachable(inv: Inventory) -> bool:
 		return true
 	if bag_open:
 		return inv == pouch
-	return current != null and is_instance_valid(current) and current.is_inside_tree() and inv == current.inventory
+	return current != null and is_instance_valid(current) and current.is_inside_tree() and inv == current.inventory \
+			and current.in_reach(player.global_position, player.get_world_2d(), CLOSE_RANGE)
 
 
-## Left (right = false) or right click on a cell with the cursor; refused on a grid out of reach.
+## Left (right = false) or right click on a cell with the cursor; refused on a grid out of reach. `cursor` must be this
+## session's hand, the one its owner registered with `register_hand`; any other cursor is refused.
 func hold_click(cursor: StackCursor, inv: Inventory, cell: Vector2i, right: bool) -> bool:
-	if not grid_reachable(inv):
+	if not _is_hand(cursor) or inv == null:
 		return false
-	return cursor.right(inv, cell) if right else cursor.left(inv, cell)
+	var at := inv.item_at(cell)
+	return RaidIntents.apply(self, {"action": RaidIntents.CELL, "grid": RaidIntents.grid_name(self, inv), "cell": cell,
+		"right": right, "item": at.uid if at != null else 0, "held": _held_uid()})
 
 
 ## Drag-paint the cursor's stack over `targets` ({inv, cell}); cells in grids out of reach are skipped.
 func hold_paint(cursor: StackCursor, targets: Array, one_each: bool) -> bool:
-	return cursor.paint(targets.filter(func(t: Dictionary) -> bool: return grid_reachable(t.inv)), one_each)
+	if not _is_hand(cursor):
+		return false
+	var cells: Array = []
+	for t: Dictionary in targets:
+		if grid_reachable(t.inv):
+			cells.append([RaidIntents.grid_name(self, t.inv), t.cell])
+	if cells.is_empty():
+		return false
+	return RaidIntents.apply(self, {"action": RaidIntents.PAINT, "targets": cells, "one_each": one_each, "held": _held_uid()})
+
+
+## The hand is registered once, by whatever owns the cursor (the loot panel's setup), never adopted from a caller.
+func register_hand(cursor: StackCursor) -> void:
+	hold = cursor
+
+
+func _is_hand(cursor: StackCursor) -> bool:
+	return cursor != null and cursor == hold
+
+
+func _held_uid() -> int:
+	return hold.held.uid if hold != null and hold.held != null else 0
 
 
 ## Ends the hold without losing the stack: its source grid if that is still live, then the raid bag and the pouch,
 ## else down at the player's feet as a pile (drop_loose). Safe to call at any time; true when the hand is empty.
 func release_hold() -> bool:
+	if hold == null or not hold.is_holding():
+		return true
+	return RaidIntents.apply(self, {"action": RaidIntents.RELEASE})
+
+
+## Applied by RaidIntents only (a RELEASE intent).
+func _release_hold() -> bool:
 	if hold == null or not hold.is_holding():
 		return true
 	if hold.origin != null and not _origin_live(hold.origin):
@@ -258,14 +300,25 @@ func try_open() -> bool:
 	var c := nearest()
 	if c == null:
 		return false
+	return RaidIntents.apply(self, {"action": RaidIntents.OPEN, "container": c.uid})
+
+
+## Applied by RaidIntents only (an OPEN intent).
+func _enter_container(c: LootContainer) -> void:
 	current = c
 	player.looting = true
 	Sfx.play(&"loot_open")
 	opened.emit(c)
-	return true
 
 
 func close() -> void:
+	if not _has_current():
+		return
+	RaidIntents.apply(self, {"action": RaidIntents.CLOSE})
+
+
+## Applied by RaidIntents (a CLOSE intent) and by the tick, which closes a container that left reach or the world.
+func _leave_container() -> void:
 	if not _has_current():
 		return
 	var c: LootContainer = current if is_instance_valid(current) else null # a freed container still closes the panel (#179)
@@ -279,14 +332,7 @@ func close() -> void:
 ## Quick-move: a stack in the open container goes to the player, a stack the player carries goes to the
 ## container. Returns true when the whole stack moved; on false it stays where it was (merges aside).
 func transfer(stack: ItemStack) -> bool:
-	if not is_instance_valid(current) or stack == null or player == null or player.inventory == null:
-		return false
-	var src := stack.owner_inventory
-	if src == current.inventory:
-		return player.inventory.auto_place(stack)
-	if src == player.inventory:
-		return current.inventory.auto_place(stack)
-	return false
+	return stack != null and RaidIntents.apply(self, _item_intent(RaidIntents.TRANSFER, stack))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -298,9 +344,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if bag_open and player.hp <= 0.0:
-		close_bag()
+		_leave_bag() # the simulation closes it, not an intent
 	if not _has_current():
 		return
 	if not is_instance_valid(current) or not current.is_inside_tree() or player.hp <= 0.0 \
 			or current.global_position.distance_to(player.global_position) > CLOSE_RANGE:
-		close()
+		_leave_container()

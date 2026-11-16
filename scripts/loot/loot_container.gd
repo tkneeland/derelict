@@ -12,10 +12,20 @@ const PILE_SIZE := Vector2(8, 8)
 
 var kind := Kind.CRATE
 var inventory := Inventory.new(CRATE_GRID.x, CRATE_GRID.y)
+## Entity id (#259): an "open" raid intent names the container by it. Unique in this process, never saved.
+var uid := 0
+static var _next_uid := 0
 
 
 func _init() -> void:
+	_next_uid += 1
+	uid = _next_uid
 	add_to_group(GROUP)
+
+
+## True when a body at `at` (feet) in `world` is within `max_dist` of this container (raid intent reach, #259).
+func in_reach(at: Vector2, world: World2D, max_dist: float) -> bool:
+	return is_inside_tree() and get_world_2d() == world and global_position.distance_to(at) <= max_dist
 
 
 ## A crate filled from LootTable.CRATE with `seed`.

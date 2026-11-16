@@ -983,6 +983,31 @@ management** (deciding what each peer may know).
     ENet times out. When the buffer stays above 6 frames for 10
     ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
     *(default, H6: tune in the first remote playtest)*.
+- **N3a Intents (#36 plan; the offline seam is #259, the `_net_intent` RPC comes with networked loot).** Discrete
+  actions that are not per-tick controls go as intents: a Dictionary naming an action and ids only (item instance ids,
+  a container or door id, a grid of the actor's own, a cell), never a position, a count result, HP or an outcome.
+  `RaidIntents.apply(actor, intent) -> bool` (`scripts/loot/raid_intents.gd`) is the one place a player changes an
+  inventory, a container or a door in a raid: it validates the intent (well-formed with exactly the action's fields;
+  reach from the actor's position: OPEN_RANGE to open a container, CLOSE_RANGE while it is open, the door's 24 px;
+  ownership: every named stack is in one of the actor's own grids, `bag`, `pouch` while the bag is open, or the
+  `container` it has open; state: the cell still holds the stack the click named, the hand holds what the intent says,
+  a door is not already going that way) and then applies it, or rejects it with nothing changed and counts it on the
+  actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
+  builds each intent from what the player pointed at and applies it through the same validator, so single-player and
+  the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and
+  bag, bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so
+  a held stack always lands), and a door (the vault door: open only, the card checked by the simulation).
+  - **Item instance ids.** Every `ItemStack` gets a `uid` when it is made (a split makes a new one); containers and
+    doors get one too. They are unique in the process, so within a raid, and never saved: the profile save format is
+    unchanged and a loaded stack gets a fresh id. An intent whose stack id is held by more than one stack the actor can
+    touch is refused, so a duplicated stack can never be moved on.
+  - A repeated intent is refused by the state check (the stack has left the named grid, the cell changed, the door is
+    already going that way), so applying one twice never moves anything twice.
+  - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
+    container out of reach or the bag of a dead player). Quick-use meds, grenades and the flashlight battery swap
+    (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
+    loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
+    `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
 - **N4 Prediction** for your own avatar: the client runs the same `Player` movement step on its own frame at once and
   keeps its unacked frames with the predicted state after each. At the start of each physics tick it compares the
   newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it

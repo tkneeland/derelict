@@ -22,9 +22,16 @@ var owner_inventory: Inventory:
 	set(value):
 		_owner_ref = weakref(value) if value != null else null
 var _owner_ref: WeakRef
+## Instance id (#259, docs/design.md "Networking" N3a): raid intents name a stack by it, never by reference. Unique
+## among every stack made in this process (so within a raid), never saved: the Profile format does not change and a
+## loaded stack gets a fresh id. A split makes a new id; a stack merged away keeps its id and is simply gone.
+var uid := 0
+static var _next_uid := 0
 
 
 func _init(p_def: ItemDef = null, p_count := 1) -> void:
+	_next_uid += 1
+	uid = _next_uid
 	def = p_def
 	count = p_count
 	if p_def != null and p_def.has_durability():
