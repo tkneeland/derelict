@@ -6,6 +6,9 @@ extends SceneTree
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const MOB_SCENE := preload("res://scenes/mob.tscn")
 const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
+const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
+const STALKER_SCENE := preload("res://scenes/stalker.tscn")
+const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
 const TILE := 16
 const GROUND := 66 # ground storey floor row (feet y = 1056)
 
@@ -22,6 +25,11 @@ func _initialize() -> void:
 	await test_crawler_switches_when_that_one_dies()
 	await test_scavenger_hears_gunfire_of_a_non_target()
 	await test_stalker_strikes_the_avatar_in_reach()
+	await test_re_picks_when_the_target_is_lost_for_the_memory_time()
+	await test_re_picks_when_the_target_leaves()
+	await test_a_hit_from_a_non_target_engages_that_avatar()
+	await test_stalker_sees_through_a_live_avatar_when_the_target_is_dead()
+	await test_vent_crawlers_inherit_the_captains_candidates()
 	print("mob target tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -64,12 +72,17 @@ func make_world(a_at: Vector2, b_at: Vector2) -> Dictionary:
 	return {"root": root_node, "level": level, "a": players[0], "b": players[1]}
 
 
-func spawn(w: Dictionary, scene: PackedScene, feet: Vector2) -> Mob:
+## Registers A then B (the first becomes the default `target`), or B then A when `b_first`.
+func spawn(w: Dictionary, scene: PackedScene, feet: Vector2, b_first := false) -> Mob:
 	var m: Mob = scene.instantiate()
 	w.root.add_child(m)
 	m.global_position = feet
-	m.add_target(w.a)
-	m.add_target(w.b)
+	if b_first:
+		m.add_target(w.b)
+		m.add_target(w.a)
+	else:
+		m.add_target(w.a)
+		m.add_target(w.b)
 	return m
 
 
@@ -97,10 +110,10 @@ func teardown(w: Dictionary) -> void:
 
 func test_engages_the_one_it_notices() -> void:
 	var w := make_world(feet_on(78, GROUND), feet_on(130, GROUND)) # B is 44 tiles away
-	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND))
+	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND), true) # the far B is registered first
 	m.patrol_speed = 0.0
 	await frames(90)
-	check(m.target == w.a, "mob engages the avatar it notices (A), not the unseen one")
+	check(m.target == w.a, "mob engages the avatar it notices (A), not the unseen one registered first")
 	check(m.state == Mob.State.FIGHT, "mob fights the noticed avatar (state %s)" % Mob.State.keys()[m.state])
 	await teardown(w)
 
@@ -123,7 +136,7 @@ func test_ignores_one_behind_a_wall() -> void:
 	var w := make_world(feet_on(94, GROUND), feet_on(82, GROUND)) # B 64 px west behind a wall, A 128 px east in sight
 	add_solid(w, Rect2(84 * TILE, GROUND * TILE - 200, 8, 200))
 	await frames(2) # let the wall register in the physics space before the mob looks
-	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND))
+	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND), true) # the walled-off B is registered first
 	m.patrol_speed = 0.0
 	await frames(60)
 	check(m.global_position.distance_to(w.b.global_position) < m.global_position.distance_to(w.a.global_position), "fixture: B is nearer")
@@ -177,7 +190,7 @@ func test_scavenger_hears_gunfire_of_a_non_target() -> void:
 
 func test_stalker_strikes_the_avatar_in_reach() -> void:
 	var w := make_world(feet_on(30, GROUND), feet_on(87, GROUND)) # A far away; B right beside the stalker
-	var s: Stalker = spawn(w, preload("res://scenes/stalker.tscn"), feet_on(86, GROUND))
+	var s: Stalker = spawn(w, STALKER_SCENE, feet_on(86, GROUND))
 	check(s.target == w.a, "fixture: A is the stalker's first target")
 	var hit := false
 	for i in 300:
@@ -187,4 +200,75 @@ func test_stalker_strikes_the_avatar_in_reach() -> void:
 			break
 	check(hit, "the stalker strikes B, the avatar in reach")
 	check(w.a.hp == w.a.max_hp, "A, far away, is untouched")
+	await teardown(w)
+
+
+func test_re_picks_when_the_target_is_lost_for_the_memory_time() -> void:
+	var w := make_world(feet_on(78, GROUND), feet_on(95, GROUND)) # A 128 px west, B 144 px east, both in sight
+	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND))
+	m.patrol_speed = 0.0
+	await frames(90)
+	check(m.target == w.a and m.state == Mob.State.FIGHT, "fixture: the mob fights A")
+	w.a.global_position = feet_on(30, GROUND) # A is lost: far out of sight
+	await frames(int(m.lose_sight_time * 60.0) + 40)
+	check(m.target == w.b, "mob re-targets the visible B once A is lost for its memory time")
+	check(m.state == Mob.State.FIGHT, "mob is still fighting (state %s)" % Mob.State.keys()[m.state])
+	await teardown(w)
+
+
+func test_re_picks_when_the_target_leaves() -> void:
+	var w := make_world(feet_on(78, GROUND), feet_on(95, GROUND))
+	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND))
+	m.patrol_speed = 0.0
+	await frames(90)
+	check(m.target == w.a and m.state == Mob.State.FIGHT, "fixture: the mob fights A")
+	var a: Player = w.a
+	a.get_parent().remove_child(a)
+	a.queue_free()
+	await frames(1)
+	await frames(120) # a script error here would stop the mob progressing
+	check(m.target == w.b and m.state == Mob.State.FIGHT, "mob re-targets B once A has left and been freed (state %s)" % Mob.State.keys()[m.state])
+	await teardown(w)
+
+
+func test_a_hit_from_a_non_target_engages_that_avatar() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(102, GROUND)) # A far away, B 256 px east: beyond notice, within fight range
+	w.b.flashlight_on = false # dark: notice range is 60% of base, so B is surely unnoticed
+	var m := spawn(w, MOB_SCENE, feet_on(86, GROUND))
+	m.patrol_speed = 0.0
+	await frames(10)
+	check(m.target == w.a and m.state == Mob.State.PATROL, "fixture: the mob patrols, A its first target (target %s, state %s)" % [m.target.name, Mob.State.keys()[m.state]])
+	m.take_damage(5.0, Vector2.LEFT, m.centre_global(), w.b)
+	check(m.target == w.b, "a hit from B makes B the target")
+	check(m.state == Mob.State.FIGHT, "the mob fights at once (state %s)" % Mob.State.keys()[m.state])
+	await frames(5)
+	check(m.target == w.b and m.state == Mob.State.FIGHT, "it stays on B")
+	await teardown(w)
+
+
+func test_stalker_sees_through_a_live_avatar_when_the_target_is_dead() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(80, GROUND)) # A far away, B 96 px west of the stalker
+	var s: Stalker = spawn(w, STALKER_SCENE, feet_on(86, GROUND))
+	await frames(2)
+	check(s.target == w.a, "fixture: A is the stalker's engaged target")
+	w.a.hp = 0.0
+	check(s.player_sees(s.centre_global()), "B, alive with a clear view, still sees the stalker when A is dead")
+	await teardown(w)
+
+
+func test_vent_crawlers_inherit_the_captains_candidates() -> void:
+	var w := make_world(feet_on(30, GROUND), feet_on(130, GROUND))
+	var c: Captain = spawn(w, CAPTAIN_SCENE, feet_on(78, GROUND))
+	c.vents = [feet_on(100, GROUND), feet_on(106, GROUND)] as Array[Vector2]
+	c.vent_interval = 1.0
+	await frames(2)
+	c.take_damage(c.hp - c.max_hp * 0.6, Vector2.LEFT) # phase 2 opens the vents
+	await frames(3)
+	var vents := c.vent_crawlers()
+	check(not vents.is_empty(), "fixture: a vent wave came out (got %d)" % vents.size())
+	var both := not vents.is_empty()
+	for v in vents:
+		both = both and v.targets.has(w.a) and v.targets.has(w.b)
+	check(both, "every vent crawler has both avatars as candidates")
+	check(vents.is_empty() or vents[0].target == c.target, "and is engaged on the captain's target")
 	await teardown(w)

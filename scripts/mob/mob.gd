@@ -68,11 +68,11 @@ const DARK_NOTICE_MULT := 0.6
 ## How far along its floor it looks for cover.
 @export var cover_search := 192.0
 
-## Who it hunts (the player); null = it only patrols.
+## The avatar it is engaged with (#263), picked from `targets`; null = it only patrols.
 var target: Player: set = _set_target
 ## Every avatar this mob may notice (#263): the engaged one is `target`, picked from here. Fill with add_target.
 var targets: Array[Player] = []
-var _shot_listened: Array = [] # candidates whose shot_fired is already connected (_listen_gunfire)
+var _shot_listened: Array[Player] = [] # candidates whose shot_fired is already connected (_listen_gunfire)
 ## Seed for its body's loot (#5), set by whoever spawns it (level loot seed + index).
 var loot_seed := 0
 var state := State.PATROL
@@ -150,7 +150,7 @@ func centre_global() -> Vector2:
 	return global_position + Vector2(0, -body_size.y / 2.0)
 
 
-func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, _source: Node = null) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if state == State.DEAD:
 		return
 	hp -= amount * (1.0 - (soak if _blast_soak_now < 0.0 else _blast_soak_now))
@@ -165,6 +165,8 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	if hp < max_hp * retreat_hp_fraction and not _retreated:
 		_enter_retreat()
 	elif state == State.PATROL or state == State.ALERT:
+		if source is Player and targets.has(source) and _live(source):
+			target = source # a hit from a registered avatar is noticed as that avatar (#263)
 		_enter_fight() # a hit is noticed at once
 
 
@@ -312,6 +314,7 @@ func _make_body() -> LootContainer:
 
 # --- senses and helpers -------------------------------------------------------
 
+## Setter for `target` (#263): engaging an avatar also registers it as a candidate.
 func _set_target(p: Player) -> void:
 	target = p
 	if p != null and not targets.has(p):
@@ -342,13 +345,15 @@ func _listen_gunfire() -> void:
 			p.shot_fired.connect(_on_candidate_shot.bind(p))
 
 
+## A candidate fired (#263): a mob within its gunfire range hears it, whoever its current target is.
 func _on_candidate_shot(_dir: Vector2, p: Player) -> void:
 	if _live(p) and p.global_position.distance_to(global_position) <= _gunfire_range():
 		hear(p.global_position)
 
 
-## Live = not freed, still in the tree and not dead. Freed or removed avatars have "left".
-func _live(p: Player) -> bool:
+## Live = not freed, still in the tree and not dead. Freed or removed avatars have "left". Takes a Variant: a freed
+## instance passed to a typed Player parameter would script-error before is_instance_valid could run.
+func _live(p: Variant) -> bool:
 	return p != null and is_instance_valid(p) and p.is_inside_tree() and p.hp > 0.0
 
 

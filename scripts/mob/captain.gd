@@ -341,6 +341,8 @@ func _vents(delta: float) -> void:
 		_vent_spawned += 1
 		get_parent().add_child(c)
 		c.global_position = at
+		for a in targets:
+			c.add_target(a) # vent crawlers inherit the captain's candidates (#263)
 		c.target = target
 		if _target_alive():
 			c.hear(target.global_position)

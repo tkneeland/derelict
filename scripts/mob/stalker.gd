@@ -192,9 +192,9 @@ func is_venting() -> bool:
 	return mode == Mode.VENT
 
 
-## Whether the player could see a point: the live fog's rule, or (no fog, as in tests) a clear ray within PLAYER_SIGHT.
+## Whether any avatar could see a point: the live fog's rule, or (no fog, as in tests) a clear ray within PLAYER_SIGHT.
 func player_sees(p: Vector2) -> bool:
-	if not _target_alive():
+	if not targets.any(_live):
 		return false
 	if FogOfWar.hiding_active(self):
 		return FogOfWar.point_in_sight(p, self)
@@ -241,6 +241,7 @@ func _physics_process(delta: float) -> void:
 			Mode.RETREAT:
 				_retreat_away(delta)
 		if mode in [Mode.PROWL, Mode.HUNT, Mode.SEARCH] and cooldown_left <= 0.0 and _in_reach():
+			target = _avatar_in_reach() # the strike is aimed at the avatar in reach (#263)
 			_enter(Mode.WINDUP)
 	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
@@ -314,7 +315,9 @@ func _windup(delta: float) -> void:
 	_mode_left -= delta
 	if _mode_left > 0.0:
 		return
-	if _target_alive() and _in_reach(8.0):
+	var victim := _avatar_in_reach(8.0)
+	if victim != null:
+		target = victim
 		target.take_damage(heavy_hit(target.max_hp), Vector2(facing, 0.0), centre_global(), self)
 		Sfx.play_at(&"boss_swipe", centre_global())
 		cooldown_left = hit_cooldown
@@ -407,9 +410,24 @@ func _player_dist(p: Vector2) -> float:
 	return best
 
 
-func _in_reach(extra := 0.0) -> bool:
+## The avatar a strike would land on (#263): the current target when live and in reach, else the nearest live
+## candidate in reach, else null. Pure: it never changes `target`.
+func _avatar_in_reach(extra := 0.0) -> Player:
 	if _target_alive() and _within_reach(target, extra):
-		return true
+		return target
+	var best: Player = null
+	var best_d := INF
+	for c in targets:
+		if _live(c) and _within_reach(c, extra):
+			var d := c.global_position.distance_to(global_position)
+			if d < best_d:
+				best = c
+				best_d = d
+	return best
+
+
+func _in_reach(extra := 0.0) -> bool:
+	return _avatar_in_reach(extra) != null
 	var best: Player = null
 	var best_d := INF
 	for c in targets:

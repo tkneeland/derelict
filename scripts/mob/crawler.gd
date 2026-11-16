@@ -112,6 +112,8 @@ func _alert_pack() -> void:
 			continue
 		if (o.state == State.PATROL or o.state == State.ALERT) and o.global_position.distance_to(global_position) <= SWARM_ALERT_RADIUS:
 			o._pack_alerted = true
+			if _target_alive() and o.targets.has(target):
+				o.target = target # the packmate fights who the alerter does (#263)
 			o._face_target()
 			o._enter_fight()
 			o._pack_alerted = false
