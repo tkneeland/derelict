@@ -162,11 +162,12 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	_sound_at(&"hit_dummy", centre_global())
 	if dir.x != 0.0 and state != State.RETREAT:
 		facing = -signf(dir.x) # turn toward the shot
+	var unaware := state == State.PATROL or state == State.ALERT
+	if unaware and source is Player and targets.has(source) and _live(source):
+		target = source # a hit from a registered avatar is noticed as that avatar, also when it retreats (#263)
 	if hp < max_hp * retreat_hp_fraction and not _retreated:
 		_enter_retreat()
-	elif state == State.PATROL or state == State.ALERT:
-		if source is Player and targets.has(source) and _live(source):
-			target = source # a hit from a registered avatar is noticed as that avatar (#263)
+	elif unaware:
 		_enter_fight() # a hit is noticed at once
 
 

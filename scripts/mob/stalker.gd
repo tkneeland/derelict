@@ -428,18 +428,6 @@ func _avatar_in_reach(extra := 0.0) -> Player:
 
 func _in_reach(extra := 0.0) -> bool:
 	return _avatar_in_reach(extra) != null
-	var best: Player = null
-	var best_d := INF
-	for c in targets:
-		if _live(c) and _within_reach(c, extra):
-			var d := c.global_position.distance_to(global_position)
-			if d < best_d:
-				best = c
-				best_d = d
-	if best == null:
-		return false
-	target = best # the strike lands on the avatar in reach
-	return true
 
 
 func _within_reach(p: Player, extra: float) -> bool:
