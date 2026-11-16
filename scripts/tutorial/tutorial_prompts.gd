@@ -201,6 +201,6 @@ func _enemy_in_sight() -> bool:
 		if m == null or m.state == Mob.State.DEAD:
 			continue
 		var at := m.centre_global()
-		if at.distance_to(_player.global_position) <= ENEMY_RANGE and FogOfWar.point_in_sight(at):
+		if at.distance_to(_player.global_position) <= ENEMY_RANGE and FogOfWar.point_in_sight(at, _player):
 			return true
 	return false

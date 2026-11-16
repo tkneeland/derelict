@@ -107,8 +107,9 @@ static func play(sound: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 ## Positional world sound at pos; muffled when out of the player's sight. map_wide (#34, boss fights) ignores the
 ## player's hearing range (audible_range), so it is heard across the whole map, still panned and fog-muffled.
 ## ambient (#100): the sound belongs on the Ambience bus (the eerie one-shots).
-static func play_at(sound: StringName, pos: Vector2, volume_db := 0.0, map_wide := false, ambient := false) -> void:
-	var muffled := not FogOfWar.point_in_sight(pos)
+## where (#261): a node in the sound's world; only that world's fog muffles it (null: any world's fog).
+static func play_at(sound: StringName, pos: Vector2, volume_db := 0.0, map_wide := false, ambient := false, where: Node = null) -> void:
+	var muffled := not FogOfWar.point_in_sight(pos, where)
 	var db := volume_db + (MUFFLED_DB if muffled else 0.0)
 	if ambient and muffled: # the muffled bus has no Ambience parent, so apply the ambience level here
 		var i := AudioServer.get_bus_index(Ambience.BUS)

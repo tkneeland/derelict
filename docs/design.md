@@ -47,7 +47,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
     spark is judged 3 px in front of the wall. Extract zones, their labels, the power switch, loot crates and doors are
     world features: they are dimmed and remembered with the terrain. Bodies (dead mobs, a dead player) are entities: hidden
     when unseen, like a living mob. The fog is client-side presentation only and decides no damage, loot or
-    extraction.
+    extraction. The fog is scoped to its World2D (#261): it hides and reveals only entities in its own world, so two client
+    views in one process never hide each other's entities. Sight and muffle queries given a node or world
+    (`FogOfWar.point_in_sight(p, where)`, `Sfx.play_at(..., where)`) answer for that world only; a query without one
+    still counts every world's fog (most `Sfx.play_at` callers, until the network slices pass their world). The sight
+    polygon is a pure function of (eye, view rect, space state) that the server can call without a camera.
 - **HUD minimap** (#23): top-right, under the raid timer, a semi-transparent dark panel with a 1 px border showing a
   128Ã—64 px window of the map at 1 px per tile that follows the player, clamped to the real map bounds (#184: the
   bounding box of the placed rooms, not the whole grid, so empty grid cells never show as filler; if the map is smaller
@@ -613,6 +617,20 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   resolved). One **Continue** (`RaidSummary.continue_now()`: the button, Enter, Space, Esc or plain R, once) goes to the
   stash screen; the debug Shift+R still restarts straight into a raid. The cursor is visible (#55).
   Tests: `tests/test_raid_summary.gd`.
+- **Shared raid, per-avatar runs (#260, #36 W3)**: `Raid` (`scripts/raid/raid.gd`) is what every avatar in one raid
+  shares: the clock (and MIA at timeout), the extract zones, the power switch, the raid event and the smuggler. Each
+  avatar has one `RaidRun` (`scripts/raid/raid_run.gd`) for what is its own: extract progress, outcome, kills, XP and
+  the body drop on death. A run's `RaidStats` is its result value: outcome, exit zone, the raid inventory it ended
+  with (`RaidStats.inventory`), XP, kills and killer. Runs end independently: one avatar extracting or dying does not
+  end another's run, an extract zone tracks each player standing in it (`ExtractZone.has_player(player)`), and when
+  the clock reaches 0 every run still in the raid is MIA (a run that already ended keeps its outcome). A mob kill is
+  credited to the run of the avatar named as killer (`Raid.register_kill(xp, mob, killer)`); a kill naming no avatar
+  is the only run's in a one-run raid and nobody's when several runs share it. Single player is unchanged: `Raid.run`
+  is the one local run (the player at `player_path`), the Raid's old fields (`outcome`, `stats`, `kill_xp`,
+  `xp_earned`, ...) read through to it, its end pauses the game and shows the summary, and `Main` banks the result
+  from `Raid.run.stats`. Other runs (`Raid.add_run(player)`, for the server's other avatars) end silently and are
+  reported by `Raid.run_ended`; only the local run reads the profile for the level-up. Tests:
+  `tests/test_raid_runs.gd`.
 - **Trader (#44, repairs #99)**: every `ItemDef` has a `value` (credits per unit) and the profile saves a `credits` balance (new and
   migrated v1 profiles start with 500). The stash screen shows credits and has a **Trader** tab (for now; it moves into
   the hub station later, so the logic lives in `Profile`, not the UI). **Sell**: `Profile.sell(stack)`, click a stash or
