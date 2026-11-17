@@ -8,6 +8,8 @@ extends SceneTree
 ##   S2.4: an aim forged to cancel the UNSALTED roll still gets the salted spread
 ##   S2.3: damage/HP/kill-shaped input, client calls of _net_event, an out-of-range slot change nothing
 ##   S2.1: A shoots B: B's server HP falls by the gun's damage per hit; both clients got every bullet's spawn event
+##   D2: client A drew each bullet (predicted, then snapped to the server's origin + fast-forward), client B drew it from
+##   the spawn event, cosmetic bullets change no HP, an unconfirmed predicted bullet is gone after 0.5 s, the HUD reads own state
 ##   S2.2: B dies at 0 HP: KIA, out of play, still connected, a body holding the kit minus the pouch
 ##   S2.3: a fire flood (fire pressed every tick) never beats fire_rate, ammo never goes below 0, reloads take their time
 ##   S2.4: the salt is in no outbox payload of any kind and in no captured output line
@@ -68,6 +70,9 @@ func _initialize() -> void:
 		await scenario_forged_traffic()
 		await scenario_out_of_range_slot()
 		await scenario_a_shoots_b()
+		scenario_cosmetic_bullets()
+		await scenario_unconfirmed_bullet()
+		scenario_hud()
 		await scenario_b_dies()
 		await scenario_fire_flood()
 		_scan_outboxes()
@@ -357,6 +362,96 @@ func scenario_a_shoots_b() -> void:
 		amounts_ok = amounts_ok and is_equal_approx(float(e[2]), dmg) and (e[3] as Vector2).x > 0.0
 	check(amounts_ok, "B (the victim) got 3 damage events of %.0f from its left, with no attacker field" % dmg)
 	check(_count(A.client, NetEvent.DAMAGE) == a_damage0, "A (the shooter) got no damage event")
+
+
+## The cosmetic record of client `c` for server bullet `bullet_id`, or {}.
+func _record(c: NetClient, bullet_id: int) -> Dictionary:
+	for r: Dictionary in c.cosmetic_log:
+		if int(r.id) == bullet_id:
+			return r
+	return {}
+
+
+## D2 / S2.1 (cosmetic half) and S2.4 (snap): every bullet A fired at B was drawn by A (predicted, snapped to the server's
+## origin plus the fast-forward, within 0.01 px and 0.001 rad) and by B from the spawn event.
+func scenario_cosmetic_bullets() -> void:
+	print("-- cosmetic_bullets")
+	var matched := 0
+	var a_ok := true
+	var b_ok := true
+	var ended_ok := true
+	for e: Array in A.client.events:
+		if e[0] != NetEvent.BULLET_SPAWN or e[3] != a_id:
+			continue
+		var ra := _record(A.client, e[2])
+		var rb := _record(B.client, e[2])
+		if ra.is_empty() or rb.is_empty():
+			continue
+		matched += 1
+		var late_a: int = ra.late
+		var late_b: int = rb.late
+		var want_a: Vector2 = (e[5] as Vector2) + (e[6] as Vector2) * float(late_a) * DT
+		var want_b: Vector2 = (e[5] as Vector2) + (e[6] as Vector2) * float(late_b) * DT
+		a_ok = a_ok and bool(ra.predicted) and bool(ra.snapped) and int(ra.seq) == int(e[4]) and late_a >= 0 			and (ra.snap_origin as Vector2).distance_to(want_a) <= 0.01 			and absf(angle_difference((ra.snap_dir as Vector2).angle(), (e[6] as Vector2).angle())) <= 0.001
+		b_ok = b_ok and not bool(rb.predicted) and int(rb.shooter) == a_id and (rb.origin as Vector2).distance_to(want_b) <= 0.01 			and absf(angle_difference((rb.dir as Vector2).angle(), (e[6] as Vector2).angle())) <= 0.001
+		if _count(A.client, NetEvent.BULLET_HIT, e[2]) + _count(A.client, NetEvent.BULLET_DESPAWN, e[2]) > 0:
+			ended_ok = ended_ok and bool(ra.removed) and ra.removed_by == "end"
+		if _count(B.client, NetEvent.BULLET_HIT, e[2]) + _count(B.client, NetEvent.BULLET_DESPAWN, e[2]) > 0:
+			ended_ok = ended_ok and bool(rb.removed) and rb.removed_by == "end"
+	check(matched >= 3, "S2.1: A and B both drew at least 3 of A's bullets (%d)" % matched)
+	check(a_ok, "S2.4: A's cosmetic bullets were predicted with their seq, then snapped to the server's origin + fast-forward (0.01 px, 0.001 rad)")
+	check(b_ok, "S2.1: B drew A's bullets from the spawn event at the event's origin + fast-forward and direction")
+	check(ended_ok, "removal: a hit or despawn event removed the cosmetic bullet on both clients")
+	var harmless := H.avatar(a_id).hp == 100.0 and H.avatar(b_id).hp == 100.0 - 3.0 * H.avatar(a_id).gun.damage
+	for c: NetClient in [A.client, B.client]:
+		for n in c.raid.avatars_node.get_children():
+			harmless = harmless and not (n is Projectile)
+			if n is CosmeticBullet:
+				harmless = harmless and not n.has_method("take_damage") and n.get("hit_mask") == null
+	check(harmless, "cosmetic bullets are harmless: B's server HP fell only by the 3 server hits, A's is untouched, no client draws a Projectile")
+
+
+## D2: a predicted bullet the server never confirms (A's frames are not sent) is removed after 0.5 s.
+func scenario_unconfirmed_bullet() -> void:
+	print("-- unconfirmed_bullet")
+	await H.ticks(20)
+	var n0 := A.client.cosmetic_log.size()
+	var bullets0 := S.server.bullets
+	A.client.pause_sending = true
+	A.client.input_override.aim = AWAY
+	A.client.input_override.buttons = NetInput.FIRE_HELD | NetInput.FIRE_PRESSED
+	await physics_frame
+	await physics_frame
+	A.client.input_override.buttons = 0
+	check(A.client.cosmetic_log.size() > n0, "a predicted cosmetic bullet is drawn at once, before any server confirmation")
+	var rec: Dictionary = A.client.cosmetic_log[-1]
+	check(not bool(rec.snapped) and bool(rec.predicted), "the drawn bullet is predicted and unsnapped")
+	await H.ticks(25)
+	check(not bool(rec.removed), "it is still drawn at 0.4 s")
+	await H.ticks(15)
+	check(bool(rec.removed) and rec.removed_by == "unconfirmed", "it is gone after 0.5 s with no confirmation (%s)" % rec.removed_by)
+	check(S.server.bullets == bullets0, "the server saw no shot")
+	A.client.pause_sending = false
+	await H.ticks(10)
+
+
+## D2: the snapshot's own state drives the avatar's hp/ammo, and a client with a display binds the bars to it.
+func scenario_hud() -> void:
+	print("-- hud")
+	var av_b := H.avatar(b_id)
+	check(is_equal_approx(B.client.local.hp, av_b.hp) and B.client.local.hp < 100.0, "B's local avatar HP is the server's (%.1f)" % B.client.local.hp)
+	var av_a := H.avatar(a_id)
+	check(A.client.local.ammo == av_a.ammo or A.client.local.ammo == av_a.ammo - 1, "A's local ammo follows the server's (%d vs %d)" % [A.client.local.ammo, av_a.ammo])
+	check(A.hud == null and B.hud == null and S.hud == null, "no HUD nodes on the server or in a headless client")
+	A.build_hud()
+	var bound := A.hud != null
+	var kinds := 0
+	if bound:
+		for n in A.hud.get_children():
+			if (n is HealthBar or n is WeaponBar) and n.player == A.client.local:
+				kinds += 1
+	check(bound and kinds == 2, "a client asked for a HUD gets a HealthBar and a WeaponBar bound to its local avatar")
+	check(S.hud == null and B.hud == null, "the server and the other client still have no HUD")
 
 
 ## S2.2: A keeps shooting until B is at 0 HP.

@@ -1186,6 +1186,23 @@ management** (deciding what each peer may know).
     contents and results join in later slices. **Ordering rule** (S3): the client keeps, per entity, the tick of the
     last "gone"; a snapshot older than it has that entity's entry ignored, a newer one re-adds it. Events for one entity
     apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late.
+  - As built (#264 D2, client half; `NetClient`, `CosmeticBullet`): bullets a client draws are `CosmeticBullet` nodes
+    (no physics, no collision, no damage, never a `Projectile`); the server's events place and end them.
+    - Own shot: when the frame fires and the local gun can (fire-rate timer, magazine, not reloading or switching) the
+      client draws a bullet at once with plain `randf` spread, tagged with the frame's `seq`. The predicted avatar
+      carries the kit's pistol so the prediction matches the server's gun.
+    - Snap: a spawn event with shooter == my peer id and that `seq` moves the matching bullet to the event's origin and
+      velocity, fast-forwarded by the ticks it came late (estimated server tick minus the event tick, 0..30), then
+      tracks it by the server's bullet id. A predicted bullet never confirmed is removed after 0.5 s.
+    - Remote shots: a spawn event from another shooter (or an own shot with no prediction) spawns a bullet at the
+      event's origin and velocity, fast-forwarded the same way.
+    - Removal: `BULLET_HIT` / `BULLET_DESPAWN` removes the bullet with that id; a 1 s life is the fallback.
+    - Debug record: `NetClient.cosmetic_log` (debug builds only, last 200): spawn tick, id, `seq`, origin, direction,
+      snapped, fast-forward, removed and why.
+    - HP/ammo readout: each snapshot's own combat state (HP, ammo, reloading, reload progress, slot) overwrites the
+      local avatar, so the server wins over any prediction. A client with a display (`NetRaid.build_hud`) shows the
+      `HealthBar` and `WeaponBar` bound to it on a CanvasLayer; the server and a headless client build none. Minimap,
+      combat feedback and darkness are S7.
 - **N12 Spread.** Offline keeps `randf_range(-spread, spread)` exactly. A server avatar's `spread_provider` is
   `NetServer._spread_offset`: the roll is the first 4 bytes of SHA-256 (`HashingContext`) of the raid seed, a per-raid
   salt, the peer id and the frame's input `seq`, mapped to `-spread..spread`. The salt is 16 bytes from

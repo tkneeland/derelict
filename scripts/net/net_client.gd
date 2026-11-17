@@ -61,6 +61,18 @@ var own_combat: Array = []
 var events: Array = []
 var events_received := 0
 const MAX_EVENTS := 600
+## Cosmetic bullets (D2): a predicted one the server never confirms goes after this; any one after its life (the fallback).
+const UNCONFIRMED_SEC := 0.5
+const COSMETIC_LIFE_SEC := 1.0
+## A spawn event is fast-forwarded by the ticks it came late, at most this many.
+const MAX_LATE_TICKS := 30
+const MAX_COSMETIC_RECORDS := 200
+## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
+var cosmetics: Array = []
+## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
+## snap_origin, snap_dir, removed, removed_by}, the last MAX_COSMETIC_RECORDS.
+var cosmetic_log: Array = []
+var _pred_cd := 0.0
 
 
 func _init(owner: NetRaid, avatar: Player) -> void:
@@ -127,7 +139,127 @@ func store_event(ev: Variant) -> bool:
 	if events.size() > MAX_EVENTS:
 		events.pop_front()
 	events_received += 1
+	_apply_event(ev)
 	return true
+
+
+# --- cosmetic bullets (#264 D2): drawn only, never judged; the server's events place and end them ---------------------
+
+## N11: a spawn event places (or snaps) a cosmetic bullet, a hit or despawn removes it.
+func _apply_event(ev: Array) -> void:
+	match int(ev[0]):
+		NetEvent.BULLET_SPAWN:
+			_on_bullet_spawn(ev)
+		NetEvent.BULLET_HIT, NetEvent.BULLET_DESPAWN:
+			for c: Dictionary in cosmetics:
+				if int(c.id) == int(ev[2]):
+					_remove_cosmetic(c, "end")
+					break
+
+
+func _on_bullet_spawn(ev: Array) -> void:
+	var bullet_id: int = ev[2]
+	var shooter: int = ev[3]
+	var bseq: int = ev[4]
+	var origin: Vector2 = ev[5]
+	var vel: Vector2 = ev[6]
+	var late := 0
+	if est_tick >= 0.0:
+		late = clampi(int(floor(est_tick - float(ev[1]))), 0, MAX_LATE_TICKS)
+	var at := origin + vel * float(late) * _physics_delta() # N11: fast-forwarded by the ticks the event came late
+	var c: Dictionary = {}
+	if shooter == raid.my_id:
+		for p: Dictionary in cosmetics:
+			if bool(p.predicted) and not bool(p.snapped) and int(p.seq) == bseq:
+				c = p
+				break
+	if c.is_empty():
+		c = _new_cosmetic(at, vel, false, bseq, shooter)
+	else:
+		c.node.global_position = at
+		c.node.velocity = vel
+	c.id = bullet_id
+	c.snapped = true
+	c.age = float(late) * _physics_delta()
+	var rec: Dictionary = c.rec
+	if not rec.is_empty():
+		rec.id = bullet_id
+		rec.snapped = true
+		rec.late = late
+		rec.snap_origin = at
+		rec.snap_dir = vel.normalized()
+
+
+func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shooter: int) -> Dictionary:
+	var node := CosmeticBullet.new()
+	node.velocity = vel
+	raid.avatars_node.add_child(node)
+	node.global_position = at
+	var rec := {}
+	if OS.is_debug_build():
+		rec = {"tick": client_tick, "id": -1, "seq": bseq, "shooter": shooter, "predicted": predicted, "origin": at,
+			"dir": vel.normalized(), "snapped": false, "late": 0, "snap_origin": Vector2.ZERO, "snap_dir": Vector2.ZERO,
+			"removed": false, "removed_by": ""}
+		cosmetic_log.append(rec)
+		if cosmetic_log.size() > MAX_COSMETIC_RECORDS:
+			cosmetic_log.pop_front()
+	var c := {"node": node, "id": -1, "seq": bseq, "predicted": predicted, "snapped": not predicted, "age": 0.0, "rec": rec}
+	cosmetics.append(c)
+	return c
+
+
+func _remove_cosmetic(c: Dictionary, why: String) -> void:
+	if is_instance_valid(c.node):
+		(c.node as Node).queue_free()
+	if not (c.rec as Dictionary).is_empty():
+		c.rec.removed = true
+		c.rec.removed_by = why
+	cosmetics.erase(c)
+
+
+## Advance every cosmetic bullet one tick; an unconfirmed predicted one goes after UNCONFIRMED_SEC, any one after its life.
+func _step_cosmetics(delta: float) -> void:
+	for c: Dictionary in cosmetics.duplicate():
+		var node: CosmeticBullet = c.node
+		node.global_position += node.velocity * delta
+		node.travelled += node.velocity.length() * delta
+		node.queue_redraw()
+		c.age += delta
+		if bool(c.predicted) and not bool(c.snapped) and float(c.age) > UNCONFIRMED_SEC:
+			_remove_cosmetic(c, "unconfirmed")
+		elif float(c.age) > COSMETIC_LIFE_SEC:
+			_remove_cosmetic(c, "life")
+
+
+## N12: draw the shot this frame fires at once, if the local gun can (fire-rate timer, magazine). Cosmetic: plain random
+## spread, tagged with the frame's seq, no damage; the snapshot's own state overwrites the ammo.
+func _predict_shot(f: NetInput, delta: float) -> void:
+	_pred_cd = maxf(_pred_cd - delta, 0.0)
+	var g := local.gun
+	if g == null or not f.fire_held() or not (g.auto or f.fire_pressed()):
+		return
+	if _pred_cd > 0.0 or local.ammo <= 0 or local.reloading or local.switching:
+		return
+	_pred_cd = 1.0 / g.fire_rate
+	local.ammo -= 1
+	var spread := g.spread_deg
+	if not local.is_on_floor():
+		spread = local.air_spread_deg
+	elif local.crouching:
+		spread *= local.crouch_spread_mult
+	var dir := Vector2.from_angle(local.aim_angle + deg_to_rad(randf_range(-spread, spread)))
+	_new_cosmetic(local.muzzle_global(), dir * g.bullet_speed, true, f.seq, raid.my_id)
+
+
+## The server's own combat state wins over any prediction.
+func _apply_own_combat(c: Array) -> void:
+	var sl := int(c[4])
+	if sl >= 0 and sl < local.guns.size():
+		local.slot = sl
+	local.hp = float(c[0])
+	local.ammo = int(c[1])
+	local.reloading = bool(c[2])
+	local.reload_progress = float(c[3])
 
 
 ## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
@@ -170,6 +302,8 @@ func tick(delta: float) -> void:
 	f.seq = seq
 	local.step_movement(f, delta)
 	local.decay_draw_offset(delta)
+	_step_cosmetics(delta)
+	_predict_shot(f, delta)
 	predicted[seq] = local.get_move_state()
 	predicted.erase(seq - RECORD_TICKS)
 	pending.append(f)
@@ -188,6 +322,7 @@ func _reconcile() -> void:
 		return
 	var s := _newest
 	_newest = []
+	_apply_own_combat(s[4])
 	var ack: int = s[1]
 	last_ack = ack
 	var server_state: Array = s[2]

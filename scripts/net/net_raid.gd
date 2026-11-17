@@ -77,6 +77,8 @@ var _credential: Array = []
 const LOGIN_FAILED_SCENE := "res://scenes/login_failed.tscn"
 ## Client: the server's profile as last pushed (a read-only mirror: save() never writes). Null until the first push.
 var profile: Profile
+## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
+var hud: CanvasLayer
 var profiles_received := 0
 ## Server, tests only: keep every payload _send sends in the peer's N7a outbox (NetServer.Peer.outbox). Read only in a
 ## debug build; a release build never records.
@@ -515,13 +517,31 @@ func _on_raid_info(info: Variant) -> void:
 		add_child(camera)
 		camera.apply_limits(level.world_rect())
 		camera.make_current()
+	if standalone and DisplayServer.get_name() != "headless":
+		build_hud()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
-		report = FileAccess.open(config.report, FileAccess.WRITE)
+		report =FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
 		_autopilot_left = config.autopilot_ticks
 		client.input_override = NetInput.new()
 	print("NET: joined as peer %d seed %d" % [my_id, level.layout_seed])
 	level_ready.emit()
+
+
+## Client with a display (or a test): the HP bar and weapon bar bound to the local avatar, which the snapshots' own
+## combat state overwrites. Idempotent; never on the server. No minimap, feedback or darkness yet (S7).
+func build_hud() -> void:
+	if client == null or hud != null:
+		return
+	hud = CanvasLayer.new()
+	hud.name = "NetHud"
+	add_child(hud)
+	var hb := HealthBar.new()
+	hb.player = client.local
+	hud.add_child(hb)
+	var wb := WeaponBar.new()
+	wb.player = client.local
+	hud.add_child(wb)
 
 
 func _refuse(msg: String) -> void:
@@ -673,6 +693,8 @@ func _spawn_avatar(id: int, role: Player.NetRole) -> Player:
 	p.net_role = role
 	if role == Player.NetRole.SERVER:
 		NetServer.arm_avatar(p) # the N15 kit, set and equipped before _ready (no default SMG)
+	elif role == Player.NetRole.PREDICTED:
+		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)]) # the cosmetic shot predicts with the kit's gun (D2)
 	avatars_node.add_child(p)
 	p.set_level(level)
 	p.global_position = level.player_spawn
