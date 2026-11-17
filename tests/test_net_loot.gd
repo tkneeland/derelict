@@ -44,6 +44,10 @@ const WATCHDOG_SEC := 240.0
 const PARITY_BOUND := 4
 ## A crate counts as far from another when its x is this far off: past the N13 sight rect's half width (320 + 112).
 const FAR_X := 520.0
+## The server's pinned loot seed (every scenario but F1, which rolls) and the stacks the near crate needs for S5.1-S5.6.
+const LOOT_SEED := 7340113
+const NEAR_STACKS := 4
+const WALK_RUN := 200.0
 
 var H: NetHarness
 var S: NetRaid
@@ -104,7 +108,7 @@ func _initialize() -> void:
 	test_units()
 	check_loot_seed_rolled()
 	H.loadouts["a"] = _fixture_a
-	H.loot_seed = -1 # F1: this server rolls its own loot seed, as a real server does
+	H.loot_seed = LOOT_SEED # fixed: every scenario but F1 needs known crate contents (F1 rolls on its own servers)
 	if await _start():
 		check_arming()
 		if _pick_crates():
@@ -323,14 +327,23 @@ func _pick_crates() -> bool:
 	crates.sort_custom(func(p: LootContainer, q: LootContainer) -> bool:
 		return p.global_position.distance_to(spawn) < q.global_position.distance_to(spawn))
 	for c in crates:
-		if c.inventory.items().size() >= 2:
+		if c.inventory.items().size() >= NEAR_STACKS:
 			near = c
 			break
 	for c in crates:
 		if near != null and absf(c.global_position.x - near.global_position.x) > FAR_X:
 			far = c
 			break
-	check(near != null and far != null, "fixture: a crate with loot near the spawn and one far from it")
+	check(near != null and far != null, "fixture: a crate with at least %d stacks near the spawn and one far from it" % NEAR_STACKS)
+	if near != null:
+		var held := [H.avatar(a_id).inventory, H.avatar(b_id).inventory]
+		var free := 0
+		for s in near.inventory.items():
+			if not (held[0].count_of(s.def.id) > 0 or held[1].count_of(s.def.id) > 0):
+				free += 1
+		check(free >= 3, "fixture: the near crate holds at least 3 stacks of items neither bag has (%d)" % free)
+		if free < 3:
+			return false
 	return near != null and far != null
 
 
@@ -347,6 +360,9 @@ func scenario_take() -> void:
 	await H.wait(func() -> bool: return A.client.contents_id == near.uid, "A's open contents")
 	check(_uids(A.client.contents) == _uids(near.inventory), "A's contents mirror is the crate as the server holds it")
 	var s := _pick(near, [H.avatar(a_id).inventory])
+	if s == null:
+		check(false, "fixture: the near crate holds a stack A can take")
+		return
 	var u := s.uid
 	A.send_raid_intent({"action": RaidIntents.TRANSFER, "item": u, "from": RaidIntents.GRID_CONTAINER})
 	await H.wait(func() -> bool: return H.avatar(a_id).inventory.with_uid(u).size() == 1, "the stack in A's server bag")
@@ -367,6 +383,9 @@ func scenario_race() -> void:
 	B.send_raid_intent({"action": RaidIntents.OPEN, "container": near.uid})
 	await H.wait(func() -> bool: return B.client.contents_id == near.uid, "B's open contents")
 	var s := _pick(near, [H.avatar(a_id).inventory, H.avatar(b_id).inventory])
+	if s == null:
+		check(false, "fixture: the near crate holds a stack neither A nor B has")
+		return
 	var u := s.uid
 	var take := NetIntent.encode_raid({"action": RaidIntents.TRANSFER, "item": u, "from": RaidIntents.GRID_CONTAINER})
 	var rej_a := _rejections(a_id)
@@ -424,6 +443,9 @@ func scenario_forged() -> void:
 	await _fresh_window()
 	var pa := _peer(a_id)
 	var state := _world_state()
+	if H.avatar(b_id).inventory.items().is_empty() or H.avatar(a_id).inventory.items().is_empty():
+		check(false, "fixture: A's and B's bags each hold a stack")
+		return
 	var b_uid := (H.avatar(b_id).inventory.items()[0] as ItemStack).uid
 	var a_uid := (H.avatar(a_id).inventory.items()[0] as ItemStack).uid
 	# Nothing open yet: an unknown container, then one out of reach.
@@ -431,6 +453,9 @@ func scenario_forged() -> void:
 	await _forge({"action": RaidIntents.OPEN, "container": far.uid}, RaidIntents.REACH, "a crate out of reach")
 	A.send_raid_intent({"action": RaidIntents.OPEN, "container": near.uid}) # legit, so the item forgeries meet an open crate
 	await H.wait(func() -> bool: return pa.looting.current == near, "A's crate open")
+	if near.inventory.items().is_empty():
+		check(false, "fixture: the near crate still holds a stack for the forged item intents")
+		return
 	var c_uid := (near.inventory.items()[0] as ItemStack).uid
 	await _forge({"action": RaidIntents.TRANSFER, "item": a_uid, "from": &"bag_b"}, RaidIntents.NOT_OWNED, "a forged grid name")
 	await _forge({"action": RaidIntents.TRANSFER, "item": b_uid, "from": RaidIntents.GRID_BAG}, RaidIntents.NOT_OWNED,
@@ -593,6 +618,9 @@ func scenario_hidden() -> void:
 	A.send_raid_intent({"action": RaidIntents.OPEN, "container": near.uid})
 	await H.wait(func() -> bool: return A.client.contents_id == near.uid, "A's open contents")
 	var s := _pick(near, [H.avatar(a_id).inventory])
+	if s == null:
+		check(false, "fixture: the near crate holds a stack A can take (S5.6)")
+		return
 	A.send_raid_intent({"action": RaidIntents.TRANSFER, "item": s.uid, "from": RaidIntents.GRID_CONTAINER})
 	await H.wait(func() -> bool: return A.client.bag.with_uid(s.uid).size() == 1, "A's take")
 	A.send_raid_intent({"action": RaidIntents.CLOSE})
@@ -693,11 +721,12 @@ func scenario_parity() -> void:
 	var run := -1.0
 	for at: Vector2 in [far.global_position, near.global_position, S.level.player_spawn]:
 		for d: float in [-1.0, 1.0]:
-			var r := _open_run(at, d)
+			var r := _open_run(bv, at, d)
 			if r > run:
 				spot = at
 				dir = d
 				run = r
+	check(run >= WALK_RUN, "fixture: B has %.0f px of open floor to walk on while healing" % run)
 	await _place(b_id, spot)
 	var boots := ItemStack.new(ItemRegistry.get_def(&"runners"))
 	boots.perk = &"spring"
@@ -740,12 +769,13 @@ func scenario_parity() -> void:
 	await H.ticks(10)
 
 
-## Px of open space at body height from feet `at` towards `dir` in the server's world (at most 600).
-func _open_run(at: Vector2, dir: float) -> float:
-	var space := S.level.get_world_2d().direct_space_state
-	var from := at + Vector2(0, -12)
-	var r := space.intersect_ray(PhysicsRayQueryParameters2D.create(from, from + Vector2(dir * 600.0, 0), Layers.WORLD))
-	return 600.0 if r.is_empty() else from.distance_to(r.position)
+## Px B's own body can walk from feet `at` towards `dir` before it meets the world (at most 600): its real collision shape
+## swept along the floor, so low steps, ledges and doors count as the walls they are.
+func _open_run(av: Player, at: Vector2, dir: float) -> float:
+	var hit := KinematicCollision2D.new()
+	if not av.test_move(Transform2D(0.0, at), Vector2(dir * 600.0, 0.0), hit):
+		return 600.0
+	return absf(hit.get_travel().x)
 
 
 # --- F9: a disconnect while holding
@@ -884,7 +914,7 @@ func _rejections(id: int) -> int:
 	return n
 
 
-## The first stack in `c` whose item none of `avoid` holds (so a take can never merge it away), else the first stack.
+## The first stack in `c` whose item none of `avoid` holds (so a take can never merge it away), else null.
 func _pick(c: LootContainer, avoid: Array) -> ItemStack:
 	for s in c.inventory.items():
 		var held := false
@@ -892,7 +922,7 @@ func _pick(c: LootContainer, avoid: Array) -> ItemStack:
 			held = held or inv.count_of(s.def.id) > 0
 		if not held:
 			return s
-	return c.inventory.items()[0]
+	return null
 
 
 func _contents(inv: Inventory) -> Dictionary:
