@@ -2,8 +2,9 @@ extends RefCounted
 ## The in-process networked raid harness (#154 N9, extracted for #264): SubViewport branches (server S, clients A and
 ## B, and any extra client), each with its own World2D (separate physics) and its own SceneMultiplayer, joined over real
 ## ENet on 127.0.0.1 at a random port (20000-45000, one retry). Not a test itself (no test_ prefix, so run_all.sh never
-## runs it alone); tests/test_net.gd, tests/test_net_combat.gd and tests/test_net_interest.gd drive it. It also holds the
-## reusable N7a leak checker (leaks, with avatar_truth and received_record: #265 S3, for S4 and S5 too):
+## runs it alone); tests/test_net.gd, tests/test_net_combat.gd, tests/test_net_interest.gd and tests/test_net_fog.gd
+## drive it. It also holds the reusable N7a leak checker (leaks, with avatar_truth and received_record: #265 S3, for S4
+## and S5 too):
 ##   var H := NetHarness.new(self)   # self: the test's SceneTree
 ##   H.arm_watchdog()                # FAIL: after WATCHDOG_SEC, every peer cleaned up, quit(1)
 ##   if await H.start(): ...         # server + A + B joined and settled
@@ -183,14 +184,20 @@ static func received_record(c: NetClient) -> Array:
 ##     payload as an int (peer ids are ENet's random 32-bit ids, so no counter collides);
 ##   - position: any Vector2 within 2 px of X's server position at that tick, or inside its hitbox, except a SOUND cue's
 ##     position (N7: cues carry a position and no id); no truth for a tick is itself reported (never a blind pass);
-##   - attacker: a BULLET_HIT/BULLET_DESPAWN of a bullet whose spawn event (anywhere in `entries`) named X as shooter, or a
-##     DAMAGE/DEATH event with any field past the amount and direction (it could name a source).
+##   - attacker: a BULLET_HIT/BULLET_DESPAWN of a bullet whose spawn event naming X as shooter was itself sent inside
+##     [t0, t1] (a bullet X fired while V could see it names nothing new), or a DAMAGE/DEATH event with any field past
+##     the amount and direction (it could name a source).
+## Leaves (_leaves) are read through Arrays, Dictionaries (keys too) and every packed array: ints and packed ints are
+## ids; Vector2, Vector2i, Rect2 / Rect2i (corners and centre), packed vectors, and consecutive floats (in an Array or a
+## packed float array) are positions.
 ## The container and door clauses have nothing to check until S5: no container or door payload exists yet.
 static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) -> PackedStringArray:
 	var out := PackedStringArray()
 	var x_bullets := {}
 	for e: Array in entries:
 		var pl: Variant = e[2]
+		if int(e[0]) < t0 or int(e[0]) > t1:
+			continue
 		if e[1] == &"event" and pl is Array and int(pl[0]) == NetEvent.BULLET_SPAWN and int(pl[3]) == x_id:
 			x_bullets[int(pl[2])] = true
 	for e: Array in entries:
@@ -234,14 +241,17 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) 
 	return out
 
 
-## Every int and Vector2 leaf of a payload, depth first. `sound`: the payload is a SOUND cue, whose position (index 3)
-## is the one Vector2 allowed near X (N7).
+## Every id (int) and position leaf of a payload, depth first (see leaks). `sound`: the payload is a SOUND cue, whose
+## position (index 3) is the one position allowed near X (N7).
 static func _leaves(v: Variant, ints: Array, vecs: Array, sound := false) -> void:
 	if v is Array:
-		for i in (v as Array).size():
+		var a: Array = v
+		for i in a.size():
 			if sound and i == 3:
 				continue
-			_leaves(v[i], ints, vecs)
+			_leaves(a[i], ints, vecs)
+			if i > 0 and typeof(a[i - 1]) == TYPE_FLOAT and typeof(a[i]) == TYPE_FLOAT:
+				vecs.append(Vector2(a[i - 1], a[i])) # two float fields side by side may be a position
 	elif v is Dictionary:
 		for k: Variant in v:
 			_leaves(k, ints, vecs)
@@ -250,8 +260,18 @@ static func _leaves(v: Variant, ints: Array, vecs: Array, sound := false) -> voi
 		ints.append(v)
 	elif v is Vector2:
 		vecs.append(v)
+	elif v is Vector2i:
+		vecs.append(Vector2(v))
+	elif v is Rect2 or v is Rect2i:
+		var r := Rect2(v)
+		vecs.append_array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end, r.get_center()])
 	elif v is PackedVector2Array:
 		vecs.append_array(Array(v))
+	elif v is PackedFloat32Array or v is PackedFloat64Array:
+		for i in range(1, v.size()):
+			vecs.append(Vector2(v[i - 1], v[i]))
+	elif v is PackedInt32Array or v is PackedInt64Array:
+		ints.append_array(Array(v))
 
 
 ## Stop every raid ticking, close every peer and free every branch. Safe to call more than once.

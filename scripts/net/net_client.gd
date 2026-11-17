@@ -35,7 +35,7 @@ const MAX_LATE_TICKS := 30
 const MAX_COSMETIC_RECORDS := 200
 ## Received snapshots kept in the debug test record (30 s at 20 Hz).
 const MAX_SNAPSHOT_LOG := 600
-## The sound a SOUND cue plays, by cue.
+## The sound a SOUND cue plays, by cue: one entry per NetEvent.CUES value (NetEvent.valid admits no other cue).
 const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot"}
 
 var raid: NetRaid
@@ -81,7 +81,7 @@ var events_received := 0
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
-## snap_origin, snap_dir, removed, removed_by}, the last MAX_COSMETIC_RECORDS.
+## snap_origin, snap_dir, removed, removed_by, entered (placed by a BULLET_ENTER)}, the last MAX_COSMETIC_RECORDS.
 var cosmetic_log: Array = []
 ## Seconds until the predicted shot's fire-rate timer lets the next one draw.
 var _pred_cd := 0.0
@@ -90,11 +90,13 @@ var _pred_cd := 0.0
 var gone_tick := {}
 ## Debug builds only (test record): every well-formed snapshot applied, as received, the last MAX_SNAPSHOT_LOG.
 var snapshot_log: Array = []
-## Debug builds only (test record): every SOUND cue played, [client tick, cue, position], the last MAX_EVENTS.
+## Debug builds only (test record): every positional sound played for an event (a SOUND cue, or a remote shooter's
+## BULLET_SPAWN heard at its origin as GUNSHOT), [client tick, cue, position], the last MAX_EVENTS.
 var sound_log: Array = []
 ## Debug builds only (test hook, S3.3): while true, store_snapshot keeps each well-formed snapshot in `held` instead of
 ## applying it, as if the unreliable snapshot channel ran late; the test then delivers them through NetRaid._on_snapshot.
 var hold_snapshots := false
+## The snapshots held back while hold_snapshots is set, in arrival order (the test delivers or clears them).
 var held: Array = []
 
 
@@ -209,9 +211,12 @@ func store_event(ev: Variant) -> bool:
 	return true
 
 
-# --- cosmetic bullets (#264 D2): drawn only, never judged; the server's events place and end them ---------------------
+# --- events (N11) -----------------------------------------------------------------------------------------------------
 
-## N11: a spawn event places (or snaps) a cosmetic bullet, a hit or despawn removes it.
+## N11: apply one accepted event by kind. BULLET_SPAWN places (or snaps) a cosmetic bullet and plays a remote shot;
+## BULLET_ENTER places one with no shooter; BULLET_HIT / BULLET_DESPAWN remove it; GONE hides the entity at once; SOUND
+## plays a positional cue. DAMAGE and DEATH change nothing here: the snapshot's own combat state carries HP (they stay
+## in the `events` record).
 func _apply_event(ev: Array) -> void:
 	match int(ev[0]):
 		NetEvent.BULLET_SPAWN:
@@ -229,6 +234,8 @@ func _apply_event(ev: Array) -> void:
 			_on_sound(int(ev[2]), ev[3])
 
 
+# --- interest management (#265 S3): GONE and positional sounds -------------------------------------------------------
+
 ## S3 GONE: the entity left sight. Hide it at once (no grace, N7) and forget every stored entry for it up to the GONE's
 ## tick, so neither a held pose nor a late snapshot built before it brings it back (N11 ordering rule).
 func _on_gone(id: int, t: int) -> void:
@@ -245,13 +252,36 @@ func _on_gone(id: int, t: int) -> void:
 		puppets.erase(id)
 
 
+## N7: a positional cue (no entity): played where it happened (nothing audible headless); debug builds keep a record.
+func _on_sound(cue: int, at: Vector2) -> void:
+	_play_cue(cue, at)
+
+
+## Play `cue` (a NetEvent.CUES value; every one has a CUE_SOUNDS entry) at `at` with Sfx.play_at; debug builds record it
+## in sound_log.
+func _play_cue(cue: int, at: Vector2) -> void:
+	if OS.is_debug_build():
+		sound_log.append([client_tick, cue, at])
+		if sound_log.size() > MAX_EVENTS:
+			sound_log.pop_front()
+	Sfx.play_at(CUE_SOUNDS[cue], at, 0.0, false, false, raid)
+
+
+# --- cosmetic bullets (#264 D2): drawn only, never judged; the server's events place and end them ---------------------
+
+## The ticks an event stamped `event_tick` came late (the estimated server tick minus it), 0..MAX_LATE_TICKS: a cosmetic
+## bullet is fast-forwarded by them (N11).
+func _late_ticks(event_tick: int) -> int:
+	if est_tick < 0.0:
+		return 0
+	return clampi(int(floor(est_tick - float(event_tick))), 0, MAX_LATE_TICKS)
+
+
 ## N6: a bullet whose shooter this client cannot see, drawn like a remote cosmetic from where it entered sight
 ## (fast-forwarded by the ticks the event came late; nothing to snap: no shooter, no seq).
 func _on_bullet_enter(ev: Array) -> void:
 	var vel: Vector2 = ev[4]
-	var late := 0
-	if est_tick >= 0.0:
-		late = clampi(int(floor(est_tick - float(ev[1]))), 0, MAX_LATE_TICKS)
+	var late := _late_ticks(int(ev[1]))
 	var c := _new_cosmetic((ev[3] as Vector2) + vel * float(late) * _physics_delta(), vel, false, -1, -1)
 	c.id = int(ev[2])
 	c.age = float(late) * _physics_delta()
@@ -262,25 +292,18 @@ func _on_bullet_enter(ev: Array) -> void:
 		rec.entered = true
 
 
-## N7: a positional cue (no entity): played where it happened (nothing audible headless); debug builds keep a record.
-func _on_sound(cue: int, at: Vector2) -> void:
-	if OS.is_debug_build():
-		sound_log.append([client_tick, cue, at])
-		if sound_log.size() > MAX_EVENTS:
-			sound_log.pop_front()
-	Sfx.play_at(CUE_SOUNDS.get(cue, &"shot"), at, 0.0, false, false, raid)
-
-
+## A spawn event: the own shot's prediction snaps to it, any other spawn draws a bullet; a remote shooter's shot (seen,
+## or it would have come as an entry) is also heard at its origin, as a SOUND cue is (F9).
 func _on_bullet_spawn(ev: Array) -> void:
 	var bullet_id: int = ev[2]
 	var shooter: int = ev[3]
 	var bseq: int = ev[4]
 	var origin: Vector2 = ev[5]
 	var vel: Vector2 = ev[6]
-	var late := 0
-	if est_tick >= 0.0:
-		late = clampi(int(floor(est_tick - float(ev[1]))), 0, MAX_LATE_TICKS)
+	var late := _late_ticks(int(ev[1]))
 	var at := origin + vel * float(late) * _physics_delta() # N11: fast-forwarded by the ticks the event came late
+	if shooter != raid.my_id:
+		_play_cue(NetEvent.GUNSHOT, origin)
 	var c: Dictionary = {}
 	if shooter == raid.my_id:
 		for p: Dictionary in cosmetics:

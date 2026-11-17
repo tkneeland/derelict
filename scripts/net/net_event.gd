@@ -9,7 +9,7 @@ extends RefCounted
 ##   DAMAGE         [kind, tick, amount, direction: Vector2]  (to the victim only; no attacker or source: N7a)
 ##   DEATH          [kind, tick]                               (to the victim)
 ##   GONE           [kind, tick, entity id]  (#265 S3: the entity left this peer's sight; the client hides it at once and
-##                  ignores it in any snapshot with a lower tick: the N11 ordering rule)
+##                  ignores it in any snapshot at or below its tick: the N11 ordering rule)
 ##   BULLET_ENTER   [kind, tick, bullet id, position: Vector2, velocity: Vector2]  (#265 N6: a bullet whose shooter this
 ##                  peer cannot see, from where it enters its sight; no shooter id and no seq)
 ##   SOUND          [kind, tick, cue, position: Vector2]  (#265 N7: a positional cue, e.g. an unseen gunshot; no entity id)

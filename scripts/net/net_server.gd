@@ -8,15 +8,20 @@ extends RefCounted
 ## fog's own rule (FogOfWar.compute_sight from the avatar's shoulder over the N13 rect, against this world's physics),
 ## each viewer's sight polygon cached per snapshot tick; a GONE goes when an entity leaves a viewer's sight, a bullet whose
 ## shooter a viewer cannot see reaches it only as a BULLET_ENTER where it enters its sight (N6), and an unseen gunshot
-## within Sfx.MAX_DISTANCE as a SOUND cue (N7).
+## within Sfx.MAX_DISTANCE as a SOUND cue (N7). A bullet that leaves a peer's sight is despawned for it there (N6), and
+## a KIA viewer is relevant to itself only (N7).
 
 ## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
 const U32_RANGE := 4294967296.0
-## N13: the server sight rect, centred on the avatar's shoulder eye: the 640x360 view grown on each side by the fog's
-## VIEW_GROW (32) and the camera's max look-ahead (LOOK_AHEAD: GameCamera.max_look_ahead, 80).
-const SIGHT_VIEW := Vector2(640, 360)
+## N13: the server sight rect, centred on the avatar's shoulder eye: the fog's 640x360 view (SIGHT_VIEW, the same
+## constant as FogOfWar.FALLBACK_VIEW) grown on each side by the fog's VIEW_GROW (32) and LOOK_AHEAD, which mirrors
+## GameCamera.max_look_ahead (80; test_net_interest checks they agree).
+const SIGHT_VIEW := FogOfWar.FALLBACK_VIEW
 const LOOK_AHEAD := 80.0
 const SIGHT_GROW := FogOfWar.VIEW_GROW + LOOK_AHEAD
+## N6 / N7a: a bullet within its shooter's hitbox grown by this many px enters nobody's sight, so a hidden shooter's
+## muzzle is never placed (the leak rule's 2 px).
+const MUZZLE_MARGIN := 2.0
 ## Snapshots go out every SNAPSHOT_EVERY ticks (60 Hz / 3 = 20 Hz).
 const SNAPSHOT_EVERY := 3
 ## Input buffer trim (N3, a tunable default): when the buffer has stayed above TRIM_ABOVE frames for TRIM_AFTER
@@ -107,7 +112,8 @@ class Peer:
 	var outbox: Array = []
 	## S3: the entities (peer ids) listed in this peer's last snapshot; one leaving gets this peer a GONE.
 	var known := {}
-	## S3: the bullets this peer got a BULLET_SPAWN or BULLET_ENTER for (bullet id -> true); only they get its end event.
+	## S3: the live bullets this peer knows (bullet id -> true): it got a BULLET_SPAWN or BULLET_ENTER and the bullet has
+	## not left its sight since. Only they get its end event.
 	var known_bullets := {}
 
 
@@ -119,9 +125,16 @@ var peers := {} # peer id -> Peer
 ## per snapshot tick (step() drops them after the avatars move on a snapshot tick).
 var _sight := {}
 var _sight_tick := -1
+## Built once from the level's tiles. The networked raid has no doors yet: once S5 adds them, refresh this (or pass the
+## closed doors' corners to compute_sight as `door_corners`, as FogOfWar does) so a closed door blocks sight here too.
 var _los: LineOfSight
-## S3: live server bullets: bullet id -> Projectile, checked every tick for entering a viewer's sight (N6).
+## S3: live server bullets: bullet id -> {node: the Projectile, shooter: peer id, seq, born: the tick it was fired},
+## checked every tick for entering or leaving a viewer's sight (N6).
 var _live := {}
+## Bullets fired during this tick's avatar loop, announced (spawn, entry, sound) after it (F6: one sight time).
+var _fired: Array[int] = []
+## True while step() runs the avatar loop.
+var _stepping := false
 ## The raid's layout seed (an N12 spread input; set by NetRaid.start_server).
 var raid_seed := 0
 ## N12: the per-raid server secret mixed into every spread roll. Never sent, printed, logged or put in any payload.
@@ -211,52 +224,132 @@ func _emit(viewer: int, ev: Array) -> void:
 		raid._send(viewer, &"event", ev)
 
 
-## A SERVER avatar fired: name the bullet. A peer that can see the shooter gets the spawn event (shooter id and seq,
-## N11); any other peer gets nothing until the bullet enters its sight (_check_bullets: BULLET_ENTER, N6), and a SOUND
-## cue at the muzzle when it is within Sfx.MAX_DISTANCE of the shot (N7: no entity id).
+## A SERVER avatar fired: name the bullet. Fired inside step()'s avatar loop, it is announced after the loop, once this
+## tick's sight cache is current (F6); fired outside a step (a direct call), at once.
 func _on_projectile(b: Projectile, id: int) -> void:
 	bullets += 1
 	var bullet_id := bullets
 	var p: Peer = peers.get(id)
 	b.ended.connect(_on_bullet_ended.bind(bullet_id))
-	_live[bullet_id] = b
-	var ev := NetEvent.bullet_spawn(tick, bullet_id, id, p.current_seq if p != null else 0, b.global_position, b.velocity)
+	_live[bullet_id] = {"node": b, "shooter": id, "seq": p.current_seq if p != null else 0, "born": tick}
+	if _stepping:
+		_fired.append(bullet_id)
+	else:
+		_announce(bullet_id)
+
+
+## A new bullet's spawn, at the shot tick: a live peer to whom the shooter is relevant under N7's snapshot-tick sight
+## cache gets the spawn event (shooter id and seq, N11); any other live peer gets nothing until the bullet enters its
+## sight (_check_bullets: BULLET_ENTER, N6), and a SOUND cue at the muzzle when it is within Sfx.MAX_DISTANCE of the
+## shot (N7: no entity id). A KIA peer gets neither (F7).
+func _announce(bullet_id: int) -> void:
+	var lb: Dictionary = _live.get(bullet_id, {})
+	if lb.is_empty() or not is_instance_valid(lb.node):
+		return
+	var b: Projectile = lb.node
+	var shooter: int = lb.shooter
+	var ev := NetEvent.bullet_spawn(int(lb.born), bullet_id, shooter, int(lb.seq), b.global_position, b.velocity)
 	for viewer: int in peers:
 		var v: Peer = peers[viewer]
-		if relevant(viewer, id):
+		if v.kia:
+			continue
+		if relevant(viewer, shooter):
 			v.known_bullets[bullet_id] = true
 			_emit(viewer, ev)
 		elif v.avatar != null and v.avatar.global_position.distance_to(b.global_position) <= Sfx.MAX_DISTANCE:
-			_emit(viewer, NetEvent.sound(tick, NetEvent.GUNSHOT, b.global_position))
+			_emit(viewer, NetEvent.sound(int(lb.born), NetEvent.GUNSHOT, b.global_position))
 
 
-## A bullet's end goes only to the peers that got its spawn or entry.
+## A bullet's end goes only to the peers that still know it (it was in their sight at this tick's check). A hit whose
+## point (1 px short of it, so a wall face counts as seen) is outside a knower's sight reaches that knower as a despawn
+## instead, the same notice as the bullet leaving its view, so the hit names no unseen target (F4). Only a knower that
+## died this tick can be KIA here (_check_bullets forgets a dead peer's bullets on the next tick).
 func _on_bullet_ended(hit: bool, bullet_id: int) -> void:
+	var lb: Dictionary = _live.get(bullet_id, {})
 	_live.erase(bullet_id)
-	var ev := NetEvent.bullet_end(tick, bullet_id, hit)
+	_fired.erase(bullet_id)
+	var end := Vector2.INF
+	if hit and not lb.is_empty() and is_instance_valid(lb.node):
+		end = _hit_point(lb.node)
 	for viewer: int in peers:
 		var v: Peer = peers[viewer]
-		if v.known_bullets.has(bullet_id):
-			v.known_bullets.erase(bullet_id)
-			_emit(viewer, ev)
+		if not v.known_bullets.has(bullet_id):
+			continue
+		v.known_bullets.erase(bullet_id)
+		var shown := hit
+		if hit and end != Vector2.INF:
+			# A knower killed this tick (the bullet's own victim) is judged by the sight it had while it knew the bullet.
+			var poly: PackedVector2Array = _sight.get(viewer, PackedVector2Array()) if v.kia else sight(viewer)
+			shown = poly.size() >= 3 and Geometry2D.is_point_in_polygon(end, poly)
+		_emit(viewer, NetEvent.bullet_end(tick, bullet_id, shown))
 
 
-## N6, every tick: a live bullet whose current position is inside the sight of a peer that does not know it yet reaches
-## that peer as a BULLET_ENTER (position and velocity only).
+## Where a bullet ending with a hit this tick struck, 1 px back along its path (the projectile's own ray from its
+## position over one step); its position when the ray finds nothing (it hit between the shoulder and the muzzle).
+func _hit_point(b: Projectile) -> Vector2:
+	var to := b.global_position + b.velocity / float(Engine.physics_ticks_per_second)
+	var exclude: Array[RID] = []
+	if is_instance_valid(b.shooter) and b.shooter is CollisionObject2D:
+		exclude.append((b.shooter as CollisionObject2D).get_rid())
+	var q := PhysicsRayQueryParameters2D.create(b.global_position, to, b.hit_mask, exclude)
+	q.hit_from_inside = true
+	var r := b.get_world_2d().direct_space_state.intersect_ray(q)
+	if r.is_empty():
+		return b.global_position
+	return (r.position as Vector2) - b.velocity.normalized()
+
+
+## N6, every tick, for each live bullet older than this tick. Its position here is where it was at the end of the
+## previous tick (projectiles step after NetRaid in the frame, and a new one first steps the frame after its spawn), so
+## that position is on the spawn's timeline at `tick - 1` and the events below are stamped with it (F2).
+##   - A peer that does not know it, with that position in its sight, gets a BULLET_ENTER (position and velocity only),
+##     unless the bullet is still within its shooter's hitbox grown by MUZZLE_MARGIN (F1: a hidden shooter's muzzle is
+##     never placed; the first entry is the first position clear of it).
+##   - A peer that knows it, with that position out of its sight, gets a BULLET_DESPAWN and forgets it (F4: the point it
+##     left view is in view, so it names nothing unseen; it never gets the bullet's real end).
+## A KIA peer's sight is empty (F7). A projectile gone without its `ended` signal is dropped and forgotten by every
+## peer.
 func _check_bullets() -> void:
 	for bullet_id: int in _live.keys():
-		var b: Projectile = _live[bullet_id]
-		if not is_instance_valid(b) or b.is_queued_for_deletion():
+		var lb: Dictionary = _live[bullet_id]
+		if not is_instance_valid(lb.node) or (lb.node as Node).is_queued_for_deletion():
 			_live.erase(bullet_id)
+			for v: Peer in peers.values():
+				v.known_bullets.erase(bullet_id)
 			continue
+		if int(lb.born) == tick:
+			continue
+		var b: Projectile = lb.node
+		var at := b.global_position
+		var at_muzzle := _near_shooter(int(lb.shooter), at)
 		for viewer: int in peers:
 			var v: Peer = peers[viewer]
-			if v.known_bullets.has(bullet_id):
-				continue
 			var poly := sight(viewer)
-			if poly.size() >= 3 and Geometry2D.is_point_in_polygon(b.global_position, poly):
+			var seen := poly.size() >= 3 and Geometry2D.is_point_in_polygon(at, poly)
+			if v.known_bullets.has(bullet_id):
+				if not seen:
+					v.known_bullets.erase(bullet_id)
+					_emit(viewer, NetEvent.bullet_end(tick - 1, bullet_id, false))
+			elif seen and not at_muzzle:
 				v.known_bullets[bullet_id] = true
-				_emit(viewer, NetEvent.bullet_enter(tick, bullet_id, b.global_position, b.velocity))
+				_emit(viewer, NetEvent.bullet_enter(tick - 1, bullet_id, at, b.velocity))
+
+
+## F1: is `at` within `shooter`'s hitbox (read from its collision shape) grown by MUZZLE_MARGIN, where the shooter stood
+## at the bullet position's tick (`tick - 1`) or stands now?
+func _near_shooter(shooter: int, at: Vector2) -> bool:
+	var sp: Peer = peers.get(shooter)
+	if sp == null or sp.avatar == null:
+		return false
+	var cs := sp.avatar.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs == null or not (cs.shape is RectangleShape2D):
+		return false
+	var size: Vector2 = (cs.shape as RectangleShape2D).size
+	for t: int in [tick - 1, tick]:
+		var p: Vector2 = sp.history.get(t, sp.avatar.global_position)
+		if Rect2(p + cs.position - size / 2.0, size).grow(MUZZLE_MARGIN).has_point(at):
+			return true
+	return false
 
 
 ## The victim alone learns the amount (after armor) and the direction; never who or what hit it (N7a).
@@ -411,6 +504,7 @@ func next_frame(p: Peer) -> NetInput:
 ## return true when snapshots go out. A KIA peer's frames are still consumed (and acked), but its avatar never steps.
 func step(delta: float) -> bool:
 	tick += 1
+	_stepping = true
 	for p: Peer in peers.values():
 		var f := next_frame(p)
 		if p.kia:
@@ -420,22 +514,28 @@ func step(delta: float) -> bool:
 		p.avatar.step_combat(f, delta)
 		p.history[tick] = p.avatar.global_position
 		p.history.erase(tick - HISTORY_TICKS)
+	_stepping = false
 	var snapshot_tick := tick % SNAPSHOT_EVERY == 0
 	if snapshot_tick or _sight_tick < 0:
 		_sight.clear() # every avatar has moved: this snapshot tick's polygons are computed afresh, once each
 		_sight_tick = tick
+	for bullet_id: int in _fired: # shots of this tick's loop, judged at one sight time (F6)
+		_announce(bullet_id)
+	_fired.clear()
 	_check_bullets()
 	return snapshot_tick
 
 
-## Interest management (N7): may `viewer` know about `entity`? A viewer always sees itself; a KIA avatar is nobody's. Any
-## other avatar is relevant while one of its sight points (sight_points: the shoulder eye and the body centre) is inside
-## the viewer's sight polygon (sight()).
+## Interest management (N7): may `viewer` know about `entity`? A viewer always sees itself; a KIA avatar is nobody's,
+## and a KIA viewer sees nobody else (F7: a dead player cannot ghost for a live one). Any other avatar is relevant while
+## one of its sight points (sight_points: the shoulder eye and the body centre) is inside the viewer's sight polygon
+## (sight()).
 func relevant(viewer: int, entity: int) -> bool:
 	if viewer == entity:
 		return true
+	var v: Peer = peers.get(viewer)
 	var e: Peer = peers.get(entity)
-	if e == null or e.kia or e.avatar == null or not peers.has(viewer):
+	if v == null or v.kia or e == null or e.kia or e.avatar == null:
 		return false
 	var poly := sight(viewer)
 	if poly.size() < 3:
@@ -446,9 +546,10 @@ func relevant(viewer: int, entity: int) -> bool:
 	return false
 
 
-## The points the fog tests for an avatar: its shoulder eye and its body centre.
+## The points the fog tests for an avatar: its shoulder eye and its body centre (Player.fog_sample_points, the client
+## fog's own points for a puppet).
 static func sight_points(av: Player) -> PackedVector2Array:
-	return PackedVector2Array([av.global_position + av.shoulder_local(), av.damage_center()])
+	return av.fog_sample_points()
 
 
 ## N13: the rect `av`'s sight is cast in, centred on its shoulder eye.
@@ -459,12 +560,14 @@ static func sight_rect(av: Player) -> Rect2:
 
 ## `viewer`'s sight polygon for this snapshot tick (the fog's own rule: FogOfWar.compute_sight from the shoulder eye over
 ## the N13 rect, against this world's physics, so solid tiles block). Computed once per viewer per snapshot tick and
-## cached. Empty (nothing relevant) without a level or an avatar in the tree.
+## cached. Empty (nothing relevant) without a level or an avatar in the tree, and for a KIA viewer (F7).
 func sight(viewer: int) -> PackedVector2Array:
+	var v: Peer = peers.get(viewer)
+	if v != null and v.kia:
+		return PackedVector2Array()
 	if _sight.has(viewer):
 		return _sight[viewer]
 	var poly := PackedVector2Array()
-	var v: Peer = peers.get(viewer)
 	if v != null and v.avatar != null and v.avatar.is_inside_tree() and raid != null and raid.level != null:
 		if _los == null:
 			_los = LineOfSight.new(raid.level)

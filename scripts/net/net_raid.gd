@@ -519,11 +519,11 @@ func _on_raid_info(info: Variant) -> void:
 		add_child(camera)
 		camera.apply_limits(level.world_rect())
 		camera.make_current()
+		build_hud()
 	fog = FogOfWar.new()
+	fog.view_clamp = func() -> Rect2: return NetServer.sight_rect(avatar) # N13: never show what the server would not send
 	fog.setup(level, avatar, camera)
 	add_child(fog)
-	if standalone and DisplayServer.get_name() != "headless":
-		build_hud()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
 		report = FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
