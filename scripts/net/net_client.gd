@@ -54,6 +54,13 @@ var reconciled_tick := -1
 var last_ack := 0
 ## Per reconciled snapshot: [server tick, ack, matched, position error] (test record).
 var reconcile_log: Array = []
+## The combat own-state of the newest snapshot (Player.combat_state: HP, ammo, reloading, reload progress, slot); empty
+## until the first snapshot. Nothing draws it yet (the HUD reads it from #264's client half).
+var own_combat: Array = []
+## N11 events received and accepted, oldest first, the last MAX_EVENTS (test record; nothing draws them yet).
+var events: Array = []
+var events_received := 0
+const MAX_EVENTS := 600
 
 
 func _init(owner: NetRaid, avatar: Player) -> void:
@@ -61,13 +68,14 @@ func _init(owner: NetRaid, avatar: Player) -> void:
 	local = avatar
 
 
-## True when `s` is a well-formed snapshot: [tick: int, ack: int, own movement state, [puppet entry, ...]]. Every field is
-## type-checked and every number finite, so nothing downstream indexes or converts a bad value.
+## True when `s` is a well-formed snapshot: [tick: int, ack: int, own movement state, [puppet entry, ...], own combat
+## state]. Every field is type-checked and every number finite, so nothing downstream indexes or converts a bad value.
 static func valid_snapshot(s: Variant) -> bool:
-	if typeof(s) != TYPE_ARRAY or (s as Array).size() != 4:
+	if typeof(s) != TYPE_ARRAY or (s as Array).size() != 5:
 		return false
 	var a: Array = s
-	if typeof(a[0]) != TYPE_INT or typeof(a[1]) != TYPE_INT or not _valid_move_state(a[2]) or typeof(a[3]) != TYPE_ARRAY:
+	if typeof(a[0]) != TYPE_INT or typeof(a[1]) != TYPE_INT or not _valid_move_state(a[2]) or typeof(a[3]) != TYPE_ARRAY \
+			or not _valid_combat_state(a[4]):
 		return false
 	for e: Variant in a[3]:
 		if not _valid_puppet_entry(e):
@@ -84,7 +92,7 @@ static func _is_vec(x: Variant) -> bool:
 
 
 ## Player.get_move_state(): [position, velocity, floor, ladder, ladder x, crouching, coyote, jump buffer, ladder jump
-## buffer, jumping, drop timer, platforms].
+## buffer, jumping, drop timer, platforms, weight].
 static func _valid_move_state(m: Variant) -> bool:
 	if typeof(m) != TYPE_ARRAY or (m as Array).size() != Player.MOVE_STATE_FIELDS:
 		return false
@@ -95,9 +103,30 @@ static func _valid_move_state(m: Variant) -> bool:
 	for i in [2, 3, 5, 9, 11]:
 		if typeof(a[i]) != TYPE_BOOL:
 			return false
-	for i in [4, 6, 7, 8, 10]:
+	for i in [4, 6, 7, 8, 10, 12]:
 		if not _is_number(a[i]):
 			return false
+	return true
+
+
+## Player.combat_state(): [hp: number, ammo: int, reloading: bool, reload progress: number, slot: int].
+static func _valid_combat_state(c: Variant) -> bool:
+	if typeof(c) != TYPE_ARRAY or (c as Array).size() != Player.COMBAT_STATE_FIELDS:
+		return false
+	var a: Array = c
+	return _is_number(a[0]) and typeof(a[1]) == TYPE_INT and typeof(a[2]) == TYPE_BOOL and _is_number(a[3]) \
+		and typeof(a[4]) == TYPE_INT
+
+
+## RPC handler side: keep a well-formed N11 event in the received log. Returns false (and keeps nothing) for a
+## malformed one; the caller disconnects, as for a malformed snapshot.
+func store_event(ev: Variant) -> bool:
+	if not NetEvent.valid(ev):
+		return false
+	events.append(ev)
+	if events.size() > MAX_EVENTS:
+		events.pop_front()
+	events_received += 1
 	return true
 
 
@@ -120,6 +149,7 @@ func store_snapshot(s: Variant) -> bool:
 		return true
 	newest_tick = t
 	_newest = s
+	own_combat = s[4]
 	var entries := {}
 	for e: Array in s[3]:
 		entries[int(e[0])] = e
@@ -148,7 +178,7 @@ func tick(delta: float) -> void:
 	if not pause_sending:
 		var packet := []
 		for g in pending.slice(maxi(pending.size() - SEND_FRAMES, 0)):
-			packet.append(g.encode())
+			packet.append(g.encode_v3()) # N3b: protocol 5 sends v3 frames
 		raid.send_input(packet)
 	_update_puppets()
 
