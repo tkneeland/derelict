@@ -5,8 +5,9 @@ extends RefCounted
 ## same frame: #264), builds each peer's snapshot through relevant() (N7), turns shots, hits, damage and deaths into N11
 ## events (sent through NetRaid._send, N7a), rolls the salted spread (N12) and arms every avatar with the fixed kit
 ## (N15). It never reads the global Input or the local profile. Interest management (#265 S3, N7/N13): relevant() is the
-## fog's own rule (FogOfWar.compute_sight from the avatar's shoulder over the N13 rect, against this world's physics),
-## each viewer's sight polygon cached per snapshot tick; a GONE goes when an entity leaves a viewer's sight, a bullet whose
+## fog's own rule cast as one segment per point (point_in_sight: inside the N13 rect around the shoulder eye, and the
+## segment from the eye clear of LineOfSight.MASK in this world, which is being inside the fog's sight polygon), each
+## viewer's eye read once per snapshot tick; a GONE goes when an entity leaves a viewer's sight, a bullet whose
 ## shooter a viewer cannot see reaches it only as a BULLET_ENTER where it enters its sight (N6), and an unseen gunshot
 ## within Sfx.MAX_DISTANCE as a SOUND cue (N7). A bullet that leaves a peer's sight is despawned for it there (N6), and
 ## a KIA viewer is relevant to itself only (N7).
@@ -105,6 +106,9 @@ class Peer:
 	## Killed in action: out of play (not stepped, in no snapshot), still connected, no respawn. The server tick it died.
 	var kia := false
 	var kia_tick := -1
+	## The shoulder eye it saw from when it died (its snapshot-tick eye): a bullet that ends on the tick it was killed is
+	## judged from here (_on_bullet_ended). Vector2.INF while alive.
+	var dead_eye := Vector2.INF
 	## The body left where it died (a LootContainer holding its kit minus the pouch; looting it is S5).
 	var body: LootContainer
 	## N7a test record: [server tick, kind, deep copy of payload] for every payload sent to this peer (debug builds with
@@ -121,13 +125,13 @@ class Peer:
 var raid: NetRaid
 var tick := 0
 var peers := {} # peer id -> Peer
-## S3: sight polygons (peer id -> PackedVector2Array) for the snapshot tick `_sight_tick`; computed lazily, once per viewer
-## per snapshot tick (step() drops them after the avatars move on a snapshot tick).
-var _sight := {}
+## S3: each viewer's shoulder eye (peer id -> Vector2; Vector2.INF: it sees nothing) for the snapshot tick `_sight_tick`;
+## read lazily, once per viewer per snapshot tick (step() drops them after the avatars move on a snapshot tick).
+var _eyes := {}
 var _sight_tick := -1
-## Built once from the level's tiles. The networked raid has no doors yet: once S5 adds them, refresh this (or pass the
-## closed doors' corners to compute_sight as `door_corners`, as FogOfWar does) so a closed door blocks sight here too.
-var _los: LineOfSight
+## The sight segment cast (point_in_sight), on LineOfSight.MASK: solid tiles block, and so will S5's closed doors, which
+## sit on the same world layer. Platforms and ladders do not.
+var _ray := PhysicsRayQueryParameters2D.new()
 ## S3: live server bullets: bullet id -> {node: the Projectile, shooter: peer id, seq, born: the tick it was fired},
 ## checked every tick for entering or leaving a viewer's sight (N6).
 var _live := {}
@@ -155,6 +159,7 @@ var intents_throttled := 0
 
 func _init(owner: NetRaid) -> void:
 	raid = owner
+	_ray.collision_mask = LineOfSight.MASK
 
 
 ## A peer joined: give it an avatar at the spawn. A SERVER avatar's spread, shots, damage and death are wired to this
@@ -278,9 +283,8 @@ func _on_bullet_ended(hit: bool, bullet_id: int) -> void:
 		v.known_bullets.erase(bullet_id)
 		var shown := hit
 		if hit and end != Vector2.INF:
-			# A knower killed this tick (the bullet's own victim) is judged by the sight it had while it knew the bullet.
-			var poly: PackedVector2Array = _sight.get(viewer, PackedVector2Array()) if v.kia else sight(viewer)
-			shown = poly.size() >= 3 and Geometry2D.is_point_in_polygon(end, poly)
+			# A knower killed this tick (the bullet's own victim) is judged from the eye it had while it knew the bullet.
+			shown = _clear_from(v, v.dead_eye, end) if v.kia else point_in_sight(viewer, end)
 		_emit(viewer, NetEvent.bullet_end(tick, bullet_id, shown))
 
 
@@ -324,8 +328,7 @@ func _check_bullets() -> void:
 		var at_muzzle := _near_shooter(int(lb.shooter), at)
 		for viewer: int in peers:
 			var v: Peer = peers[viewer]
-			var poly := sight(viewer)
-			var seen := poly.size() >= 3 and Geometry2D.is_point_in_polygon(at, poly)
+			var seen := point_in_sight(viewer, at)
 			if v.known_bullets.has(bullet_id):
 				if not seen:
 					v.known_bullets.erase(bullet_id)
@@ -366,6 +369,7 @@ func _on_died(id: int) -> void:
 	var p: Peer = peers.get(id)
 	if p == null or p.kia:
 		return
+	p.dead_eye = _eye(id)
 	p.kia = true
 	p.kia_tick = tick
 	var av := p.avatar
@@ -404,7 +408,7 @@ func record_outbox(p: Peer, kind: StringName, payload: Variant) -> void:
 func remove_peer(id: int) -> Player:
 	var p: Peer = peers.get(id)
 	peers.erase(id)
-	_sight.erase(id)
+	_eyes.erase(id)
 	for v: Peer in peers.values():
 		if v.known.has(id):
 			v.known.erase(id)
@@ -517,7 +521,7 @@ func step(delta: float) -> bool:
 	_stepping = false
 	var snapshot_tick := tick % SNAPSHOT_EVERY == 0
 	if snapshot_tick or _sight_tick < 0:
-		_sight.clear() # every avatar has moved: this snapshot tick's polygons are computed afresh, once each
+		_eyes.clear() # every avatar has moved: this snapshot tick's eyes are read afresh, once each
 		_sight_tick = tick
 	for bullet_id: int in _fired: # shots of this tick's loop, judged at one sight time (F6)
 		_announce(bullet_id)
@@ -528,8 +532,8 @@ func step(delta: float) -> bool:
 
 ## Interest management (N7): may `viewer` know about `entity`? A viewer always sees itself; a KIA avatar is nobody's,
 ## and a KIA viewer sees nobody else (F7: a dead player cannot ghost for a live one). Any other avatar is relevant while
-## one of its sight points (sight_points: the shoulder eye and the body centre) is inside the viewer's sight polygon
-## (sight()).
+## one of its sight points (sight_points: the shoulder eye and the body centre) is in the viewer's sight
+## (point_in_sight).
 func relevant(viewer: int, entity: int) -> bool:
 	if viewer == entity:
 		return true
@@ -537,11 +541,8 @@ func relevant(viewer: int, entity: int) -> bool:
 	var e: Peer = peers.get(entity)
 	if v == null or v.kia or e == null or e.kia or e.avatar == null:
 		return false
-	var poly := sight(viewer)
-	if poly.size() < 3:
-		return false
 	for pt: Vector2 in sight_points(e.avatar):
-		if Geometry2D.is_point_in_polygon(pt, poly):
+		if point_in_sight(viewer, pt):
 			return true
 	return false
 
@@ -554,28 +555,47 @@ static func sight_points(av: Player) -> PackedVector2Array:
 
 ## N13: the rect `av`'s sight is cast in, centred on its shoulder eye.
 static func sight_rect(av: Player) -> Rect2:
+	return _rect_at(av.global_position + av.shoulder_local())
+
+
+## N13: the sight rect centred on `eye`.
+static func _rect_at(eye: Vector2) -> Rect2:
 	var size := SIGHT_VIEW + Vector2.ONE * SIGHT_GROW * 2.0
-	return Rect2(av.global_position + av.shoulder_local() - size / 2.0, size)
+	return Rect2(eye - size / 2.0, size)
 
 
-## `viewer`'s sight polygon for this snapshot tick (the fog's own rule: FogOfWar.compute_sight from the shoulder eye over
-## the N13 rect, against this world's physics, so solid tiles block). Computed once per viewer per snapshot tick and
-## cached. Empty (nothing relevant) without a level or an avatar in the tree, and for a KIA viewer (F7).
-func sight(viewer: int) -> PackedVector2Array:
+## Is `point` in `viewer`'s sight (N7)? The fog's rule as one segment cast: `point` is inside the N13 rect around the
+## viewer's shoulder eye for this snapshot tick, and the segment from that eye to it is clear of LineOfSight.MASK in the
+## viewer's world. The fog's sight polygon is star-shaped around the eye, so this is exactly being inside it. False
+## without a level or an avatar in the tree, and for a KIA viewer (F7).
+func point_in_sight(viewer: int, point: Vector2) -> bool:
 	var v: Peer = peers.get(viewer)
-	if v != null and v.kia:
-		return PackedVector2Array()
-	if _sight.has(viewer):
-		return _sight[viewer]
-	var poly := PackedVector2Array()
-	if v != null and v.avatar != null and v.avatar.is_inside_tree() and raid != null and raid.level != null:
-		if _los == null:
-			_los = LineOfSight.new(raid.level)
-		var av := v.avatar
-		poly = FogOfWar.compute_sight(_los, av.get_world_2d().direct_space_state, av.global_position + av.shoulder_local(),
-			sight_rect(av))
-	_sight[viewer] = poly
-	return poly
+	return v != null and _clear_from(v, _eye(viewer), point)
+
+
+## `viewer`'s shoulder eye for this snapshot tick: read once per viewer per snapshot tick (after every avatar has moved on
+## it) and cached. Vector2.INF (it sees nothing) without a level or an avatar in the tree, and for a KIA viewer (F7).
+func _eye(viewer: int) -> Vector2:
+	var v: Peer = peers.get(viewer)
+	if v == null or v.kia:
+		return Vector2.INF
+	if _eyes.has(viewer):
+		return _eyes[viewer]
+	var eye := Vector2.INF
+	if v.avatar != null and v.avatar.is_inside_tree() and raid != null and raid.level != null:
+		eye = v.avatar.global_position + v.avatar.shoulder_local()
+	_eyes[viewer] = eye
+	return eye
+
+
+## Is `point` inside the N13 rect around `eye`, with the segment from `eye` to it clear of LineOfSight.MASK in `v`'s
+## avatar's world? False for an eye of Vector2.INF.
+func _clear_from(v: Peer, eye: Vector2, point: Vector2) -> bool:
+	if eye == Vector2.INF or v.avatar == null or not v.avatar.is_inside_tree() or not _rect_at(eye).has_point(point):
+		return false
+	_ray.from = eye
+	_ray.to = point
+	return v.avatar.get_world_2d().direct_space_state.intersect_ray(_ray).is_empty()
 
 
 ## The snapshot for `viewer`: [server tick, ack seq, own movement state, puppet entries, own combat state (HP, ammo,

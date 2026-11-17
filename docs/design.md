@@ -1131,7 +1131,7 @@ management** (deciding what each peer may know).
     The server draws nothing (no casing). The client half (cosmetic bullets, the predicted shot and the HUD) is built:
     see the N11 "As built (#264 D2, client half)" bullet.
   - As built (#265, entering and leaving view): every server tick, each live bullet older than the tick is tested
-    against the sight polygon (N7) of every peer. A projectile steps after `NetRaid` in the frame (and first steps the
+    against the sight (N7) of every peer. A projectile steps after `NetRaid` in the frame (and first steps the
     frame after its spawn), so the position read at tick T is the bullet's at T - 1 on the spawn's timeline, and these
     events are stamped T - 1.
     - Entering: the first time it is inside the sight of a peer that does not know it, that peer gets `BULLET_ENTER`
@@ -1150,17 +1150,22 @@ management** (deciding what each peer may know).
   When sight is lost the server sends one "gone" notice and the client hides the entity at once, as the fog does now:
   no grace period of live state *(default, H4)*. Sounds go out as positional cue events, never entity state. A hidden
   enemy's state never reaches the client, so a wallhack has nothing to show.
-  - As built (#265, #36 S3): `relevant(viewer, entity)` is the fog's own rule through W5's pure
-    `FogOfWar.compute_sight`: from the viewer avatar's shoulder eye, over the **N13 rect** (640x360 grown by the fog's
-    `VIEW_GROW`, 32 px, and the camera's `max_look_ahead`, 80 px, on each side: 864x584, centred on the shoulder eye;
-    `NetServer.sight_rect`), against the server's physics space, so solid tiles block. An avatar is relevant while its
-    shoulder eye or body centre is inside the polygon. A viewer always sees itself; a KIA avatar is nobody's, and a KIA
-    viewer sees nobody else (see "Death (KIA)").
+  - As built (#265, #36 S3): `relevant(viewer, entity)` is the fog's own rule, evaluated per point as one segment cast
+    (`NetServer.point_in_sight`): a point is in sight when it is inside the **N13 rect** (640x360 grown by the fog's
+    `VIEW_GROW`, 32 px, and the camera's `max_look_ahead`, 80 px, on each side: 864x584, centred on the viewer avatar's
+    shoulder eye; `NetServer.sight_rect`) and the segment from the shoulder eye to it is clear of `LineOfSight.MASK` in
+    the server's physics space, so solid tiles block. The fog's sight polygon (`FogOfWar.compute_sight`) is star-shaped
+    around that eye, so this is exactly being inside it (`tests/test_net_interest.gd` keeps the polygon as its oracle
+    and checks they agree). A ray per (viewer, point) is cheap enough to run every tick for 8 peers; the polygon per
+    viewer per snapshot tick was not (its frame spike every third tick made `tests/test_net.gd`'s prediction check
+    flaky). An avatar is relevant while its shoulder eye or body centre is in sight. A viewer always sees itself; a KIA
+    avatar is nobody's, and a KIA viewer sees nobody else (see "Death (KIA)").
   - Deviation from the #36 plan: the N13 rect is centred on the avatar's shoulder eye (the fog's eye), not its position.
-  - Each viewer's polygon is computed at most once per snapshot tick (after every avatar has moved on it) and cached
-    until the next; snapshots, bullet spawns and the bullets' entry and leave checks all read the cache. Shots fired
-    during the avatar loop are announced (spawn, sound cue) after it, once that tick's cache is current; no polygon is
-    ever computed mid-loop, when only some avatars have moved.
+  - Each viewer's eye is read at most once per snapshot tick (after every avatar has moved on it) and cached until the
+    next; snapshots, bullet spawns and the bullets' entry and leave checks all cast from the cached eye. Shots fired
+    during the avatar loop are announced (spawn, sound cue) after it, once that tick's cache is current; no sight
+    decision is ever made mid-loop, when only some avatars have moved. A viewer killed this tick keeps the eye it had
+    when it died, and the end of a bullet it knew is judged from there.
   - **Gone:** an avatar listed in a peer's last snapshot that is not relevant now gets that peer one `GONE` (N11) before
     the snapshot; a disconnect sends it at once. The client removes the puppet at once (no grace).
   - **Sound cues:** a shot by an avatar a live peer cannot see, within `Sfx.MAX_DISTANCE` (900 px) of that peer's
@@ -1176,8 +1181,9 @@ management** (deciding what each peer may know).
     - Built only on a client with a display, like the HUD (`NetRaid.build_fog()`, which a test calls on a headless
       client): its per-tick sight cast in every headless harness client slowed the in-process harness enough to make
       `tests/test_net.gd`'s prediction check flaky.
-  - Doors: the networked raid has none yet. When S5 adds them, closed doors block sight through the same world collision
-    layer (and their corners go to `compute_sight` as the fog's do).
+  - Doors: the networked raid has none yet. When S5 adds them, closed doors block the server's sight segment through
+    the same mask (`LineOfSight.MASK`, the world layer a closed door sits on); the client fog passes their corners to
+    `compute_sight` as offline.
 - **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one
   function, `NetRaid._send(peer, kind, payload)`, for every kind: `snapshot`, `event` (N11), `raid_info` and `profile`
   (and intent replies and container contents from S5). In a debug build only, with the test flag

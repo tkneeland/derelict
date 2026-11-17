@@ -4,8 +4,12 @@ extends SceneTree
 ## In process on tests/net_harness.gd (server S, clients A and B over real ENet on 127.0.0.1) with the server's N7a outbox
 ## on. Seed 4242: A stays at the spawn (x 184) on the spawn room's floor; B walks right along that floor, whose bottom
 ## three tile rows are open to x 1056. The test computes sight itself with FogOfWar.compute_sight from the shoulder over
-## the N13 rect written out here (864 x 584 centred on the eye) against the server's physics space.
+## the N13 rect written out here (864 x 584 centred on the eye) against the server's physics space. That polygon is the
+## ground truth: the server casts one segment per point instead (N7), and every scenario below checks it against the
+## polygon.
 ##   units: GONE / BULLET_ENTER / SOUND shapes, the N13 rect, and the N7a leak checker catching every clause
+##   ray rule: at the spawn and with the wall up, the server's point_in_sight and relevant agree with the fog polygon at
+##     every point of a grid over A's N13 rect and a little past it, and for B placed along its row
 ##   S3.1: a solid box in the server's world walls B off from A; while hidden B moves and shoots; no payload in A's outbox
 ##     and nothing A's client received names or places B (every N7a clause, tests/net_harness.gd leaks())
 ##   S3.2: B walks out of A's sight (past the N13 rect): one GONE, and A has no B puppet; B walks back: the first snapshot
@@ -170,13 +174,18 @@ func _start() -> bool:
 
 
 ## A's sight polygon computed by the test: the fog's pure rule from the shoulder over the N13 rect written out above,
-## against the server's physics space.
+## against the server's physics space. The wall is not a tile, so its corners go in as the fog passes a closed door's.
 func _sight_of(id: int) -> PackedVector2Array:
 	var av := H.avatar(id)
 	var eye := av.global_position + av.shoulder_local()
 	if _los == null:
 		_los = LineOfSight.new(S.level)
-	return FogOfWar.compute_sight(_los, S.level.get_world_2d().direct_space_state, eye, Rect2(eye - N13_SIZE / 2.0, N13_SIZE))
+	var wall_corners := PackedVector2Array()
+	if _wall != null:
+		wall_corners = PackedVector2Array([WALL.position, Vector2(WALL.end.x, WALL.position.y), WALL.end,
+			Vector2(WALL.position.x, WALL.end.y)])
+	return FogOfWar.compute_sight(_los, S.level.get_world_2d().direct_space_state, eye, Rect2(eye - N13_SIZE / 2.0, N13_SIZE),
+		wall_corners)
 
 
 func _in_sight(poly: PackedVector2Array, p: Vector2) -> bool:
@@ -334,6 +343,47 @@ func check_n13_rect() -> void:
 		"N13: the server's sight rect is 640x360 grown by 32 + 80 px on each side, centred on the shoulder eye (%s)" % NetServer.sight_rect(av))
 	check(A.client.puppets.has(b_id) and B.client.puppets.has(a_id) and _sees(a_id, b_id),
 		"fixture: at the spawn A and B see each other and draw each other")
+	_check_ray_rule_agrees("at the spawn", a_id, b_id)
+
+
+## N7: the server's ray rule against the fog polygon (the ground truth). Every point of a grid over `viewer`'s N13 rect
+## and 28 px past it (off the tile lines) must get the same answer from NetServer.point_in_sight, and `entity`, placed at
+## each grid column on its own row, the same answer from NetServer.relevant. `entity` is put back where it was before any
+## frame passes. `viewer` must be at rest (the server reads its eye once per snapshot tick).
+func _check_ray_rule_agrees(label: String, viewer: int, entity: int) -> void:
+	var poly := _sight_of(viewer)
+	var av := H.avatar(viewer)
+	var eye := av.global_position + av.shoulder_local()
+	var points := 0
+	var inside := 0
+	var off := []
+	for i in range(-20, 21):
+		for j in range(-14, 15):
+			var p := eye + Vector2(i * 23.0 + 0.37, j * 23.0 + 0.37)
+			var truth := _in_sight(poly, p)
+			points += 1
+			inside += 1 if truth else 0
+			if S.server.point_in_sight(viewer, p) != truth:
+				off.append(p)
+	check(off.is_empty() and inside > 0 and inside < points,
+		"N7 (%s): the server's segment cast agrees with the fog polygon at all %d grid points (%d in sight; disagree at %s)"
+			% [label, points, inside, off])
+	var e := H.avatar(entity)
+	var home := e.global_position
+	var placed := 0
+	var seen := 0
+	var wrong := []
+	for i in range(-20, 21):
+		e.global_position = Vector2(eye.x + i * 23.0 + 0.37, home.y)
+		var truth := _in_sight(poly, e.global_position + e.shoulder_local()) or _in_sight(poly, e.damage_center())
+		placed += 1
+		seen += 1 if truth else 0
+		if S.server.relevant(viewer, entity) != truth:
+			wrong.append(e.global_position)
+	e.global_position = home
+	check(wrong.is_empty() and seen > 0 and seen < placed,
+		"N7 (%s): relevant() agrees with the fog polygon for the entity at all %d places on its row (%d relevant; disagree at %s)"
+			% [label, placed, seen, wrong])
 
 
 ## S3.1 (and S3.5's sound half): a wall between A and B; B moves and shoots while hidden.
@@ -357,6 +407,7 @@ func scenario_hidden_behind_wall() -> void:
 		_abort = true
 		return
 	check(not A.client.puppets.has(b_id), "S3.2: the GONE removed A's B puppet at once (wall)")
+	_check_ray_rule_agrees("the wall up", a_id, b_id)
 	var t0: int = int(_gones(A.client, b_id)[-1][1]) # the GONE's own tick opens the interval (that GONE is exempt)
 	var seen := {"hidden": true} # a lambda captures locals by value: share a Dictionary
 	var watch := func() -> void: seen.hidden = bool(seen.hidden) and not _sees(a_id, b_id)
