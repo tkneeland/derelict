@@ -85,7 +85,7 @@ func test_clamps_and_masks() -> void:
 
 func test_v2_wire_unchanged() -> void:
 	var f := frame(9, NetInput.JUMP_HELD | NetInput.FIRE_HELD, 2)
-	check(f.encode().size() == 5, "the v2 encode still sends 5 fields (v3 is not sent yet)")
+	check(f.encode().size() == 5, "the v2 encode still sends 5 fields (v2 encode is kept for old wire tests; v3 is sent from protocol 5)")
 	var g := NetInput.decode([9, 0.0, 0.0, NetInput.JUMP_HELD | NetInput.FIRE_HELD, 0.0])
 	check(g != null and g.buttons == NetInput.JUMP_HELD, "a v2 frame cannot carry the combat bits")
 	check(NetInput.decode([9, 0.0, 0.0, 0, 0.0, 1]) == null, "the v2 decode still rejects a 6-field frame")

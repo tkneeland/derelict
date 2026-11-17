@@ -1,9 +1,13 @@
 class_name NetServer
 extends RefCounted
 ## The dedicated server's side of a networked raid (#154, design.md "Networking"). NetRaid owns the nodes and the RPCs;
-## this holds the per-peer input buffers (N3), steps every avatar once per physics tick and builds each peer's
-## snapshot through relevant() (N7). It never reads the global Input.
+## this holds the per-peer input buffers (N3), steps every avatar once per physics tick (movement, then combat from the
+## same frame: #264), builds each peer's snapshot through relevant() (N7), turns shots, hits, damage and deaths into N11
+## events (sent through NetRaid._send, N7a), rolls the salted spread (N12) and arms every avatar with the fixed kit
+## (N15). It never reads the global Input or the local profile.
 
+## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
+const U32_RANGE := 4294967296.0
 ## Snapshots go out every SNAPSHOT_EVERY ticks (60 Hz / 3 = 20 Hz).
 const SNAPSHOT_EVERY := 3
 ## Input buffer trim (N3, a tunable default): when the buffer has stayed above TRIM_ABOVE frames for TRIM_AFTER
@@ -29,6 +33,16 @@ const HELD_DECAY_TICKS := 12
 ## dropped unapplied and unanswered (counted in intents_throttled), so a flood cannot force a push and a save each.
 const MAX_INTENTS_PER_SECOND := 10
 const INTENT_WINDOW_TICKS := 60
+## N7a outbox (debug builds with NetRaid.capture_outbox only): payloads kept per peer for this many server ticks (10 s),
+## and never more than OUTBOX_MAX entries.
+const OUTBOX_TICKS := 600
+const OUTBOX_MAX := 8192
+## N12: bytes of the per-raid spread salt, drawn from a crypto RNG when the server starts and never sent or logged.
+const SALT_BYTES := 16
+## N15 kit (until #155 drives the loadout): a pistol, KIT_MAGS of its magazines as one `ammo` stack, one bandage, an
+## empty pouch, and ExtractZone.SMUGGLER_FEE credits (Peer.credits).
+const KIT_GUN := &"pistol"
+const KIT_MAGS := 3
 
 
 ## Per-peer input state.
@@ -68,12 +82,32 @@ class Peer:
 	var dropped_at: Array[int] = []
 	## server tick -> position, the last HISTORY_TICKS ticks.
 	var history := {}
+	## seq of the frame the avatar is stepping this tick (the N12 spread roll and the bullet spawn event name it).
+	var current_seq := 0
+	## N15: the credit balance the server holds for this avatar (one smuggler exit). Nothing reads it until S6.
+	var credits := ExtractZone.SMUGGLER_FEE
+	## N15: the secure pouch, empty; it never goes into the body (Q18).
+	var pouch := Inventory.secure_pouch(Profile.POUCH_SIZE.x, Profile.POUCH_SIZE.y)
+	## Killed in action: out of play (not stepped, in no snapshot), still connected, no respawn. The server tick it died.
+	var kia := false
+	var kia_tick := -1
+	## The body left where it died (a LootContainer holding its kit minus the pouch; looting it is S5).
+	var body: LootContainer
+	## N7a test record: [server tick, kind, deep copy of payload] for every payload sent to this peer (debug builds with
+	## NetRaid.capture_outbox only), the last OUTBOX_TICKS ticks.
+	var outbox: Array = []
 
 
 ## The raid this server runs (null in unit tests).
 var raid: NetRaid
 var tick := 0
 var peers := {} # peer id -> Peer
+## The raid's layout seed (an N12 spread input; set by NetRaid.start_server).
+var raid_seed := 0
+## N12: the per-raid server secret mixed into every spread roll. Never sent, printed, logged or put in any payload.
+var _salt := Crypto.new().generate_random_bytes(SALT_BYTES)
+## Bullet ids handed out so far (the N11 spawn/hit/despawn events name a bullet by it).
+var bullets := 0
 ## Input packets rejected as malformed (each counted once).
 var rejected := 0
 ## Input packets ignored because the sender has no avatar.
@@ -90,13 +124,138 @@ func _init(owner: NetRaid) -> void:
 	raid = owner
 
 
-## A peer joined: give it an avatar at the spawn.
+## A peer joined: give it an avatar at the spawn. A SERVER avatar's spread, shots, damage and death are wired to this
+## server (N11, N12).
 func add_peer(id: int, avatar: Player, remote := true) -> void:
 	var p := Peer.new()
 	p.id = id
 	p.avatar = avatar
 	p.remote = remote
 	peers[id] = p
+	if avatar != null and avatar.net_role == Player.NetRole.SERVER:
+		avatar.spread_provider = _spread_offset.bind(id)
+		avatar.projectile_spawned.connect(_on_projectile.bind(id))
+		avatar.damaged.connect(_on_damaged.bind(id))
+		avatar.died.connect(_on_died.bind(id))
+
+
+## The N15 kit's bag: a pistol, KIT_MAGS pistol magazines of `ammo` in one stack, one bandage.
+static func kit_inventory() -> Inventory:
+	var inv := Inventory.new()
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(KIT_GUN)))
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), KIT_MAGS * GunRegistry.get_def(KIT_GUN).magazine_size))
+	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"bandage")))
+	return inv
+
+
+## Arm a SERVER avatar before it enters the tree (N15): the kit's bag, no armor worn, the pistol equipped (so
+## Player._ready's default SMG never applies), and bullets that hit players too (PvP, friendly fire on: Q14; the shooter
+## is still excluded by RID).
+static func arm_avatar(p: Player) -> void:
+	p.inventory = kit_inventory()
+	p.armor = ArmorSet.new()
+	p.equip([GunRegistry.get_def(KIT_GUN)])
+	p.shot_hit_mask = Projectile.HIT_MASK | Layers.PLAYER
+
+
+## N12: the spread roll for (raid seed, salt, peer id, input seq), uniform in [0, 1): the first 4 bytes of the SHA-256 of
+## seed (8 bytes) + salt + peer id (8) + seq (8).
+static func spread_roll(seed_value: int, salt: PackedByteArray, peer_id: int, seq: int) -> float:
+	var head := PackedByteArray()
+	head.resize(8)
+	head.encode_s64(0, seed_value)
+	var tail := PackedByteArray()
+	tail.resize(16)
+	tail.encode_s64(0, peer_id)
+	tail.encode_s64(8, seq)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(head)
+	if not salt.is_empty(): # HashingContext refuses an empty chunk; an empty salt hashes as seed + peer + seq
+		ctx.update(salt)
+	ctx.update(tail)
+	var digest := ctx.finish()
+	return float(digest.decode_u32(0)) / U32_RANGE
+
+
+## N12: a SERVER avatar's spread provider (Player.spread_provider, bound to its peer id): the shot's angle offset in
+## degrees, -spread..spread from the salted roll of the frame being stepped.
+func _spread_offset(spread: float, id: int) -> float:
+	var p: Peer = peers.get(id)
+	return lerpf(-spread, spread, spread_roll(raid_seed, _salt, id, p.current_seq if p != null else 0))
+
+
+## Send one N11 event to `viewer` through NetRaid._send (no-op without a raid: unit tests).
+func _emit(viewer: int, ev: Array) -> void:
+	if raid != null:
+		raid._send(viewer, &"event", ev)
+
+
+## A SERVER avatar fired: name the bullet and tell every peer that may know the shooter (N11 spawn; relevant() is
+## all-true until S3).
+func _on_projectile(b: Projectile, id: int) -> void:
+	bullets += 1
+	var bullet_id := bullets
+	var p: Peer = peers.get(id)
+	b.ended.connect(_on_bullet_ended.bind(bullet_id))
+	var ev := NetEvent.bullet_spawn(tick, bullet_id, id, p.current_seq if p != null else 0, b.global_position, b.velocity)
+	for viewer: int in peers:
+		if relevant(viewer, id):
+			_emit(viewer, ev)
+
+
+func _on_bullet_ended(hit: bool, bullet_id: int) -> void:
+	var ev := NetEvent.bullet_end(tick, bullet_id, hit)
+	for viewer: int in peers:
+		_emit(viewer, ev)
+
+
+## The victim alone learns the amount (after armor) and the direction; never who or what hit it (N7a).
+func _on_damaged(amount: float, id: int) -> void:
+	var p: Peer = peers.get(id)
+	if p != null:
+		_emit(id, NetEvent.damage(tick, amount, p.avatar.last_damage_dir))
+
+
+## 0 HP: the avatar is killed in action. It leaves play (no stepping, no snapshot entry, not damageable, no collision),
+## the peer stays connected and does not respawn, and its kit minus the pouch stays as a body at the death spot (Q18).
+## The raid result (NetRaid.resolve_raid) is not applied here: S6.
+func _on_died(id: int) -> void:
+	var p: Peer = peers.get(id)
+	if p == null or p.kia:
+		return
+	p.kia = true
+	p.kia_tick = tick
+	var av := p.avatar
+	av.remove_from_group(&"damageable")
+	av.collision_layer = 0
+	av.collision_mask = 0
+	av.visible = false
+	var body := LootContainer.player_body(av.inventory)
+	if av.armor != null:
+		for slot in ArmorSet.SLOTS:
+			var s := av.armor.take_off(slot)
+			if s == null:
+				continue
+			var rows_left := ArmorSet.SLOTS.size() + 8 # a stack that never fits must not spin forever
+			while not body.inventory.auto_place(s) and rows_left > 0:
+				body.inventory.resize(body.inventory.width, body.inventory.height + 1)
+				rows_left -= 1
+			if rows_left == 0 and not body.inventory.auto_place(s):
+				push_warning("NetServer: dropped armor piece %s: it does not fit the body container" % s)
+	var parent: Node = raid.level if raid != null and raid.level != null else av.get_parent()
+	parent.add_child(body)
+	body.global_position = av.global_position
+	p.body = body
+	_emit(id, NetEvent.death(tick))
+
+
+## N7a: keep a deep copy of a payload sent to `p` (NetRaid._send calls this only in a debug build with capture on).
+func record_outbox(p: Peer, kind: StringName, payload: Variant) -> void:
+	var copy: Variant = payload.duplicate(true) if payload is Array or payload is Dictionary else payload
+	p.outbox.append([tick, kind, copy])
+	while not p.outbox.is_empty() and (int(p.outbox[0][0]) <= tick - OUTBOX_TICKS or p.outbox.size() > OUTBOX_MAX):
+		p.outbox.pop_front()
 
 
 func remove_peer(id: int) -> Player:
@@ -193,12 +352,17 @@ func next_frame(p: Peer) -> NetInput:
 	return f
 
 
-## One server physics tick: step every avatar on its next frame, record history, and return true when snapshots go out.
+## One server physics tick: step every live avatar on its next frame (movement, then combat), record history, and
+## return true when snapshots go out. A KIA peer's frames are still consumed (and acked), but its avatar never steps.
 func step(delta: float) -> bool:
 	tick += 1
 	for p: Peer in peers.values():
 		var f := next_frame(p)
+		if p.kia:
+			continue
+		p.current_seq = f.seq
 		p.avatar.step_movement(f, delta)
+		p.avatar.step_combat(f, delta)
 		p.history[tick] = p.avatar.global_position
 		p.history.erase(tick - HISTORY_TICKS)
 	return tick % SNAPSHOT_EVERY == 0
@@ -209,14 +373,15 @@ func relevant(_viewer: int, _entity: int) -> bool:
 	return true
 
 
-## The snapshot for `viewer`: [server tick, ack seq, own movement state, puppet entries].
+## The snapshot for `viewer`: [server tick, ack seq, own movement state, puppet entries, own combat state (HP, ammo,
+## reload, slot: Player.combat_state)]. A KIA avatar is in nobody's puppet entries.
 func snapshot_for(viewer: int) -> Array:
 	var me: Peer = peers[viewer]
 	var others := []
 	for p: Peer in peers.values():
-		if p.id != viewer and relevant(viewer, p.id):
+		if p.id != viewer and not p.kia and relevant(viewer, p.id):
 			others.append(p.avatar.puppet_entry(p.id))
-	var s := [tick, me.ack, me.avatar.get_move_state(), others]
+	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state()]
 	me.sent.append([tick, me.ack, s[2]])
 	if me.sent.size() > SENT_RECORD:
 		me.sent.pop_front()

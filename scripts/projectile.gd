@@ -5,6 +5,10 @@ extends Node2D
 ## Mob bullets (#6) set hit_mask to world + player, so they pass through mobs.
 ## A ray that starts inside a body hits it (#13), for every shooter; the shooter itself is excluded by RID.
 
+## Emitted once as the bullet goes: `hit` true when it struck something, false when its life ran out (#264: the server
+## sends it out as an N11 hit or despawn event).
+signal ended(hit: bool)
+
 const HIT_MASK := Layers.WORLD | Layers.ENEMY
 
 var hit_mask := HIT_MASK
@@ -41,6 +45,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_life += delta
 	if _life > max_life:
+		ended.emit(false)
 		queue_free()
 		return
 	var to := global_position + velocity * delta
@@ -62,6 +67,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			Fx.spark(get_parent(), at, normal)
 			Sfx.play_at(&"impact_wall", at + normal * 3.0) # judged where the spark is (W3)
+		ended.emit(true)
 		queue_free()
 		return
 	_travelled += global_position.distance_to(to)

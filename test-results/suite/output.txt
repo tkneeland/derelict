@@ -1,4 +1,4 @@
-# #263 full verification at 365a986, Windows, Godot 4.6.2 headless
+# Full verification at 858560d, Windows 11, Godot 4.6.2 headless
 ## smoke: godot --headless --path . --quit-after 300
 exit=0 errors=0
 ## bash tests/run_all.sh
@@ -49,6 +49,8 @@ PASS tests/test_move_trace.gd
 PASS tests/test_navmap.gd
 PASS tests/test_net.gd
 PASS tests/test_net_auth.gd
+PASS tests/test_net_capacity.gd
+PASS tests/test_net_combat.gd
 PASS tests/test_net_input_v3.gd
 PASS tests/test_net_processes.gd
 PASS tests/test_net_profile.gd
@@ -79,7 +81,7 @@ PASS tests/test_vent_moth.gd
 PASS tests/test_weapon_bar.gd
 PASS tests/test_workbench.gd
 PASS tests/test_xp.gd
-ALL PASSED (76 test files)
+ALL PASSED (78 test files)
 ambience tests: 47 checks, 0 failed
 armor tests: 112 checks, 0 failed
 bag tests: 28 checks, 0 failed
@@ -120,8 +122,10 @@ mob tests: 43 checks, 0 failed
 mob target tests: 38 checks, 0 failed
 mouse capture tests: 17 checks, 0 failed
 navmap tests: 83 checks, 0 failed
-net tests: 121 checks, 0 failed
+net tests: 122 checks, 0 failed
 net auth tests: 91 checks, 0 failed
+net capacity tests: 20 checks, 0 failed
+net combat tests: 89 checks, 0 failed
 net input v3 tests: 26 checks, 0 failed
 net process tests: 8 checks, 0 failed
 net profile tests: 92 checks, 0 failed
@@ -147,7 +151,7 @@ swarm tests: 50 checks, 0 failed
 trader tests: 57 checks, 0 failed
 tutorial tests: 52 checks, 0 failed
 vault tests: 32 checks, 0 failed
-vent moth tests: 82 checks, 0 failed
+vent moth tests: 76 checks, 0 failed
 weapon bar tests: 53 checks, 0 failed
 workbench tests: 100 checks, 0 failed
 xp tests: 80 checks, 0 failed

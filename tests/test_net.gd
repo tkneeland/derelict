@@ -7,25 +7,27 @@ extends SceneTree
 ##   forged_position_ignored: malformed input, forged snapshots, oversized axes, an input burst (T2)
 ##   hardening (#197): a mismatched version is refused by the server, a duplicate or malformed raid_info is handled, a
 ##   puppet survives one dropped snapshot, and a gone puppet is removed after the interpolation window
-## Shared static state: Level.W/H, RoomLibrary, Sfx and the autoloads are shared by the three branches. Every branch
-## uses the same seed (so W/H agree), slice 1 has no damage, and the harness never reads the global Input (clients run
-## on input_override). tests/test_net_processes.gd proves the same with three separate processes.
+## The branches, the random port, the watchdog and cleanup come from tests/net_harness.gd (shared with
+## tests/test_net_combat.gd), which also documents the static state the branches share. Every branch uses the same seed
+## (so W/H agree), nobody fires here, and the harness never reads the global Input (clients run on input_override).
+## Protocol 5 (#264): input frames are v3 and snapshots carry the combat own-state. tests/test_net_processes.gd proves
+## the same with three separate processes.
 
-const SEED := 4242
-const WATCHDOG_SEC := 60.0
-const NET_TIMEOUT_SEC := 10.0
-const DT := 1.0 / 60.0
+const NetHarness := preload("res://tests/net_harness.gd")
+const SEED := NetHarness.SEED
+const DT := NetHarness.DT
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
+## A well-formed combat own-state (Player.combat_state) for hand-built snapshots.
+const OWN_COMBAT := [100.0, 12, false, 0.0, 0]
 
-var _checks := 0
-var _failures := 0
+var H: NetHarness
+## Unit worlds (not harness branches).
 var _branches: Array[SubViewport] = []
 var S: NetRaid
 var A: NetRaid
 var B: NetRaid
 var _c: NetRaid
 var _d: NetRaid
-var _port := 0
 ## Per viewer client: [client tick of the last snapshot arrival, newest_tick then, client ticks spent stalled].
 ## Sampled once per physics frame (_sample_stalls); a stalled tick is one 6+ client ticks after the last arrival,
 ## which is when the puppet's render time (est_tick - INTERP_DELAY_TICKS = 6) passes the newest snapshot.
@@ -35,9 +37,10 @@ var b_id := 0
 
 
 func _initialize() -> void:
-	Engine.max_physics_steps_per_frame = 1 # the multiplayer poll runs between every two ticks
-	create_timer(WATCHDOG_SEC, true, false, true).timeout.connect(func() -> void:
-		print("FAIL: watchdog (%.0f s)" % WATCHDOG_SEC)
+	H = NetHarness.new(self) # sets max_physics_steps_per_frame = 1: the multiplayer poll runs between every two ticks
+	# Its own watchdog, not H.arm_watchdog: it also frees the unit-world branches the harness does not know.
+	create_timer(NetHarness.WATCHDOG_SEC, true, false, true).timeout.connect(func() -> void:
+		print("FAIL: watchdog (%.0f s)" % NetHarness.WATCHDOG_SEC)
 		_cleanup()
 		quit(1))
 	await process_frame
@@ -51,18 +54,14 @@ func _initialize() -> void:
 		await scenario_two_clients_see_each_other()
 		await scenario_forged_position_ignored()
 		await scenario_hardening()
+	check(H.profile_untouched(), "S2.7: the sentinel Profile.current is unchanged after the server ran")
 	_cleanup()
-	print("net tests: %d checks, %d failed" % [_checks, _failures])
-	quit(1 if _failures > 0 else 0)
+	print("net tests: %d checks, %d failed" % [H.checks, H.failures])
+	quit(1 if H.failures > 0 else 0)
 
 
 func check(ok: bool, what: String) -> void:
-	_checks += 1
-	if ok:
-		print("PASS: %s" % what)
-	else:
-		_failures += 1
-		print("FAIL: %s" % what)
+	H.check(ok, what)
 
 
 func _frame(seq: int, move_x := 0.0, buttons := 0) -> NetInput:
@@ -97,10 +96,10 @@ func test_net_input_units() -> void:
 	check(NetInput.decode_packet([]).is_empty(), "an empty packet is rejected")
 	var nine := []
 	for i in 9:
-		nine.append(_frame(i + 1).encode())
+		nine.append(_frame(i + 1).encode_v3())
 	check(NetInput.decode_packet(nine).is_empty(), "a 9-frame packet is rejected")
-	check(NetInput.decode_packet([_frame(1).encode(), [2, 0.0]]).is_empty(), "one bad frame rejects the packet")
-	check(NetInput.decode_packet([_frame(1).encode(), _frame(2).encode()]).size() == 2, "a good packet decodes")
+	check(NetInput.decode_packet([_frame(1).encode_v3(), [2, 0.0]]).is_empty(), "one bad frame rejects the packet")
+	check(NetInput.decode_packet([_frame(1).encode_v3(), _frame(2).encode_v3()]).size() == 2, "a good packet decodes")
 	var h := _frame(3, 1.0, NetInput.JUMP_HELD | NetInput.JUMP_PRESSED | NetInput.UP_PRESSED).held()
 	check(h.jump_held() and not h.jump_pressed() and not h.up_pressed() and h.move_x == 1.0,
 		"a held repeat keeps axes and held buttons, clears the pressed edges")
@@ -150,12 +149,12 @@ func test_server_buffer_units() -> void:
 	var srv := NetServer.new(null)
 	srv.add_peer(5, null, false)
 	var p: NetServer.Peer = srv.peers[5]
-	srv.receive(6, [_frame(1).encode()])
+	srv.receive(6, [_frame(1).encode_v3()])
 	check(srv.ignored == 1 and p.buffer.is_empty(), "input from a peer with no avatar is ignored")
-	srv.receive(5, [_frame(1).encode(), [2, 0.0, 0.0, 0, 9999.0, 0.0]])
+	srv.receive(5, [_frame(1).encode_v3(), [2, 0.0, 0.0, 0, 9999.0, 0.0]])
 	check(srv.rejected == 1 and p.buffer.is_empty(), "a packet with one bad frame is rejected whole, counted once")
-	srv.receive(5, [_frame(1).encode(), _frame(2).encode()])
-	srv.receive(5, [_frame(1).encode(), _frame(2).encode(), _frame(3).encode()])
+	srv.receive(5, [_frame(1).encode_v3(), _frame(2).encode_v3()])
+	srv.receive(5, [_frame(1).encode_v3(), _frame(2).encode_v3(), _frame(3).encode_v3()])
 	check(p.buffer.size() == 3 and p.highest_received == 3, "frames at or below the highest seq are ignored")
 	var f := srv.next_frame(p)
 	check(f.seq == 1 and p.ack == 1, "the oldest buffered frame applies first and is acked")
@@ -172,12 +171,12 @@ func test_server_buffer_units() -> void:
 	var packet := []
 	for i in 8:
 		seq += 1
-		packet.append(_frame(seq).encode())
+		packet.append(_frame(seq).encode_v3())
 	srv2.receive(5, packet)
 	var applied: Array[NetInput] = []
 	for t in NetServer.TRIM_AFTER:
 		seq += 1
-		srv2.receive(5, [_frame(seq).encode()])
+		srv2.receive(5, [_frame(seq).encode_v3()])
 		if t == NetServer.TRIM_AFTER - 2:
 			q.buffer[2].buttons |= NetInput.JUMP_PRESSED # a press deep in the backlog, dropped by next tick's trim
 			check(q.buffer.size() > NetServer.TRIM_TO + 3, "fixture: the marked frame is inside the range the trim drops")
@@ -190,7 +189,7 @@ func test_server_buffer_units() -> void:
 		pressed_before = pressed_before or a.jump_pressed()
 	check(not pressed_before and applied[-1].jump_pressed(),
 		"a jump press in the dropped frames is folded into the frame applied at the trim (seq %d)" % applied[-1].seq)
-	srv2.receive(5, [_frame(seq + 1, 1.0).encode(), _frame(seq + 2, 1.0).encode()])
+	srv2.receive(5, [_frame(seq + 1, 1.0).encode_v3(), _frame(seq + 2, 1.0).encode_v3()])
 	check(q.buffer.size() <= NetServer.TRIM_TO + 2, "the trimmed buffer keeps accepting frames")
 
 
@@ -201,32 +200,32 @@ func test_hardening_units() -> void:
 	var srv := NetServer.new(null)
 	srv.add_peer(7, null, false)
 	var p: NetServer.Peer = srv.peers[7]
-	srv.receive(7, [_frame(1).encode()])
-	srv.receive(7, [_frame(1000000).encode()])
-	srv.receive(7, [_frame(2, 1.0).encode(), _frame(3, 1.0).encode()])
+	srv.receive(7, [_frame(1).encode_v3()])
+	srv.receive(7, [_frame(1000000).encode_v3()])
+	srv.receive(7, [_frame(2, 1.0).encode_v3(), _frame(3, 1.0).encode_v3()])
 	check(p.highest_received == 3 and p.buffer.size() == 3,
 		"(2) a frame with a huge seq is dropped and the later frames still apply (highest %d, buffered %d)"
 		% [p.highest_received, p.buffer.size()])
 	var cap := p.highest_received + 2 * NetServer.MAX_BUFFER
-	srv.receive(7, [_frame(cap + 1).encode()])
+	srv.receive(7, [_frame(cap + 1).encode_v3()])
 	check(p.highest_received == 3, "(2) a seq one past the jump cap is dropped (highest %d)" % p.highest_received)
-	srv.receive(7, [_frame(cap).encode()])
+	srv.receive(7, [_frame(cap).encode_v3()])
 	check(p.highest_received == cap, "(2) a seq exactly at the jump cap is accepted (highest %d)" % p.highest_received)
 	# A client that was silent for N ticks is legitimately N seq ahead: the allowance grows with the silence.
 	var srv_s := NetServer.new(null)
 	srv_s.add_peer(7, null, false)
 	var ps: NetServer.Peer = srv_s.peers[7]
-	srv_s.receive(7, [_frame(1).encode()])
+	srv_s.receive(7, [_frame(1).encode_v3()])
 	for i in 300:
 		srv_s.next_frame(ps)
-	srv_s.receive(7, [_frame(301).encode()])
+	srv_s.receive(7, [_frame(301).encode_v3()])
 	check(ps.highest_received == 301, "(2) after 300 silent ticks a frame 300 seq ahead is accepted (highest %d)" % ps.highest_received)
 
 	# Case 3: held input decays to neutral after 12 ticks without frames, and a new frame applies normally.
 	var srv_h := NetServer.new(null)
 	srv_h.add_peer(8, null, false)
 	var ph: NetServer.Peer = srv_h.peers[8]
-	srv_h.receive(8, [_frame(1, 1.0, NetInput.JUMP_HELD).encode()])
+	srv_h.receive(8, [_frame(1, 1.0, NetInput.JUMP_HELD).encode_v3()])
 	srv_h.next_frame(ph)
 	var still_held := true
 	for i in 11:
@@ -237,7 +236,7 @@ func test_hardening_units() -> void:
 	check(decayed.move_x == 0.0 and decayed.buttons == 0 and decayed.seq == 1,
 		"(3) the 12th empty tick decays the held input to neutral (move_x %.1f, buttons %d)" % [decayed.move_x, decayed.buttons])
 	check(srv_h.next_frame(ph).move_x == 0.0, "(3) the input stays neutral while frames stay missing")
-	srv_h.receive(8, [_frame(2, -1.0).encode()])
+	srv_h.receive(8, [_frame(2, -1.0).encode_v3()])
 	check(srv_h.next_frame(ph).move_x == -1.0 and srv_h.next_frame(ph).move_x == -1.0,
 		"(3) a new frame applies and is held again after a decay")
 
@@ -321,7 +320,7 @@ func test_player_units() -> void:
 		await physics_frame
 		cl.tick(DT)
 	var acked := cl.seq - 2
-	cl.store_snapshot([1000, acked, cl.predicted[acked], []])
+	cl.store_snapshot([1000, acked, cl.predicted[acked], [], OWN_COMBAT])
 	var pos_before := me.global_position
 	await physics_frame
 	cl.tick(DT)
@@ -353,7 +352,7 @@ func test_player_units() -> void:
 		cl.tick(DT)
 		rp.step_movement(_frame(0), DT)
 	var corr0 := cl.corrections
-	cl.store_snapshot([2000, ack_seq, grounded_state, []])
+	cl.store_snapshot([2000, ack_seq, grounded_state, [], OWN_COMBAT])
 	await physics_frame
 	cl.tick(DT)
 	rp.step_movement(_frame(0), DT)
@@ -384,69 +383,27 @@ func test_player_units() -> void:
 # --- harness --------------------------------------------------------------------
 
 func _branch(branch_name: String) -> NetRaid:
-	var vp := SubViewport.new()
-	vp.name = branch_name
-	vp.world_2d = World2D.new()
-	vp.size = Vector2i(640, 360)
-	root.add_child(vp)
-	_branches.append(vp)
-	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
-	var raid := NetRaid.new()
-	raid.standalone = false
-	raid.config = NetLaunch.parse(PackedStringArray(), false)
-	raid.config["allow_dev_login"] = true # #156: the harness server accepts dev logins
-	raid.config["dev_login"] = "t_" + branch_name.to_lower()
-	vp.add_child(raid)
-	raid.level_ready.connect(func() -> void: raid.client.input_override = NetInput.new())
-	return raid
+	return H.branch(branch_name)
 
 
-func _wait(cond: Callable, what: String, timeout := NET_TIMEOUT_SEC) -> bool:
-	var until := Time.get_ticks_msec() + int(timeout * 1000.0)
-	while not cond.call():
-		if Time.get_ticks_msec() > until:
-			print("FAIL: timed out waiting for %s" % what)
-			_failures += 1
-			return false
-		await physics_frame
-	return true
+func _wait(cond: Callable, what: String, timeout := NetHarness.NET_TIMEOUT_SEC) -> bool:
+	return await H.wait(cond, what, timeout)
 
 
 func _start_harness() -> bool:
-	S = _branch("S")
-	var port := 0
-	for attempt in 2:
-		port = randi_range(20000, 45000)
-		if S.start_server("127.0.0.1", port, SEED) == OK:
-			break
-		port = 0
-	_port = port
-	check(port != 0, "server binds 127.0.0.1 on a random port")
-	if port == 0:
+	var started: bool = await H.start(SEED)
+	S = H.S
+	A = H.A
+	B = H.B
+	if not started:
 		return false
-	check((S.multiplayer as SceneMultiplayer).server_relay == false, "server_relay is off on the server")
-	A = _branch("A")
-	B = _branch("B")
-	check(A.start_client("127.0.0.1", port) == OK and B.start_client("127.0.0.1", port) == OK, "clients start")
-	if not await _wait(func() -> bool: return A.client != null and B.client != null, "both clients to join"):
-		return false
-	a_id = A.my_id
-	b_id = B.my_id
+	a_id = H.a_id
+	b_id = H.b_id
 	physics_frame.connect(_sample_stalls)
 	check(A.level.room_ids == S.level.room_ids and B.level.room_ids == S.level.room_ids and S.level.layout_seed == SEED,
 		"both clients built the server's map (seed %d)" % SEED)
 	check(_open_floor(S.level, S.level.player_spawn, 96.0), "fixture: 96 px of open floor each side of the spawn")
-	var settled := func() -> bool:
-		if not S.server.peers.has(a_id) or not S.server.peers.has(b_id):
-			return false
-		for id: int in [a_id, b_id]:
-			var p: NetServer.Peer = S.server.peers[id]
-			var last_rep: int = p.repeated_at[-1] if not p.repeated_at.is_empty() else -1000
-			var last_drop: int = p.dropped_at[-1] if not p.dropped_at.is_empty() else -1000
-			if S.server.tick - maxi(last_rep, last_drop) < 30:
-				return false
-		return A.client.puppets.has(b_id) and B.client.puppets.has(a_id)
-	return await _wait(settled, "30 clean server ticks for both avatars")
+	return await H.settle()
 
 
 ## Open floor: for every 8 px across `half` each side of `feet`, standing room above and a floor tile below.
@@ -652,16 +609,16 @@ func scenario_forged_position_ignored() -> void:
 	B._net_input.rpc_id(1, {"position": Vector2(9999, 0)})
 	var nine := []
 	for i in 9:
-		nine.append(_frame(seq + i).encode())
+		nine.append(_frame(seq + i).encode_v3())
 	B._net_input.rpc_id(1, nine)
 	# (2) B calls the snapshot RPC on the server with its own state at x = 9999
 	var forged := sp.avatar.get_move_state()
 	forged[0] = Vector2(9999, b0.y)
-	B._net_snapshot.rpc_id(1, [S.server.tick, sp.ack, forged, []])
+	B._net_snapshot.rpc_id(1, [S.server.tick, sp.ack, forged, [], OWN_COMBAT])
 	# (3) B tries to send A a snapshot putting B at x = 9999 (relay is off)
 	var entry := sp.avatar.puppet_entry(b_id)
 	entry[1] = Vector2(9999, b0.y)
-	B._net_snapshot.rpc_id(a_id, [S.server.tick + 1, 0, A.client.local.get_move_state(), [entry]])
+	B._net_snapshot.rpc_id(a_id, [S.server.tick + 1, 0, A.client.local.get_move_state(), [entry], OWN_COMBAT])
 	var worst_view := 0.0
 	for i in 30:
 		await physics_frame
@@ -678,7 +635,7 @@ func scenario_forged_position_ignored() -> void:
 	var b1 := _server_pos(b_id)
 	var ticks := 0
 	for i in 40:
-		B._net_input.rpc_id(1, [[seq, 50 if i < 30 else 0, 0.0, 0, 0.0]])
+		B._net_input.rpc_id(1, [[seq, 50 if i < 30 else 0, 0.0, 0, 0.0, 0]])
 		seq += 1
 		await physics_frame
 		ticks += 1
@@ -696,14 +653,14 @@ func scenario_forged_position_ignored() -> void:
 	var c2 := control.global_position
 	var burst := []
 	for i in 8:
-		burst.append(_frame(seq + i, 1.0).encode())
+		burst.append(_frame(seq + i, 1.0).encode_v3())
 	B._net_input.rpc_id(1, burst)
 	var idle_seq := seq + 8
 	for i in 8:
-		S.server.receive(9001, [_frame(i + 1, 1.0).encode()]) # the control peer counts its own seq from 1 (the jump cap)
+		S.server.receive(9001, [_frame(i + 1, 1.0).encode_v3()]) # the control peer counts its own seq from 1 (the jump cap)
 		await physics_frame
-	S.server.receive(9001, [_frame(9).encode()])
-	B._net_input.rpc_id(1, [_frame(idle_seq).encode()])
+	S.server.receive(9001, [_frame(9).encode_v3()])
+	B._net_input.rpc_id(1, [_frame(idle_seq).encode_v3()])
 	await _ticks(30)
 	var d_burst := _server_pos(b_id).x - b2.x
 	var d_control := control.global_position.x - c2.x
@@ -723,7 +680,7 @@ func scenario_hardening() -> void:
 	var avatars0 := S.avatars_node.get_child_count()
 	_c = _branch("C")
 	_c.set(&"hello_version", 999) # a stale client: the server's own check must catch it
-	check(_c.start_client("127.0.0.1", _port) == OK, "(1) the stale-version client starts")
+	check(_c.start_client("127.0.0.1", H.port) == OK, "(1) the stale-version client starts")
 	await _wait(func() -> bool: return _c.connected, "the stale-version client to connect")
 	await _ticks(45)
 	check(S.server.peers.size() == peers0 and S.avatars_node.get_child_count() == avatars0,
@@ -768,7 +725,7 @@ func scenario_hardening() -> void:
 	var pup: Player = A.client.puppets.get(b_id)
 	var good_state: Array = A.client.local.get_move_state()
 	var own: Array = A.client.predicted.get(A.client.last_ack, good_state)
-	A.client.store_snapshot([A.client.newest_tick + 1, A.client.last_ack, own, []])
+	A.client.store_snapshot([A.client.newest_tick + 1, A.client.last_ack, own, [], OWN_COMBAT])
 	await _ticks(2)
 	check(A.client.puppets.get(b_id) == pup and is_instance_valid(pup) and not pup.is_queued_for_deletion(),
 		"(5) the puppet survives one snapshot without it")
@@ -779,9 +736,13 @@ func scenario_hardening() -> void:
 	var seen0 := A.client.snapshots_seen
 	var tick_bad := A.client.newest_tick + 1
 	var bad_snaps := [
-		[tick_bad, 0, good_state, [[1, "x"]]], [tick_bad, 0, [], []],
-		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true]]],
-		[tick_bad, 0, [Vector2(NAN, 0), Vector2.ZERO, false, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, false], []],
+		[tick_bad, 0, good_state, [[1, "x"]], OWN_COMBAT], [tick_bad, 0, [], [], OWN_COMBAT],
+		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true]], OWN_COMBAT],
+		[tick_bad, 0, [Vector2(NAN, 0), Vector2.ZERO, false, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, false, 0.0], [], OWN_COMBAT],
+		[tick_bad, 0, good_state, []], # protocol 5: the combat own-state is required
+		[tick_bad, 0, good_state, [], [100.0, 12.0, false, 0.0, 0]], # ammo must be an int
+		[tick_bad, 0, good_state, [], [NAN, 12, false, 0.0, 0]], # HP must be finite
+		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0]], # four fields
 	]
 	var all_rejected := true
 	for s in bad_snaps:
@@ -797,14 +758,10 @@ func scenario_hardening() -> void:
 
 
 func _cleanup() -> void:
-	for raid: NetRaid in [A, B, S, _c, _d]:
-		if raid != null and is_instance_valid(raid):
-			raid.set_physics_process(false) # stop ticking (and sending) before the peers close
-			raid.set_process(false)
-			if raid.multiplayer.multiplayer_peer != null:
-				raid.multiplayer.multiplayer_peer.close()
+	if physics_frame.is_connected(_sample_stalls):
+		physics_frame.disconnect(_sample_stalls)
+	H.cleanup() # A, B, S, _c and _d are harness branches
 	for vp in _branches:
 		if is_instance_valid(vp):
-			set_multiplayer(null, vp.get_path())
 			vp.queue_free()
 	_branches.clear()

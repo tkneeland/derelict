@@ -4,6 +4,8 @@ extends CharacterBody2D
 ## Origin is at the feet. Collision: layer 3 (player), mask world + platforms.
 
 signal shot_fired(direction: Vector2)
+## A shot's bullet, emitted once it is in the tree (#264: the server sends each one out as an N11 spawn event).
+signal projectile_spawned(bullet: Projectile)
 signal damaged(amount: float)
 signal died
 
@@ -166,7 +168,9 @@ enum NetRole { OFFLINE, SERVER, PREDICTED, PUPPET }
 ## Fields of a puppet entry: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
 const PUPPET_FIELDS := 8
 ## Fields of a movement state (get_move_state).
-const MOVE_STATE_FIELDS := 12
+const MOVE_STATE_FIELDS := 13
+## Fields of the combat own-state (combat_state): [hp, ammo in the magazine, reloading, reload progress, slot].
+const COMBAT_STATE_FIELDS := 5
 
 var net_role := NetRole.OFFLINE
 ## This tick's movement input. Movement reads it instead of the global Input (OFFLINE samples it each tick).
@@ -287,12 +291,15 @@ func _sync_weight() -> void:
 
 ## Whatever dealt the last hit (a mob, a grenade...), kept for the raid summary's killer (#139). Null = unknown.
 var last_damage_source: Node = null
+## The direction of the last hit (#264: the server's damage event tells the victim this and the amount, nothing else).
+var last_damage_dir := Vector2.ZERO
 
 
-func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if amount <= 0.0 or hp <= 0.0:
 		return
 	last_damage_source = source
+	last_damage_dir = dir
 	if armor != null:
 		amount = armor.absorb(amount) # worn armor soaks part of the hit and wears (#14)
 	hp = maxf(hp - amount, 0.0)
@@ -701,10 +708,11 @@ func replay_movement(frame: NetInput, delta: float) -> void:
 	_replaying = false
 
 
-## Everything the movement step reads or writes, as one Array (snapshot own-state and prediction record).
+## Everything the movement step reads or writes, as one Array (snapshot own-state and prediction record). The last field
+## is the carried weight (#264: a server avatar carries its kit, so the predicting client must run at the same weight).
 func get_move_state() -> Array:
 	return [global_position, velocity, _floor, on_ladder, _ladder_x, crouching, _coyote, _jump_buffer,
-		_ladder_jump_buffer, _jumping, _drop_timer, collision_mask & Layers.PLATFORM != 0]
+		_ladder_jump_buffer, _jumping, _drop_timer, collision_mask & Layers.PLATFORM != 0, weight]
 
 
 ## Restore a get_move_state() Array. The engine's floor contact cannot be set directly: a grounded state re-snaps to
@@ -725,6 +733,7 @@ func set_move_state(s: Array) -> void:
 	_jumping = bool(s[9])
 	_drop_timer = float(s[10])
 	_collide_platforms(bool(s[11]))
+	weight = float(s[12])
 	global_position = pos
 	if _floor:
 		apply_floor_snap()
@@ -735,16 +744,24 @@ func set_move_state(s: Array) -> void:
 	velocity = vel
 
 
-## True when two movement states match: positions and velocities within `eps`, every flag equal.
+## True when two movement states match: positions and velocities within `eps`, every flag equal, the same weight.
 static func same_move_state(a: Array, b: Array, eps: float) -> bool:
 	if a.size() != MOVE_STATE_FIELDS or b.size() != MOVE_STATE_FIELDS:
 		return false
 	if (a[0] as Vector2).distance_to(b[0]) > eps or (a[1] as Vector2).distance_to(b[1]) > eps:
 		return false
+	if absf(float(a[12]) - float(b[12])) > 1e-6:
+		return false
 	for i in [2, 3, 5, 9, 11]:
 		if bool(a[i]) != bool(b[i]):
 			return false
 	return true
+
+
+## The combat part of this avatar's own state (#264, the snapshot's own-state): [hp, ammo (current magazine), reloading,
+## reload progress 0..1, slot].
+func combat_state() -> Array:
+	return [hp, ammo, reloading, reload_progress, slot]
 
 
 ## This avatar as another client draws it: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
@@ -896,13 +913,18 @@ func _take_reserve(n: int) -> void:
 	
 
 func _can_reload() -> bool:
-	return gun != null and not equipping and ammo < gun.magazine_size and (reserve_ammo() > 0 or DebugGate.on())
+	return gun != null and not equipping and ammo < gun.magazine_size and (reserve_ammo() > 0 or _debug_reserve())
+
+
+## Debug builds keep an infinite reserve offline only: a network avatar's reloads always come out of its carried ammo.
+func _debug_reserve() -> bool:
+	return net_role == NetRole.OFFLINE and DebugGate.on()
 
 
 func _finish_reload() -> void:
 	var missing := gun.magazine_size - ammo
 	var have := reserve_ammo()
-	if have <= 0 and DebugGate.on():
+	if have <= 0 and _debug_reserve():
 		ammo += missing # debug builds keep the infinite reserve
 	else:
 		var n := mini(missing, have)
@@ -924,7 +946,8 @@ func _update_gun(delta: float, frame: NetInput = null) -> void:
 	_prev_fire = down
 	if gun == null:
 		return
-	var trigger := down and MouseCapture.trigger_live() and not looting
+	var server := net_role == NetRole.SERVER # a server avatar's trigger is its frame alone: no mouse on a dedicated server
+	var trigger := down and (server or MouseCapture.trigger_live()) and not looting
 	if (ammo <= 0 or gun_jammed()) and not switching and trigger and not _sfx_trigger_down:
 		Sfx.play(&"empty_click") # trigger pulled on an empty or jammed gun
 	_sfx_trigger_down = trigger
@@ -942,7 +965,7 @@ func _update_gun(delta: float, frame: NetInput = null) -> void:
 	if f.reload_pressed() and _can_reload() and not _pad_in_panel():
 		_start_reload()
 		return
-	if down and not looting and (gun.auto or _semi_pending) and MouseCapture.can_fire() and _fire_cd <= 0.0:
+	if down and not looting and (gun.auto or _semi_pending) and (server or MouseCapture.can_fire()) and _fire_cd <= 0.0:
 		if gun_jammed():
 			pass # jammed (#99): clicks above, no shot, until repaired
 		elif ammo > 0:
@@ -999,9 +1022,11 @@ func _fire() -> void:
 	b.hit_mask = shot_hit_mask
 	b.shooter = self
 	get_parent().add_child(b)
+	projectile_spawned.emit(b)
 	_recoil = gun.recoil_kick
 	_flash = 0.04
-	CombatFeedback.eject_casing(get_parent(), global_position + shoulder_local(), -1.0 if absf(aim_angle) > PI / 2.0 else 1.0)
+	if net_role != NetRole.SERVER: # a dedicated server draws nothing
+		CombatFeedback.eject_casing(get_parent(), global_position + shoulder_local(), -1.0 if absf(aim_angle) > PI / 2.0 else 1.0)
 	Sfx.play(&"shot", 0.0, gun.shot_pitch)
 	shot_fired.emit(dir)
 

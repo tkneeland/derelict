@@ -3,14 +3,16 @@ extends Node2D
 ## The networked raid root (#154, design.md "Networking"): the same node name (NetRaid) on every peer, so RPC paths
 ## match. It holds every @rpc method (one script on both sides, so the RPC configs match), builds the Level from the
 ## server's seed, owns the avatars and drives the tick order. Server logic lives in NetServer, client logic in
-## NetClient. Slice 1 is movement only: no mobs, loot, doors, shooting, fog or HUD. The profile is server-owned (#155):
-## the server loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror
-## and sends validated intents (NetIntent), never a profile, credits, items or XP.
+## NetClient. Slice 2's server combat (#264): avatars shoot and take damage on the server (PvP, the N15 kit), and every
+## server-to-client payload leaves through _send (N7a); N11 events go by _net_event. A client draws cosmetic bullets and
+## an HP/ammo HUD; mobs, loot, doors and fog come later. The profile is server-owned (#155): the server
+## loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror and sends
+## validated intents (NetIntent), never a profile, credits, items or XP.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 4 # v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 5 # v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -48,6 +50,8 @@ var my_id := 0
 var connected := false
 var avatars_node: Node2D
 var camera: GameCamera
+## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
+var hud: CanvasLayer
 var report: FileAccess
 var autopilot_phase := "wait"
 var _autopilot_left := 0
@@ -76,6 +80,9 @@ const LOGIN_FAILED_SCENE := "res://scenes/login_failed.tscn"
 ## Client: the server's profile as last pushed (a read-only mirror: save() never writes). Null until the first push.
 var profile: Profile
 var profiles_received := 0
+## Server, tests only: keep every payload _send sends in the peer's N7a outbox (NetServer.Peer.outbox). Read only in a
+## debug build; a release build never records.
+var capture_outbox := false
 
 
 func _ready() -> void:
@@ -121,6 +128,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 				% [SteamWebValidator.ENV_APP_ID, SteamWebValidator.ENV_KEY])
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
+	server.raid_seed = level.layout_seed
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	_mp().peer_packet.connect(_on_peer_packet)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -194,7 +202,7 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	p.player_id = player_id
 	p.profile = opened
 	p.raid_inventory = opened.loadout # the loadout carried in (NetServer.Peer.raid_inventory); server-placed loot lands here
-	_net_raid_info.rpc_id(id, [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token])
+	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token])
 	push_profile(id)
 
 
@@ -212,7 +220,32 @@ func push_profile(id: int) -> void:
 	var p: NetServer.Peer = server.peers.get(id)
 	if p == null or p.profile == null or not p.remote:
 		return
-	_net_profile.rpc_id(id, p.profile.to_dict())
+	_send(id, &"profile", p.profile.to_dict())
+
+
+## N7a: the one way a server-to-client payload leaves, for every kind: &"snapshot", &"event" (N11), &"raid_info" and
+## &"profile". In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
+## outbox. A peer with no network behind it (a test avatar) gets nothing.
+func _send(id: int, kind: StringName, payload: Variant) -> void:
+	var p: NetServer.Peer = server.peers.get(id) if server != null else null
+	if p != null and not p.remote:
+		return
+	var mp := multiplayer.multiplayer_peer
+	if mp == null or mp.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	if OS.is_debug_build() and capture_outbox and p != null:
+		server.record_outbox(p, kind, payload)
+	match kind:
+		&"snapshot":
+			_net_snapshot.rpc_id(id, payload)
+		&"event":
+			_net_event.rpc_id(id, payload)
+		&"raid_info":
+			_net_raid_info.rpc_id(id, payload)
+		&"profile":
+			_net_profile.rpc_id(id, payload)
+		_:
+			push_error("NetRaid._send: unknown kind %s" % kind)
 
 
 ## Server-side raid result for peer `id` (#155): `kind` is &"extract", &"death" or &"mia" (MIA is the death rule). Applies
@@ -484,6 +517,8 @@ func _on_raid_info(info: Variant) -> void:
 		add_child(camera)
 		camera.apply_limits(level.world_rect())
 		camera.make_current()
+	if standalone and DisplayServer.get_name() != "headless":
+		build_hud()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
 		report = FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
@@ -491,6 +526,22 @@ func _on_raid_info(info: Variant) -> void:
 		client.input_override = NetInput.new()
 	print("NET: joined as peer %d seed %d" % [my_id, level.layout_seed])
 	level_ready.emit()
+
+
+## Client with a display (or a test): the HP bar and weapon bar bound to the local avatar, which the snapshots' own
+## combat state overwrites. Idempotent; never on the server. No minimap, feedback or darkness yet (S7).
+func build_hud() -> void:
+	if client == null or hud != null:
+		return
+	hud = CanvasLayer.new()
+	hud.name = "NetHud"
+	add_child(hud)
+	var hb := HealthBar.new()
+	hb.player = client.local
+	hud.add_child(hb)
+	var wb := WeaponBar.new()
+	wb.player = client.local
+	hud.add_child(wb)
 
 
 func _refuse(msg: String) -> void:
@@ -512,6 +563,14 @@ func _on_snapshot(s: Variant) -> void:
 		return # before raid_info: nothing to apply it to
 	if not client.store_snapshot(s):
 		_refuse("NET: malformed snapshot")
+
+
+## Client: an N11 event. Type- and shape-checked; a malformed one disconnects, like a malformed snapshot.
+func _on_event(ev: Variant) -> void:
+	if client == null:
+		return # before raid_info: nothing to apply it to
+	if not client.store_event(ev):
+		_refuse("NET: malformed event")
 
 
 func spawn_puppet(id: int) -> Player:
@@ -554,6 +613,14 @@ func _net_snapshot(s: Variant) -> void:
 	_on_snapshot(s)
 
 
+## Server -> client: one N11 event (NetEvent). authority, so a client cannot call it.
+@rpc("authority", "call_remote", "reliable")
+func _net_event(ev: Variant) -> void:
+	if multiplayer.is_server():
+		return
+	_on_event(ev)
+
+
 # --- tick ---------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
@@ -561,7 +628,7 @@ func _physics_process(delta: float) -> void:
 		if server.step(delta):
 			for id: int in server.peers:
 				if server.peers[id].remote:
-					_net_snapshot.rpc_id(id, server.snapshot_for(id))
+					_send(id, &"snapshot", server.snapshot_for(id))
 	elif client != null:
 		_autopilot()
 		if client.input_override == null:
@@ -624,6 +691,10 @@ func _spawn_avatar(id: int, role: Player.NetRole) -> Player:
 	var p := PLAYER_SCENE.instantiate() as Player
 	p.name = "P%d_%d" % [id, role]
 	p.net_role = role
+	if role == Player.NetRole.SERVER:
+		NetServer.arm_avatar(p) # the N15 kit, set and equipped before _ready (no default SMG)
+	else: # PREDICTED and PUPPET: drawn with the kit's gun (the cosmetic shot predicts with it, D2)
+		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)])
 	avatars_node.add_child(p)
 	p.set_level(level)
 	p.global_position = level.player_spawn

@@ -1,0 +1,39 @@
+# Networked combat verification at 858560d (base 183ee4a), Windows 11, Godot 4.6.2 headless, ENet on 127.0.0.1
+## build: godot --headless --path . --import --quit
+build done
+## D6: git diff --exit-code 183ee4a -- project.godot
+diff exit=0
+## E6/D7: offline combat tests byte-identical to 183ee4a
+diff exit=0
+## S2.7 static: git grep -n 'Profile.current' -- scripts/net (exit 1 = no hits)
+grep exit=1
+## S2.1-S2.5, S2.7: networked combat (server and client halves)
+## tests/test_net_combat.gd exit=0 bad=0
+net combat tests: 89 checks, 0 failed
+## S2.5: slice-1 checks at protocol 5
+## tests/test_net.gd exit=0 bad=0
+net tests: 122 checks, 0 failed
+## network neighbours: profile (#155), input v3, process-level
+## tests/test_net_profile.gd exit=0 bad=0
+net profile tests: 92 checks, 0 failed
+## tests/test_net_input_v3.gd exit=0 bad=0
+net input v3 tests: 26 checks, 0 failed
+## tests/test_net_processes.gd exit=0 bad=0
+net process tests: 8 checks, 0 failed
+## E6: offline combat tests
+## tests/test_combat_trace.gd exit=0 bad=0
+combat trace: 1154 ticks, 1168 checks, 0 failed
+## tests/test_guns.gd exit=0 bad=0
+gun tests: 39 checks, 0 failed
+## tests/test_melee.gd exit=0 bad=0
+melee tests: 34 checks, 0 failed
+## tests/test_player.gd exit=0 bad=0
+player tests: 54 checks, 0 failed
+## tests/test_meds.gd exit=0 bad=0
+meds tests: 170 checks, 0 failed
+## tests/test_equip.gd exit=0 bad=0
+equip tests: 15 checks, 0 failed
+## tests/test_quick_keys.gd exit=0 bad=0
+quick keys tests: 115 checks, 0 failed
+## tests/test_move_trace.gd exit=0 bad=0
+move trace: 547 ticks, 555 checks, 0 failed

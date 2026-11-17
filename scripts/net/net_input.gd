@@ -3,8 +3,9 @@ extends RefCounted
 ## One input frame (#154, design.md "Networking" N3): the only gameplay message a client sends the server.
 ## Movement and combat read a NetInput instead of the global Input, so the server can drive an avatar from a peer's
 ## frames and a client can replay its unacked frames. An OFFLINE Player samples one per physics tick (sample_local).
-## Wire form (v2, sent today): [seq: int, move_x: float, move_y: float, buttons: int, aim: float].
-## Wire form v3 (N3b, #262; encode_v3 / decode_v3, not sent until S2): the same plus [slot: int], and the combat buttons.
+## Wire form v2 (slice 1, protocol 2-4; encode / decode): [seq: int, move_x: float, move_y: float, buttons: int, aim: float].
+## Wire form v3 (N3b, #262; encode_v3 / decode_v3): the same plus [slot: int], and the combat buttons. Sent from protocol 5
+## (#264): clients send v3 frames and the server decodes them (decode_packet).
 
 const JUMP_HELD := 1
 const UP_HELD := 2
@@ -78,12 +79,12 @@ func flashlight_pressed() -> bool:
 	return buttons & FLASHLIGHT_PRESSED != 0
 
 
-## The v2 wire form (sent today): the v2 buttons only, so the v3 combat bits are never sent before S2.
+## The v2 wire form (protocol 2-4): the v2 buttons only.
 func encode() -> Array:
 	return [seq, move_x, move_y, buttons & ALL_BUTTONS, aim]
 
 
-## The v3 wire form (N3b): the v2 fields plus the weapon slot.
+## The v3 wire form (N3b, sent from protocol 5): the v2 fields plus the weapon slot.
 func encode_v3() -> Array:
 	return [seq, move_x, move_y, buttons, aim, slot]
 
@@ -159,8 +160,8 @@ static func _decode(v: Variant, fields: int, mask: int) -> NetInput:
 	return f
 
 
-## The frames of one input packet (oldest first), or an empty array when the packet is malformed: not an Array of
-## 1..MAX_FRAMES frames, or any frame bad. A malformed packet is rejected whole.
+## The v3 frames of one input packet (oldest first; protocol 5 sends v3), or an empty array when the packet is
+## malformed: not an Array of 1..MAX_FRAMES frames, or any frame bad (decode_v3). A malformed packet is rejected whole.
 static func decode_packet(v: Variant) -> Array[NetInput]:
 	var out: Array[NetInput] = []
 	if typeof(v) != TYPE_ARRAY:
@@ -169,7 +170,7 @@ static func decode_packet(v: Variant) -> Array[NetInput]:
 	if a.is_empty() or a.size() > MAX_FRAMES:
 		return out
 	for item: Variant in a:
-		var f := decode(item)
+		var f := decode_v3(item)
 		if f == null:
 			out.clear()
 			return out
