@@ -908,7 +908,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   `win` is the window state at the stall (`focus`, `draw` = `window_can_draw()`, `mode`, `screen`, `hz`, `vsync`, `drawn` = frames drawn
   since the previous frame, `change` = the last focus/can_draw flip and its age, e.g. `hidden@1200ms`); `class` is the pure
   `HitchLogger.classify()` result: `render`, `process`, `physics`, `os` (the dominant phase), `no-draw` (a window that could not draw:
-  `draw=0` or `drawn=0`, with no render phase; never on a headless display, which uses the dominant phase) or `unknown` (no phases). The first
+  `draw=0`, or `drawn=0` with the os phase dominant, and no render phase; a process or physics stall is never no-draw; never on a headless display, which uses the dominant phase) or `unknown` (no phases). The first
   hitch of each log path per process is preceded by one session line (`session driver=.. method=.. adapter=.. vendor=.. type=.. api=..
   screens=..`); it is written once per log path per process, so deleting the log mid-process does not write another.
   `HitchWatch.last_frame()` returns `{ms, phases, win, class}` of the frame just closed for every frame (set before the phase reset;

@@ -227,18 +227,20 @@ static func format_win(win: Dictionary) -> String:
 	return " ".join(parts)
 
 
-## What a stall was: no-draw (the window could not draw: draw=0 or no frame drawn, and no render phase; never on a
-## headless display), else the dominant phase (render, process, physics, os), or unknown without phases.
+## What a stall was: no-draw (the window could not draw: draw=0, or no frame drawn while the main thread waited on the OS, and
+## no render phase; never on a headless display), else the dominant phase (render, process, physics, os), or unknown without phases.
 static func classify(phases: Dictionary, win: Dictionary) -> String:
 	if phases.is_empty():
 		return "unknown"
-	if DisplayServer.get_name() != "headless" and float(phases.get("render", 0.0)) <= 0.0:
-		if int(win.get("draw", 1)) == 0 or int(win.get("drawn", 1)) == 0:
-			return "no-draw"
 	var top := ""
 	var best := 0.0
 	for p in PHASE_NAMES:
 		if float(phases.get(p, 0.0)) > best:
 			best = float(phases[p])
 			top = p
+	if DisplayServer.get_name() != "headless" and float(phases.get("render", 0.0)) <= 0.0:
+		# draw=0 is the window being unable to draw. drawn=0 alone only counts when the main thread was waiting on the
+		# OS (or no phase explains the frame): a process or physics stall with no draw is a real code stall.
+		if int(win.get("draw", 1)) == 0 or (int(win.get("drawn", 1)) == 0 and (top == "os" or top == "")):
+			return "no-draw"
 	return top if top != "" else "unknown"

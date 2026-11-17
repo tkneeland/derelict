@@ -96,7 +96,10 @@ func test_session_and_classes() -> void:
 		check(HitchLogger.classify(idle, no_draw) == "process", "headless never classifies no-draw (uses the dominant phase)")
 	else:
 		check(HitchLogger.classify(idle, no_draw) == "no-draw", "render 0 and draw=0 is no-draw")
-		check(HitchLogger.classify(idle, {"draw": 1, "drawn": 0}) == "no-draw", "render 0 and drawn=0 is no-draw")
+		check(HitchLogger.classify({"process": 1.0, "render": 0.0, "os": 400.0, "physics": 0.0}, {"draw": 1, "drawn": 0}) == "no-draw",
+			"render 0, drawn=0 and os-dominant is no-draw")
+		check(HitchLogger.classify({"process": 1.0, "render": 0.0, "os": 16.0, "physics": 291.0}, {"draw": 1, "drawn": 0}) == "physics",
+			"a physics stall with drawn=0 and draw=1 is a real stall, not no-draw")
 	var lg := HitchLogger.new()
 	lg.log_path = PATH
 	root.add_child(lg)
