@@ -33,6 +33,10 @@ extends SceneTree
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
 const WATCHDOG_SEC := 220.0
+const PERF_TICKS := 600
+const PERF_AVATARS := 8
+## R4: one snapshot's var_to_bytes payload, at most.
+const SNAPSHOT_BUDGET := 1200
 ## A gunner's kill XP (design.md "Risk and progression": 25).
 const GUNNER_XP := 25
 ## B's spot on the spawn room's floor, right of A (x 184).
@@ -66,6 +70,7 @@ var floor_y := 0.0
 var _gunners: Array[Mob] = []
 ## Set when a scenario cannot continue; the rest are skipped.
 var _abort := false
+var _sizes := PackedInt32Array()
 var _g1: Mob
 
 
@@ -89,11 +94,13 @@ func _initialize() -> void:
 		await scenario_captain_vents()
 		await scenario_stalker()
 		await scenario_surge()
-		_report_snapshot_sizes()
+		_collect_snapshot_sizes()
 		check(_connected(A) and _connected(B), "both clients accepted every mob entry and event and are still connected")
 		check_no_client_mob_logic()
 		check(H.profile_untouched(), "S2.7: the server never touched Profile.current")
 	H.cleanup()
+	await scenario_perf_report()
+	report_snapshot_budget()
 	print("net mobs tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
 
@@ -1032,13 +1039,45 @@ func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int
 		"%s: no N7a leak in what A's client received, ticks %d-%d (%d snapshots and events; %d leaks)" % [label, t0, t1, got_in, found_got.size()])
 
 
-## Report only (S4.5 measures the full roster with 8 avatars in D3): the largest snapshot A and B were sent.
-func _report_snapshot_sizes() -> void:
+## S4.5: every snapshot the networked scenarios sent A and B (the N7a outbox records each at NetRaid._send), by size.
+func _collect_snapshot_sizes() -> void:
 	for id: int in [a_id, b_id]:
 		var biggest := 0
 		var mobs_max := 0
 		for e: Array in _outbox(id):
 			if e[1] == &"snapshot":
-				biggest = maxi(biggest, var_to_bytes(e[2]).size())
+				var size := var_to_bytes(e[2]).size()
+				_sizes.append(size)
+				biggest = maxi(biggest, size)
 				mobs_max = maxi(mobs_max, (e[2][5] as Array).size() + (e[2][6] as Array).size())
-		print("INFO: peer %d: largest snapshot in the outbox %d bytes (R4 budget 1200), up to %d mob and body entries" % [id, biggest, mobs_max])
+		print("INFO: peer %d: largest snapshot in the outbox %d bytes, up to %d mob and body entries" % [id, biggest, mobs_max])
+
+
+## S4.4 (report only): the full roster and 8 test avatars with no network, 600 server ticks; the p50 and p95 of wall time
+## per tick (events, NetServer.step, snapshot_for for the 8 viewers on a snapshot tick). Never fails on the numbers: only
+## that it ran. The by-hand check with a threshold is tests/perf_net_server.gd. Its snapshots feed S4.5 too.
+func scenario_perf_report() -> void:
+	var P := NetHarness.new(self)
+	if await P.perf_start(PERF_AVATARS):
+		var r: Dictionary = await P.perf_run(PERF_TICKS)
+		var mobs: int = P.S.server.mobs.count()
+		print("INFO: S4.4 server tick p50 %.3f ms, p95 %.3f ms over %d ticks (%d avatars, %d mobs)" % [
+			NetHarness.percentile(r.ms, 0.5), NetHarness.percentile(r.ms, 0.95), r.ticks, P.S.server.peers.size(), mobs])
+		print("INFO: S4.4 mean %.1f mob and body entries per snapshot (%d snapshots)" % [r.relevant, (r.bytes as PackedInt32Array).size()])
+		_sizes.append_array(r.bytes)
+		check(r.ticks == PERF_TICKS and P.S.server.peers.size() == PERF_AVATARS and mobs > 0 and mobs == P.mob_spawns.size()
+			and not (r.bytes as PackedInt32Array).is_empty(),
+			"S4.4: %d ticks ran with %d avatars (no network) and the full %d-mob roster" % [r.ticks, P.S.server.peers.size(), mobs])
+	P.cleanup()
+	H.failures += P.failures
+	H.checks += P.checks
+
+
+## S4.5: the largest and p95 snapshot over the networked scenarios and the S4.4 run, against the R4 budget.
+func report_snapshot_budget() -> void:
+	var biggest := 0
+	for size: int in _sizes:
+		biggest = maxi(biggest, size)
+	print("INFO: S4.5 snapshot bytes max %d, p95 %d (budget %d)" % [biggest, int(NetHarness.percentile(_sizes, 0.95)), SNAPSHOT_BUDGET])
+	check(not _sizes.is_empty() and biggest <= SNAPSHOT_BUDGET,
+		"S4.5: every snapshot (%d measured) is within the %d-byte R4 budget (max %d)" % [_sizes.size(), SNAPSHOT_BUDGET, biggest])

@@ -1373,6 +1373,19 @@ management** (deciding what each peer may know).
     same loot seed indices, as server mobs with every live avatar as a candidate. The other kinds trigger but do
     nothing on the server yet: the hull breach needs extract zones (S6), the supply drop needs networked loot (S5), and
     the blackout is presentation (S7), as are the event's announcement and the surge's screech, which are not sent.
+  - **Tick time and snapshot size (D4, S4.4, S4.5).** `tests/test_net_mobs.gd` ends with a report-only scenario
+    (`INFO: S4.4 server tick p50 X ms, p95 Y ms over 600 ticks (8 avatars, N mobs)`): the seed-4242 roster (28 mobs) and 8
+    test avatars with no network (`NetServer.add_peer(.., remote = false)`, spread over the map), 600 server ticks, wall
+    time of each tick's events, `NetServer.step` and, on a snapshot tick, `snapshot_for` of all 8 viewers. It never fails
+    on the numbers (machine load varies), only on the run not happening. The by-hand check is
+    `godot --headless --path . -s tests/perf_net_server.gd` (not a `test_*.gd`, so `run_all.sh` skips it): same setup
+    (`NetHarness.perf_start` / `perf_run`), prints p50/p95/max and exits 1 when p95 is not under 16.6 ms. Its output is
+    kept in `test-results/perf-net-server/`. Measured on the dev machine: p50 0.6 ms, p95 3.9-5.1 ms, max 6.9 ms.
+    Snapshot size (R4, 1200 bytes of `var_to_bytes` payload): every snapshot of the networked scenarios (the outbox at
+    `NetRaid._send`) and of the 8-avatar run is measured: max 624 bytes, p95 624 (2000 snapshots), so the budget holds
+    with no cut and no delta compression. The test asserts max <= 1200 and prints `INFO: S4.5 snapshot bytes max M, p95 P
+    (budget 1200)`. If a future change goes over, cut entries farthest-first (R4) or decide delta compression; never
+    raise the budget.
   - **Tests.** `tests/test_net_mobs.gd`; the S2/S3 net tests start the harness with mobs off (`NetRaid.spawn_mobs`).
 
 ### Server-owned profile (#155)

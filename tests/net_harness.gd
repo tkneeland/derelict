@@ -137,6 +137,74 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	return true
 
 
+## The S4.4 / S4.5 perf setup (#266 D4), shared by tests/test_net_mobs.gd (report only) and tests/perf_net_server.gd (the
+## by-hand check): one server with the level's full mob roster as rolled (nothing forced) and `avatars` test avatars with no
+## network behind them (remote = false, ids 101..), each standing beside a roster mob picked evenly through the spawn
+## order so the mobs are spread over the map. The raid's own ticking is off: perf_run drives events and NetServer.step.
+## Leaves Profile.current alone (no peer ever joins). No clients: A and B stay null.
+func perf_start(avatars := 8, seed_value := SEED) -> bool:
+	S = branch("S")
+	S.spawn_mobs = true
+	var p := 0
+	for attempt in 2:
+		p = randi_range(20000, 45000)
+		if S.start_server("127.0.0.1", p, seed_value) == OK:
+			break
+		p = 0
+	port = p
+	check(port != 0, "perf server binds 127.0.0.1 on a random port")
+	if port == 0:
+		return false
+	S.set_physics_process(false)
+	mob_spawns.clear()
+	for m in S.mobs_node.get_children():
+		if m is Mob:
+			mob_spawns.append([m, (m as Mob).global_position])
+	var n := mob_spawns.size()
+	for i in avatars:
+		var id := 101 + i
+		var av := S._spawn_avatar(id, Player.NetRole.SERVER)
+		if n > 0:
+			av.global_position = mob_spawns[i * n / avatars][1] + Vector2(40.0, -16.0)
+		S.server.add_peer(id, av, false)
+	return true
+
+
+## Step the perf server `n` ticks (one physics frame each, avatars kept alive), timing each tick's events, NetServer.step
+## and (on a snapshot tick) snapshot_for of every viewer, in ms of wall time. Returns {"ms": per-tick ms, "bytes":
+## var_to_bytes size of every snapshot built, "relevant": mean mob and body entries per snapshot, "ticks": ticks run}.
+func perf_run(n: int) -> Dictionary:
+	var ms := PackedFloat32Array()
+	var sizes := PackedInt32Array()
+	var entries := 0
+	var snaps := 0
+	for i in n:
+		await tree.physics_frame
+		for id: int in S.server.peers:
+			var av := avatar(id)
+			av.hp = av.max_hp
+		var t0 := Time.get_ticks_usec()
+		if S.events != null:
+			S.events.tick(DT)
+		if S.server.step(DT):
+			for id: int in S.server.peers:
+				var snap: Array = S.server.snapshot_for(id)
+				sizes.append(var_to_bytes(snap).size())
+				entries += (snap[5] as Array).size() + (snap[6] as Array).size()
+				snaps += 1
+		ms.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+	return {"ms": ms, "bytes": sizes, "relevant": float(entries) / maxf(snaps, 1), "ticks": ms.size()}
+
+
+## The q-quantile (0..1) of `values`: the element at index int(n * q) of the sorted copy (clamped), 0 when empty.
+static func percentile(values: Variant, q: float) -> float:
+	var a := Array(values)
+	if a.is_empty():
+		return 0.0
+	a.sort()
+	return float(a[clampi(int(a.size() * q), 0, a.size() - 1)])
+
+
 ## Wait until both avatars have had 30 server ticks with no repeated or dropped frame and each client draws the other.
 func settle() -> bool:
 	var settled := func() -> bool:
