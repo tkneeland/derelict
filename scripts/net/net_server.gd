@@ -153,9 +153,12 @@ class Peer:
 	## #268 (Q23 minus reconnect): the peer disconnected while its run was unfinished; its avatar stays in the raid,
 	## killable, with no input, until its result. Nothing is sent to it (remote is false from then on).
 	var disconnected := false
-	## #268, the owner's loaner rule: uid -> true for each N15 kit stack the server placed into this peer's empty loadout;
-	## an extract strips every stack still carrying one of them before banking.
+	## #268, the owner's loaner rule: uid -> true for each N15 kit stack the server placed into this peer's empty loadout.
+	## Only a preference now (which stacks are stripped first); the loan itself is `loaned`.
 	var loaner := {}
+	## The loan, per item (split/merge-proof): item id -> units lent. An extract removes exactly these units of each item
+	## from what the avatar carries, wherever they sit; a KIA or MIA removes them from the pouch only.
+	var loaned := {}
 	var kia_tick := -1
 	## The shoulder eye it saw from when it died (its snapshot-tick eye): a bullet that ends on the tick it was killed is
 	## judged from here (_on_bullet_ended). Vector2.INF while alive.

@@ -400,6 +400,7 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	if lent: # #268, the owner's loaner rule: the kit placed into an empty loadout is lent, and an extract takes it back
 		for s in opened.loadout.items():
 			p.loaner[s.uid] = true
+			p.loaned[s.def.id] = int(p.loaned.get(s.def.id, 0)) + s.count
 	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token,
 		rules.time_left if rules != null else 0.0]) # the clock as it stands now: a late joiner starts right
 	push_profile(id)
@@ -550,6 +551,8 @@ func _on_peer_disconnected(id: int) -> void:
 		# input; the peer and its open profile stay until its result (KIA at its death, or KIA when the clock ends), and
 		# nothing is sent to it. No reconnect (#156): its player id stays in use.
 		gone.disconnected = true
+		if gone.run != null:
+			gone.run.progress_frozen = true # a disconnected avatar never extracts (Q23): it stays until killed or the clock ends
 		gone.remote = false
 		gone.buffer.clear()
 		gone.raid_queue.clear()
@@ -559,6 +562,8 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	if gone != null and gone.profile != null:
 		profiles.close(gone.player_id)
+	_state_n.erase(id)
+	_state_zone.erase(id)
 	var avatar := server.remove_peer(id)
 	if avatar != null:
 		_out_of_world.erase(avatar)
@@ -1057,30 +1062,50 @@ func _settle(r: RaidRun) -> void:
 	if p.disconnected:
 		if p.profile != null:
 			profiles.close(p.player_id)
+		_state_n.erase(p.id)
+		_state_zone.erase(p.id)
 		var av := server.remove_peer(p.id)
 		if av != null:
 			_out_of_world.erase(av)
 			av.queue_free()
 
 
-## Server (#268), the owner's loaner rule: on an extract, every stack still carrying one of the kit's uids
-## (Peer.loaner) goes, wherever it sits (the bag, the pouch, worn armor; the hand was released into them first), partly
-## used ones too. Everything else banks.
+## Server (#268), the owner's loaner rule, counted per item so splitting or merging stacks cannot dodge it: on an extract,
+## exactly the units lent (Peer.loaned: item id -> units) are removed from what the avatar carries (the bag, the pouch,
+## worn armor; the hand was released into them first), wherever they sit, stacks that still carry a kit uid
+## (Peer.loaner) first, then any stack of that item; never more than was lent, so looted units of the same item bank.
+## `pouch_only` (a KIA or MIA, D2's rule) takes them only from the pouch, bounded by the same units.
 func _strip_loaner(p: NetServer.Peer, pouch_only := false) -> void:
-	if p.loaner.is_empty():
+	if p.loaned.is_empty():
 		return
-	for inv: Inventory in ([p.pouch] if pouch_only else [p.avatar.inventory, p.pouch]):
-		if inv == null:
-			continue
-		for s in inv.items():
-			if p.loaner.has(s.uid):
-				inv.remove(s)
-	var armor := p.avatar.armor
-	if armor != null and not pouch_only:
-		for slot in ArmorSet.SLOTS:
-			var w := armor.piece(slot)
-			if w != null and p.loaner.has(w.uid):
-				armor.take_off(slot)
+	var invs: Array = [p.pouch] if pouch_only else [p.avatar.inventory, p.pouch]
+	var armor := p.avatar.armor if not pouch_only else null
+	for id: StringName in p.loaned:
+		var left := int(p.loaned[id])
+		for kit_first: bool in [true, false]:
+			for inv: Inventory in invs:
+				if inv == null:
+					continue
+				for s in inv.items():
+					if left <= 0:
+						break
+					if s.def.id == id and p.loaner.has(s.uid) == kit_first:
+						left = _take_units(inv, s, left)
+			if armor != null:
+				for slot in ArmorSet.SLOTS:
+					var w := armor.piece(slot)
+					if left > 0 and w != null and w.def.id == id and p.loaner.has(w.uid) == kit_first:
+						armor.take_off(slot)
+						left -= w.count
+
+
+## Remove up to `n` units of stack `s` from `inv`; returns how many of the `n` are still to remove.
+func _take_units(inv: Inventory, s: ItemStack, n: int) -> int:
+	if s.count <= n:
+		inv.remove(s)
+		return n - s.count
+	inv.split_stack(s, n) # the units go with the discarded piece
+	return 0
 
 
 ## Server (#268): an extracted avatar leaves play as a KIA one does (never stepped, relevant to nobody, so each viewer

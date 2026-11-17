@@ -1686,12 +1686,13 @@ management** (deciding what each peer may know).
     (the clock reached 0 while the run was unfinished and the peer connected; resolved one tick late, as offline, so a
     lethal hit on the last tick wins as KIA). `NetRaid._settle` handles each ended run at the next server tick, in this
     order:
-    1. **The loaner (owner rule on #268).** The server records, per peer, the uids of the kit
-       stacks it placed into an empty loadout (`Peer.loaner`). On an extract the hand's stack goes back first, then
-       every stack still carrying one of those uids is removed wherever it sits (the bag, the pouch, worn armor),
-       partly used stacks too; everything else banks. On a KIA or MIA (since #268 D2) every kit stack still in the
-       pouch is stripped too, before the profile is saved, so parking the kit pistol in the pouch and dying keeps
-       nothing; the rest of the kit is in the body (or lost) like anything carried. The run's item lines are then what is banked (the bag), and its XP the run's kill
+    1. **The loaner (owner rule on #268).** The server records, per peer, how many units of
+       each item it lent when it placed the kit into an empty loadout (`Peer.loaned`, counted per item, so splitting
+       or merging stacks cannot dodge it; `Peer.loaner` keeps the kit stack uids only to strip those stacks first). On
+       an extract the hand's stack goes back first, then exactly that many units of each item are removed wherever they
+       sit (the bag, the pouch, worn armor), never more than lent, so looted units of the same item bank. On a KIA or
+       MIA (since #268 D2) the lent units are stripped from the pouch only (same bound), before the profile is saved,
+       so parking the kit pistol in the pouch and dying keeps nothing; the rest of the kit is in the body (or lost) like anything carried. The run's item lines are then what is banked (the bag), and its XP the run's kill
        XP plus `Profile.extract_xp` of that bag (50 plus 10% of its value).
     2. `NetRaid.resolve_raid(id, kind, xp)` applies it to the server profile and saves (`extract`: `apply_extract` and
        the XP; `death` / `mia`: `apply_death`, plus the run's kill XP), and pushes it; the levels gained and the level

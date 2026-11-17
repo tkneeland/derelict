@@ -459,6 +459,26 @@ func scenario_extracts() -> void:
 	var b_item := await _loot(b_id, B, KIT_ITEMS + [a_item.def.id if a_item != null else &""])
 	if a_item == null or b_item == null:
 		return
+	# The split/merge farm: B moves some kit ammo into a looted ammo stack (merge) and splits more kit ammo off (a new uid).
+	var kit_ammo: ItemStack = null
+	for s in av_b.inventory.items():
+		if s.def.id == &"ammo" and pb.loaner.has(s.uid):
+			kit_ammo = s
+	var lent_ammo := kit_ammo.count if kit_ammo != null else 0
+	var looted_ammo := ItemStack.new(ItemRegistry.get_def(&"ammo"), 7)
+	var ammo_before := int(_contents(pb.profile.stash).get(&"ammo", 0))
+	var merged := 0
+	var split_off: ItemStack = null
+	var bag := av_b.inventory
+	var fit := bag.find_fit(looted_ammo)
+	if kit_ammo != null and not fit.is_empty() and bag.place(looted_ammo, fit.pos, fit.rotated): # place, not auto_place: that would merge it into the kit stack
+		merged = bag.merge_stacks(looted_ammo, kit_ammo, 5)
+		split_off = bag.split_stack(kit_ammo, 3)
+		fit = bag.find_fit(split_off) if split_off != null else {}
+		if not fit.is_empty():
+			bag.place(split_off, fit.pos, fit.rotated)
+	check(lent_ammo > 8 and merged == 5 and split_off != null and looted_ammo.count == 12 and not pb.loaner.has(split_off.uid)
+		and not pb.loaner.has(looted_ammo.uid), "fixture: B merged 5 kit rounds into a looted ammo stack and split 3 into a new stack (%d lent)" % lent_ammo)
 	var smug := _zone_index("smuggler")
 	var open_z := _zone_index("open")
 	var zs: ExtractZone = S.rules.zones[smug - 1]
@@ -503,10 +523,13 @@ func scenario_extracts() -> void:
 	var rb: Array = sink.of(b_pid)
 	var sb: RaidStats = rb[0][1] if not rb.is_empty() else null
 	check(rb.size() == 1 and sb.outcome == Raid.Outcome.EXTRACTED and _has_line(sb, b_item.def.name)
-		and KIT_ITEMS.all(func(k: StringName) -> bool: return not _has_line(sb, ItemRegistry.get_def(k).name)), "loaner: B's result is EXTRACTED with the looted %s, no kit lines (%s)" % [b_item.def.name, sb.item_lines if sb != null else []])
+		and KIT_ITEMS.all(func(k: StringName) -> bool: return k == &"ammo" or not _has_line(sb, ItemRegistry.get_def(k).name)), "loaner: B's result is EXTRACTED with the looted %s, no kit lines (%s)" % [b_item.def.name, sb.item_lines if sb != null else []])
 	var banked := _uids(pb.profile.stash)
 	check(banked.has(b_item.uid) and not _overlaps(banked, kit_b) and pb.profile.loadout.items().is_empty(),
 		"loaner: B's profile banked the %s and none of the %d kit stacks it was lent" % [b_item.def.name, kit_b.size()])
+	check(int(_contents(pb.profile.stash).get(&"ammo", 0)) - ammo_before == 7,
+		"loaner (per item): B banked only the 7 looted ammo rounds; split and merged kit ammo did not escape (%d banked)" % (
+		int(_contents(pb.profile.stash).get(&"ammo", 0)) - ammo_before))
 	# D is still in the raid.
 	var pd := _peer(d_id)
 	for dir in [-1.0, 1.0]: # whichever way is open
@@ -556,6 +579,14 @@ func scenario_clock() -> void:
 	var pe := _peer(e_id)
 	print("  %.1f s left on the clock" % S.rules.time_left)
 	var parked_d := _park_kit(pd, &"bandage")
+	# A disconnected avatar standing in an open zone never extracts (Q23): E waits out more than the extract time there.
+	var zo: ExtractZone = S.rules.zones[_zone_index("open") - 1]
+	check(S.rules.time_left > S.rules.extract_time + 8.0, "fixture: the clock has time for E's wait (%.1f s left)" % S.rules.time_left)
+	await _place(e_id, _feet_in(zo))
+	await H.wait(func() -> bool: return zo.has_player(pe.avatar), "E's avatar in the open zone")
+	await H.ticks(int((S.rules.extract_time + 1.5) * float(Engine.physics_ticks_per_second)))
+	check(pe.disconnected and not pe.run.is_over() and pe.run.outcome == Raid.Outcome.NONE and pe.run.extract_progress == 0.0
+		and sink.of(e_pid).is_empty(), "S6.3: a disconnected E standing in an open zone past the extract time makes no progress and is not extracted")
 	check(parked_d != 0 and pd.pouch.with_uid(parked_d).size() == 1, "fixture: D parked its kit bandage in the pouch")
 	check(S.rules.time_left > 0.0 and _finished == 0, "fixture: the raid is still running (%.1f s left)" % S.rules.time_left)
 	await H.wait(func() -> bool: return _finished > 0, "the raid to finish", RAID_SEC + 10.0)

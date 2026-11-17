@@ -33,6 +33,9 @@ var stats := RaidStats.new()
 ## False on the dedicated server (#268): NetServer leaves the body itself (Q18: the hand released first, the pouch
 ## kept), so the run only records the death.
 var drops_body := true
+## True on the server for a disconnected avatar (#268, Q23): it makes no extract progress, so it stays in the raid
+## until killed or the clock ends. Always false offline.
+var progress_frozen := false
 
 var _raid: Raid
 var _level: Level
@@ -65,6 +68,11 @@ func register_kill(xp: int, mob: Node = null) -> void:
 ## One raid tick with time still on the clock: extract progress in an open zone holding this avatar.
 func tick(delta: float) -> void:
 	if is_over() or not is_instance_valid(player): # an avatar freed mid-raid makes no progress; the clock ends it MIA
+		return
+	if progress_frozen:
+		if current_zone != null or extract_progress > 0.0:
+			_reset_progress()
+			current_zone = null
 		return
 	var zone := _zone_with_player()
 	if zone != current_zone:
