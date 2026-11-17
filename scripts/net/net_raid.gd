@@ -520,7 +520,7 @@ func _on_raid_info(info: Variant) -> void:
 	if standalone and DisplayServer.get_name() != "headless":
 		build_hud()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
-		report =FileAccess.open(config.report, FileAccess.WRITE)
+		report = FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
 		_autopilot_left = config.autopilot_ticks
 		client.input_override = NetInput.new()
