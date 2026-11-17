@@ -2,8 +2,9 @@ class_name NetClient
 extends RefCounted
 ## A client's side of a networked raid (#154, design.md "Networking"): sends input frames (N2, N3), predicts its own
 ## avatar and reconciles it against the newest snapshot (N4), and draws the other players as puppets interpolated
-## INTERP_DELAY_TICKS in the past (N5). It also applies the N11 events: cosmetic bullets and the own combat state
-## (HP, ammo). NetRaid owns the nodes and the RPCs and calls tick() once per physics tick.
+## INTERP_DELAY_TICKS in the past (N5). It also applies the N11 events: cosmetic bullets (spawned or entering view), the
+## own combat state (HP, ammo), GONE (the puppet goes at once; the N11 ordering rule) and SOUND cues (#265). NetRaid owns
+## the nodes and the RPCs and calls tick() once per physics tick.
 
 ## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
 const SEND_FRAMES := 4
@@ -32,6 +33,10 @@ const COSMETIC_LIFE_SEC := 1.0
 const MAX_LATE_TICKS := 30
 ## Cosmetic bullet records kept (debug builds, test record).
 const MAX_COSMETIC_RECORDS := 200
+## Received snapshots kept in the debug test record (30 s at 20 Hz).
+const MAX_SNAPSHOT_LOG := 600
+## The sound a SOUND cue plays, by cue.
+const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot"}
 
 var raid: NetRaid
 var local: Player
@@ -80,6 +85,17 @@ var cosmetics: Array = []
 var cosmetic_log: Array = []
 ## Seconds until the predicted shot's fire-rate timer lets the next one draw.
 var _pred_cd := 0.0
+## N11 ordering rule (#265 S3): entity id -> the server tick of the last GONE received for it. A snapshot at or below it
+## has that entity's entry ignored (built before it left sight); a later one re-adds it.
+var gone_tick := {}
+## Debug builds only (test record): every well-formed snapshot applied, as received, the last MAX_SNAPSHOT_LOG.
+var snapshot_log: Array = []
+## Debug builds only (test record): every SOUND cue played, [client tick, cue, position], the last MAX_EVENTS.
+var sound_log: Array = []
+## Debug builds only (test hook, S3.3): while true, store_snapshot keeps each well-formed snapshot in `held` instead of
+## applying it, as if the unreliable snapshot channel ran late; the test then delivers them through NetRaid._on_snapshot.
+var hold_snapshots := false
+var held: Array = []
 
 
 func _init(owner: NetRaid, avatar: Player) -> void:
@@ -152,6 +168,13 @@ static func _valid_puppet_entry(e: Variant) -> bool:
 func store_snapshot(s: Variant) -> bool:
 	if not valid_snapshot(s):
 		return false
+	if OS.is_debug_build() and hold_snapshots:
+		held.append(s)
+		return true
+	if OS.is_debug_build():
+		snapshot_log.append(s)
+		if snapshot_log.size() > MAX_SNAPSHOT_LOG:
+			snapshot_log.pop_front()
 	var t: int = s[0]
 	if t <= newest_tick:
 		return true
@@ -160,8 +183,11 @@ func store_snapshot(s: Variant) -> bool:
 	own_combat = s[4]
 	var entries := {}
 	for e: Array in s[3]:
-		entries[int(e[0])] = e
-		last_seen[int(e[0])] = t
+		var id := int(e[0])
+		if t <= int(gone_tick.get(id, -1)):
+			continue # N11 ordering rule: built before the entity's GONE
+		entries[id] = e
+		last_seen[id] = t
 	_snaps.append([t, entries])
 	if _snaps.size() > MAX_SNAPSHOTS:
 		_snaps.pop_front()
@@ -195,6 +221,54 @@ func _apply_event(ev: Array) -> void:
 				if int(c.id) == int(ev[2]):
 					_remove_cosmetic(c, "end")
 					break
+		NetEvent.BULLET_ENTER:
+			_on_bullet_enter(ev)
+		NetEvent.GONE:
+			_on_gone(int(ev[2]), int(ev[1]))
+		NetEvent.SOUND:
+			_on_sound(int(ev[2]), ev[3])
+
+
+## S3 GONE: the entity left sight. Hide it at once (no grace, N7) and forget every stored entry for it up to the GONE's
+## tick, so neither a held pose nor a late snapshot built before it brings it back (N11 ordering rule).
+func _on_gone(id: int, t: int) -> void:
+	if t <= int(gone_tick.get(id, -1)):
+		return
+	gone_tick[id] = t
+	for s: Array in _snaps:
+		if int(s[0]) <= t:
+			(s[1] as Dictionary).erase(id)
+	last_seen.erase(id)
+	if puppets.has(id):
+		if raid != null:
+			raid.remove_puppet(puppets[id])
+		puppets.erase(id)
+
+
+## N6: a bullet whose shooter this client cannot see, drawn like a remote cosmetic from where it entered sight
+## (fast-forwarded by the ticks the event came late; nothing to snap: no shooter, no seq).
+func _on_bullet_enter(ev: Array) -> void:
+	var vel: Vector2 = ev[4]
+	var late := 0
+	if est_tick >= 0.0:
+		late = clampi(int(floor(est_tick - float(ev[1]))), 0, MAX_LATE_TICKS)
+	var c := _new_cosmetic((ev[3] as Vector2) + vel * float(late) * _physics_delta(), vel, false, -1, -1)
+	c.id = int(ev[2])
+	c.age = float(late) * _physics_delta()
+	var rec: Dictionary = c.rec
+	if not rec.is_empty():
+		rec.id = c.id
+		rec.late = late
+		rec.entered = true
+
+
+## N7: a positional cue (no entity): played where it happened (nothing audible headless); debug builds keep a record.
+func _on_sound(cue: int, at: Vector2) -> void:
+	if OS.is_debug_build():
+		sound_log.append([client_tick, cue, at])
+		if sound_log.size() > MAX_EVENTS:
+			sound_log.pop_front()
+	Sfx.play_at(CUE_SOUNDS.get(cue, &"shot"), at, 0.0, false, false, raid)
 
 
 func _on_bullet_spawn(ev: Array) -> void:
@@ -239,7 +313,7 @@ func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shoote
 	if OS.is_debug_build():
 		rec = {"tick": client_tick, "id": -1, "seq": bseq, "shooter": shooter, "predicted": predicted, "origin": at,
 			"dir": vel.normalized(), "snapped": false, "late": 0, "snap_origin": Vector2.ZERO, "snap_dir": Vector2.ZERO,
-			"removed": false, "removed_by": ""}
+			"removed": false, "removed_by": "", "entered": false}
 		cosmetic_log.append(rec)
 		if cosmetic_log.size() > MAX_COSMETIC_RECORDS:
 			cosmetic_log.pop_front()

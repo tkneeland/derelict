@@ -1125,22 +1125,41 @@ management** (deciding what each peer may know).
   - As built (#264, server half): a server avatar's shot spawns a real `Projectile` in the server's world with
     `hit_mask = Projectile.HIT_MASK | Layers.PLAYER` (the shooter excluded by RID, as offline); `Player.take_damage`,
     with armor, runs on the server. The server names each bullet (`NetServer.bullets`) and sends the spawn event (bullet
-    id, shooter peer id, the shooter's input `seq`, origin at the muzzle, velocity, tick) to every peer, since
-    `relevant()` is all-true until S3; the bullet's end (`Projectile.ended`) goes to every peer as a hit or despawn
-    event (bullet id, tick). The server draws nothing (no casing). The client half (cosmetic bullets, the predicted shot
-    and the HUD) is built: see the N11 "As built (#264 D2, client half)" bullet.
+    id, shooter peer id, the shooter's input `seq`, origin at the muzzle, velocity, tick) to every peer to whom the
+    shooter is relevant at the shot tick (N7; the shooter always is); the bullet's end (`Projectile.ended`) goes as a hit
+    or despawn event (bullet id, tick) only to the peers that got the bullet's spawn or entry. The server draws nothing
+    (no casing). The client half (cosmetic bullets, the predicted shot and the HUD) is built: see the N11 "As built
+    (#264 D2, client half)" bullet.
+  - As built (#265, entering view): every server tick, each live bullet's current position is tested against the sight
+    polygon (N7) of every peer that has not had it; the first time it is inside, that peer gets `BULLET_ENTER` (bullet
+    id, position, velocity, tick): no shooter id, no `seq`. The client draws it like a remote cosmetic from the entry
+    point (fast-forwarded by the ticks it came late; nothing to snap).
 - **N7 Interest management.** Each peer's snapshot is built through one filter, `NetServer.relevant(viewer, entity)`.
   Slice 1: every avatar is relevant. From slice 2 an entity's state is sent only while it is in sight of that peer's
   player by the fog's own rule (cast from the shoulder; solid tiles and closed doors block), computed on the server.
   When sight is lost the server sends one "gone" notice and the client hides the entity at once, as the fog does now:
   no grace period of live state *(default, H4)*. Sounds go out as positional cue events, never entity state. A hidden
   enemy's state never reaches the client, so a wallhack has nothing to show.
+  - As built (#265, #36 S3): `relevant(viewer, entity)` is the fog's own rule through W5's pure
+    `FogOfWar.compute_sight`: from the viewer avatar's shoulder eye, over the **N13 rect** (640x360 grown by the fog's
+    `VIEW_GROW`, 32 px, and the camera's `max_look_ahead`, 80 px, on each side: 864x584, centred on the shoulder eye;
+    `NetServer.sight_rect`), against the server's physics space, so solid tiles block. An avatar is relevant while its
+    shoulder eye or body centre is inside the polygon. A viewer always sees itself; a KIA avatar is nobody's.
+  - Each viewer's polygon is computed at most once per snapshot tick (after every avatar has moved on it) and cached
+    until the next; snapshots, bullet spawns and the bullets' entry checks all read the cache.
+  - **Gone:** an avatar listed in a peer's last snapshot that is not relevant now gets that peer one `GONE` (N11) before
+    the snapshot; a disconnect sends it at once. The client removes the puppet at once (no grace).
+  - **Sound cues:** a shot by an avatar a peer cannot see, within `Sfx.MAX_DISTANCE` (900 px) of that peer's avatar,
+    gets it a `SOUND` (cue `GUNSHOT`, the muzzle position, tick), no entity id; the client plays it with `Sfx.play_at`.
+  - Doors: the networked raid has none yet. When S5 adds them, closed doors block sight through the same world collision
+    layer (and their corners go to `compute_sight` as the fog's do).
 - **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one
   function, `NetRaid._send(peer, kind, payload)`, for every kind: `snapshot`, `event` (N11), `raid_info` and `profile`
   (and intent replies and container contents from S5). In a debug build only, with the test flag
   `NetRaid.capture_outbox` set, `_send` first appends `[server tick, kind, deep copy of payload]` to the peer's
   `NetServer.Peer.outbox`, a ring of the last 600 ticks (10 s). A test avatar with no network behind it gets nothing.
-  Leak checks (S3 on) read the outbox, never `Peer.sent`. **Leak** (for viewer V and an entity X the server says V
+  Leak checks (S3 on) read the outbox, never `Peer.sent`; the checker is `leaks()` in `tests/net_harness.gd` (#265),
+  run on the outbox and on the client's received record (`NetClient.snapshot_log` and `events`, debug builds). **Leak** (for viewer V and an entity X the server says V
   cannot see at tick T): X's id as an entity key; a `Vector2` within 2 px of X or inside its hitbox (positional sound
   cues excepted); a damage, hit or death event naming X as attacker or source; contents of a container V has not
   opened in reach; the state of a body, pile or door out of V's sight. A bullet entering V's view without a shooter id
@@ -1157,7 +1176,7 @@ management** (deciding what each peer may know).
   with `--server` it still exits non-zero, so a misconfigured server is loud.
 - **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
   `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/net_harness.gd`, used by
-  `tests/test_net.gd` and `tests/test_net_combat.gd`; it sets `Profile.current` to a read-only sentinel before the
+  `tests/test_net.gd`, `tests/test_net_combat.gd` and `tests/test_net_interest.gd`; it sets `Profile.current` to a read-only sentinel before the
   server starts and checks it is unchanged after). Process level: three Godot processes with the real flags
   (`tests/test_net_processes.gd`).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
@@ -1176,17 +1195,28 @@ management** (deciding what each peer may know).
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
   combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot]`. The
   client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
+  Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
+  `GONE`, `BULLET_ENTER` and `SOUND`.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
-  - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to every peer (N6);
-  - `BULLET_HIT` and `BULLET_DESPAWN` (bullet id), to every peer;
+  - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
+    shooter (N6);
+  - `BULLET_ENTER` (bullet id, position, velocity; no shooter id or `seq`), to a peer that cannot see the shooter, once,
+    when the bullet enters its sight (N6, #265);
+  - `BULLET_HIT` and `BULLET_DESPAWN` (bullet id), to the peers that got the bullet's spawn or entry;
   - `DAMAGE` (amount after armor, direction), to the victim only: no attacker or source id (N7a);
-  - `DEATH`, to the victim.
+  - `DEATH`, to the victim;
+  - `GONE` (entity id), once, when an avatar the peer was told about leaves its sight (sight lost, KIA or disconnect;
+    #265);
+  - `SOUND` (cue, position; no entity id), an unseen gunshot within 900 px (N7, #265).
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
-    malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). "Gone", sound cues, container
-    contents and results join in later slices. **Ordering rule** (S3): the client keeps, per entity, the tick of the
-    last "gone"; a snapshot older than it has that entity's entry ignored, a newer one re-adds it. Events for one entity
-    apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late.
+    malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and results join
+    in later slices. **Ordering rule** (built in #265): the client keeps, per entity, the server tick of the last
+    `GONE` (`NetClient.gone_tick`); a snapshot at or below it has that entity's entry ignored (it was built before the
+    entity left sight), a later one re-adds it. On a `GONE` the client drops the puppet and the entity's stored entries
+    up to that tick at once. Events for one entity apply in tick order; a cosmetic bullet is fast-forwarded by the
+    ticks it arrived late. Debug builds also keep every applied snapshot (`NetClient.snapshot_log`) and every played
+    cue (`sound_log`), and a test hook (`hold_snapshots`) holds snapshots back to deliver them late (S3.3).
   - As built (#264 D2, client half; `NetClient`, `CosmeticBullet`): bullets a client draws are `CosmeticBullet` nodes
     (no physics, no collision, no damage, never a `Projectile`); the server's events place and end them.
     - Own shot: when the frame fires and the local gun can (fire-rate timer, magazine, not reloading or switching) the
