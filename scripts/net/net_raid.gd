@@ -520,10 +520,7 @@ func _on_raid_info(info: Variant) -> void:
 		camera.apply_limits(level.world_rect())
 		camera.make_current()
 		build_hud()
-	fog = FogOfWar.new()
-	fog.view_clamp = func() -> Rect2: return NetServer.sight_rect(avatar) # N13: never show what the server would not send
-	fog.setup(level, avatar, camera)
-	add_child(fog)
+		build_fog()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
 		report = FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
@@ -531,6 +528,19 @@ func _on_raid_info(info: Variant) -> void:
 		client.input_override = NetInput.new()
 	print("NET: joined as peer %d seed %d" % [my_id, level.layout_seed])
 	level_ready.emit()
+
+
+## Client with a display (or a test): the line-of-sight fog on the predicted avatar (W5), its view clamped to the
+## server's N13 sight rect so it never shows what the server would not send. Presentation only. Idempotent; never on the
+## server. Not built in a headless client: its per-tick sight cast would only slow the in-process harness.
+func build_fog() -> void:
+	if client == null or fog != null:
+		return
+	var avatar := client.local
+	fog = FogOfWar.new()
+	fog.view_clamp = func() -> Rect2: return NetServer.sight_rect(avatar)
+	fog.setup(level, avatar, camera)
+	add_child(fog)
 
 
 ## Client with a display (or a test): the HP bar and weapon bar bound to the local avatar, which the snapshots' own

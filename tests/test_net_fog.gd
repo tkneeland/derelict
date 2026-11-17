@@ -22,6 +22,9 @@ func _initialize() -> void:
 	H.arm_watchdog()
 	await process_frame
 	if await H.start(NetHarness.SEED, false) and await H.settle():
+		H.A.build_fog() # a display client builds its fog on join; a headless harness client asks for it
+		H.B.build_fog()
+		await H.ticks(2)
 		await scenario_fog()
 		await scenario_fog_n13_clamp()
 	H.cleanup()

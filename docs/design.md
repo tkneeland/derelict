@@ -1173,8 +1173,9 @@ management** (deciding what each peer may know).
       is clamped to the level's edges, so near the left or right map edge it reaches past the N13 rect; the networked
       client's fog therefore intersects its view with `NetServer.sight_rect(<its avatar>)` on every compute
       (`FogOfWar.view_clamp`; unset offline, where the view is exactly the camera's).
-    - Deviation from the #36 plan: the client fog runs in a headless client too (with no camera it casts over the
-      640x360 fallback view), so tests and bots see what a player would.
+    - Built only on a client with a display, like the HUD (`NetRaid.build_fog()`, which a test calls on a headless
+      client): its per-tick sight cast in every headless harness client slowed the in-process harness enough to make
+      `tests/test_net.gd`'s prediction check flaky.
   - Doors: the networked raid has none yet. When S5 adds them, closed doors block sight through the same world collision
     layer (and their corners go to `compute_sight` as the fog's do).
 - **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one
