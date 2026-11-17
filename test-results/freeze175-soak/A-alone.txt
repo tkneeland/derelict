@@ -1,0 +1,132 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (ANGLE 2.1.1 git hash: aaebda1c5a40) - Compatibility - Using Device: Google Inc. (Apple) - ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Version 26.6.2 (Build 25G83))
+
+raid load: load=304.2ms instantiate=0.4ms add_child(_ready chain)=56.9ms
+t=5s fps=89 nodes=215 objects=2605 draw_calls=50 proc=10.1ms phys=3.4ms mem=55MB
+t=20s fps=85 nodes=219 objects=2638 draw_calls=46 proc=10.7ms phys=3.6ms mem=55MB
+t=35s fps=88 nodes=221 objects=2640 draw_calls=48 proc=10.3ms phys=3.3ms mem=55MB
+t=50s fps=94 nodes=222 objects=2645 draw_calls=48 proc=9.6ms phys=2.9ms mem=55MB
+minute max frame 81.0ms (t=60s)
+t=65s fps=106 nodes=224 objects=2651 draw_calls=48 proc=9.5ms phys=3.1ms mem=56MB
+t=80s fps=98 nodes=224 objects=2654 draw_calls=48 proc=9.5ms phys=2.9ms mem=56MB
+t=95s fps=97 nodes=224 objects=2649 draw_calls=48 proc=9.5ms phys=3.1ms mem=56MB
+t=110s fps=103 nodes=224 objects=2651 draw_calls=49 proc=9.6ms phys=2.9ms mem=56MB
+minute max frame 31.3ms (t=120s)
+raid ended at t=120s, reloading
+raid load: load=1.8ms instantiate=0.2ms add_child(_ready chain)=48.3ms
+t=125s fps=108 nodes=240 objects=2701 draw_calls=47 proc=9.3ms phys=3.5ms mem=56MB
+t=140s fps=73 nodes=240 objects=2708 draw_calls=45 proc=13.9ms phys=7.5ms mem=56MB
+t=155s fps=103 nodes=240 objects=2711 draw_calls=45 proc=9.5ms phys=3.9ms mem=56MB
+t=170s fps=106 nodes=240 objects=2709 draw_calls=45 proc=9.6ms phys=3.1ms mem=56MB
+minute max frame 36.0ms (t=180s)
+t=185s fps=104 nodes=240 objects=2707 draw_calls=47 proc=9.6ms phys=3.2ms mem=56MB
+t=200s fps=104 nodes=240 objects=2708 draw_calls=52 proc=9.5ms phys=3.3ms mem=56MB
+t=215s fps=105 nodes=241 objects=2710 draw_calls=52 proc=9.4ms phys=3.6ms mem=56MB
+t=230s fps=110 nodes=241 objects=2711 draw_calls=49 proc=9.6ms phys=3.3ms mem=56MB
+minute max frame 16.6ms (t=240s)
+raid ended at t=240s, reloading
+raid load: load=1.1ms instantiate=0.2ms add_child(_ready chain)=47.8ms
+t=245s fps=64 nodes=244 objects=2717 draw_calls=63 proc=16.7ms phys=3.8ms mem=56MB
+t=260s fps=59 nodes=246 objects=2726 draw_calls=61 proc=15.1ms phys=3.8ms mem=56MB
+t=275s fps=67 nodes=246 objects=2728 draw_calls=61 proc=15.1ms phys=4.2ms mem=56MB
+t=290s fps=95 nodes=246 objects=2727 draw_calls=61 proc=15.9ms phys=4.1ms mem=56MB
+minute max frame 34.5ms (t=300s)
+t=305s fps=85 nodes=246 objects=2725 draw_calls=61 proc=10.0ms phys=3.7ms mem=56MB
+t=320s fps=59 nodes=247 objects=2732 draw_calls=61 proc=14.8ms phys=4.3ms mem=56MB
+t=335s fps=59 nodes=247 objects=2732 draw_calls=61 proc=14.4ms phys=3.9ms mem=56MB
+t=350s fps=65 nodes=247 objects=2729 draw_calls=61 proc=13.1ms phys=3.8ms mem=56MB
+minute max frame 27.6ms (t=360s)
+raid ended at t=360s, reloading
+raid load: load=1.8ms instantiate=0.2ms add_child(_ready chain)=49.6ms
+t=365s fps=114 nodes=231 objects=2690 draw_calls=48 proc=9.3ms phys=4.6ms mem=56MB
+t=380s fps=107 nodes=231 objects=2698 draw_calls=46 proc=9.5ms phys=3.2ms mem=56MB
+t=395s fps=115 nodes=230 objects=2700 draw_calls=44 proc=9.5ms phys=3.1ms mem=56MB
+t=410s fps=119 nodes=231 objects=2702 draw_calls=44 proc=9.6ms phys=2.8ms mem=56MB
+minute max frame 30.1ms (t=420s)
+t=425s fps=117 nodes=231 objects=2699 draw_calls=44 proc=9.5ms phys=2.9ms mem=56MB
+t=440s fps=116 nodes=231 objects=2700 draw_calls=45 proc=9.5ms phys=2.9ms mem=56MB
+t=455s fps=118 nodes=231 objects=2699 draw_calls=44 proc=9.6ms phys=3.0ms mem=56MB
+t=470s fps=114 nodes=233 objects=2702 draw_calls=46 proc=8.8ms phys=3.1ms mem=56MB
+minute max frame 17.1ms (t=480s)
+raid ended at t=480s, reloading
+raid load: load=1.8ms instantiate=0.2ms add_child(_ready chain)=49.8ms
+t=485s fps=110 nodes=266 objects=2759 draw_calls=56 proc=9.6ms phys=4.1ms mem=56MB
+t=500s fps=105 nodes=266 objects=2769 draw_calls=52 proc=9.5ms phys=3.4ms mem=56MB
+t=515s fps=92 nodes=266 objects=2771 draw_calls=49 proc=9.8ms phys=3.4ms mem=56MB
+t=530s fps=86 nodes=266 objects=2773 draw_calls=49 proc=10.5ms phys=3.6ms mem=56MB
+minute max frame 44.8ms (t=540s)
+t=545s fps=80 nodes=267 objects=2772 draw_calls=49 proc=11.4ms phys=3.9ms mem=56MB
+t=560s fps=84 nodes=266 objects=2770 draw_calls=45 proc=9.9ms phys=3.7ms mem=56MB
+t=575s fps=95 nodes=266 objects=2771 draw_calls=49 proc=10.2ms phys=3.9ms mem=56MB
+t=590s fps=90 nodes=266 objects=2770 draw_calls=49 proc=10.4ms phys=3.6ms mem=56MB
+minute max frame 16.0ms (t=600s)
+raid ended at t=600s, reloading
+raid load: load=1.7ms instantiate=0.2ms add_child(_ready chain)=48.5ms
+t=605s fps=118 nodes=260 objects=2768 draw_calls=45 proc=9.5ms phys=3.4ms mem=56MB
+t=620s fps=119 nodes=260 objects=2773 draw_calls=47 proc=9.6ms phys=3.2ms mem=56MB
+t=635s fps=119 nodes=260 objects=2776 draw_calls=47 proc=9.4ms phys=3.5ms mem=56MB
+t=650s fps=120 nodes=261 objects=2776 draw_calls=46 proc=9.4ms phys=3.4ms mem=56MB
+minute max frame 34.3ms (t=660s)
+t=665s fps=118 nodes=261 objects=2777 draw_calls=50 proc=9.5ms phys=3.2ms mem=56MB
+t=680s fps=118 nodes=261 objects=2776 draw_calls=50 proc=9.5ms phys=3.6ms mem=56MB
+t=695s fps=119 nodes=261 objects=2780 draw_calls=46 proc=9.0ms phys=3.6ms mem=56MB
+t=710s fps=118 nodes=261 objects=2777 draw_calls=46 proc=9.6ms phys=3.9ms mem=56MB
+minute max frame 18.2ms (t=720s)
+raid ended at t=720s, reloading
+raid load: load=1.9ms instantiate=0.2ms add_child(_ready chain)=48.8ms
+t=725s fps=90 nodes=236 objects=2728 draw_calls=57 proc=19.5ms phys=3.6ms mem=56MB
+t=740s fps=43 nodes=235 objects=2741 draw_calls=50 proc=19.5ms phys=3.9ms mem=56MB
+t=755s fps=87 nodes=235 objects=2740 draw_calls=56 proc=16.8ms phys=3.5ms mem=56MB
+t=770s fps=93 nodes=235 objects=2739 draw_calls=55 proc=10.1ms phys=3.5ms mem=56MB
+minute max frame 53.4ms (t=780s)
+t=785s fps=40 nodes=235 objects=2737 draw_calls=55 proc=23.6ms phys=3.6ms mem=56MB
+t=800s fps=113 nodes=235 objects=2739 draw_calls=55 proc=9.6ms phys=3.2ms mem=56MB
+t=815s fps=80 nodes=235 objects=2742 draw_calls=53 proc=19.5ms phys=3.3ms mem=56MB
+t=830s fps=64 nodes=236 objects=2741 draw_calls=60 proc=21.5ms phys=3.4ms mem=56MB
+minute max frame 34.0ms (t=840s)
+raid ended at t=840s, reloading
+raid load: load=1.8ms instantiate=0.2ms add_child(_ready chain)=48.8ms
+t=845s fps=41 nodes=284 objects=2810 draw_calls=52 proc=19.4ms phys=4.3ms mem=57MB
+t=860s fps=66 nodes=288 objects=2826 draw_calls=52 proc=12.2ms phys=4.2ms mem=57MB
+t=875s fps=70 nodes=288 objects=2833 draw_calls=55 proc=11.3ms phys=4.2ms mem=57MB
+t=890s fps=42 nodes=288 objects=2836 draw_calls=52 proc=19.5ms phys=4.1ms mem=57MB
+minute max frame 42.7ms (t=900s)
+t=905s fps=99 nodes=286 objects=2825 draw_calls=52 proc=9.5ms phys=3.9ms mem=57MB
+t=920s fps=84 nodes=286 objects=2827 draw_calls=52 proc=19.6ms phys=8.7ms mem=57MB
+t=935s fps=68 nodes=288 objects=2833 draw_calls=54 proc=12.2ms phys=3.7ms mem=57MB
+t=950s fps=67 nodes=289 objects=2832 draw_calls=58 proc=12.1ms phys=4.2ms mem=57MB
+minute max frame 31.8ms (t=960s)
+raid ended at t=960s, reloading
+raid load: load=1.6ms instantiate=0.2ms add_child(_ready chain)=49.6ms
+t=965s fps=78 nodes=272 objects=2780 draw_calls=55 proc=11.0ms phys=3.5ms mem=57MB
+t=980s fps=99 nodes=271 objects=2786 draw_calls=53 proc=9.5ms phys=3.4ms mem=57MB
+t=995s fps=70 nodes=272 objects=2788 draw_calls=53 proc=12.4ms phys=3.3ms mem=57MB
+t=1010s fps=76 nodes=271 objects=2789 draw_calls=53 proc=11.1ms phys=3.5ms mem=57MB
+minute max frame 32.3ms (t=1020s)
+t=1025s fps=95 nodes=271 objects=2782 draw_calls=53 proc=9.5ms phys=3.4ms mem=57MB
+t=1040s fps=120 nodes=271 objects=2785 draw_calls=53 proc=9.6ms phys=3.4ms mem=57MB
+t=1055s fps=85 nodes=271 objects=2786 draw_calls=53 proc=10.3ms phys=3.2ms mem=57MB
+t=1070s fps=87 nodes=271 objects=2790 draw_calls=53 proc=10.0ms phys=3.4ms mem=57MB
+minute max frame 26.9ms (t=1080s)
+raid ended at t=1080s, reloading
+raid load: load=1.9ms instantiate=0.2ms add_child(_ready chain)=48.6ms
+t=1085s fps=87 nodes=236 objects=2729 draw_calls=65 proc=11.3ms phys=3.3ms mem=57MB
+t=1100s fps=64 nodes=236 objects=2737 draw_calls=60 proc=15.6ms phys=5.8ms mem=57MB
+t=1115s fps=80 nodes=236 objects=2738 draw_calls=48 proc=11.9ms phys=3.9ms mem=57MB
+t=1130s fps=73 nodes=236 objects=2738 draw_calls=52 proc=20.3ms phys=2.9ms mem=57MB
+minute max frame 35.5ms (t=1140s)
+t=1145s fps=77 nodes=236 objects=2736 draw_calls=52 proc=11.3ms phys=3.1ms mem=57MB
+t=1160s fps=84 nodes=236 objects=2737 draw_calls=52 proc=10.4ms phys=3.3ms mem=57MB
+t=1175s fps=81 nodes=236 objects=2738 draw_calls=48 proc=10.8ms phys=3.2ms mem=57MB
+t=1190s fps=84 nodes=236 objects=2737 draw_calls=48 proc=11.0ms phys=3.2ms mem=57MB
+minute max frame 27.4ms (t=1200s)
+frames=109066 avg=11.00ms p50=11.40 p99=24.99 p99.9=30.17 max=81.04ms reloads=9
+frames over 100ms: 0; over 50ms: 5; over 250ms: 0
+  slow frame 81.0ms at t=0.1s events=[]
+  slow frame 53.4ms at t=779.1s events=[]
+  slow frame 53.2ms at t=779.0s events=[]
+  slow frame 53.2ms at t=778.9s events=[]
+  slow frame 51.7ms at t=779.1s events=[]
+--- user://hitches_soak.log ---
+2026-11-17T04:01:55 frame=381.8ms scene=Main run=51268:script tests/soak_raid.gd phases=[process=0.0, render=0.0, os=19.5, physics=362.3] mon=[nodes=179 objects=2450 draw_calls=0 vmem=8MB] events=[]
+
