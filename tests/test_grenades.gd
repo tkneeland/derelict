@@ -15,6 +15,8 @@ func _initialize() -> void:
 	await process_frame
 	await test_item()
 	await test_throw_strength()
+	await test_lob_over_wall()
+	await test_hold_charges_and_cancels()
 	await test_arc()
 	await test_bounce()
 	await test_platforms_are_ignored()
@@ -129,9 +131,72 @@ func test_item() -> void:
 # --- throw strength ------------------------------------------------------------
 
 func test_throw_strength() -> void:
-	check(is_equal_approx(Grenade.throw_speed(0.0), 120.0), "cursor on the player: the minimum throw, 120 px/s")
-	check(is_equal_approx(Grenade.throw_speed(200.0), 200.0), "cursor 200 px away: 200 px/s")
-	check(is_equal_approx(Grenade.throw_speed(900.0), 320.0), "a far cursor clamps to 320 px/s")
+	check(is_equal_approx(Grenade.throw_speed(0.0), Grenade.MIN_SPEED), "no hold: the minimum throw, 120 px/s")
+	check(is_equal_approx(Grenade.throw_speed(Grenade.CHARGE_TIME), Grenade.MAX_SPEED), "a full charge throws at MAX_SPEED")
+	check(is_equal_approx(Grenade.throw_speed(5.0), Grenade.MAX_SPEED), "holding longer clamps to MAX_SPEED")
+	check(is_equal_approx(Grenade.throw_speed(-1.0), Grenade.MIN_SPEED), "a negative hold clamps to MIN_SPEED")
+	var prev := -1.0
+	var rising := true
+	for i in 13:
+		var s := Grenade.throw_speed(i * 0.05)
+		rising = rising and s >= prev
+		prev = s
+	check(rising, "speed grows monotonically with hold time")
+	check(is_equal_approx(Grenade.throw_speed(Grenade.CHARGE_TIME / 2.0), (Grenade.MIN_SPEED + Grenade.MAX_SPEED) / 2.0), "half the charge time is half way")
+
+
+## A 4-tile (64 px) wall at x 0..16 with the thrower beside it; the grenade is thrown 60 degrees up (#183).
+func lob_x_after(speed: float, frames_n: int) -> float:
+	var w := make_world()
+	add_box(w, Rect2(0, -64, 16, 64), Layers.WORLD)
+	var p := spawn_player(w, Vector2(-30, 0))
+	p.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"frag"), 1))
+	await frames(2)
+	p.aim_angle = -PI / 3.0
+	var g := p.throw_grenade(speed)
+	var x := -9999.0
+	if g != null:
+		await frames(frames_n)
+		x = g.global_position.x if is_instance_valid(g) else 9999.0
+	await teardown(w)
+	return x
+
+
+func test_lob_over_wall() -> void:
+	var full := await lob_x_after(Grenade.throw_speed(Grenade.CHARGE_TIME), 60)
+	check(full > 16.0, "a full-charge throw 60 degrees up clears a 4-tile wall (x %.1f)" % full)
+	var tap := await lob_x_after(Grenade.throw_speed(0.0), 60)
+	check(tap > -9000.0 and tap < 16.0, "a tap throw at the same angle does not clear it (x %.1f)" % tap)
+
+
+func test_hold_charges_and_cancels() -> void:
+	var w := make_world()
+	var p := spawn_player(w, Vector2(0, 0))
+	p.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"frag"), 3))
+	await frames(2)
+	await press_g() # a tap
+	var g1: Grenade = w.get_children().filter(func(n: Node) -> bool: return n is Grenade)[0]
+	check(g1.velocity.length() < Grenade.MIN_SPEED + 40.0, "a tap throws at about the minimum (%.1f)" % g1.velocity.length())
+	Input.action_press("throw_grenade")
+	await frames(10)
+	check(p.throw_charge_progress() > 0.1 and p.throw_charge_progress() < 0.6, "the charge bar fills while held (%.2f)" % p.throw_charge_progress())
+	Input.action_release("throw_grenade")
+	await frames(2)
+	var gs := w.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	var mid: Grenade = gs[gs.size() - 1]
+	check(mid.velocity.length() > g1.velocity.length() + 40.0, "a longer hold throws harder (%.1f vs %.1f)" % [mid.velocity.length(), g1.velocity.length()])
+	check(count_frag(p.inventory) == 1, "two throws consumed two frags")
+	Input.action_press("throw_grenade")
+	await frames(12)
+	p.hp = 50.0
+	p.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"bandage")))
+	p.start_med() # entering a refused state while charging
+	await frames(2)
+	check(is_zero_approx(p.throw_charge_progress()), "starting a med cancels the charge")
+	Input.action_release("throw_grenade")
+	await frames(3)
+	check(count_frag(p.inventory) == 1, "the cancelled charge keeps the frag")
+	await teardown(w)
 
 
 # --- arc and bounce ---------------------------------------------------------------
@@ -291,7 +356,7 @@ func test_throw_consumes_one_and_is_gated() -> void:
 	if thrown.size() == 1:
 		var g: Grenade = thrown[0]
 		p.aim_angle = 0.0
-		check(g.velocity.length() >= 119.0 and g.velocity.length() <= 321.0, "thrown at 120..320 px/s (%.1f)" % g.velocity.length())
+		check(g.velocity.length() >= 119.0 and g.velocity.length() <= 421.0, "thrown at 120..420 px/s (%.1f)" % g.velocity.length())
 	p.looting = true
 	await press_g()
 	check(count_frag(p.inventory) == 2, "no throw while looting")
