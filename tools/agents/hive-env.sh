@@ -244,7 +244,7 @@ hive_control_panel() { [ "${HIVE_SESSION:-}" != always-on ] && hive_keepalive_ru
 # hive_guard <action>: refuses AT-only actions from a control-panel session
 hive_guard() {
   hive_control_panel || return 0
-  echo "hive: $1 refused: this is a control-panel session (the always-on session owns AT work). Pass it on with hive-msg.sh send INFO/ASK to your own account, or the outbox." >&2
+  echo "hive: $1 refused: this is a control-panel session (the always-on session owns AT work). Pass it on with a ticket or PR comment, or by typing into the always-on screen session." >&2
   return 1
 }
 # hive_pidlock <pidfile>: takes a pidfile lock for this shell ($$; noclobber makes the create atomic). Exit 1 when a live

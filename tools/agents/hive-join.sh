@@ -85,7 +85,7 @@ if ! { [ -f "$AG/hive.sh" ] && bash "$AG/hive.sh" status --short --cached 2>/dev
 fi
 if hive_control_panel; then
   echo "hive: CONTROL PANEL session. This account's always-on keepalive session does all AT work; follow this instead of the AT prompt."
-  echo "  ALLOWED: send and read hive messages (hive-msg.sh send/inbox, hive-ask.sh); hive.sh status; file or comment on tickets; grill; run the game for playtests; pass instructions to the always-on session via an INFO/ASK to this account's own handle or the outbox."
+  echo "  ALLOWED: send and read hive messages (hive-msg.sh send/inbox, hive-ask.sh); hive.sh status; file or comment on tickets; grill; run the game for playtests; pass instructions to the always-on session with a ticket or PR comment, or by typing into its screen session (an INFO/ASK to your own handle is dropped by the listener)."
   echo "  FORBIDDEN: claim tickets, start workers, mark reviews, merge."
 fi
 exit 0
