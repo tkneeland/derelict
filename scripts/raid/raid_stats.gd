@@ -8,6 +8,8 @@ extends RefCounted
 const NOT_KNOWN := "unknown"
 ## The label of a killer or kill source that has none (the debug damage key, a missing node).
 const UNKNOWN_SOURCE := "Unknown"
+## The cause of a KIA with no killer: a disconnected avatar still standing when the clock ran out (#268, Q23).
+const DISCONNECTED := "Disconnected"
 ## Item lines shown before the rest fold into "+N more (X cr)", so the text always fits the screen.
 const MAX_ITEM_LINES := 8
 
@@ -105,6 +107,20 @@ func record_items(stacks: Array[ItemStack]) -> void:
 		var n: int = counts[d]
 		item_lines.append("%s%s  %d cr" % [d.name, " x%d" % n if n > 1 else "", values[d]])
 		_item_values.append(values[d])
+
+
+## The value (cr) of each entry of item_lines, in order (#268: the server's result event carries them).
+func item_values() -> Array[int]:
+	return _item_values.duplicate()
+
+
+## Replaces the item lines with `lines` and their values (#268: a networked client rebuilding the server's result).
+func set_item_lines(lines: Array[String], values: Array[int]) -> void:
+	item_lines = lines.duplicate()
+	_item_values = values.duplicate()
+	item_value = 0
+	for v in values:
+		item_value += v
 
 
 func finish(o: Raid.Outcome, xp: int, levels: int, level: int) -> void:

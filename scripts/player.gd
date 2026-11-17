@@ -299,8 +299,15 @@ func _sync_weight() -> void:
 
 ## Whatever dealt the last hit (a mob, a grenade...), kept for the raid summary's killer (#139). Null = unknown.
 var last_damage_source: Node = null
+## What a kill of this avatar is called on the killer's raid summary (#268, PvP): never its name or id.
+const KILL_LABEL := "Player"
 ## The direction of the last hit (#264: the server's damage event tells the victim this and the amount, nothing else).
 var last_damage_dir := Vector2.ZERO
+
+
+## Name on the raid summary (#139): another player's avatar killed in a networked raid (#268).
+func kill_label() -> String:
+	return KILL_LABEL
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:

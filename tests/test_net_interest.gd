@@ -23,7 +23,8 @@ extends SceneTree
 ##   third-party end (N6): a third client C sees A fire at B, hidden from C; C gets a BULLET_DESPAWN where the bullet
 ##     leaves its sight and no hit, and hears the visible shot
 ##   KIA viewer (N7): C dies; it keeps its own snapshots, gets a GONE for A at its next one, and nothing else
-##   GONE on disconnect: B leaves the raid; A gets a GONE for it and drops the puppet at once
+##   disconnect (#268, Q23): B disconnects and its avatar stays (no GONE); killed, it leaves the raid, and A gets one
+##     GONE for it and drops the puppet at once
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -790,7 +791,8 @@ func scenario_walk_back_in() -> void:
 		"S3.3: that snapshot (built after the GONE at %d) reached A and re-created B's puppet" % _gone_out)
 
 
-## A peer that leaves the raid is gone for everyone who could see it.
+## A peer that disconnects mid-raid stays in it (#268, Q23); once its avatar leaves the raid (killed), it is gone for
+## everyone who could see it.
 func scenario_disconnect_gone() -> void:
 	print("-- disconnect_gone")
 	if _abort:
@@ -799,8 +801,15 @@ func scenario_disconnect_gone() -> void:
 	B.set_physics_process(false)
 	B.set_process(false)
 	B.multiplayer.multiplayer_peer.close()
-	await H.wait(func() -> bool: return _gones(A.client, b_id).size() > g0, "A's GONE for the departed B")
+	await H.wait(func() -> bool: return (S.server.peers[b_id] as NetServer.Peer).disconnected, "the server to see B's disconnect")
+	await H.ticks(30)
+	check(_gones(A.client, b_id).size() == g0 and A.client.puppets.has(b_id) and S.server.peers.has(b_id),
+		"Q23 (#268): B's disconnect sends no GONE; its avatar stays in the raid and A still draws it")
+	var av_b := H.avatar(b_id)
+	av_b.take_damage(1.0e6, Vector2.LEFT, av_b.global_position, null)
+	await H.wait(func() -> bool: return _gones(A.client, b_id).size() > g0, "A's GONE for the killed B")
 	var at_once := not A.client.puppets.has(b_id)
+	await H.wait(func() -> bool: return not S.server.peers.has(b_id), "B's result to close its peer")
 	check(_gones(A.client, b_id).size() == g0 + 1 and at_once and not S.server.peers.has(b_id),
-		"GONE on disconnect: A got one GONE for B and dropped the puppet at once")
-	check(_gones(A.client, b_id).size() == 3, "one GONE per time B left A's sight (wall, walk-out, disconnect): %d" % _gones(A.client, b_id).size())
+		"GONE on leaving the raid: B's left-behind avatar killed, A got one GONE for it and dropped the puppet at once")
+	check(_gones(A.client, b_id).size() == 3, "one GONE per time B left A's sight (wall, walk-out, its death): %d" % _gones(A.client, b_id).size())

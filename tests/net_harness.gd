@@ -66,6 +66,8 @@ var open_doors := true
 ## #267 R1: the loot seed start() and perf_start() pin on the server (NetRaid.test_loot_seed, a debug-only hook): 0, the
 ## loot every scenario written before the server rolled its own; -1 lets the server roll, as a real server does.
 var loot_seed := 0
+## #268: the raid length start() sets on the server (NetRaid.test_raid_duration, a debug-only hook); 0 keeps the level's.
+var raid_duration := 0.0
 
 
 func _init(t: SceneTree) -> void:
@@ -141,6 +143,7 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	S.capture_outbox = capture
 	S.spawn_mobs = mobs
 	S.test_loot_seed = loot_seed
+	S.test_raid_duration = raid_duration
 	var p := 0
 	for attempt in 2:
 		p = randi_range(20000, 45000)

@@ -1210,7 +1210,9 @@ management** (deciding what each peer may know).
     decision is ever made mid-loop, when only some avatars have moved. A viewer killed this tick keeps the eye it had
     when it died, and the end of a bullet it knew is judged from there.
   - **Gone:** an avatar listed in a peer's last snapshot that is not relevant now gets that peer one `GONE` (N11) before
-    the snapshot; a disconnect sends it at once. The client removes the puppet at once (no grace).
+    the snapshot; a peer removed from the server sends it at once. The client removes the puppet at once (no grace).
+    Since #268 a mid-raid disconnect removes nothing (the avatar stays in the raid, "Raid rules and results"): its
+    `GONE` comes when the avatar leaves the raid.
   - **Sound cues:** a shot by an avatar a live peer cannot see, within `Sfx.MAX_DISTANCE` (900 px) of that peer's
     avatar, gets it a `SOUND` (cue `GUNSHOT`, the muzzle position, tick), no entity id; the client plays it with
     `Sfx.play_at`. A shot the peer can see (a `BULLET_SPAWN` from another shooter) is played the same way at its origin.
@@ -1292,7 +1294,9 @@ management** (deciding what each peer may know).
   (N3a "As built"), and `OWN` adds the worn pieces' perks and the busy bits (10 fields: "Server loot"). History: 5
   (#264) v3 frames, N11 events, combat own-state; 6 (#265) sight-filtered snapshots, `GONE`, `BULLET_ENTER`, `SOUND`;
   7 (#266) mobs and bodies; 8 (#267 D1) containers, `CONTENTS`, `OWN`, raid intents; 9 (#267 D2) doors; 10 (#267 D3,
-  R1) grenades, `EXPLOSION`, `BLAST`, `REFUSED`, `MED`, `THROW`, JSON intents, `OWN`'s perks and busy bits.
+  R1) grenades, `EXPLOSION`, `BLAST`, `REFUSED`, `MED`, `THROW`, JSON intents, `OWN`'s perks and busy bits; 11 (#268)
+  the `RESULT` event and the `POWER` and `PAY` raid intents (see "Raid rules and results"): new shapes a protocol-10
+  peer would refuse mid-raid, so the bump refuses it at the hello.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1303,8 +1307,8 @@ management** (deciding what each peer may know).
     goes to a peer when the bullet leaves its sight (N6, #265);
   - `DAMAGE` (amount after armor, direction), to the victim only: no attacker or source id (N7a);
   - `DEATH`, to the victim;
-  - `GONE` (entity id), once, when an avatar the peer was told about leaves its sight (sight lost, KIA or disconnect;
-    #265);
+  - `GONE` (entity id), once, when an avatar the peer was told about leaves its sight (sight lost, KIA, an extract, or
+    its peer removed; #265, #268);
   - `SOUND` (cue, position; no entity id), an unseen gunshot within 900 px (N7, #265).
   - Protocol 7 (#266, see "Server mobs"): a mob's shot is `BULLET_SPAWN` with the mob id, `seq` 0, then `NS_MOB` and
     the projectile kind (and, for acid, the spit gravity); a mob's or a mob body's `GONE` adds its namespace (`NS_MOB`,
@@ -1350,8 +1354,9 @@ management** (deciding what each peer may know).
   shots on one repeated frame share a roll. The shooter's client draws its own shot with plain random spread (the
   server's air, crouch and worn-gun rules) and snaps it to the spawn event for its (shooter, `seq`) (client half, N11).
 - **N15 Server kit, now the fallback (#264; amended by the owner in #267).** The kit is a pistol, one `ammo` stack of 3
-  pistol magazines (36 rounds), one bandage and an empty pouch, plus a `NetServer.Peer` balance of
-  `ExtractZone.SMUGGLER_FEE` (250) credits, which nothing reads until S6. Perks and level are the defaults.
+  pistol magazines (36 rounds), one bandage and an empty pouch. Perks and level are the defaults. The plan's per-avatar
+  balance of 250 credits is gone (#268, a recorded deviation): the smuggler is paid from the server profile's credits
+  ("Raid rules and results"). Since #268 the kit is a **loaner** (the owner's rule on #268, below).
 - **Arming from the real loadout (#267, owner decision 2026-11-17).** `NetServer.arm_avatar(avatar, profile)` arms each
   SERVER avatar before it enters the tree from the server profile the login opened, the way `Main` arms the offline
   player from `Profile.current` but never from it: the avatar's bag is the profile's loadout itself (so it is
@@ -1362,19 +1367,19 @@ management** (deciding what each peer may know).
   SERVER avatar, so one that carries no gun is unarmed. **Fallback:** an empty loadout gets the kit's three stacks
   placed in it (the owner's choice over unarmed); a non-empty loadout is used as is. A test avatar with no profile
   carries the kit in a bag of its own. The server never reads `Profile.current`, and nothing a client sends arms it.
-  Because the kit goes into the loadout, an extract banks it like any loot and a death loses it (S6 owns raid results).
-  *Notes for S6 (#267 review):* the avatar's bag, armor and pouch are the profile's own objects (aliases, not copies),
-  so a mid-raid disconnect's MIA (`apply_death`) clears them in place, under the avatar still standing in the raid;
-  S6's stay-in-raid disconnect rule must handle that (copy at arming, or resolve the raid only when the avatar leaves).
-  The server never drains the flashlight battery (no battery tick on a server avatar), so S6 must not save the
-  avatar's charge back into the profile as if it had been used. Whether the fallback kit placed into an empty loadout
-  may be banked by an extract (a free kit every raid) is an open question with the owner.
+  The kit goes into the loadout, so a death loses it like anything carried; an extract does not bank it (the loaner
+  rule, #268). *Notes from the #267 review, settled in #268:* the avatar's bag, armor and pouch are the profile's own
+  objects (aliases, not copies). A disconnect no longer applies anything at once (the avatar stays in the raid), and a
+  result is applied only when the run ends: a KIA's body is built first by moving the stacks into the body's own
+  inventory, so `apply_death` clearing the loadout in place empties nothing the body holds. The server never drains the
+  flashlight battery and never saves the avatar's charge back into the profile.
 - **Death (KIA, #264).** At 0 HP a server avatar is killed in action: out of play (never stepped again, in nobody's
   snapshot, not damageable, no collision), the peer stays connected (it keeps getting its own snapshots at 0 HP) and
   does not respawn. Its bag and worn armor stay where it fell as a `LootContainer` player body (`NetServer.Peer.body`);
   a stack on its hand goes back to the bag (or pouch) first (#267). A mid-raid disconnect does the same before its MIA
   (#267 R1: `NetRaid._on_peer_disconnected` releases the hand first, so a held stack, a pouch item included, is never
-  destroyed with the session). The raid result (`resolve_raid`) is not applied yet: raid rules and results are S6.
+  destroyed with the session). Since #268 its run ends KIA and the result is applied at the server's next tick
+  ("Raid rules and results"); the body is the server's (`RaidRun.drops_body` is false on the server).
   - A KIA viewer is relevant to itself only (#265): it keeps getting its own snapshots but no other avatar, bullet
     spawn, entry or sound cue, so a dead player cannot ghost for a live one; each avatar it knew gets it a `GONE` at its
     next snapshot, and each bullet it knew a `BULLET_DESPAWN`.
@@ -1554,9 +1559,9 @@ management** (deciding what each peer may know).
   - **Kill credit.** `Mob.take_damage` keeps the last damage source; `Mob.killer()` is it when it is a player. A death
     calls the raid group's `register_kill(xp, mob, killer)` (single player: the one run, as before), and on the server
     `NetServer.register_kill` credits the killer's W3 `RaidRun` (`NetServer.Peer.run`); a grenade's kill is its
-    thrower's (#267 D3, R1); a kill naming no avatar is nobody's. Raid end and results stay S6. There is no `Raid`
-    (group `raid`) on the server yet, so the group call reaches nobody there and `NetServer` is the one credit path;
-    when S6 puts a `Raid` on the server, exactly one of the two must credit the kill (not both, or a kill counts twice).
+    thrower's (#267 D3, R1); a kill naming no avatar is nobody's. Since #268 the server runs a `Raid`, but it never
+    joins the `raid` group, so the group call still reaches nobody there and `NetServer` stays the one credit path (and
+    credits PvP kills too: "Raid rules and results").
   - **Noticing** uses the server avatar's `flashlight_on` (toggled by the input frame's flashlight bit) and its aim:
     the #61 rule, unchanged.
   - **Client (D1).** Accepts and type-checks the mob and body entries and the new events (a malformed one disconnects),
@@ -1644,6 +1649,89 @@ management** (deciding what each peer may know).
     the login and profile tests (`tests/test_net_auth.gd`, `tests/test_net_profile.gd`): `NetRaid.spawn_mobs`, read
     only in debug builds (a release server always spawns its mobs). `tests/test_net_processes.gd` runs a real
     `--server` process, which spawns its mobs as any server does.
+- **Raid rules and results (#268, #36 S6; protocol 11).** The server runs single player's rules, not a fork of them.
+  - **One shared raid.** `NetRaid.rules` is one W3 `Raid` (`Raid.setup_server`): one clock (`Raid.duration_for`, the
+    captain's lair raising it as offline), the level's extract zones, its power switch and smuggler, the vault and the
+    captain's ID, and the raid's seeded events, which `RaidEvents.setup_server` started and `NetRaid` ticks. Each avatar
+    that joins gets one `RaidRun` (`Raid.add_run`, from `NetServer.add_peer`), whose `RaidStats` is that avatar's result.
+    The server raid has no local run, reads no input, plays no sound and draws nothing; it is not in the `raid` group;
+    the tree does not step it: `NetRaid` calls `Raid.step` after its server step, every tick. Its clock starts when
+    the server starts. Single player is unchanged (`Raid._physics_process` is `step`; `try_interact` and
+    `_pay_smuggler` are the same code over the local profile).
+  - **Extraction.** By `RaidRun`'s own rule: 8 s standing in an open zone (a hit resets the count). The run ends
+    EXTRACTED and the avatar leaves play: out of the tree (a mob drops a target that left), not damageable, no
+    collision, no body; each viewer that knew it gets a normal `GONE` at its next snapshot (`Peer.extracted`, and
+    `Peer.kia` for "out of play"). Its peer stays connected until the process ends, so its result reaches it; it gets
+    no more snapshots and its raid intents are ignored.
+  - **Power switch and smuggler: raid intents.** Two actions on N3a's raid-intent channel, ids only: `POWER` (no
+    field: the level's one switch) and `PAY` (`zone`: the smuggler zone's 1-based index in the raid's zones, the level's
+    extract order, which every client builds from the seed). They are queued and applied like every raid intent, and
+    validated like `OPEN` and `DOOR` (`NetServer._apply_rule_intent`): the sender's own avatar, alive and its run open;
+    reach from where it stands at that tick (overlapping the switch's area, standing in the zone: the offline interact
+    key's reach); and a clear line from its shoulder eye on `LineOfSight.MASK` (to the switch's centre; to the zone's
+    nearest point, which is the eye itself while it stands inside, so for `PAY` reach is the check that bites). A
+    rejection changes nothing and is counted per peer by reason: `reach`, `blocked`, `unknown`, `dead`, `state` (the
+    switch already on; a zone that is not a smuggler's, already open (a second payment), sealed or breached) and
+    `funds` (new: too few credits). An accepted `POWER` flips the switch silently (`PowerSwitch.flip`) and the raid's
+    own handler opens the conditional zones; an accepted `PAY` is `Raid.pay_smuggler`.
+  - **Smuggler credits: the server profile's (a recorded deviation).** The plan said "the N15 credits", but N15 was
+    "until #155", and the owner moved arming to the real server profile (#267). So `PAY` takes
+    `ExtractZone.SMUGGLER_FEE` (250) from the payer's server `Profile.credits` and saves at once, exactly as offline's
+    `_pay_smuggler` does with the local profile, then pushes the profile; `Peer.credits` is gone. Reversible if the
+    owner prefers a per-raid 250.
+  - **Vault and the captain's ID.** As offline: the captain's ID is an item in the captain's body, looted with raid
+    intents like any stack; a `DOOR` open of the vault door opens it only for an actor carrying the card in its bag or
+    pouch (the check runs on the server, in `VaultDoor.interact`); otherwise its actor gets `REFUSED` (#267 D3).
+  - **Results.** Each run ends exactly once: EXTRACTED (an extract), KIA (a server death, with S2's body rule) or MIA
+    (the clock reached 0 while the run was unfinished and the peer connected; resolved one tick late, as offline, so a
+    lethal hit on the last tick wins as KIA). `NetRaid._settle` handles each ended run at the next server tick, in this
+    order:
+    1. **The loaner (owner rule on #268), on an extract only.** The server records, per peer, the uids of the kit
+       stacks it placed into an empty loadout (`Peer.loaner`). On an extract the hand's stack goes back first, then
+       every stack still carrying one of those uids is removed wherever it sits (the bag, the pouch, worn armor),
+       partly used stacks too; everything else banks. Nothing special on a death or MIA: the kit is in the body (or
+       lost) like anything carried. The run's item lines are then what is banked (the bag), and its XP the run's kill
+       XP plus `Profile.extract_xp` of that bag (50 plus 10% of its value).
+    2. `NetRaid.resolve_raid(id, kind, xp)` applies it to the server profile and saves (`extract`: `apply_extract` and
+       the XP; `death` / `mia`: `apply_death`, plus the run's kill XP), and pushes it; the levels gained and the level
+       after go into the run's `RaidStats`.
+    3. **`RaidResultSink`** (`scripts/net/raid_result_sink.gd`): `receive(player_id, stats)` gets each avatar's
+       `RaidStats` exactly once (E5). `NetRaid.result_sink` defaults to `LogResultSink`, one line per result (outcome,
+       extract, item lines and value, XP, kills; never a player id or a credential). Profile persistence stays in
+       `resolve_raid` (#155); the sink is the seam a future result store implements.
+    4. **The result event**, through `_send` to that peer only (N7a): `RESULT` `[kind, tick, outcome, exit name, exit
+       kind, exit time left, item value, item lines as [line, value], XP, levels gained, level after, kills as
+       [label, count], elapsed, killer, event line]` (`NetEvent.result`; a client rebuilds the `RaidStats` with
+       `NetEvent.result_stats`, keeps it as `NetClient.result` and emits `result_received`). The killer is a mob kind,
+       `"another player"` (`NetServer.PVP_KILLER`) for PvP, or `RaidStats.DISCONNECTED`; never a peer id, name or player
+       id. No other peer ever learns another's result. The client type-checks it (15 fields, bounded text, no negative
+       numbers) and disconnects on a malformed one.
+  - **Kill credit: one path.** Every kill an avatar makes is credited once to the killer's run through
+    `NetServer.register_kill`: a mob's (`_on_mob_died`) and, since #268, another avatar's (`_on_died`: 0 XP, recorded
+    as a `"Player"` kill, `Player.kill_label`), by gun, melee or grenade (the grenade's thrower). The server raid never
+    joins the `raid` group, so `Mob`'s group call reaches nothing there. The victim's run records its own death first
+    (its `died` handler is connected before the server's), so its lost items and cause are read before the body is
+    built.
+  - **Disconnect (the Q23 record, minus reconnect).** A peer that disconnects while its run is unfinished keeps its
+    avatar in the world and in the raid, damageable, standing still with no input (its buffer cleared, its held input
+    neutral). The server keeps its `Peer` (`disconnected`, and `remote` false so `_send` never targets it) and its
+    profile open, so its player id stays in use: a second login with that id is refused (`in_use`). Killed, S2's body
+    rule applies (the body holds the loadout minus the pouch, a held stack released first, and others loot it); its
+    result is KIA at its death, or KIA (`RaidRun.end_disconnected`, not MIA) when the clock reaches 0. Then the profile
+    closes and the peer goes. A disconnect after the run ended, or with no raid, behaves as before (profile closed,
+    peer removed). The immediate MIA on a mid-raid disconnect is gone. No reconnect (#156).
+  - **Raid end and process exit.** When every run has ended (or the clock ran out with no run) and every result is
+    settled, the server prints `NET: raid finished` and emits `NetRaid.raid_finished`, once. A real `--server`
+    process (`standalone`) then waits `RESULT_GRACE_SEC` (1 s) so each `RESULT` arrives first, disconnects its peers,
+    and quits with exit 0 0.3 s later: one raid per process. The in-process harness (`standalone` false) neither
+    disconnects nor quits.
+  - **Debug hook.** `--net-raid-duration <s>` (`NetLaunch`, read only in a debug build) sets the raid's length instead
+    of `Raid.duration_for`; the real clock still runs and still ends the raid. A test sets the same through
+    `NetRaid.test_raid_duration` (the harness's `raid_duration`), also read only in a debug build.
+  - **Tests.** `tests/test_net_raid_rules.gd` (S6.1-S6.5, E5, the loaner, the power switch, the vault, N7a for
+    results). The S1-S5 tests that disconnected a peer mid-raid now expect Q23 (`test_net`, `test_net_interest`,
+    `test_net_loot` F9, `test_net_profile`, `test_net_auth`), and `test_net_combat` expects B's KIA result to be
+    applied and no per-avatar credits.
 
 ### Server-owned profile (#155)
 
@@ -1672,20 +1760,22 @@ single-player, dev and offline tests only.
   oversized packet, a cell with no item, an unaffordable buy) is counted in `NetServer.intents_rejected` and changes
   nothing; the server pushes its profile back so the client's mirror snaps to the truth. Accepted ones count in
   `intents_applied`. A packet from a peer with no avatar is ignored (`NetServer.ignored`).
-- **Raid results.** The networked raid has no loot or extract yet (slice 2), so `NetRaid.resolve_raid(peer_id, kind, xp)`
-  is a server-side API: `extract` calls `Profile.apply_extract`, then awards `Profile.extract_xp` of the bag (50 plus 10%
-  of its value) unless a server-side `xp` overrides it; `death` and `mia` (MIA is the death rule) call
-  `Profile.apply_death` (loadout lost, pouch kept); a death or MIA awards nothing unless the server passes an explicit
-  XP amount. Each peer carries a raid inventory (`NetServer.Peer.raid_inventory`, the profile's loadout carried in)
-  that server code places loot on. No client message reaches it.
+- **Raid results.** `NetRaid.resolve_raid(peer_id, kind, xp)` is a server-side API, called by the server's raid rules
+  when a run ends (#268, "Raid rules and results" under Networking): `extract` calls `Profile.apply_extract`, then
+  awards `Profile.extract_xp` of the bag (50 plus 10% of its value) unless a server-side `xp` overrides it (the rules
+  pass the run's kill XP plus that); `death` and `mia` (MIA is the death rule) call `Profile.apply_death` (loadout
+  lost, pouch kept); a death or MIA awards nothing unless the server passes an explicit XP amount (the run's kill XP).
+  Each peer carries a raid inventory (`NetServer.Peer.raid_inventory`, the profile's loadout carried in) that loot
+  lands in. No client message reaches it.
 - **Trading is a between-raids action.** A peer is `in_raid` from the moment it is accepted, and while it is, the server
   rejects every intent (counted in `intents_rejected`, nothing changes, the profile is pushed back): the raid inventory
   is the profile's loadout, so a mid-raid move or sell would let a client decide what it extracts. A raid result from
   `resolve_raid` ends the raid (`in_raid` false); then the profile is pushed and sell, move and buy are accepted.
-- **Disconnect mid-raid.** A peer that drops while still `in_raid` gets the MIA rule (the same code as
-  `resolve_raid(..., &"mia")`, saved) before its profile is closed, as an offline mid-raid quit counts as a death. A
-  reconnect with the same id gets the post-MIA profile. A peer that is KIA in a raid (#264) and then disconnects
-  still gets this MIA rule on its profile.
+- **Disconnect mid-raid (#268, the Q23 record).** A peer that drops while still `in_raid` gets no result at once: its
+  avatar stays in the raid and its profile stays open (so its id stays in use; no reconnect, #156) until its run ends
+  (KIA when killed, or KIA when the clock runs out); then the result is saved, the profile closed and the peer removed.
+  A later login with the same id gets the post-KIA profile. A peer whose result was already applied (an extract, a
+  KIA, MIA) and then disconnects is closed at once, as before.
 - **Loadout, not kit (#267; #264 used the kit).** The networked avatar carries `raid_inventory`, the profile's loadout
   itself, with the profile's armor and pouch (see "Arming from the real loadout" under Networking); an empty loadout
   is armed with the N15 pistol kit placed in it.

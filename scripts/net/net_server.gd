@@ -35,6 +35,11 @@ extends RefCounted
 ## (Grenade.detonated) goes as an EXPLOSION to the peers in sight of it and a BLAST cue to the rest within
 ## Sfx.MAX_DISTANCE, and its damage reaches each victim as a DAMAGE (amount and direction). A DOOR intent the locked
 ## vault door refuses gets its actor, and only it, a REFUSED event.
+## Raid rules (#268, #36 S6): each avatar's run is a RaidRun of NetRaid's one shared Raid (add_peer), and every kill an
+## avatar makes, a mob's or another avatar's, by gun, melee or grenade (the thrower's), is credited here once to the
+## killer's run (register_kill); a PvP victim's cause is PVP_KILLER. POWER and PAY arrive as raid intents (the same
+## queue) and are validated here like OPEN and DOOR (_apply_rule_intent). An extracted avatar is out of play like a KIA
+## one (Peer.extracted); a disconnected one stays in the raid (Peer.disconnected, NetRaid's Q23 rule).
 
 ## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
 const U32_RANGE := 4294967296.0
@@ -85,14 +90,18 @@ const OUTBOX_TICKS := 600
 const OUTBOX_MAX := 8192
 ## N12: bytes of the per-raid spread salt, drawn from a crypto RNG when the server starts and never sent or logged.
 const SALT_BYTES := 16
-## N15 kit: a pistol, KIT_MAGS of its magazines as one `ammo` stack, one bandage, an empty pouch, and
-## ExtractZone.SMUGGLER_FEE credits (Peer.credits). Since #267 only the fallback for an empty loadout (and the bag of a
-## test avatar with no profile).
+## N15 kit: a pistol, KIT_MAGS of its magazines as one `ammo` stack, one bandage, an empty pouch. Since #267 only the
+## fallback for an empty loadout (and the bag of a test avatar with no profile), and since #268 a loaner (Peer.loaner).
+## The smuggler is paid from the server profile's credits (#268), not a per-avatar balance.
 const KIT_GUN := &"pistol"
 const KIT_MAGS := 3
 ## Raid intents (#267, N3a) per peer per INTENT_WINDOW_TICKS window; the excess is counted (Peer.raid_throttled) and
 ## dropped unapplied.
 const MAX_RAID_INTENTS_PER_SECOND := 20
+## #268: what a PvP victim's result names as its killer (N7a: never a peer id, name or player id).
+const PVP_KILLER := "another player"
+## #268: the raid-rule intents NetServer applies itself (_apply_rule_intent), never a Looting session.
+const RULE_ACTIONS := [RaidIntents.POWER, RaidIntents.PAY]
 
 
 ## Per-peer input state.
@@ -134,12 +143,19 @@ class Peer:
 	var history := {}
 	## seq of the frame the avatar is stepping this tick (the N12 spread roll and the bullet spawn event name it).
 	var current_seq := 0
-	## N15: the credit balance the server holds for this avatar (one smuggler exit). Nothing reads it until S6.
-	var credits := ExtractZone.SMUGGLER_FEE
 	## The secure pouch: the server profile's (#267), or an empty one for a test avatar; it never goes into the body (Q18).
 	var pouch := Inventory.secure_pouch(Profile.POUCH_SIZE.x, Profile.POUCH_SIZE.y)
 	## Killed in action: out of play (not stepped, in no snapshot), still connected, no respawn. The server tick it died.
+	## Since #268 also set for an extracted avatar (`extracted`), which is out of play the same way.
 	var kia := false
+	## #268: the run ended EXTRACTED: the avatar left the world (out of the tree, no body), the peer stays connected.
+	var extracted := false
+	## #268 (Q23 minus reconnect): the peer disconnected while its run was unfinished; its avatar stays in the raid,
+	## killable, with no input, until its result. Nothing is sent to it (remote is false from then on).
+	var disconnected := false
+	## #268, the owner's loaner rule: uid -> true for each N15 kit stack the server placed into this peer's empty loadout;
+	## an extract strips every stack still carrying one of them before banking.
+	var loaner := {}
 	var kia_tick := -1
 	## The shoulder eye it saw from when it died (its snapshot-tick eye): a bullet that ends on the tick it was killed is
 	## judged from here (_on_bullet_ended). Vector2.INF while alive.
@@ -158,8 +174,8 @@ class Peer:
 	## this peer a namespaced GONE (as does one the R4 cut drops).
 	var known_mobs := {}
 	var known_bodies := {}
-	## S4 (W3): this avatar's run: its kills and kill XP so far (RaidRun.register_kill). Raid results are S6: nothing
-	## ends it yet.
+	## S4 (W3): this avatar's run: its kills and kill XP so far (RaidRun.register_kill); since #268 a run of NetRaid's
+	## shared Raid (Raid.add_run), whose end is the peer's raid result.
 	var run := RaidRun.new()
 	## #267 (N3a): this SERVER avatar's Looting session, the RaidIntents actor (its body, bag, pouch, open container and
 	## hand); null for any other avatar.
@@ -278,7 +294,13 @@ func add_peer(id: int, avatar: Player, remote := true, profile: Profile = null) 
 		if avatar != null:
 			p.raid_inventory = avatar.inventory
 	peers[id] = p
-	p.run.player = avatar
+	if avatar != null and raid != null and raid.rules != null:
+		# #268: the avatar's run in the shared raid, set up before this server's own died handler is connected, so the
+		# run records the death (what was lost, the killer) before _on_died strips the body; the body is the server's.
+		p.run = raid.rules.add_run(avatar)
+		p.run.drops_body = false
+	else:
+		p.run.player = avatar
 	if avatar != null and avatar.net_role == Player.NetRole.SERVER:
 		avatar.spread_provider = _spread_offset.bind(id)
 		avatar.projectile_spawned.connect(_on_projectile.bind(id))
@@ -421,8 +443,8 @@ func _on_container_changed(uid: int) -> void:
 ## as MALFORMED; anything else is queued for the next tick, where RaidIntents validates and applies it. True when queued.
 func receive_raid_intent(sender: int, bytes: PackedByteArray) -> bool:
 	var p: Peer = peers.get(sender)
-	if p == null or p.looting == null or not is_instance_valid(p.looting):
-		ignored += 1
+	if p == null or p.extracted or p.looting == null or not is_instance_valid(p.looting):
+		ignored += 1 # #268: an extracted avatar has left the raid
 		return false
 	var window := floori(tick / float(INTENT_WINDOW_TICKS))
 	if p.raid_window != window:
@@ -464,6 +486,13 @@ func _apply_raid_intents() -> void:
 		if p.looting == null or not is_instance_valid(p.looting):
 			continue
 		for intent: Variant in queue:
+			if intent.action in RULE_ACTIONS: # #268: POWER and PAY are the raid's rules, not the session's
+				var why := _apply_rule_intent(p, intent)
+				if why == RaidIntents.OK:
+					p.raid_applied += 1
+				else:
+					_count_rejection(p, why)
+				continue
 			if _blocked(p, intent):
 				_count_rejection(p, RaidIntents.BLOCKED)
 				continue
@@ -510,6 +539,56 @@ func _line_clear(av: Player, from: Vector2, to: Vector2, exclude: Array[RID]) ->
 	return av.get_world_2d().direct_space_state.intersect_ray(_reach_ray).is_empty()
 
 
+## #268 (#36 S6): a raid-rule intent, ids only: POWER (the level's one switch) or PAY (a smuggler zone, by its 1-based
+## index in the raid's zones). Validated like OPEN and DOOR: the sender's own avatar (alive, in the world, its run
+## open), reach from where it stands at this tick (overlapping the switch's area, or standing in the zone: the offline
+## interact key's reach), and a clear line from its shoulder eye on LineOfSight.MASK (to the switch's centre; to the
+## zone's nearest point, which is the eye itself while it stands inside). Then the shared raid's own rule applies it: the
+## switch flips (Raid opens the conditional zones), or the fee leaves the payer's server profile, saved at once, and the
+## zone opens (Raid.pay_smuggler, as offline; the profile is pushed). The rejection reason otherwise (nothing changed):
+## STATE also covers a zone that is no smuggler's, already open (a second payment), sealed or breached; FUNDS too few
+## credits.
+func _apply_rule_intent(p: Peer, intent: Dictionary) -> StringName:
+	var rules: Raid = raid.rules if raid != null else null
+	var av := p.avatar
+	if rules == null or av == null or not is_instance_valid(av) or not av.is_inside_tree():
+		return RaidIntents.NO_ACTOR
+	if p.kia or av.hp <= 0.0:
+		return RaidIntents.DEAD
+	if p.run.is_over():
+		return RaidIntents.STATE
+	var eye := av.global_position + av.shoulder_local()
+	if intent.action == RaidIntents.POWER:
+		var sw := rules.power_switch
+		if sw == null:
+			return RaidIntents.UNKNOWN
+		if sw.is_on:
+			return RaidIntents.STATE
+		if not sw.overlaps_body(av):
+			return RaidIntents.REACH
+		if not _line_clear(av, eye, sw.global_position + Vector2(0, -PowerSwitch.SIZE.y / 2.0), []):
+			return RaidIntents.BLOCKED
+		sw.flip(false)
+		return RaidIntents.OK
+	var i := int(intent.zone) - 1
+	if i < 0 or i >= rules.zones.size():
+		return RaidIntents.UNKNOWN
+	var z := rules.zones[i]
+	if z.kind != "smuggler" or z.is_open or z.sealed or z.breached:
+		return RaidIntents.STATE
+	if not z.has_player(av):
+		return RaidIntents.REACH
+	if not _line_clear(av, eye, eye.clamp(z.global_position, z.global_position + z.size), []):
+		return RaidIntents.BLOCKED
+	if p.profile == null:
+		return RaidIntents.NO_ACTOR
+	if not rules.pay_smuggler(z, p.profile):
+		return RaidIntents.FUNDS
+	if raid != null:
+		raid.push_profile(p.id)
+	return RaidIntents.OK
+
+
 ## #267 D3: an applied DOOR intent the vault door refused (it is still locked: no card) gets its actor a REFUSED event,
 ## and nobody else (the locked message is the actor's alone, as offline).
 func _door_feedback(p: Peer, uid: int) -> void:
@@ -524,7 +603,7 @@ func _door_feedback(p: Peer, uid: int) -> void:
 ## the opener only, own state to its owner only).
 func _flush_loot() -> void:
 	for p: Peer in peers.values():
-		if not p.remote or p.looting == null or not is_instance_valid(p.looting) or not is_instance_valid(p.avatar):
+		if not p.remote or p.extracted or p.looting == null or not is_instance_valid(p.looting) or not is_instance_valid(p.avatar):
 			continue
 		var lt := p.looting
 		var cur: LootContainer = null
@@ -571,8 +650,8 @@ static func kit_inventory() -> Inventory:
 ## raid_inventory), the armor worn is the profile's, the flashlight battery its saved charge, and the guns are the ones
 ## carried (Main.carried_guns, as Main arms the offline player, without the debug all-guns fallback; Player._ready's
 ## default SMG never applies to a SERVER avatar, so one that carries no gun is unarmed). An empty loadout gets the N15
-## pistol kit placed in it (the owner's fallback). With no profile (a test avatar) it carries the kit in a bag of its
-## own. Its bullets hit players too (PvP, friendly fire on: Q14; the shooter is still excluded by RID).
+## pistol kit placed in it (the owner's fallback; a loaner since #268: NetRaid records its stacks in Peer.loaner and an
+## extract strips them). With no profile (a test avatar) it carries the kit in a bag of its own. Its bullets hit players too (PvP, friendly fire on: Q14; the shooter is still excluded by RID).
 static func arm_avatar(p: Player, profile: Profile = null) -> void:
 	if profile == null:
 		p.inventory = kit_inventory()
@@ -822,7 +901,9 @@ func _on_damaged(amount: float, id: int) -> void:
 
 ## 0 HP: the avatar is killed in action. It leaves play (no stepping, no snapshot entry, not damageable, no collision),
 ## the peer stays connected and does not respawn, and its kit minus the pouch stays as a body at the death spot (Q18).
-## The raid result (NetRaid.resolve_raid) is not applied here: S6.
+## Its run has already ended KIA (its handler runs first: add_peer); NetRaid applies the result at its next tick (#268).
+## A kill by another avatar, or by another avatar's grenade, is credited once to the killer's run, and the victim's
+## cause is PVP_KILLER (N7a: never who).
 func _on_died(id: int) -> void:
 	var p: Peer = peers.get(id)
 	if p == null or p.kia:
@@ -853,7 +934,23 @@ func _on_died(id: int) -> void:
 	parent.add_child(body)
 	body.global_position = av.global_position
 	p.body = body
+	var by := _killer_avatar(av.last_damage_source)
+	if by != null and by != av:
+		register_kill(0, av, by)
+		p.run.stats.killer = PVP_KILLER
 	_emit(id, NetEvent.death(tick))
+
+
+## #268: the avatar that dealt a hit from `src`: a Player itself, or the thrower of a live grenade it threw; else null.
+func _killer_avatar(src: Variant) -> Player:
+	if src == null or not is_instance_valid(src):
+		return null
+	if src is Player:
+		return src as Player
+	if src is Grenade and _thrown.has(src):
+		var tp: Peer = peers.get(int(_thrown[src]))
+		return tp.avatar if tp != null else null
+	return null
 
 
 ## N7a: keep a deep copy of a payload sent to `p` (NetRaid._send calls this only in a debug build with capture on).

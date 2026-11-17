@@ -30,6 +30,9 @@ var levels_gained := 0
 var level_after := 1
 ## The result value (#139): what this run was worth.
 var stats := RaidStats.new()
+## False on the dedicated server (#268): NetServer leaves the body itself (Q18: the hand released first, the pouch
+## kept), so the run only records the death.
+var drops_body := true
 
 var _raid: Raid
 var _level: Level
@@ -130,7 +133,18 @@ func _on_died() -> void:
 	var src := player.last_damage_source
 	stats.record_death(src if is_instance_valid(src) else null)
 	stats.record_items(_lost_stacks()) # read before the body strips it
-	_drop_body()
+	if drops_body:
+		_drop_body()
+	end(Raid.Outcome.KIA)
+
+
+## Server (#268, the Q23 record): a disconnected avatar still standing in the raid when the clock runs out counts as
+## dead: KIA (not MIA), with what it carried and wore lost, and DISCONNECTED as its cause. No body: the raid is over.
+func end_disconnected() -> void:
+	if is_over():
+		return
+	stats.killer = RaidStats.DISCONNECTED
+	stats.record_items(_lost_stacks())
 	end(Raid.Outcome.KIA)
 
 

@@ -19,7 +19,8 @@ extends RefCounted
 ## and open contents; every gesture goes back as an intent. A seen door's change plays its sound; the server's REFUSED
 ## (the locked vault door, to this actor only) shows the door's message. Grenades (PROJ_GRENADE) are drawn as
 ## CosmeticGrenade nodes and ended by the server's EXPLOSION, which plays the blast's effects (Grenade.effects); quick-use
-## sends MED and THROW intents (quick_intent).
+## sends MED and THROW intents (quick_intent). The raid result (#268): the server's RESULT event, this peer's own, is
+## kept as `result` (a RaidStats) and raises result_received.
 
 ## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
 const SEND_FRAMES := 4
@@ -103,6 +104,11 @@ var own_combat: Array = []
 var events: Array = []
 ## Count of accepted N11 events (every build).
 var events_received := 0
+## #268: this peer's last raid result (NetEvent.RESULT, its own RaidStats summary; null until one arrives), the results
+## received, and the signal each one raises (D2's result screen listens).
+var result: RaidStats
+var results_received := 0
+signal result_received(stats: RaidStats)
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
@@ -370,6 +376,15 @@ func _apply_event(ev: Array) -> void:
 			_on_explosion(int(ev[2]), ev[3])
 		NetEvent.REFUSED:
 			_on_refused(int(ev[2]), int(ev[3]))
+		NetEvent.RESULT:
+			_on_result(ev)
+
+
+## #268: this peer's raid result (its own RaidStats summary, NetEvent.RESULT): kept as `result`, and announced.
+func _on_result(ev: Array) -> void:
+	result = NetEvent.result_stats(ev)
+	results_received += 1
+	result_received.emit(result)
 
 
 # --- interest management (#265 S3): GONE and positional sounds -------------------------------------------------------

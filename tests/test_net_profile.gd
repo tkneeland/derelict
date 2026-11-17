@@ -4,7 +4,8 @@ extends SceneTree
 ##   units: hello codec, player id rule, intent validation, profile path/dict refactor
 ##   (a) a raid result computed on the server lands in the server's stored profile; the client's local file is untouched
 ##   (b) forged set-credits / add-item / unknown / malformed packets are rejected, counted, and change nothing
-##   (c) death (and MIA) on the server clears the loadout and keeps the pouch
+##   (c) death (and MIA) on the server clears the loadout and keeps the pouch; a mid-raid disconnect applies nothing
+##     (#268, Q23): the id stays in use until its left-behind avatar's result (KIA when killed)
 ##   (d) a legit sell, pouch move and buy are applied, persisted and pushed back
 ##   (e) a bad or duplicate player id is refused
 ##   (f) offline mode: an old local profile file still loads, and the explicit-path refactor leaves save_path alone
@@ -437,17 +438,27 @@ func scenario_disconnect_mia() -> void:
 	pc.profile.save()
 	check(_count(_stored(IDS[2]).loadout, &"rifle") == 1 and pc.in_raid, "fixture: the loot is saved in the loadout and the peer is in the raid")
 	C.multiplayer.multiplayer_peer.close()
-	await _wait(func() -> bool: return not S.server.peers.has(id), "the server to drop the disconnected peer")
+	await _wait(func() -> bool: return pc.disconnected, "the server to see the disconnect")
 	var stored := _stored(IDS[2])
-	check(FileAccess.file_exists(S.profiles.path_for(IDS[2])) and stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0,
-		"a mid-raid disconnect applies MIA: the loadout is lost and the file is saved")
+	check(S.server.peers.has(id) and pc.in_raid and _count(stored.loadout, &"rifle") == 1 and _count(stored.stash, &"rifle") == 0,
+		"a mid-raid disconnect applies no result (#268, Q23): the avatar stays in the raid, the saved loadout untouched")
 	var D := _branch("Dmia", IDS[2])
 	_bad.append(D)
-	check(D.start_client("127.0.0.1", _port) == OK, "the same id reconnects")
-	await _wait(func() -> bool: return D.profile != null, "the reconnected client to receive its profile")
-	check(_count(D.profile.loadout, &"rifle") == 0 and _count(D.profile.stash, &"rifle") == 0 and _peer(D).in_raid
-		and _count(D.profile.loadout, &"pistol") == 1,
-		"the reconnect gets the post-MIA profile (no rifle anywhere) and is in a fresh raid, its empty loadout armed with the kit (#267)")
+	check(D.start_client("127.0.0.1", _port) == OK, "the same id tries to reconnect")
+	await _wait(func() -> bool: return D.login_error != "", "the reconnect to be refused")
+	check(D.login_error == "in_use" and D.profile == null, "no reconnect (#156): the id is in use while its avatar is in the raid")
+	pc.avatar.take_damage(1.0e6, Vector2.LEFT, pc.avatar.global_position, null)
+	await _wait(func() -> bool: return not S.server.peers.has(id), "the left-behind avatar's result to close its peer")
+	stored = _stored(IDS[2])
+	check(stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0,
+		"killed after its disconnect, it is KIA: the loadout is lost and the file is saved")
+	var D2 := _branch("Dmia2", IDS[2])
+	_bad.append(D2)
+	check(D2.start_client("127.0.0.1", _port) == OK, "the same id joins again once its result is applied")
+	await _wait(func() -> bool: return D2.profile != null, "the new session to receive its profile")
+	check(_count(D2.profile.loadout, &"rifle") == 0 and _count(D2.profile.stash, &"rifle") == 0 and _peer(D2).in_raid
+		and _count(D2.profile.loadout, &"pistol") == 1,
+		"the new session gets the post-KIA profile (no rifle anywhere), its empty loadout armed with the kit (#267)")
 
 
 # --- (e) ------------------------------------------------------------------------

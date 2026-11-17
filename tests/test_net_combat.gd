@@ -187,8 +187,8 @@ func check_kit_on_spawn() -> void:
 		check(av.guns.size() == 1 and av.gun.id == &"pistol" and av.ammo == 12,
 			"N15: peer %d's server avatar holds only the pistol, magazine full (no default SMG)" % id)
 		check(_contents(av.inventory) == {&"pistol": 1, &"ammo": 36, &"bandage": 1}, "N15: peer %d carries the kit's bag" % id)
-		check(p.credits == 250 and p.credits == ExtractZone.SMUGGLER_FEE and p.pouch.items().is_empty(),
-			"N15: peer %d holds 250 credits and an empty pouch" % id)
+		check(p.pouch.items().is_empty() and not ("credits" in p),
+			"N15: peer %d has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)" % id)
 		check(av.shot_hit_mask == Projectile.HIT_MASK | Layers.PLAYER, "PvP: peer %d's bullets hit players too" % id)
 		var me: NetClient = A.client if id == a_id else B.client
 		check(av.weight > 0.0 and is_equal_approx(me.local.weight, av.weight),
@@ -533,7 +533,7 @@ func scenario_b_dies() -> void:
 	for n in S.avatars_node.get_children():
 		if n is Player:
 			avatars += 1
-	check(p.kia and av_b.hp == 0.0 and p.in_raid and avatars == 2, "B does not respawn, and no raid result was applied (S6)")
+	check(p.kia and av_b.hp == 0.0 and not p.in_raid and avatars == 2, "B does not respawn, and its KIA result was applied (#268)")
 
 
 ## S2.3: A presses fire every tick (fire held on every other tick, so every other tick is a new pull of the semi-auto

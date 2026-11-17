@@ -265,6 +265,10 @@ func scenario_steam() -> void:
 	sp.credits = 4321
 	sp.save()
 	check(_stored(s, pid).credits == 4321, "the server stored the profile under the Steam id")
+	# #268 (Q23): a peer that leaves mid-raid keeps its id in use; its run ends first (killed: KIA), so it leaves as today.
+	var av1: Player = s.server.peers[a1.my_id].avatar
+	av1.take_damage(1.0e6, Vector2.LEFT, av1.global_position, null)
+	await _wait(func() -> bool: return not s.server.peers[a1.my_id].in_raid, "the first session's raid result")
 	a1.multiplayer.multiplayer_peer.close()
 	await _wait(func() -> bool: return s.server.peers.is_empty(), "the server to drop the first session")
 	# Stable: the same account, even with a different ticket, gets the same id and profile.

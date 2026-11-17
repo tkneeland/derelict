@@ -41,6 +41,11 @@ extends RefCounted
 ##   EXPLOSION      [kind, tick, grenade id, position]  (to the peers in sight of the blast; the rest within
 ##                  Sfx.MAX_DISTANCE get a positional BLAST cue)
 ##   REFUSED        [kind, tick, reason, door uid]  (to the actor only: the locked vault door refused its DOOR intent)
+## Protocol 11 (#268, #36 S6) adds the raid result, to its own peer only (N7a; the _send kind is &"result"):
+##   RESULT         [kind, tick, outcome (Raid.Outcome: EXTRACTED, MIA or KIA), exit name, exit kind, exit time left,
+##                  item value, item lines ([line, value] pairs), XP, levels gained, level after, kills ([label, count]
+##                  pairs, by label), elapsed, killer (a mob kind, NetServer.PVP_KILLER, RaidStats.DISCONNECTED or ""), event
+##                  line]: its own RaidStats summary (result / result_stats). Never a peer id, name or player id.
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -54,6 +59,7 @@ const CONTENTS := 9
 const OWN := 10
 const EXPLOSION := 11
 const REFUSED := 12
+const RESULT := 13
 
 ## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob. BOSS_ROAR (#266 D3):
 ## the captain's roar at a phase change and at its death, heard map-wide offline; on the wire a map-wide cue, so it never
@@ -87,6 +93,12 @@ const REFUSED_LOCKED := 1
 const REFUSALS := [REFUSED_LOCKED]
 ## The largest spit gravity (px/s^2) an acid event may carry; a larger one, a negative or a non-finite one is malformed.
 const MAX_GRAVITY := 10000.0
+## A RESULT's bounds: text fields (a name, a line) of at most RESULT_TEXT characters, at most RESULT_LINES item lines and
+## RESULT_KILLS kill labels.
+const RESULT_TEXT := 128
+const RESULT_LINES := 256
+const RESULT_KILLS := 64
+const RESULT_OUTCOMES := [Raid.Outcome.EXTRACTED, Raid.Outcome.MIA, Raid.Outcome.KIA]
 
 
 ## A bullet left a gun: where it starts, its velocity, and the shooter's input seq (the shooter's client matches its
@@ -120,6 +132,47 @@ static func explosion(tick: int, grenade_id: int, at: Vector2) -> Array:
 ## The server refused the actor's own intent for `reason` (#267 D3: REFUSED_LOCKED, the vault door `door`). Actor only.
 static func refused(tick: int, reason: int, door: int) -> Array:
 	return [REFUSED, tick, reason, door]
+
+
+## A raid result (#268): `st`, the peer's own run's RaidStats, as its summary (item lines with their values, kills by
+## label in label order). Only to that peer.
+static func result(tick: int, st: RaidStats) -> Array:
+	var items := []
+	var values := st.item_values()
+	for i in st.item_lines.size():
+		items.append([st.item_lines[i], values[i] if i < values.size() else 0])
+	var kills := []
+	var labels := st.kills_by_type.keys()
+	labels.sort()
+	for k: Variant in labels:
+		kills.append([str(k), int(st.kills_by_type[k])])
+	return [RESULT, tick, int(st.outcome), st.exit_name, st.exit_kind, float(st.exit_time_left), int(st.item_value), items,
+		int(st.xp_gained), int(st.levels_gained), int(st.level_after), kills, float(st.elapsed), st.killer, st.event_line]
+
+
+## The RaidStats a valid RESULT event carries (a client rebuilding its result screen from the server's).
+static func result_stats(ev: Array) -> RaidStats:
+	var st := RaidStats.new()
+	st.outcome = int(ev[2]) as Raid.Outcome
+	st.exit_name = ev[3]
+	st.exit_kind = ev[4]
+	st.exit_time_left = float(ev[5])
+	var lines: Array[String] = []
+	var values: Array[int] = []
+	for e: Array in ev[7]:
+		lines.append(str(e[0]))
+		values.append(int(e[1]))
+	st.set_item_lines(lines, values)
+	st.item_value = int(ev[6])
+	st.xp_gained = int(ev[8])
+	st.levels_gained = int(ev[9])
+	st.level_after = int(ev[10])
+	for e: Array in ev[11]:
+		st.kills_by_type[str(e[0])] = int(e[1])
+	st.elapsed = float(ev[12])
+	st.killer = ev[13]
+	st.event_line = ev[14]
+	return st
 
 
 ## The namespace of a BULLET_SPAWN's shooter: NS_MOB for a mob's shot, else NS_AVATAR.
@@ -256,7 +309,36 @@ static func valid(ev: Variant) -> bool:
 		REFUSED:
 			return a.size() == 4 and typeof(a[2]) == TYPE_INT and REFUSALS.has(int(a[2])) and typeof(a[3]) == TYPE_INT \
 				and int(a[3]) >= 1
+		RESULT:
+			return _valid_result(a)
 	return false
+
+
+## A RESULT (#268): 15 fields, each of its type; text bounded, numbers finite and not negative.
+static func _valid_result(a: Array) -> bool:
+	if a.size() != 15 or typeof(a[2]) != TYPE_INT or not RESULT_OUTCOMES.has(int(a[2])):
+		return false
+	for i: int in [3, 4, 13, 14]:
+		if not _is_text(a[i]):
+			return false
+	for i: int in [5, 12]:
+		if typeof(a[i]) != TYPE_FLOAT or not is_finite(float(a[i])) or float(a[i]) < 0.0:
+			return false
+	for i: int in [6, 8, 9, 10]:
+		if typeof(a[i]) != TYPE_INT or int(a[i]) < 0:
+			return false
+	for li: int in [7, 11]:
+		if typeof(a[li]) != TYPE_ARRAY or (a[li] as Array).size() > (RESULT_LINES if li == 7 else RESULT_KILLS):
+			return false
+		for e: Variant in a[li]:
+			if typeof(e) != TYPE_ARRAY or (e as Array).size() != 2 or not _is_text(e[0]) or typeof(e[1]) != TYPE_INT \
+					or int(e[1]) < 0:
+				return false
+	return true
+
+
+static func _is_text(x: Variant) -> bool:
+	return typeof(x) == TYPE_STRING and (x as String).length() <= RESULT_TEXT
 
 
 ## A spit gravity on the wire: a float, finite, 0..MAX_GRAVITY.

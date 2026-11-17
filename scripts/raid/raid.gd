@@ -4,6 +4,9 @@ extends Node
 ## the raid event and the smuggler, plus one RaidRun per avatar (extract progress, outcome, kills, XP, body drop).
 ## `run` is this machine's own run (Main keeps exactly one); its end shows the result screen. All outcome decisions
 ## live here and in the runs, so this can move to the server later.
+## The dedicated server (#268, #36 S6) runs one of these too (setup_server): no local run, no input, sound or result
+## screen; one run per avatar (add_run), stepped by NetRaid after its server step; its power switch and smuggler are
+## asked through raid intents that NetServer validates (PowerSwitch.flip, pay_smuggler).
 
 ## The local run ended (single player: the raid is over for this machine).
 signal ended(outcome: Outcome)
@@ -102,9 +105,14 @@ var stats: RaidStats:
 
 var _level: Level
 var _player: Player
+## True on the dedicated server (#268): set by setup_server before the raid enters the tree.
+var server := false
 
 
 func _ready() -> void:
+	if server:
+		_ready_server()
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS # keeps R-to-restart alive while paused
 	add_to_group(&"raid") # mobs report their deaths here
 	time_left = raid_duration
@@ -124,6 +132,28 @@ static func duration_for(level: Level) -> float:
 	return BOSS_DURATION if level != null and level.has_lair() else NORMAL_DURATION
 
 
+## Server (#268): make this the dedicated server's shared raid on `level`, before it enters the tree. `p_events` is the
+## server's own RaidEvents (RaidEvents.setup_server, ticked by NetRaid; null with no mobs); `duration` is the clock's
+## length (Raid.duration_for, or the debug-only override).
+func setup_server(level: Level, p_events: RaidEvents, duration: float) -> void:
+	server = true
+	_level = level
+	events = p_events
+	raid_duration = duration
+
+
+## Server: no local run (every run is an avatar's, add_run), no input, not in the "raid" group (NetServer credits every
+## kill itself: one path), not stepped by the tree (NetRaid calls step after its server step). The zones and the switch
+## are built at once (the server builds its level before the raid) and are never drawn.
+func _ready_server() -> void:
+	set_physics_process(false)
+	set_process_unhandled_input(false)
+	time_left = raid_duration
+	_build_zones()
+	for z in zones:
+		z.set_process(false)
+
+
 ## Adds another avatar's run to this raid (the server's other players); it shares the clock, zones and events.
 func add_run(avatar: Player) -> RaidRun:
 	var r := RaidRun.new()
@@ -141,6 +171,15 @@ func _build_extracts() -> void:
 	if raid_duration == NORMAL_DURATION: # not overridden by a caller: the level decides
 		raid_duration = duration_for(_level)
 		time_left = raid_duration
+	_build_zones()
+	events = RaidEvents.new()
+	events.name = "RaidEvents"
+	add_child(events)
+	events.setup(self, _level, _player)
+
+
+## The level's extract zones and its power switch.
+func _build_zones() -> void:
 	for e in _level.extracts:
 		var z := ExtractZone.new()
 		z.setup(e.name, e.rect, e.conditional, e.get("kind", ""), e.get("hidden", false))
@@ -150,10 +189,6 @@ func _build_extracts() -> void:
 	power_switch.position = _level.power_switch_pos
 	_level.add_child(power_switch)
 	power_switch.flipped.connect(_on_power_flipped)
-	events = RaidEvents.new()
-	events.name = "RaidEvents"
-	add_child(events)
-	events.setup(self, _level, _player)
 
 
 ## A mob died: tally its XP for the run of the avatar that killed it (called by Mob through the "raid" group).
@@ -187,14 +222,20 @@ func try_interact() -> bool:
 
 
 func _pay_smuggler(z: ExtractZone) -> bool:
-	var profile := Profile.get_current()
+	return pay_smuggler(z, Profile.get_current())
+
+
+## Pays the smuggler at `z` from `profile` (offline the local one; on the server the payer's server profile, #268) and
+## opens the zone. False when the credits do not cover the fee.
+func pay_smuggler(z: ExtractZone, profile: Profile) -> bool:
 	if profile.credits < ExtractZone.SMUGGLER_FEE:
 		return false
 	profile.credits -= ExtractZone.SMUGGLER_FEE
 	profile.save() # saved at once: quitting or dying does not refund the fee
 	z.credits_have = profile.credits
 	z.open()
-	Sfx.play(&"power_switch")
+	if not server:
+		Sfx.play(&"power_switch")
 	return true
 
 
@@ -266,6 +307,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	step(delta)
+
+
+## One raid tick: offline this node's own physics tick; on the server NetRaid's, after its server step (#268), where
+## the zones are never revealed or labelled, the clock makes no sound and the events tick with NetRaid.
+func step(delta: float) -> void:
 	if is_finished():
 		return
 	if time_left <= 0.0:
@@ -274,12 +321,14 @@ func _physics_process(delta: float) -> void:
 		for r in runs:
 			r.end(Outcome.MIA) # a run that already ended keeps its outcome
 		return
-	_update_zones()
+	if not server:
+		_update_zones()
 	var before := time_left
 	time_left = maxf(time_left - delta, 0.0)
-	_timer_sounds(before, time_left)
-	if events != null:
-		events.tick(delta)
+	if not server:
+		_timer_sounds(before, time_left)
+		if events != null:
+			events.tick(delta)
 	if time_left <= 0.0:
 		return
 	for r in runs:
@@ -320,7 +369,8 @@ func _on_power_flipped() -> void:
 	for z in zones:
 		if z.conditional:
 			z.open()
-	events.restore_power()
+	if events != null: # a server with no mobs has no events
+		events.restore_power()
 
 
 ## Ends the local run with `o` (resolved once).
