@@ -18,7 +18,9 @@ const ANIM_SHIFT := 4
 const ANIM_MASK := 0x7
 const LEFT_BIT := 0x80
 const HP_SHIFT := 8
-const HP_MAX := 255
+## The HP byte: HP_BITS bits above HP_SHIFT, 1..HP_MAX for a live mob.
+const HP_BITS := 8
+const HP_MAX := (1 << HP_BITS) - 1
 ## Fields of a mob entry and of a body entry.
 const MOB_FIELDS := 3
 const BODY_FIELDS := 3
@@ -38,6 +40,9 @@ var _now := {}
 var _prev := {}
 ## Debug test record: mob id -> {server tick: position} (record() with `keep_history`).
 var history := {}
+## Debug test record: mob id -> the first server tick record() found it dead (with `keep_history`). From that tick it is
+## a body, not a hidden mob (the leak checker's truth).
+var died := {}
 
 
 ## The kind a mob goes out as.
@@ -85,7 +90,7 @@ static func valid_entry(e: Variant) -> bool:
 		return false
 	var bits := int(a[1])
 	var kind := bits & KIND_MASK
-	return bits >= 0 and bits < (1 << (HP_SHIFT + 8)) and kind >= Kind.GUNNER and kind <= KIND_MAX \
+	return bits >= 0 and bits < (1 << (HP_SHIFT + HP_BITS)) and kind >= Kind.GUNNER and kind <= KIND_MAX \
 		and ((bits >> ANIM_SHIFT) & ANIM_MASK) < Mob.State.DEAD and (bits >> HP_SHIFT) >= 1
 
 
@@ -100,6 +105,25 @@ static func valid_body_entry(e: Variant) -> bool:
 
 static func _is_vec(x: Variant) -> bool:
 	return typeof(x) == TYPE_VECTOR2 and is_finite((x as Vector2).x) and is_finite((x as Vector2).y)
+
+
+## The fog sample points of a live mob of `kind` standing at `at`: its class's own (Mob.fog_points_at and each kind's
+## override), so a client's MobPuppet is tested by the fog at the same points as the server's mob_relevant.
+static func sample_points(kind: int, at: Vector2) -> PackedVector2Array:
+	match kind:
+		Kind.CRAWLER, Kind.SWARM:
+			return Crawler.fog_points_at(at)
+		Kind.SPITTER:
+			return Spitter.fog_points_at(at)
+		Kind.BRUTE:
+			return Brute.fog_points_at(at)
+		Kind.MOTH:
+			return VentMoth.fog_points_at(at)
+		Kind.CAPTAIN:
+			return Captain.fog_points_at(at)
+		Kind.STALKER:
+			return Stalker.fog_points_at(at)
+	return Mob.fog_points_at(at) # a gunner, a scavenger
 
 
 ## The points a body is seen by: across its width, just above the floor it lies on.
@@ -188,7 +212,8 @@ func body_entry(body_id: int) -> Array:
 
 
 ## Once per server tick: every registered mob's position (the F1 rule reads this tick's and the last); with
-## `keep_history` (debug builds, N7a capture on) also into the per-tick test record.
+## `keep_history` (debug builds, N7a capture on) also into the per-tick test record, and the tick each is first seen
+## dead (`died`).
 func record(tick: int, keep_history: bool) -> void:
 	for i in _mobs.size():
 		var m := _mobs[i]
@@ -202,6 +227,8 @@ func record(tick: int, keep_history: bool) -> void:
 			var h: Dictionary = history.get_or_add(id, {})
 			h[tick] = at
 			h.erase(tick - HISTORY_TICKS)
+			if m.state == Mob.State.DEAD and not died.has(id):
+				died[id] = tick
 
 
 ## F1 for a mob's projectile: is `at` within mob `id`'s hitbox grown by `margin`, where it stood at this tick's record or

@@ -105,10 +105,14 @@ func damage_center() -> Vector2:
 	return global_position + Vector2(0, -19)
 
 
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## The captain's fog sample points were it standing at `p` (a client's MobPuppet reads them).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -19), p + Vector2(0, -37),
 		p + Vector2(-9, -19), p + Vector2(9, -19)])
+
+
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 ## Phase for an HP fraction: 1 over 66%, 2 from 66% to 33%, 3 under 33%.

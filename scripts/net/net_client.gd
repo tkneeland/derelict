@@ -103,11 +103,11 @@ var hold_snapshots := false
 ## The snapshots held back while hold_snapshots is set, in arrival order (the test delivers or clears them).
 var held: Array = []
 ## S4 (#266): the mobs and mob bodies of the newest applied snapshot (id -> entry, NetMobs' shapes), after the N11
-## ordering rule in each namespace. Nothing draws them yet (D2); nothing on a client simulates a mob.
+## ordering rule in each namespace. mob_puppets and body_puppets draw them (D2); nothing on a client simulates a mob.
 var mobs := {}
 var bodies := {}
-## N11 ordering rule per namespace (#266): NetEvent.NS_MOB / NS_BODY -> {id: the server tick of the last GONE for it}. Ids
-## of different namespaces never mix (an avatar's stay in gone_tick).
+## N11 ordering rule per namespace (#266): NetEvent.NS_MOB / NS_BODY -> {id: the server tick of the last GONE for
+## it}. Ids of different namespaces never mix (an avatar's stay in gone_tick).
 var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}}
 ## D2: the presentation-only nodes drawn for them (id -> MobPuppet): mobs interpolated like avatar puppets (N5), bodies
 ## static. Nothing here simulates: no AI, no physics, no collision.
@@ -374,6 +374,7 @@ func _on_bullet_enter(ev: Array) -> void:
 	var late := _late_ticks(int(ev[1]))
 	var c := _new_cosmetic((ev[3] as Vector2) + vel * float(late) * _physics_delta(), vel, false, -1, -1)
 	(c.node as CosmeticBullet).acid = NetEvent.projectile_kind(ev) == NetEvent.PROJ_ACID
+	(c.node as CosmeticBullet).gravity = NetEvent.gravity_of(ev)
 	c.id = int(ev[2])
 	c.age = float(late) * _physics_delta()
 	var rec: Dictionary = c.rec
@@ -382,6 +383,7 @@ func _on_bullet_enter(ev: Array) -> void:
 		rec.late = late
 		rec.entered = true
 		rec.kind = NetEvent.projectile_kind(ev)
+		rec.gravity = NetEvent.gravity_of(ev)
 
 
 ## A spawn event: the own shot's prediction snaps to it, any other spawn draws a bullet; a remote shooter's shot (seen,
@@ -410,6 +412,7 @@ func _on_bullet_spawn(ev: Array) -> void:
 		c.node.global_position = at
 		c.node.velocity = vel
 	(c.node as CosmeticBullet).acid = NetEvent.projectile_kind(ev) == NetEvent.PROJ_ACID
+	(c.node as CosmeticBullet).gravity = NetEvent.gravity_of(ev)
 	c.id = bullet_id
 	c.snapped = true
 	c.age = float(late) * _physics_delta()
@@ -418,6 +421,7 @@ func _on_bullet_spawn(ev: Array) -> void:
 		rec.id = bullet_id
 		rec.shooter_ns = NetEvent.shooter_ns(ev)
 		rec.kind = NetEvent.projectile_kind(ev)
+		rec.gravity = NetEvent.gravity_of(ev)
 		rec.snapped = true
 		rec.late = late
 		rec.snap_origin = at
@@ -434,7 +438,8 @@ func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shoote
 	if OS.is_debug_build():
 		rec = {"tick": client_tick, "id": -1, "seq": bseq, "shooter": shooter, "predicted": predicted, "origin": at,
 			"dir": vel.normalized(), "snapped": false, "late": 0, "snap_origin": Vector2.ZERO, "snap_dir": Vector2.ZERO,
-			"removed": false, "removed_by": "", "entered": false, "shooter_ns": NetEvent.NS_AVATAR, "kind": NetEvent.PROJ_BULLET}
+			"removed": false, "removed_by": "", "entered": false, "shooter_ns": NetEvent.NS_AVATAR, "kind": NetEvent.PROJ_BULLET,
+			"gravity": 0.0}
 		cosmetic_log.append(rec)
 		if cosmetic_log.size() > MAX_COSMETIC_RECORDS:
 			cosmetic_log.pop_front()
@@ -456,8 +461,7 @@ func _remove_cosmetic(c: Dictionary, why: String) -> void:
 func _step_cosmetics(delta: float) -> void:
 	for c: Dictionary in cosmetics.duplicate():
 		var node: CosmeticBullet = c.node
-		if node.acid:
-			node.velocity.y += CosmeticBullet.ACID_GRAVITY * delta
+		node.velocity.y += node.gravity * delta # an acid glob's spit gravity from its event; 0 for a bullet
 		node.global_position += node.velocity * delta
 		node.travelled += node.velocity.length() * delta
 		node.queue_redraw()
@@ -610,8 +614,10 @@ func _update_puppets() -> void:
 		render_log.pop_front()
 
 
-## Puppet entry for `id` at fractional server tick `t`: position lerped between the bracketing snapshots, the
-## discrete fields from the earlier one. Before the oldest snapshot, the oldest; past the newest, the newest.
+## The entry for `id` at fractional server tick `t` in `snaps` ([server tick, {id: entry}] in tick order: the avatar
+## puppets' _snaps by default, or the mobs' _mob_snaps): the field at `pos_i` (the position: 1 in a puppet entry, 2 in
+## a mob entry) lerped between the bracketing snapshots, every other field from the earlier one. Before the oldest
+## snapshot listing it, the oldest; past the newest, the newest; [] when none lists it.
 func _entry_at(id: int, t: float, snaps: Array = _snaps, pos_i := 1) -> Array:
 	var prev: Array = []
 	var prev_t := 0.0

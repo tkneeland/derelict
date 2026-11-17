@@ -136,11 +136,16 @@ func _listen_footsteps() -> void:
 			hear(p.global_position)
 
 
-## Fog sample points, as the dummy: feet, centre, head, left/right at mid-height.
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## Fog sample points of a gunner (and a scavenger) standing at `p`, as the dummy: feet, centre, head, left/right at
+## mid-height. Each kind with its own points overrides this (a client's MobPuppet reads them through NetMobs).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -15), p + Vector2(0, -29),
 		p + Vector2(-5, -15), p + Vector2(5, -15)])
+
+
+## Fog sample points where the mob stands (fog_points_at).
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 func eye_global() -> Vector2:

@@ -7,9 +7,11 @@ var velocity := Vector2.ZERO
 var color := Color(1.0, 0.92, 0.55)
 var tracer_length := 22.0
 var travelled := 0.0
-## A mob's acid glob (PROJ_ACID): drawn as AcidSpit draws it, lobbed under ACID_GRAVITY (AcidSpit.gravity).
+## A mob's acid glob (PROJ_ACID): drawn as AcidSpit draws it.
 var acid := false
-const ACID_GRAVITY := 400.0
+## px/s^2 added to the velocity's y each tick: the shooter's spit gravity an acid event carries (AcidSpit.gravity), so
+## the drawn arc follows the server's; 0 for a bullet.
+var gravity := 0.0
 
 
 func _draw() -> void:

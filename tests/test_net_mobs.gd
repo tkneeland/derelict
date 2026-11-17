@@ -15,9 +15,15 @@ extends SceneTree
 ##   S4.3: A kills that gunner: it is a body on the server, A's run gets the kill XP and B's does not; A saw its mob
 ##     entry end in a namespaced GONE and its body entry begin
 ##   S4.1: a gunner between A and B, both lit toward it, engages and damages the nearer one, not the first registered
-##   S4.2: a gunner outside A's sight shoots B; its bullets reach A only as BULLET_ENTERs and its shots as SOUND cues, and
-##     after B kills it its body stays out of A's sight: no N7a leak of the mob or the body in A's outbox or received
-##     record (tests/net_harness.gd leaks() in the mob and body namespaces)
+##   S4.2: a gunner outside A's sight shoots B; its bullets reach A only as BULLET_ENTERs and its shots as SOUND cues,
+##     and after B kills it its body stays out of A's sight: no N7a leak of the mob or the body in A's outbox or
+##     received record (tests/net_harness.gd leaks() in the mob and body namespaces)
+##   S4.2 (a) a gunner on A's sight boundary (some sample points in, some out): the truth and the server agree, in and
+##     out; (b) the F1 muzzle rule: a hidden gunner whose muzzle is in A's sight reaches A only as BULLET_ENTERs clear of
+##     its hitbox + 2 px; (c) a spitter's acid, hidden (ENTERs with the ACID kind and the spit gravity, ACID cues) and
+##     seen (spawns with both); (e) a body in A's sight whose mob died out of it: the body entry, and no false leak
+##   N1: a gunner moved across A's sight boundary between the step and its shot: its spawns, A's snapshots and the
+##     server's record of where it stood agree
 ## D3 (the captain, the stalker and the surge; the stalker is forced, as Debug.force_stalker does, offline and on the
 ## server alike):
 ##   specials: the server's captain (seed 4242 has a lair) and stalker spawn as single player's do, and the server rolls
@@ -29,10 +35,21 @@ extends SceneTree
 ##     to A (S4.2); out of the vents and in sight A gets its STALKER entry, and slipping into the vents gets A a GONE
 ##   surge: a forced surge spawns, on the server, single player's crawler positions and loot seeds for the same origin,
 ##     as server mobs with both avatars as candidates
+##   S4.2 (d): no leak of the captain's vent crawlers or the surge's crawlers while they are out of A's sight
+## D4 (S4.4, S4.5, R4):
+##   snapshot cut (R4): many gunners near A push its snapshot over 1200 bytes; the farthest entries are dropped (a GONE
+##     for each A knew), every snapshot stays within the budget, and they re-enter once they fit
+##   perf (report only): the full roster and 8 test avatars with no network, 600 real physics ticks, spread over the map
+##     and clustered (holding fire next to a full swarm, extra mobs and bodies: R4's worst case); p50 and p95 tick time
+##     printed, never asserted (the by-hand check is tests/perf_net_server.gd)
+##   S4.5: every snapshot's var_to_bytes size, measured at NetRaid._send for the networked run and at snapshot_for for the
+##     perf avatars, over every run (NetServer's size record); max, p95 and the R4 cut's drops printed; max <= 1200
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
-const WATCHDOG_SEC := 220.0
+const WATCHDOG_SEC := 420.0
+## The perf harnesses' own watchdog (scenario_perf_report).
+const PERF_WATCHDOG_SEC := 180.0
 const PERF_TICKS := 600
 const PERF_AVATARS := 8
 ## R4: one snapshot's var_to_bytes payload, at most.
@@ -58,6 +75,24 @@ const IN_SIGHT_GAP := 150.0
 ## D3: where the stalker starts its trip into the vents: on the spawn room's floor, past A's N13 rect and over 400 px
 ## (Stalker.PLAYER_SIGHT) from both avatars' eyes.
 const STALKER_OUT_X := 1000.0
+## S4.2 (a, b, e): px a gunner stands past A's sight rect edge. IN: only its left sample point (x - 5, 3 px inside the
+## edge) is in A's sight. OUT: every point out (x - 5 is 1 px past), its muzzle (x - 12) in. BODY_GAP: every point out,
+## its body's left point (x - 10) in.
+const BOUNDARY_IN := 2.0
+const BOUNDARY_OUT := 6.0
+const BODY_GAP := 8.0
+## N1: the moving gunner's in-sight spot, this far inside A's sight rect edge.
+const SHOT_TIMING_IN := 40.0
+## S4.2 (c): the seen spitter, this far right of A.
+const ACID_SEEN_GAP := 200.0
+## R4 cut: gunners A knows this far right of it (16 px apart), then more gunners this far right of it (4 px apart).
+const CUT_FAR := 4
+const CUT_FAR_X := 250.0
+const CUT_NEAR := 30
+const CUT_NEAR_X := 30.0
+## _clear_spot: parked roster mobs within this many px of a scenario's spot are moved PARK_AWAY (far below the map).
+const CLEAR_PX := 48.0
+const PARK_AWAY := Vector2(0, 4000)
 
 var H: NetHarness
 var S: NetRaid
@@ -70,7 +105,11 @@ var floor_y := 0.0
 var _gunners: Array[Mob] = []
 ## Set when a scenario cannot continue; the rest are skipped.
 var _abort := false
-var _sizes := PackedInt32Array()
+## S4.5: each run's size record: [label, NetServer.snapshot_hist, count, max, largest before the cut, snapshots cut,
+## entries dropped].
+var _size_runs: Array = []
+## _force_stalker: Debug's [enabled, force_stalker] before it was forced.
+var _saved_debug: Array = []
 var _g1: Mob
 
 
@@ -90,16 +129,23 @@ func _initialize() -> void:
 		await scenario_kill_credit()
 		await scenario_nearer_of_two()
 		await scenario_hidden_shooter()
+		await scenario_sight_boundary()
+		await scenario_muzzle_rule()
+		await scenario_shot_timing()
+		await scenario_acid()
+		await scenario_body_of_hidden_mob()
 		await scenario_captain_in_sight()
 		await scenario_captain_vents()
 		await scenario_stalker()
 		await scenario_surge()
-		_collect_snapshot_sizes()
+		await scenario_snapshot_cut()
 		check(_connected(A) and _connected(B), "both clients accepted every mob entry and event and are still connected")
 		check_no_client_mob_logic()
 		check(H.profile_untouched(), "S2.7: the server never touched Profile.current")
+		_note_sizes("networked run", S.server)
 	H.cleanup()
-	await scenario_perf_report()
+	await scenario_perf_report(false)
+	await scenario_perf_report(true)
 	report_snapshot_budget()
 	print("net mobs tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
@@ -114,10 +160,15 @@ func check(ok: bool, what: String) -> bool:
 
 func test_event_units() -> void:
 	check(NetRaid.PROTOCOL_VERSION == 7, "protocol 7 (server mobs)")
-	var shot := NetEvent.mob_shot(40, 9, 3, Vector2(10, 20), Vector2(-520, 0), NetEvent.PROJ_ACID)
-	check(shot == [NetEvent.BULLET_SPAWN, 40, 9, 3, 0, Vector2(10, 20), Vector2(-520, 0), NetEvent.NS_MOB, NetEvent.PROJ_ACID]
-		and NetEvent.valid(shot) and NetEvent.shooter_ns(shot) == NetEvent.NS_MOB and NetEvent.projectile_kind(shot) == NetEvent.PROJ_ACID,
-		"a mob's shot is [kind, tick, bullet id, mob id, 0, origin, velocity, NS_MOB, projectile kind] and valid")
+	var shot := NetEvent.mob_shot(40, 9, 3, Vector2(10, 20), Vector2(-520, 0), NetEvent.PROJ_ACID, 400.0)
+	check(shot == [NetEvent.BULLET_SPAWN, 40, 9, 3, 0, Vector2(10, 20), Vector2(-520, 0), NetEvent.NS_MOB, NetEvent.PROJ_ACID, 400.0]
+		and NetEvent.valid(shot) and NetEvent.shooter_ns(shot) == NetEvent.NS_MOB and NetEvent.projectile_kind(shot) == NetEvent.PROJ_ACID
+		and NetEvent.gravity_of(shot) == 400.0,
+		"a mob's acid is [kind, tick, bullet id, mob id, 0, origin, velocity, NS_MOB, ACID, spit gravity] and valid")
+	var mob_bullet := NetEvent.mob_shot(40, 10, 3, Vector2(10, 20), Vector2(-520, 0), NetEvent.PROJ_BULLET)
+	check(mob_bullet == [NetEvent.BULLET_SPAWN, 40, 10, 3, 0, Vector2(10, 20), Vector2(-520, 0), NetEvent.NS_MOB, NetEvent.PROJ_BULLET]
+		and NetEvent.valid(mob_bullet) and NetEvent.gravity_of(mob_bullet) == 0.0,
+		"a mob's bullet is [kind, tick, bullet id, mob id, 0, origin, velocity, NS_MOB, BULLET] (no gravity) and valid")
 	var own := NetEvent.bullet_spawn(40, 9, 3, 5, Vector2.ZERO, Vector2.RIGHT)
 	check(own.size() == 7 and NetEvent.valid(own) and NetEvent.shooter_ns(own) == NetEvent.NS_AVATAR
 		and NetEvent.projectile_kind(own) == NetEvent.PROJ_BULLET, "an avatar's spawn keeps its 7-field form (NS_AVATAR, a bullet)")
@@ -125,11 +176,12 @@ func test_event_units() -> void:
 		and NetEvent.gone(41, 2, NetEvent.NS_BODY) == [NetEvent.GONE, 41, 2, NetEvent.NS_BODY] and NetEvent.gone(41, 3) == [NetEvent.GONE, 41, 3]
 		and NetEvent.gone_ns([NetEvent.GONE, 41, 2, NetEvent.NS_BODY]) == NetEvent.NS_BODY and NetEvent.gone_ns([NetEvent.GONE, 41, 3]) == NetEvent.NS_AVATAR,
 		"a mob's or body's GONE carries its namespace; an avatar's keeps the 3-field form")
-	var acid := NetEvent.bullet_enter(42, 9, Vector2(600, 396), Vector2(-300, 50), NetEvent.PROJ_ACID)
+	var acid := NetEvent.bullet_enter(42, 9, Vector2(600, 396), Vector2(-300, 50), NetEvent.PROJ_ACID, 400.0)
 	var plain := NetEvent.bullet_enter(42, 9, Vector2(600, 396), Vector2(-520, 0), NetEvent.PROJ_BULLET)
-	check(acid == [NetEvent.BULLET_ENTER, 42, 9, Vector2(600, 396), Vector2(-300, 50), NetEvent.PROJ_ACID] and NetEvent.valid(acid)
-		and plain == [NetEvent.BULLET_ENTER, 42, 9, Vector2(600, 396), Vector2(-520, 0)] and NetEvent.projectile_kind(acid) == NetEvent.PROJ_ACID,
-		"acid enters view with its kind; a plain bullet enters in the 5-field form, whoever fired it")
+	check(acid == [NetEvent.BULLET_ENTER, 42, 9, Vector2(600, 396), Vector2(-300, 50), NetEvent.PROJ_ACID, 400.0] and NetEvent.valid(acid)
+		and plain == [NetEvent.BULLET_ENTER, 42, 9, Vector2(600, 396), Vector2(-520, 0)] and NetEvent.projectile_kind(acid) == NetEvent.PROJ_ACID
+		and NetEvent.gravity_of(acid) == 400.0 and NetEvent.gravity_of(plain) == 0.0,
+		"acid enters view with its kind and spit gravity; a plain bullet enters in the 5-field form, whoever fired it")
 	check(NetEvent.valid(NetEvent.sound(43, NetEvent.ACID, Vector2(700, 380))) and NetEvent.cue_for(NetEvent.PROJ_ACID) == NetEvent.ACID
 		and NetEvent.cue_for(NetEvent.PROJ_BULLET) == NetEvent.GUNSHOT, "an unseen lob is heard as an ACID cue, a bullet as GUNSHOT")
 	var roar := NetEvent.map_wide_sound(44, NetEvent.BOSS_ROAR)
@@ -141,6 +193,14 @@ func test_event_units() -> void:
 		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_AVATAR, NetEvent.PROJ_BULLET],
 		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, 7], [NetEvent.BULLET_SPAWN, 1, 9, 0, 0, v, v, NetEvent.NS_MOB, 0],
 		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB], [NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, 0.0],
+		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, NetEvent.PROJ_ACID],
+		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, NetEvent.PROJ_BULLET, 400.0],
+		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, NetEvent.PROJ_ACID, NAN],
+		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, NetEvent.PROJ_ACID, -1.0],
+		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, NetEvent.PROJ_ACID, 400],
+		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, NetEvent.PROJ_ACID, NetEvent.MAX_GRAVITY * 2.0],
+		[NetEvent.BULLET_ENTER, 1, 9, v, v, NetEvent.PROJ_ACID], [NetEvent.BULLET_ENTER, 1, 9, v, v, NetEvent.PROJ_BULLET, 0.0],
+		[NetEvent.BULLET_ENTER, 1, 9, v, v, NetEvent.PROJ_ACID, INF], [NetEvent.BULLET_ENTER, 1, 9, v, v, 9, 400.0],
 		[NetEvent.BULLET_ENTER, 1, 9, v, v, 9], [NetEvent.BULLET_ENTER, 1, 9, v, v, "acid"], [NetEvent.SOUND, 1, 9, v],
 		[NetEvent.SOUND, 1, NetEvent.BOSS_ROAR, v], [NetEvent.SOUND, 1, NetEvent.GUNSHOT], [NetEvent.SOUND, 1, 9],
 		[NetEvent.SOUND, 1, float(NetEvent.BOSS_ROAR)],
@@ -260,11 +320,18 @@ func _kind_name(m: Mob) -> String:
 	return n + (" (swarm)" if m is Crawler and (m as Crawler).is_swarm else "")
 
 
-## Debug.force_stalker on (a debug build's forced stalker, as offline's `--stalker`) or back to its default.
+## Debug.force_stalker on (a debug build's forced stalker, as offline's `--stalker`), saving Debug's enabled and
+## force_stalker first; off puts back what was saved.
 func _force_stalker(on: bool) -> void:
 	var dbg := root.get_node("/root/Debug")
-	dbg.enabled = true if on else OS.is_debug_build()
-	dbg.force_stalker = on
+	if on:
+		_saved_debug = [dbg.enabled, dbg.force_stalker]
+		dbg.enabled = true
+		dbg.force_stalker = true
+	elif not _saved_debug.is_empty():
+		dbg.enabled = _saved_debug[0]
+		dbg.force_stalker = _saved_debug[1]
+		_saved_debug = []
 
 
 ## What single player spawns for seed 4242: main.tscn with its level's seed set to 4242 (and no rooms avoided, the
@@ -507,12 +574,13 @@ func _snaps_listing(c: NetClient, index: int, id: int) -> Array:
 		return false)
 
 
-## The server's ENet packet throttle toward peer `id` (0..PACKET_THROTTLE_SCALE: the share of unreliable packets ENet
-## lets through), or -1 without an ENet peer for it.
-func _packet_throttle(id: int) -> int:
+## A packet-throttle statistic of the server's ENet peer for peer `id` (ENetPacketPeer.PEER_PACKET_THROTTLE: the share
+## of unreliable packets ENet lets through, 0..PACKET_THROTTLE_SCALE; or its configured _DECELERATION, _ACCELERATION or
+## _INTERVAL), or -1 without an ENet peer for it.
+func _throttle_stat(id: int, stat: int) -> int:
 	var enp := S.multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	var pp := enp.get_peer(id) if enp != null else null
-	return int(pp.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE)) if pp != null else -1
+	return int(pp.get_statistic(stat)) if pp != null else -1
 
 
 func _no_mob_bullets() -> bool:
@@ -586,14 +654,20 @@ func scenario_kill_credit() -> void:
 	var after := listed.filter(func(s: Array) -> bool: return int(s[0]) >= gone_t)
 	var bodies := _snaps_listing(A.client, 6, body_id)
 	var body_ok := not bodies.is_empty()
-	var truth := H.mob_truth(g_id) # a body lies where its mob is (it may still slide or fall just after death)
+	var truth := H.body_truth(g_id) # a body lies where its mob is (it may still slide or fall just after death)
 	for s: Array in bodies:
 		for e: Array in s[6]:
 			if int(e[0]) == body_id:
 				var tr: Dictionary = truth.call(int(s[0]))
 				body_ok = body_ok and int(e[1]) == NetMobs.Kind.GUNNER and not tr.is_empty() and (e[2] as Vector2).distance_to(tr.pos) < 0.01
 	var first_body := int(bodies[0][0]) if not bodies.is_empty() else -1
-	var throttle := _packet_throttle(a_id)
+	var throttle := _throttle_stat(a_id, ENetPacketPeer.PEER_PACKET_THROTTLE)
+	var decel := _throttle_stat(a_id, ENetPacketPeer.PEER_PACKET_THROTTLE_DECELERATION)
+	var accel := _throttle_stat(a_id, ENetPacketPeer.PEER_PACKET_THROTTLE_ACCELERATION)
+	var interval := _throttle_stat(a_id, ENetPacketPeer.PEER_PACKET_THROTTLE_INTERVAL)
+	check(decel == 0 and accel == NetRaid.THROTTLE_ACCELERATION and interval == NetRaid.THROTTLE_INTERVAL_MS,
+		"N1: the server's ENet peer for A has the throttle off as applied: deceleration %d (0), acceleration %d, interval %d ms (ENet's defaults)"
+			% [decel, accel, interval])
 	check(throttle == ENetPacketPeer.PACKET_THROTTLE_SCALE,
 		"N1: the server's ENet packet throttle toward A held at %d/%d through A's fire: no unreliable snapshot was dropped by the sender"
 			% [throttle, ENetPacketPeer.PACKET_THROTTLE_SCALE])
@@ -624,7 +698,7 @@ func check_no_client_mob_logic() -> void:
 				puppets += 1
 				if n.is_physics_processing() or n.is_in_group(&"damageable"):
 					bad += 1
-			if n is Mob or (n.get_parent() is MobPuppet) or (n is MobPuppet and n is CollisionObject2D):
+			if n is Mob or n.get_parent() is MobPuppet:
 				bad += 1
 		var mine := c.client.mob_puppets.size() + c.client.body_puppets.size()
 		check(bad == 0 and puppets == mine and mine > 0,
@@ -763,9 +837,9 @@ func scenario_hidden_shooter() -> void:
 		"S4.2: the hidden gunner's bullets reached A only as %d BULLET_ENTERs [kind, tick, bullet id, position, velocity], never a spawn" % enters.size())
 	check(cues.size() == shots and A.client.sound_log.size() - sounds0 >= shots,
 		"S4.2: A heard each of the %d hidden shots as a GUNSHOT cue with no entity id (%d cues)" % [shots, cues.size()])
-	var truth := H.mob_truth(g_id)
-	for which: Array in [["the mob", NetEvent.NS_MOB, g_id], ["its body", NetEvent.NS_BODY, body_id]]:
-		_check_no_leaks("S4.2 (%s)" % which[0], int(which[1]), int(which[2]), truth, t0, t1)
+	for which: Array in [["the mob", NetEvent.NS_MOB, g_id, H.mob_truth(g_id)], ["its body", NetEvent.NS_BODY, body_id,
+			H.body_truth(g_id)]]:
+		_check_no_leaks("S4.2 (%s)" % which[0], int(which[1]), int(which[2]), which[3], t0, t1)
 	print("INFO: N7a container contents: N/A in D1 (a body entry carries no contents; looting is S5)")
 
 
@@ -850,7 +924,7 @@ func scenario_captain_vents() -> void:
 	var n0 := S.server.mobs.count()
 	var roars_a := _roars(A.client).size()
 	var roars_b := _roars(B.client).size()
-	var seen := {"hidden": true, "ticks": 0}
+	var seen := {"hidden": true, "ticks": 0, "vents": {}}
 	var watch := func() -> void:
 		var rect := NetServer.sight_rect(av_a)
 		for pt in c.fog_sample_points():
@@ -859,6 +933,10 @@ func scenario_captain_vents() -> void:
 		if S.server.mob_relevant(a_id, cid):
 			seen.hidden = false
 		seen.ticks = int(seen.ticks) + 1
+		for v: Crawler in c.vent_crawlers(): # S4.2 (d): each vent crawler, from its first tick
+			var vid := S.server.mobs.id_of(v)
+			if vid > 0 and (S.server.mob_relevant(a_id, vid) or _truth_points(av_a, v.fog_sample_points()).has(true)):
+				seen.vents[vid] = true
 	physics_frame.connect(watch)
 	c.take_damage((c.hp - c.max_hp * 0.5) / (1.0 - c.soak), Vector2.LEFT, c.damage_center(), null) # to half HP: phase 2
 	var phase := c.phase
@@ -887,6 +965,13 @@ func scenario_captain_vents() -> void:
 		"D3: the captain (out of A's sight at all %d ticks) roared at phase 2, and A and B each got one map-wide cue [SOUND, tick, BOSS_ROAR], no position or id (A played it flat)"
 			% int(seen.ticks))
 	_check_no_leaks("S4.2 (the captain)", NetEvent.NS_MOB, cid, H.mob_truth(cid), t0, t1)
+	for v in crawlers: # S4.2 (d)
+		var vid := S.server.mobs.id_of(v)
+		var hist: Dictionary = S.server.mobs.history.get(vid, {})
+		var v0: int = hist.keys().min() if not hist.is_empty() else t1
+		check(not (seen.vents as Dictionary).has(vid) and v0 < t1,
+			"fixture: vent crawler %d was out of A's sight from its first recorded tick %d to %d" % [vid, v0, t1])
+		_check_no_leaks("S4.2 (d) (vent crawler %d)" % vid, NetEvent.NS_MOB, vid, H.mob_truth(vid), v0, t1, false)
 
 
 ## D3: the stalker. Its server-side player_sees reads every live avatar; in the vents it is in no payload to A even
@@ -1012,6 +1097,479 @@ func scenario_surge() -> void:
 			% [server_side.size(), got.origin])
 	check(mobs_ok and S.server.mobs.count() == n0 + RaidEvents.SURGE_COUNT,
 		"D3: the surge's crawlers are server mobs (ids %d..%d, mob namespace) with both avatars as candidates" % [n0 + 1, S.server.mobs.count()])
+	# S4.2 (d): the surge's spots are out of sight of the first live avatar only; each crawler out of A's sight leaks nothing.
+	var recs := {}
+	var watches := []
+	for id in range(n0 + 1, S.server.mobs.count() + 1):
+		recs[id] = {"hidden": true, "ticks": 0}
+		watches.append(_hidden_watch(id, recs[id]))
+		physics_frame.connect(watches[-1])
+	await H.ticks(45)
+	for w: Callable in watches:
+		physics_frame.disconnect(w)
+	var t1 := S.server.tick
+	var hidden_ids := []
+	for id: int in recs:
+		if bool(recs[id].hidden):
+			hidden_ids.append(id)
+	check(not hidden_ids.is_empty(), "fixture: %d of the %d surge crawlers stayed out of A's sight (origin %s: the first live avatar's)"
+		% [hidden_ids.size(), recs.size(), got.origin])
+	for id: int in hidden_ids:
+		var hist: Dictionary = S.server.mobs.history.get(id, {})
+		var v0: int = hist.keys().min() if not hist.is_empty() else t1
+		_check_no_leaks("S4.2 (d) (surge crawler %d)" % id, NetEvent.NS_MOB, id, H.mob_truth(id), v0, t1, false)
+
+
+## Is `pt` in `av`'s sight by the N13 rule itself (the ground truth the server's point_in_sight must agree with, read
+## afresh rather than from the server's per-snapshot eye cache)? Inside the sight rect around its shoulder eye, and the
+## segment from that eye to `pt` clear of LineOfSight.MASK.
+func _truth_sees(av: Player, pt: Vector2) -> bool:
+	if not NetServer.sight_rect(av).has_point(pt):
+		return false
+	var q := PhysicsRayQueryParameters2D.create(av.global_position + av.shoulder_local(), pt, LineOfSight.MASK)
+	return av.get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## _truth_sees for each of `pts`, in order.
+func _truth_points(av: Player, pts: PackedVector2Array) -> Array:
+	var out := []
+	for pt in pts:
+		out.append(_truth_sees(av, pt))
+	return out
+
+
+## Moves every other live roster mob standing within CLEAR_PX of x `x` on the spawn room's floor PARK_AWAY, so a
+## scenario's mob at A's sight boundary overlaps nothing A sees (a visible mob standing inside a hidden one's hitbox would
+## put a position there in A's payloads: a false leak).
+func _clear_spot(x: float, keep: Mob) -> void:
+	for e: Array in H.mob_spawns:
+		var m: Mob = e[0]
+		if m != keep and is_instance_valid(m) and m.state != Mob.State.DEAD and absf(m.global_position.x - x) < CLEAR_PX \
+				and absf(m.global_position.y - floor_y) < CLEAR_PX:
+			print("  moved roster mob %d away from x %.0f (it stood at %s)" % [S.server.mobs.id_of(m), x, m.global_position])
+			m.global_position += PARK_AWAY
+
+
+## A new gunner under the server's Mobs node (registered like any spawned mob), parked at `at`.
+func _parked_gunner(at: Vector2) -> Mob:
+	var m: Mob = MobSpawner.MOB_SCENE.instantiate()
+	m.process_mode = Node.PROCESS_MODE_DISABLED
+	S.mobs_node.add_child(m)
+	m.global_position = at
+	return m
+
+
+## A watch for an S4.2 interval: each physics frame it records whether mob `id` (live: its sample points; `body_too`:
+## also its body's points) was anywhere in A's sight by the truth (_truth_sees) or by the server (mob_relevant). Connect
+## it to physics_frame; `rec.hidden` stays true while neither ever saw it.
+func _hidden_watch(id: int, rec: Dictionary, body_too := false) -> Callable:
+	var av_a := H.avatar(a_id)
+	return func() -> void:
+		var m := S.server.mobs.mob(id)
+		if m == null:
+			return
+		var pts := PackedVector2Array()
+		if m.state != Mob.State.DEAD:
+			pts = m.fog_sample_points()
+		if body_too:
+			pts.append_array(NetMobs.body_points(m.global_position))
+		if _truth_points(av_a, pts).has(true) or S.server.mob_relevant(a_id, id):
+			rec.hidden = false
+		rec.ticks = int(rec.ticks) + 1
+
+
+## S4.2 (a): a gunner on A's sight boundary, some sample points in A's sight and some out: the server agrees with the
+## truth that it is relevant and A gets its entry; moved a few px further, every point is out, the server agrees, A gets
+## a GONE, and nothing leaks it.
+func scenario_sight_boundary() -> void:
+	print("-- sight_boundary")
+	if _abort:
+		return
+	var av_a := H.avatar(a_id)
+	A.client.input_override.aim = 0.0
+	await H.ticks(6)
+	var g := _gunner(3)
+	var gid := S.server.mobs.id_of(g)
+	var edge := NetServer.sight_rect(av_a).end.x
+	_clear_spot(edge, g)
+	await H.ticks(NetServer.SNAPSHOT_EVERY + 1)
+	var t_in := S.server.tick
+	_use(g, edge + BOUNDARY_IN, -1.0)
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	var listed: bool = await H.wait(func() -> bool: return not _last_entry(A.client, gid, t_in).is_empty(),
+		"A to list the gunner on its sight boundary", 3.0)
+	var truth := _truth_points(av_a, g.fog_sample_points())
+	check(truth.has(true) and truth.has(false),
+		"fixture: at x %.1f, %.0f px past A's sight rect edge (x %.1f), the gunner's sample points are part in, part out of A's sight: %s"
+			% [g.global_position.x, BOUNDARY_IN, edge, truth])
+	check(listed and S.server.mob_relevant(a_id, gid),
+		"S4.2 (a): one sample point in A's sight (truth) makes the gunner relevant on the server (mob_relevant), and A got its entry")
+	var g0 := _gones(A.client, gid, NetEvent.NS_MOB).size()
+	g.global_position.x = edge + BOUNDARY_OUT
+	var gone: bool = await H.wait(func() -> bool: return _gones(A.client, gid, NetEvent.NS_MOB).size() > g0,
+		"the boundary gunner's GONE at A", 3.0)
+	var gones := _gones(A.client, gid, NetEvent.NS_MOB)
+	var t0 := int(gones[-1][1]) + 1 if gone else S.server.tick
+	var rec := {"agree": true, "out": true, "ticks": 0}
+	var watch := func() -> void:
+		var tr := _truth_points(av_a, g.fog_sample_points())
+		rec.out = bool(rec.out) and not tr.has(true)
+		rec.agree = bool(rec.agree) and S.server.mob_relevant(a_id, gid) == tr.has(true)
+		rec.ticks = int(rec.ticks) + 1
+	physics_frame.connect(watch)
+	await H.ticks(45)
+	physics_frame.disconnect(watch)
+	var t1 := S.server.tick
+	check(gone and bool(rec.out) and bool(rec.agree),
+		"S4.2 (a): %.0f px past the edge every sample point is out of A's sight (truth) at all %d ticks, the server agrees (not relevant), and A got one GONE in the mob namespace"
+			% [BOUNDARY_OUT, int(rec.ticks)])
+	_check_no_leaks("S4.2 (a mob just past A's sight boundary)", NetEvent.NS_MOB, gid, H.mob_truth(gid), t0, t1, false)
+
+
+## S4.2 (b), the F1 muzzle rule for a mob: a gunner just past A's sight boundary, whose muzzle (12 px ahead of its
+## shoulder) is inside A's sight, shoots B. Its bullets reach A only as BULLET_ENTERs, none within its hitbox + 2 px, the
+## first once clear of it; nothing leaks it.
+func scenario_muzzle_rule() -> void:
+	print("-- muzzle_rule")
+	if _abort:
+		return
+	var av_a := H.avatar(a_id)
+	var av_b := H.avatar(b_id)
+	av_b.hp = av_b.max_hp
+	B.client.input_override.aim = 0.0 # lit toward the gunner
+	await H.ticks(6)
+	var g := _gunner(4)
+	var gid := S.server.mobs.id_of(g)
+	var rect := NetServer.sight_rect(av_a)
+	_clear_spot(rect.end.x, g)
+	var bullets0 := S.server.bullets
+	_use(g, rect.end.x + BOUNDARY_OUT, -1.0)
+	await H.ticks(NetServer.SNAPSHOT_EVERY + 1)
+	var t0 := S.server.tick
+	var rec := {"hidden": true, "ticks": 0}
+	var watch := _hidden_watch(gid, rec)
+	physics_frame.connect(watch)
+	var entered := func() -> bool:
+		if S.server.bullets - bullets0 < 3:
+			return false
+		for e: Array in _events(A.client, NetEvent.BULLET_ENTER):
+			if int(e[2]) > bullets0:
+				return true
+		return false
+	var shot: bool = await H.wait(entered, "the boundary gunner's shots (3) and a BULLET_ENTER at A", 10.0)
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	await H.wait(_no_mob_bullets, "the boundary gunner's bullets to end")
+	await H.ticks(6)
+	physics_frame.disconnect(watch)
+	var t1 := S.server.tick
+	var spawns_b := _mob_spawns(B.client, gid).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	var muzzles_in := spawns_b.filter(func(e: Array) -> bool: return rect.has_point(e[5]))
+	check(shot and bool(rec.hidden) and not spawns_b.is_empty() and muzzles_in.size() == spawns_b.size(),
+		"fixture: the gunner (every sample point out of A's sight at all %d ticks) fired %d shots, each from a muzzle inside A's sight rect (first at %s)"
+			% [int(rec.ticks), spawns_b.size(), spawns_b[0][5] if not spawns_b.is_empty() else null])
+	var truth := H.mob_truth(gid)
+	var enters := _events(A.client, NetEvent.BULLET_ENTER).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	var clear := not enters.is_empty()
+	var nearest := INF
+	for e: Array in enters:
+		for t: int in [int(e[1]) - 1, int(e[1])]:
+			var tr: Dictionary = truth.call(t)
+			if tr.is_empty() or tr.has("dead"):
+				clear = false
+				continue
+			var box: Rect2 = (tr.hitbox as Rect2).grow(NetServer.MUZZLE_MARGIN)
+			clear = clear and not box.has_point(e[3])
+			nearest = minf(nearest, (e[3] as Vector2).distance_to(tr.pos))
+	var spawns_a := _events(A.client, NetEvent.BULLET_SPAWN).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	check(clear and spawns_a.is_empty(),
+		"S4.2 (b) F1: the hidden gunner's bullets reached A as %d BULLET_ENTERs and no spawn, none within its hitbox + %.0f px (nearest %.1f px from its position)"
+			% [enters.size(), NetServer.MUZZLE_MARGIN, nearest])
+	_check_no_leaks("S4.2 (b) (a hidden gunner firing into A's sight)", NetEvent.NS_MOB, gid, truth, t0, t1)
+
+
+## N1 fixture: each physics frame, after NetRaid's step and before the gunner's own _physics_process (the gunner is given
+## a later processing priority), moves the gunner to the next of `spots` (round robin), as a mob that moves before it
+## fires would. Three spots, so shots a whole number of frames apart still land on different ones.
+class Mover extends Node:
+	var m: Mob
+	var spots: Array[Vector2] = []
+	var i := 0
+
+	func _physics_process(_delta: float) -> void:
+		if is_instance_valid(m):
+			i = (i + 1) % spots.size()
+			m.global_position = spots[i]
+
+
+## N1: a gunner that moves across A's sight boundary between the server's step and its own shot (every frame, by Mover)
+## fires at B. Its spawn goes to A exactly when the server's record of where it stood at the spawn's tick (the truth) is
+## in A's sight, and each snapshot lists it exactly when that record is: truth, snapshots and spawns agree.
+func scenario_shot_timing() -> void:
+	print("-- shot_timing")
+	if _abort:
+		return
+	var av_a := H.avatar(a_id)
+	var av_b := H.avatar(b_id)
+	av_b.hp = av_b.max_hp
+	B.client.input_override.aim = 0.0
+	await H.ticks(6)
+	var g := _gunner(5)
+	var gid := S.server.mobs.id_of(g)
+	var edge := NetServer.sight_rect(av_a).end.x
+	var inside := Vector2(edge - SHOT_TIMING_IN, floor_y - 1.0)
+	var outside := Vector2(edge + BOUNDARY_OUT, floor_y - 1.0)
+	_clear_spot(edge, g)
+	var mover := Mover.new()
+	mover.m = g
+	mover.spots = [outside, inside, inside]
+	g.process_physics_priority = 1
+	S.mobs_node.add_child(mover)
+	var bullets0 := S.server.bullets
+	_use(g, outside.x, -1.0)
+	await H.ticks(NetServer.SNAPSHOT_EVERY + 1)
+	var t0 := S.server.tick
+	var fired: bool = await H.wait(func() -> bool: return S.server.bullets - bullets0 >= 4, "the moving gunner's shots (4)", 10.0)
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	mover.queue_free()
+	g.process_physics_priority = 0
+	await H.wait(_no_mob_bullets, "the moving gunner's bullets to end")
+	await H.ticks(6)
+	var t1 := S.server.tick
+	g.global_position = outside
+	var truth := H.mob_truth(gid)
+	var seen_at := func(t: int) -> int: # 1: the truth at t is in A's sight, 0: out, -1: no truth
+		var tr: Dictionary = truth.call(t)
+		if tr.is_empty() or tr.has("dead"):
+			return -1
+		return 1 if _truth_points(av_a, Mob.fog_points_at(tr.pos)).has(true) else 0
+	var spawns_b := _mob_spawns(B.client, gid).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	var a_spawned := {}
+	for e: Array in _mob_spawns(A.client, gid):
+		a_spawned[int(e[2])] = int(e[1])
+	var bad_spawns := []
+	var both := [0, 0]
+	for e: Array in spawns_b:
+		var s: int = seen_at.call(int(e[1]))
+		if s >= 0:
+			both[s] += 1
+		if s < 0 or (s == 1) != a_spawned.has(int(e[2])) or (a_spawned.has(int(e[2])) and a_spawned[int(e[2])] != int(e[1])):
+			bad_spawns.append([int(e[2]), int(e[1]), s, a_spawned.get(int(e[2]), -1)])
+	var bad_snaps := []
+	var snaps := 0
+	for s: Array in A.client.snapshot_log:
+		var t := int(s[0])
+		if t < t0 or t > t1:
+			continue
+		snaps += 1
+		var listed := false
+		for e: Array in s[5]:
+			listed = listed or int(e[0]) == gid
+		if int(seen_at.call(t)) != (1 if listed else 0):
+			bad_snaps.append(t)
+	for b: Array in bad_spawns.slice(0, 6):
+		print("  shot timing: bullet %d stamped %d, truth in A's sight %d, A's spawn stamped %d" % b)
+	check(fired and spawns_b.size() >= 4 and both[0] > 0 and both[1] > 0,
+		"fixture: the gunner, moved across A's sight boundary every frame before it fires, fired %d shots: %d stamped where it stood in A's sight, %d out of it"
+			% [spawns_b.size(), both[1], both[0]])
+	check(bad_spawns.is_empty() and bad_snaps.is_empty() and snaps > 0,
+		"N1: every one of its shots reached A as a spawn exactly when the server's record of where it stood at the spawn's tick is in A's sight, and each of A's %d snapshots listed it exactly then (%d spawns, %d snapshots disagree)"
+			% [snaps, bad_spawns.size(), bad_snaps.size()])
+
+
+## S4.2 (c), acid in a networked run: a spitter out of A's sight lobs acid at B (its globs reach A as BULLET_ENTERs of
+## kind ACID with the spit gravity, its lobs as ACID cues, and nothing leaks it); in A's sight its lob reaches A as a
+## spawn naming it, of kind ACID with the spit gravity, and A's client draws the glob under that gravity.
+func scenario_acid() -> void:
+	print("-- acid")
+	if _abort:
+		return
+	var av_a := H.avatar(a_id)
+	var av_b := H.avatar(b_id)
+	av_a.hp = av_a.max_hp
+	av_b.hp = av_b.max_hp
+	A.client.input_override.aim = 0.0
+	B.client.input_override.aim = 0.0 # lit toward the spitter
+	await H.ticks(6)
+	var sp: Spitter = MobSpawner.SPITTER_SCENE.instantiate()
+	sp.process_mode = Node.PROCESS_MODE_DISABLED
+	S.mobs_node.add_child(sp)
+	var sid := S.server.mobs.id_of(sp)
+	var g_acid := sp.spit_gravity
+	var bullets0 := S.server.bullets
+	var cosmetics0 := A.client.cosmetic_log.size()
+	_use(sp, HIDDEN_X, -1.0)
+	await H.ticks(NetServer.SNAPSHOT_EVERY + 1)
+	var t0 := S.server.tick
+	var rec := {"hidden": true, "ticks": 0}
+	var watch := _hidden_watch(sid, rec)
+	physics_frame.connect(watch)
+	var acid_in := func() -> bool:
+		for e: Array in _events(A.client, NetEvent.BULLET_ENTER):
+			if int(e[2]) > bullets0 and NetEvent.projectile_kind(e) == NetEvent.PROJ_ACID:
+				return true
+		return false
+	var entered: bool = await H.wait(acid_in, "a hidden spitter's glob to enter A's sight", 12.0)
+	sp.process_mode = Node.PROCESS_MODE_DISABLED
+	await H.wait(_no_mob_bullets, "the hidden spitter's globs to end")
+	await H.ticks(6)
+	physics_frame.disconnect(watch)
+	var t1 := S.server.tick
+	var lobs := _mob_spawns(B.client, sid).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	check(entered and bool(rec.hidden) and not lobs.is_empty(),
+		"fixture: the spitter (x %.0f, out of A's sight at all %d ticks) lobbed %d globs at B" % [sp.global_position.x, int(rec.ticks), lobs.size()])
+	var enters := _events(A.client, NetEvent.BULLET_ENTER).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	var spawns_a := _events(A.client, NetEvent.BULLET_SPAWN).filter(func(e: Array) -> bool: return int(e[2]) > bullets0)
+	var cues := _events(A.client, NetEvent.SOUND).filter(func(e: Array) -> bool:
+		return int(e[1]) >= t0 and int(e[1]) <= t1 and int(e[2]) == NetEvent.ACID and e.size() == 4)
+	var drawn := A.client.cosmetic_log.slice(cosmetics0).filter(func(r: Dictionary) -> bool:
+		return bool(r.entered) and int(r.kind) == NetEvent.PROJ_ACID and is_equal_approx(float(r.gravity), g_acid))
+	var acid_entry := func(e: Array) -> bool:
+		return e.size() == 7 and NetEvent.valid(e) and NetEvent.projectile_kind(e) == NetEvent.PROJ_ACID \
+			and is_equal_approx(NetEvent.gravity_of(e), g_acid)
+	check(not enters.is_empty() and spawns_a.is_empty() and enters.all(acid_entry) and not drawn.is_empty(),
+		"S4.2 (c): the hidden spitter's globs reached A only as %d BULLET_ENTERs [.., ACID, gravity %.0f], never a spawn, and A drew them under that gravity"
+			% [enters.size(), g_acid])
+	check(cues.size() == lobs.size() and cues.all(func(e: Array) -> bool: return NetEvent.valid(e)),
+		"S4.2 (c): A heard each of the %d hidden lobs as a positional ACID cue with no entity id (%d cues)" % [lobs.size(), cues.size()])
+	_check_no_leaks("S4.2 (c) (a hidden spitter's acid)", NetEvent.NS_MOB, sid, H.mob_truth(sid), t0, t1)
+	# In A's sight: a spawn naming it.
+	var bullets1 := S.server.bullets
+	cosmetics0 = A.client.cosmetic_log.size()
+	_use(sp, av_a.global_position.x + ACID_SEEN_GAP, -1.0)
+	var spawned := func() -> bool:
+		return _mob_spawns(A.client, sid).any(func(e: Array) -> bool: return int(e[2]) > bullets1)
+	var seen: bool = await H.wait(spawned, "a seen spitter's lob to reach A as a spawn", 12.0)
+	sp.process_mode = Node.PROCESS_MODE_DISABLED
+	await H.wait(_no_mob_bullets, "the seen spitter's globs to end")
+	await H.ticks(6)
+	var shots := _mob_spawns(A.client, sid).filter(func(e: Array) -> bool: return int(e[2]) > bullets1)
+	var acid_drawn := func(r: Dictionary) -> bool:
+		return int(r.shooter_ns) == NetEvent.NS_MOB and int(r.shooter) == sid and int(r.kind) == NetEvent.PROJ_ACID \
+			and is_equal_approx(float(r.gravity), g_acid)
+	var drawn_seen := A.client.cosmetic_log.slice(cosmetics0).filter(acid_drawn)
+	var acid_spawn := func(e: Array) -> bool:
+		return e.size() == 10 and NetEvent.valid(e) and NetEvent.projectile_kind(e) == NetEvent.PROJ_ACID \
+			and is_equal_approx(NetEvent.gravity_of(e), g_acid)
+	check(seen and not shots.is_empty() and shots.all(acid_spawn) and not drawn_seen.is_empty(),
+		"S4.2 (c): in A's sight the spitter's %d lobs reached A as spawns [.., mob %d, 0, origin, velocity, NS_MOB, ACID, gravity %.0f], drawn under that gravity"
+			% [shots.size(), sid, g_acid])
+	av_a.hp = av_a.max_hp
+	av_b.hp = av_b.max_hp
+	sp.queue_free() # gone from every snapshot: a GONE to whoever knew it
+
+
+## S4.2 (e): a gunner just past A's sight boundary dies there (B's kill); its body, wider than it, has a point in A's
+## sight. A gets the body entry and never the mob, and the leak check in the mob namespace reads the body's position as
+## the body's (a dead mob is a body, not a hidden mob): no false leak.
+func scenario_body_of_hidden_mob() -> void:
+	print("-- body_of_hidden_mob")
+	if _abort:
+		return
+	var av_a := H.avatar(a_id)
+	await H.ticks(6)
+	var g := _gunner(6)
+	var gid := S.server.mobs.id_of(g)
+	var edge := NetServer.sight_rect(av_a).end.x
+	_clear_spot(edge, g)
+	_use(g, edge + BODY_GAP, -1.0)
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	await H.ticks(NetServer.SNAPSHOT_EVERY + 1)
+	var t0 := S.server.tick
+	var rec := {"hidden": true, "ticks": 0}
+	var watch := _hidden_watch(gid, rec)
+	physics_frame.connect(watch)
+	await H.ticks(9)
+	g.take_damage(10000.0, Vector2.LEFT, g.damage_center(), H.avatar(b_id))
+	var body_id := S.server.mobs.body_of(gid)
+	var t_dead := S.server.tick
+	var body_listed := func() -> bool:
+		return _snaps_listing(A.client, 6, body_id).any(func(s: Array) -> bool: return int(s[0]) > t_dead)
+	var listed: bool = await H.wait(body_listed, "A to list the hidden gunner's body", 3.0)
+	await H.ticks(12)
+	physics_frame.disconnect(watch)
+	var t1 := S.server.tick
+	var body := S.server.mobs.body_node(body_id)
+	var body_seen := body != null and _truth_points(av_a, NetMobs.body_points(body.global_position)).has(true)
+	check(g.state == Mob.State.DEAD and body_id >= 1 and bool(rec.hidden) and body_seen,
+		"fixture: the gunner (x %.1f, out of A's sight at all %d ticks it lived) died as body %d, one of whose points is in A's sight"
+			% [g.global_position.x, int(rec.ticks), body_id])
+	var mob_listed := _snaps_listing(A.client, 5, gid).filter(func(s: Array) -> bool: return int(s[0]) >= t0)
+	var mob_gones := _gones(A.client, gid, NetEvent.NS_MOB).filter(func(e: Array) -> bool: return int(e[1]) >= t0)
+	check(listed and A.client.bodies.has(body_id) and mob_listed.is_empty() and mob_gones.is_empty(),
+		"S4.2 (e): A got body %d's entry, and never the mob's entry or a GONE for it" % body_id)
+	_check_no_leaks("S4.2 (e) (a mob that died out of A's sight, its body in it)", NetEvent.NS_MOB, gid, H.mob_truth(gid), t0, t1,
+		false)
+
+
+## R4: A's snapshot over the budget drops the mob and body entries farthest from A first. Gunners A knows, a little
+## way off, are dropped (each gets A a GONE in the mob namespace) when many nearer ones arrive; every snapshot stays
+## within the budget and lists the nearest; once the near ones are gone, the far ones fit again and re-enter as from a
+## re-sighting (the client's N11 ordering rule takes them back).
+func scenario_snapshot_cut() -> void:
+	print("-- snapshot_cut")
+	if _abort:
+		return
+	var av_a := H.avatar(a_id)
+	var ax := av_a.global_position.x
+	var far: Array[int] = []
+	for i in CUT_FAR:
+		far.append(S.server.mobs.id_of(_parked_gunner(Vector2(ax + CUT_FAR_X + i * 16.0, floor_y - 1.0))))
+	var t_far := S.server.tick
+	var far_listed := func() -> bool:
+		return far.all(func(id: int) -> bool: return not _last_entry(A.client, id, t_far).is_empty())
+	var known: bool = await H.wait(far_listed, "A to list the far gunners", 3.0)
+	var drops0 := S.server.snapshot_drops
+	var t_near := S.server.tick
+	var near: Array[Mob] = []
+	for i in CUT_NEAR:
+		near.append(_parked_gunner(Vector2(ax + CUT_NEAR_X + i * 4.0, floor_y - 1.0)))
+	var gone_since := func(id: int) -> bool:
+		return _gones(A.client, id, NetEvent.NS_MOB).any(func(e: Array) -> bool: return int(e[1]) > t_near)
+	var far_gone := func() -> bool:
+		return far.all(gone_since)
+	var dropped: bool = await H.wait(far_gone, "a mob GONE at A for each far gunner", 3.0)
+	await H.ticks(NetServer.SNAPSHOT_EVERY * 3)
+	var cut := []
+	for e: Array in _outbox(a_id):
+		if e[1] == &"snapshot" and int(e[0]) > t_near:
+			cut.append(e[2])
+	var biggest := 0
+	for snap: Array in cut:
+		biggest = maxi(biggest, var_to_bytes(snap).size())
+	var newest: Array = cut[-1] if not cut.is_empty() else []
+	var listed := {}
+	var listed_far := 0.0
+	for li: int in [5, 6]:
+		for e: Array in (newest[li] if not newest.is_empty() else []):
+			listed[[li, int(e[0])]] = true
+			listed_far = maxf(listed_far, av_a.global_position.distance_to(e[2]))
+	var left_near := INF # the nearest relevant entry the cut left out
+	for id in range(1, S.server.mobs.count() + 1):
+		var m := S.server.mobs.mob(id)
+		if m == null:
+			continue
+		if m.state != Mob.State.DEAD and S.server.mob_relevant(a_id, id) and not listed.has([5, id]):
+			left_near = minf(left_near, av_a.global_position.distance_to(m.global_position))
+		var bid := S.server.mobs.body_of(id)
+		if bid > 0 and S.server.body_relevant(a_id, bid) and not listed.has([6, bid]):
+			left_near = minf(left_near, av_a.global_position.distance_to(S.server.mobs.body_node(bid).global_position))
+	check(known and not cut.is_empty() and biggest <= SNAPSHOT_BUDGET and S.server.snapshot_drops > drops0 and left_near < INF,
+		"R4: with %d more gunners near A, A's %d snapshots since stay within the %d-byte budget (largest %d), %d entries dropped"
+			% [CUT_NEAR, cut.size(), SNAPSHOT_BUDGET, biggest, S.server.snapshot_drops - drops0])
+	check(dropped and listed_far <= left_near and far.all(func(id: int) -> bool: return not A.client.mobs.has(id)),
+		"R4: the cut keeps the nearest (farthest listed %.1f px, nearest left out %.1f px): each far gunner A knew got A a GONE in the mob namespace and left its client"
+			% [listed_far, left_near])
+	var t_free := S.server.tick
+	for m in near:
+		m.queue_free()
+	var far_back := func() -> bool:
+		return far.all(func(id: int) -> bool: return A.client.mobs.has(id))
+	var back: bool = await H.wait(far_back, "the far gunners back at A", 3.0)
+	await H.ticks(NetClient.INTERP_DELAY_TICKS as int + 8)
+	var drawn_again := func(id: int) -> bool:
+		return not _last_entry(A.client, id, t_free).is_empty() and A.client.mob_puppets.has(id)
+	check(back and far.all(drawn_again),
+		"R4: once the near gunners went, the far ones fit again and re-entered A's snapshots after their GONE, as a re-sighting: A's client lists and draws them again")
 
 
 func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int, t1: int, need_events := true) -> void:
@@ -1026,6 +1584,11 @@ func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int
 	var found := NetHarness.leaks(sent_all, x_id, truth, t0, t1, ns)
 	for line: String in found.slice(0, 10):
 		print("  leak: %s" % line)
+	if not found.is_empty(): # what the first snapshot in the interval listed, to name the entity a leak line points at
+		for e: Array in sent_all:
+			if e[1] == &"snapshot" and int(e[0]) >= t0 and int(e[0]) <= t1:
+				print("  snapshot %d: puppets %s, mobs %s, bodies %s" % [int(e[0]), e[2][3], e[2][5], e[2][6]])
+				break
 	check(sent >= (t1 - t0) / NetServer.SNAPSHOT_EVERY and (sent_events > 0 or not need_events) and found.is_empty(),
 		"%s: no N7a leak in A's outbox, ticks %d-%d (%d payloads, %d events checked; %d leaks)" % [label, t0, t1, sent, sent_events, found.size()])
 	var got_in := 0
@@ -1039,48 +1602,77 @@ func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int
 		"%s: no N7a leak in what A's client received, ticks %d-%d (%d snapshots and events; %d leaks)" % [label, t0, t1, got_in, found_got.size()])
 
 
-## S4.5: every snapshot the networked scenarios sent A and B (the N7a outbox records each at NetRaid._send), by size.
-func _collect_snapshot_sizes() -> void:
-	for id: int in [a_id, b_id]:
-		var biggest := 0
-		var mobs_max := 0
-		for e: Array in _outbox(id):
-			if e[1] == &"snapshot":
-				var size := var_to_bytes(e[2]).size()
-				_sizes.append(size)
-				biggest = maxi(biggest, size)
-				mobs_max = maxi(mobs_max, (e[2][5] as Array).size() + (e[2][6] as Array).size())
-		print("INFO: peer %d: largest snapshot in the outbox %d bytes, up to %d mob and body entries" % [id, biggest, mobs_max])
+## S4.5: keep server `sv`'s size record for the run `label` (every snapshot it sent at NetRaid._send, or built for a
+## test avatar) and print it.
+func _note_sizes(label: String, sv: NetServer) -> void:
+	_size_runs.append([label, sv.snapshot_hist.duplicate(), sv.snapshot_count, sv.snapshot_max, sv.snapshot_uncut_max,
+		sv.snapshots_cut, sv.snapshot_drops])
+	print("INFO: S4.5 [%s] snapshot bytes max %d, p95 %d over %d snapshots (largest before the R4 cut %d; %d snapshots cut, %d entries dropped)"
+		% [label, sv.snapshot_max, NetServer.size_percentile(sv.snapshot_hist, sv.snapshot_count, 0.95), sv.snapshot_count,
+			sv.snapshot_uncut_max, sv.snapshots_cut, sv.snapshot_drops])
 
 
-## S4.4 (report only): the full roster and 8 test avatars with no network, 600 server ticks; the p50 and p95 of wall time
-## per tick (events, NetServer.step, snapshot_for for the 8 viewers on a snapshot tick). Never fails on the numbers: only
-## that it ran. The by-hand check with a threshold is tests/perf_net_server.gd. Its snapshots feed S4.5 too.
-func scenario_perf_report() -> void:
+## S4.4 (report only): the full roster and 8 test avatars with no network, 600 server ticks, in one of the two perf
+## scenarios (NetHarness.perf_start: spread over the map, or `clustered`: side by side and holding fire next to a full
+## swarm, extra mobs and bodies, R4's worst case); the p50 and p95 of wall time per tick (the whole physics frame, and
+## the net server logic alone). Never fails on the numbers: only that it ran. The by-hand check with a threshold is
+## tests/perf_net_server.gd. Its snapshots feed S4.5 (_note_sizes).
+func scenario_perf_report(clustered: bool) -> void:
+	var label := "clustered, holding fire" if clustered else "spread"
 	var P := NetHarness.new(self)
-	if await P.perf_start(PERF_AVATARS):
-		var r: Dictionary = await P.perf_run(PERF_TICKS)
-		var mobs: int = P.S.server.mobs.count()
-		print("INFO: S4.4 server tick (whole physics frame) p50 %.3f ms, p95 %.3f ms, max %.3f ms over %d ticks (%d avatars, %d mobs)" % [
-			NetHarness.percentile(r.whole, 0.5), NetHarness.percentile(r.whole, 0.95), NetHarness.percentile(r.whole, 1.0),
-			r.whole.size(), P.S.server.peers.size(), mobs])
-		print("INFO: S4.4 net server logic only (events, step, snapshots) p50 %.3f ms, p95 %.3f ms" % [
-			NetHarness.percentile(r.ms, 0.5), NetHarness.percentile(r.ms, 0.95)])
-		print("INFO: S4.4 mean %.1f mob and body entries per snapshot (%d snapshots)" % [r.relevant, (r.bytes as PackedInt32Array).size()])
-		_sizes.append_array(r.bytes)
-		check(r.ticks == PERF_TICKS and P.S.server.peers.size() == PERF_AVATARS and mobs > 0 and mobs == P.mob_spawns.size()
-			and not (r.bytes as PackedInt32Array).is_empty(),
-			"S4.4: %d ticks ran with %d avatars (no network) and the full %d-mob roster" % [r.ticks, P.S.server.peers.size(), mobs])
+	P.arm_watchdog(PERF_WATCHDOG_SEC)
+	if P.perf_start(PERF_AVATARS, SEED, clustered):
+		var r: Dictionary = await P.perf_run(PERF_TICKS, clustered)
+		var sv := P.S.server
+		var mobs := sv.mobs.count()
+		var bodies := 0
+		for id in range(1, mobs + 1):
+			bodies += 1 if sv.mobs.body_of(id) > 0 else 0
+		print("INFO: S4.4 [%s] server tick (whole physics frame) p50 %.3f ms, p95 %.3f ms, max %.3f ms over %d ticks (%d avatars, %d mobs, %d bodies, %d bullets fired)" % [
+			label, NetHarness.percentile(r.whole, 0.5), NetHarness.percentile(r.whole, 0.95), NetHarness.percentile(r.whole, 1.0),
+			r.whole.size(), sv.peers.size(), mobs, bodies, sv.bullets])
+		print("INFO: S4.4 [%s] net server logic only (events, step, snapshots) p50 %.3f ms, p95 %.3f ms" % [
+			label, NetHarness.percentile(r.ms, 0.5), NetHarness.percentile(r.ms, 0.95)])
+		print("INFO: S4.4 [%s] mean %.1f mob and body entries per snapshot (%d snapshots)" % [label, r.relevant, r.snaps])
+		_note_sizes("S4.4 " + label, sv)
+		var roster := P.mob_spawns.size()
+		var shape_ok := mobs == roster if not clustered \
+			else mobs == roster + RoomLayout.SWARM_MAX and bodies >= NetHarness.CLUSTER_BODIES and sv.bullets > 0
+		check(r.ticks == PERF_TICKS and sv.peers.size() == PERF_AVATARS and roster > 0 and shape_ok and int(r.snaps) > 0,
+			"S4.4 [%s]: %d ticks ran with %d avatars (no network) and the full %d-mob roster%s" % [label, r.ticks, sv.peers.size(),
+				roster, (", %d swarm crawlers, %d bodies, %d bullets" % [RoomLayout.SWARM_MAX, bodies, sv.bullets]) if clustered else ""])
 	P.cleanup()
+	await process_frame
 	H.failures += P.failures
 	H.checks += P.checks
 
 
-## S4.5: the largest and p95 snapshot over the networked scenarios and the S4.4 run, against the R4 budget.
+## S4.5: the largest and p95 snapshot over every run (the networked scenarios and both perf scenarios), against the R4
+## budget: every run's largest within it, and where a snapshot would have gone over (the clustered worst case), the R4
+## cut dropped entries to keep it within.
 func report_snapshot_budget() -> void:
+	var hist := PackedInt32Array()
+	hist.resize(NetServer.SIZE_BUCKETS + 1)
+	var count := 0
 	var biggest := 0
-	for size: int in _sizes:
-		biggest = maxi(biggest, size)
-	print("INFO: S4.5 snapshot bytes max %d, p95 %d (budget %d)" % [biggest, int(NetHarness.percentile(_sizes, 0.95)), SNAPSHOT_BUDGET])
-	check(not _sizes.is_empty() and biggest <= SNAPSHOT_BUDGET,
-		"S4.5: every snapshot (%d measured) is within the %d-byte R4 budget (max %d)" % [_sizes.size(), SNAPSHOT_BUDGET, biggest])
+	var drops := 0
+	var runs_ok := not _size_runs.is_empty()
+	var cut_ok := true
+	var worst_uncut := 0
+	for run: Array in _size_runs:
+		var h: PackedInt32Array = run[1]
+		for i in h.size():
+			hist[i] += h[i]
+		count += int(run[2])
+		biggest = maxi(biggest, int(run[3]))
+		worst_uncut = maxi(worst_uncut, int(run[4]))
+		drops += int(run[6])
+		runs_ok = runs_ok and int(run[2]) > 0 and int(run[3]) <= SNAPSHOT_BUDGET
+		if int(run[4]) > SNAPSHOT_BUDGET:
+			cut_ok = cut_ok and int(run[5]) > 0 and int(run[6]) > 0
+	print("INFO: S4.5 snapshot bytes max %d, p95 %d (budget %d) over %d snapshots in %d runs; largest before the R4 cut %d, %d entries dropped"
+		% [biggest, NetServer.size_percentile(hist, count, 0.95), SNAPSHOT_BUDGET, count, _size_runs.size(), worst_uncut, drops])
+	check(runs_ok and cut_ok,
+		"S4.5: every snapshot of every run (%d measured at NetRaid._send or snapshot_for) is within the %d-byte R4 budget (max %d)%s"
+			% [count, SNAPSHOT_BUDGET, biggest, (", the worst case kept within it by the R4 cut (%d entries dropped)" % drops)
+				if worst_uncut > SNAPSHOT_BUDGET else ", no cut needed"])

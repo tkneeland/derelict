@@ -2,9 +2,11 @@ extends RefCounted
 ## The in-process networked raid harness (#154 N9, extracted for #264): SubViewport branches (server S, clients A and
 ## B, and any extra client), each with its own World2D (separate physics) and its own SceneMultiplayer, joined over real
 ## ENet on 127.0.0.1 at a random port (20000-45000, one retry). Not a test itself (no test_ prefix, so run_all.sh never
-## runs it alone); tests/test_net.gd, tests/test_net_combat.gd, tests/test_net_interest.gd and tests/test_net_fog.gd
-## drive it. It also holds the reusable N7a leak checker (leaks, with avatar_truth and received_record: #265 S3, for S4
-## and S5 too; #266 adds mob and body namespaces and mob_truth; tests/test_net_mobs.gd starts the server with its mobs):
+## runs it alone); tests/test_net.gd, tests/test_net_combat.gd, tests/test_net_interest.gd, tests/test_net_fog.gd,
+## tests/test_net_capacity.gd and tests/test_net_mobs.gd drive it, and the by-hand tests/perf_net_server.gd uses its
+## perf setup (perf_start, perf_run). It also holds the reusable N7a leak checker (leaks, with avatar_truth and
+## received_record: #265 S3, for S4 and S5 too; #266 adds mob and body namespaces, mob_truth and body_truth;
+## tests/test_net_mobs.gd starts the server with its mobs):
 ##   var H := NetHarness.new(self)   # self: the test's SceneTree
 ##   H.arm_watchdog()                # FAIL: after WATCHDOG_SEC, every peer cleaned up, quit(1)
 ##   if await H.start(): ...         # server + A + B joined and settled
@@ -21,6 +23,13 @@ const NET_TIMEOUT_SEC := 10.0
 const DT := 1.0 / 60.0
 ## The sentinel profile's credits: a value no real profile starts with.
 const SENTINEL_CREDITS := 987654
+## The clustered perf scenario (perf_start `clustered`: N7, and R4's worst case): px between two avatars standing side
+## by side, roster mobs moved in beside them, how many of those are killed first (bodies), and the aim the avatars hold
+## fire at in perf_run (up and to the right: over each other's heads, across everyone's sight).
+const CLUSTER_GAP := 24.0
+const CLUSTER_EXTRA := 12
+const CLUSTER_BODIES := 4
+const CLUSTER_AIM := -1.2
 
 var tree: SceneTree
 var checks := 0
@@ -138,11 +147,14 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 
 
 ## The S4.4 / S4.5 perf setup (#266 D4), shared by tests/test_net_mobs.gd (report only) and tests/perf_net_server.gd (the
-## by-hand check): one server with the level's full mob roster as rolled (nothing forced) and `avatars` test avatars with no
-## network behind them (remote = false, ids 101..), each standing beside a roster mob picked evenly through the spawn
-## order so the mobs are spread over the map. The raid's own ticking is off: perf_run drives events and NetServer.step.
-## Leaves Profile.current alone (no peer ever joins). No clients: A and B stay null.
-func perf_start(avatars := 8, seed_value := SEED) -> bool:
+## by-hand check): one server with the level's full mob roster as rolled (nothing forced) and `avatars` test avatars
+## with no network behind them (remote = false, ids 101..). Spread (the default): each avatar stands beside a roster mob
+## picked evenly through the spawn order, so the mobs are spread over the map. `clustered` (N7, and R4's worst case):
+## the avatars stand side by side in the spawn room (CLUSTER_GAP apart), all in each other's sight, next to a full swarm
+## (RoomLayout.SWARM_MAX new swarm crawlers) and CLUSTER_EXTRA roster mobs moved in beside it, the first CLUSTER_BODIES
+## of which the first avatar kills at once, so their bodies lie there too. The raid's own ticking is off: perf_run
+## drives events and NetServer.step. Leaves Profile.current alone (no peer ever joins). No clients: A and B stay null.
+func perf_start(avatars := 8, seed_value := SEED, clustered := false) -> bool:
 	S = branch("S")
 	S.spawn_mobs = true
 	var p := 0
@@ -161,12 +173,32 @@ func perf_start(avatars := 8, seed_value := SEED) -> bool:
 		if m is Mob:
 			mob_spawns.append([m, (m as Mob).global_position])
 	var n := mob_spawns.size()
+	var spawn := S.level.player_spawn
 	for i in avatars:
 		var id := 101 + i
 		var av := S._spawn_avatar(id, Player.NetRole.SERVER)
-		if n > 0:
+		if clustered:
+			av.global_position = spawn + Vector2(i * CLUSTER_GAP, 0.0)
+		elif n > 0:
 			av.global_position = mob_spawns[i * n / avatars][1] + Vector2(40.0, -16.0)
 		S.server.add_peer(id, av, false)
+	if clustered and avatars > 0:
+		var first := avatar(101)
+		var x0 := spawn.x + avatars * CLUSTER_GAP + 24.0
+		Crawler.spawn_swarm(MobSpawner.CRAWLER_SCENE, S.mobs_node, Vector2(x0, spawn.y), RoomLayout.SWARM_MAX, first,
+			S.level.loot_seed, 900)
+		var moved := 0
+		for e: Array in mob_spawns:
+			var m: Mob = e[0]
+			if m is Captain or m is Stalker or m is VentMoth: # no special, and no moth: it leaves no body
+				continue
+			if moved >= CLUSTER_EXTRA:
+				break
+			m.global_position = Vector2(x0 + 24.0 + moved * 16.0, spawn.y)
+			m.velocity = Vector2.ZERO
+			if moved < CLUSTER_BODIES:
+				m.take_damage(1.0e6, Vector2.LEFT, m.damage_center(), first)
+			moved += 1
 	return true
 
 
@@ -182,19 +214,22 @@ class FrameEndProbe extends Node:
 		end_usec = Time.get_ticks_usec()
 
 
-## Step the perf server `n` real engine physics frames (avatars kept alive). Per tick it times (a) the net server logic
-## alone (events, NetServer.step and, on a snapshot tick, snapshot_for of every viewer), "ms", and (b) the whole tick,
-## "whole": from the moment the physics frame begins (the physics_frame signal, where this logic runs) to the end of the
-## last node's _physics_process, so it includes the mobs' own AI, rays and move_and_slide as well as the net logic. Both in
-## ms of wall time. "monitor" is Performance TIME_PHYSICS_PROCESS, which the engine refreshes only about once a second
-## (the worst physics frame of that second, physics server step included), so it is not per tick: one entry per distinct
-## value, an upper-bound cross-check. Returns {"ms", "whole", "monitor", "bytes": var_to_bytes size of every snapshot built,
-## "relevant": mean mob and body entries per snapshot, "ticks": ticks run}.
-func perf_run(n: int) -> Dictionary:
+## Step the perf server `n` real engine physics frames (avatars kept alive). With `fire` every avatar keeps firing at
+## CLUSTER_AIM (the semi-auto pistol's trigger pulled every other tick, as fast as it fires) with its magazine kept full,
+## so the ticks run shots, their spawn or entry decisions and _check_bullets for every viewer. Per tick it times (a)
+## the net server logic alone (events, NetServer.step and, on a snapshot tick, snapshot_for of every viewer), "ms", and
+## (b) the whole tick, "whole": from the moment the physics frame begins (the
+## physics_frame signal, where this logic runs) to the end of the last node's _physics_process, so it includes the mobs'
+## own AI, rays and move_and_slide as well as the net logic. Both in ms of wall time. "monitor" is Performance
+## TIME_PHYSICS_PROCESS, which the engine refreshes only about once a second (the worst physics frame of that second,
+## physics server step included), so it is not per tick: one entry per distinct value, an upper-bound cross-check. Every
+## snapshot built goes into the server's S4.5 size record (NetServer.note_snapshot), as a sent one would. Returns {"ms",
+## "whole", "monitor", "relevant": mean mob and body entries per snapshot, "snaps": snapshots built, "ticks": ticks
+## run}.
+func perf_run(n: int, fire := false) -> Dictionary:
 	var ms := PackedFloat32Array()
 	var whole := PackedFloat32Array()
 	var monitor := PackedFloat32Array()
-	var sizes := PackedInt32Array()
 	var entries := 0
 	var snaps := 0
 	var probe := FrameEndProbe.new()
@@ -213,18 +248,26 @@ func perf_run(n: int) -> Dictionary:
 		for id: int in S.server.peers:
 			var av := avatar(id)
 			av.hp = av.max_hp
+			if fire:
+				av.ammo = av.gun.magazine_size
+				var f := NetInput.new()
+				f.seq = i + 1
+				f.buttons = NetInput.FIRE_HELD | NetInput.FIRE_PRESSED if i % 2 == 0 else 0 # the pistol is semi-auto
+				f.aim = CLUSTER_AIM
+				(S.server.peers[id] as NetServer.Peer).buffer.append(f)
 		var t1 := Time.get_ticks_usec()
 		if S.events != null:
 			S.events.tick(DT)
 		if S.server.step(DT):
 			for id: int in S.server.peers:
 				var snap: Array = S.server.snapshot_for(id)
-				sizes.append(var_to_bytes(snap).size())
+				S.server.note_snapshot(snap)
 				entries += (snap[5] as Array).size() + (snap[6] as Array).size()
 				snaps += 1
 		ms.append(float(Time.get_ticks_usec() - t1) / 1000.0)
 	probe.queue_free()
-	return {"ms": ms, "whole": whole, "monitor": monitor, "bytes": sizes, "relevant": float(entries) / maxf(snaps, 1), "ticks": ms.size()}
+	return {"ms": ms, "whole": whole, "monitor": monitor, "relevant": float(entries) / maxf(snaps, 1), "snaps": snaps,
+		"ticks": ms.size()}
 
 
 ## The q-quantile (0..1) of `values`: the element at index int(n * q) of the sorted copy (clamped), 0 when empty.
@@ -273,10 +316,23 @@ func avatar_truth(id: int) -> Callable:
 		return {"pos": at, "hitbox": Rect2(at.x - size.x / 2.0, at.y - size.y, size.x, size.y)}
 
 
-## N7a ground truth for server mob `id` (#266), and for the body it leaves (a body lies where its mob died): a
-## Callable(tick) -> {"pos": its server position at that tick (NetMobs.history: debug builds with the outbox capture on),
-## "hitbox": its collision rect there}, or {} when the server holds no position for that tick.
+## N7a ground truth for server mob `id` (#266): a Callable(tick) -> {"pos": its server position at that tick
+## (NetMobs.history: debug builds with the outbox capture on), "hitbox": its collision rect there} while it lives; from
+## the tick it is first recorded dead (NetMobs.died) {"dead": true}: a dead mob is a body, not a hidden mob, so its
+## position is guarded as the body's (body_truth, the body namespace), and leaks() checks no position against it. {}
+## when the server holds no position for that tick.
 func mob_truth(id: int) -> Callable:
+	var body := body_truth(id)
+	var server := S.server
+	return func(t: int) -> Dictionary:
+		if server.mobs.died.has(id) and t >= int(server.mobs.died[id]):
+			return {"dead": true}
+		return body.call(t)
+
+
+## N7a ground truth for the body mob `id` leaves (a body lies where its mob died), and for the mob at any tick: a
+## Callable(tick) -> {"pos", "hitbox"} from NetMobs.history, dead or alive, or {} when the server holds no position.
+func body_truth(id: int) -> Callable:
 	var m := S.server.mobs.mob(id)
 	var cs := m.get_node("CollisionShape2D") as CollisionShape2D
 	var server := S.server
@@ -319,7 +375,8 @@ static func received_record(c: NetClient) -> Array:
 ## (NS_BODY), whose ids are small per-raid counters, the id clause reads only the keys of that namespace: a mob entry
 ## (snapshot index 5) or a body entry (index 6) with X's id, a GONE naming X in that namespace, and a mob's BULLET_SPAWN
 ## naming X as shooter; an int elsewhere (a tick, a bullet id, an avatar's id) is not X. The position and attacker
-## clauses are the same for every namespace.
+## clauses are the same for every namespace. A truth of {"dead": true} (mob_truth after the mob died) has no position
+## to guard at that tick: the mob is a body then, checked in the body namespace.
 static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int, ns := NetEvent.NS_AVATAR) -> PackedStringArray:
 	var out := PackedStringArray()
 	var x_bullets := {}
@@ -364,6 +421,8 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int, 
 		var tr: Dictionary = truth.call(t)
 		if tr.is_empty():
 			out.append("position: no truth for X at tick %d (%s unchecked)" % [t, kind])
+			continue
+		if tr.has("dead"):
 			continue
 		for v: Vector2 in vecs:
 			if v.distance_to(tr.pos) <= 2.0 or (tr.hitbox as Rect2).has_point(v):

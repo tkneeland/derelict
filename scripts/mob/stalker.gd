@@ -87,10 +87,14 @@ func xp_reward() -> int:
 	return 0
 
 
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## The stalker's fog sample points were it standing at `p` (a client's MobPuppet reads them).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -17), p + Vector2(0, -33),
 		p + Vector2(-6, -17), p + Vector2(6, -17)])
+
+
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 # --- spawn (pure functions of the level) ------------------------------------------

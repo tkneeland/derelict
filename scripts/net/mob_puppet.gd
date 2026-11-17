@@ -10,10 +10,15 @@ extends Node2D
 const COLOR_GUNNER := Color(0.62, 0.22, 0.26)
 const FLASH_SEC := 0.1
 
+## The entry's kind (NetMobs.Kind): which offline look it draws and which fog sample points it has.
 var kind := NetMobs.Kind.GUNNER
-var anim := 0 # Mob.State
+## The entry's anim state (a live Mob.State): the eye turns red once it is no longer patrolling.
+var anim := 0
+## 1.0 facing right, -1.0 facing left (the entry's facing bit).
 var facing := 1.0
+## The entry's HP fraction (0-1) for the health bar.
 var hp := 1.0
+## True for a body entry: drawn in the kind's dead look, seen by NetMobs.body_points.
 var dead := false
 var _flash := 0.0
 
@@ -35,20 +40,12 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## The points the client fog tests (as Mob.fog_sample_points, or a body's NetMobs.body_points).
+## The points the client fog tests: the kind's own (NetMobs.sample_points, each mob class's fog_points_at, the same
+## points the server's mob_relevant casts to), or a body's NetMobs.body_points.
 func fog_sample_points() -> PackedVector2Array:
 	if dead:
 		return NetMobs.body_points(global_position)
-	var p := global_position
-	match kind:
-		NetMobs.Kind.CAPTAIN: # Captain.fog_sample_points
-			return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -19), p + Vector2(0, -37),
-				p + Vector2(-9, -19), p + Vector2(9, -19)])
-		NetMobs.Kind.STALKER: # Stalker.fog_sample_points
-			return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -17), p + Vector2(0, -33),
-				p + Vector2(-6, -17), p + Vector2(6, -17)])
-	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -15), p + Vector2(0, -29),
-		p + Vector2(-5, -15), p + Vector2(5, -15)])
+	return NetMobs.sample_points(kind, global_position)
 
 
 func _eye() -> Color:

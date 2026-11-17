@@ -119,10 +119,14 @@ func _alert_pack() -> void:
 			o._pack_alerted = false
 
 
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## A crawler's fog sample points (a swarm member's too) were it standing at `p` (a client's MobPuppet reads them).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -7), p + Vector2(0, -13),
 		p + Vector2(-7, -6), p + Vector2(7, -6)])
+
+
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 func _physics_process(delta: float) -> void:

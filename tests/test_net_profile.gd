@@ -193,6 +193,7 @@ func _ticks(n: int) -> void:
 
 func _start_harness() -> bool:
 	S = _branch("S")
+	S.spawn_mobs = false # a login and profile test: no mobs (#266)
 	for attempt in 2:
 		_port = randi_range(20000, 45000)
 		if S.start_server("127.0.0.1", _port, SEED) == OK:

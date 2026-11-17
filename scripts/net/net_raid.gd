@@ -91,8 +91,9 @@ var profiles_received := 0
 ## Server, tests only: keep every payload _send sends in the peer's N7a outbox (NetServer.Peer.outbox). Read only in a
 ## debug build; a release build never records.
 var capture_outbox := false
-## Server: spawn the level's mobs (#266, on in every real server). The in-process tests of the avatar-only slices (S2,
-## S3) turn it off before start_server, so their scenarios stay about avatars.
+## Server, tests only: spawn the level's mobs (#266). The in-process tests of the avatar-only slices (S2, S3) and of
+## login and the profile turn it off before start_server, so their scenarios stay about avatars. Read only in a debug
+## build: a release server always spawns its mobs.
 var spawn_mobs := true
 ## Server: the parent of every mob and of every projectile a mob fires (null with no mobs).
 var mobs_node: Node2D
@@ -144,7 +145,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	server.raid_seed = level.layout_seed
-	if spawn_mobs:
+	if spawn_mobs or not OS.is_debug_build():
 		_spawn_mobs()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	_mp().peer_packet.connect(_on_peer_packet)
@@ -295,7 +296,8 @@ func push_profile(id: int) -> void:
 
 ## N7a: the one way a server-to-client payload leaves, for every kind: &"snapshot", &"event" (N11), &"raid_info" and
 ## &"profile". In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
-## outbox. A peer with no network behind it (a test avatar) gets nothing.
+## outbox; in any debug build a snapshot's size also goes into the run's size record (NetServer.note_snapshot, S4.5). A
+## peer with no network behind it (a test avatar) gets nothing.
 func _send(id: int, kind: StringName, payload: Variant) -> void:
 	var p: NetServer.Peer = server.peers.get(id) if server != null else null
 	if p != null and not p.remote:
@@ -303,8 +305,11 @@ func _send(id: int, kind: StringName, payload: Variant) -> void:
 	var mp := multiplayer.multiplayer_peer
 	if mp == null or mp.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
-	if OS.is_debug_build() and capture_outbox and p != null:
-		server.record_outbox(p, kind, payload)
+	if OS.is_debug_build() and p != null:
+		if kind == &"snapshot":
+			server.note_snapshot(payload)
+		if capture_outbox:
+			server.record_outbox(p, kind, payload)
 	match kind:
 		&"snapshot":
 			_net_snapshot.rpc_id(id, payload)
