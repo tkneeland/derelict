@@ -77,6 +77,16 @@ func accepts_intent(want_open: bool) -> bool:
 	return want_open and not unlocked
 
 
+## #267 D2: on a networked client the server's state says whether it is unlocked (opening or open).
+func apply_net_state(open: bool, target: bool, smashed: bool) -> void:
+	if (open or target) and not unlocked:
+		unlocked = true
+		if is_instance_valid(_label):
+			_label.shown = false
+		_msg_left = 0.0
+	super(open, target, smashed)
+
+
 ## The vault door is never broken, not even by a brute (#189): only the captain's card opens it.
 func break_open(_by: Node = null) -> bool:
 	return false

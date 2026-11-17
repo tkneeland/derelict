@@ -143,7 +143,7 @@ func test_units() -> void:
 	var snap := [10, 1, move, [], [100.0, 12, false, 0.0, 0], [], [], [entry]]
 	check(NetClient.valid_snapshot(snap) and not NetClient.valid_snapshot(snap.slice(0, 7) + [[[0, 0, Vector2.ZERO, 0]]]),
 		"the protocol-8 snapshot carries container entries (index 7), each checked")
-	check(NetRaid.PROTOCOL_VERSION == 8, "protocol 8 (networked loot)")
+	check(NetRaid.PROTOCOL_VERSION == 9, "protocol 9 (networked loot; doors since #267 D2)")
 
 	var x := 12
 	var truth := func(_t: int) -> Dictionary: return {"pos": Vector2(100, 200), "hitbox": Rect2(92, 184, 16, 16)}

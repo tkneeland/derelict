@@ -30,6 +30,9 @@ extends RefCounted
 ##                  opened it, N7a; the server's _send kind is &"contents")
 ##   OWN            [kind, tick, bag open, open container uid, bag grid, pouch grid, worn armor, hand]  (only to its own
 ##                  peer; the _send kind is &"own")
+## Protocol 9 (#267 D2) adds the door namespace (NS_DOOR: every door and the vault door, named by its Door.uid; the entry
+## is NetDoors'):
+##   GONE           [kind, tick, door uid, NS_DOOR]
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -59,6 +62,8 @@ const NS_MOB := 1
 const NS_BODY := 2
 ## Containers (#267): crates, vault crates, mob and player bodies and piles, by LootContainer uid.
 const NS_CONTAINER := 3
+## Doors (#267 D2): every door and the vault door, by Door.uid.
+const NS_DOOR := 4
 ## Projectile kinds (#266): what the client draws (acid arcs under gravity).
 const PROJ_BULLET := 0
 const PROJ_ACID := 1
@@ -192,7 +197,7 @@ static func valid(ev: Variant) -> bool:
 			if a.size() == 3:
 				return typeof(a[2]) == TYPE_INT
 			return a.size() == 4 and typeof(a[2]) == TYPE_INT and typeof(a[3]) == TYPE_INT \
-				and (int(a[3]) == NS_MOB or int(a[3]) == NS_BODY or int(a[3]) == NS_CONTAINER)
+				and (int(a[3]) == NS_MOB or int(a[3]) == NS_BODY or int(a[3]) == NS_CONTAINER or int(a[3]) == NS_DOOR)
 		BULLET_ENTER:
 			if a.size() != 5 and a.size() != 7:
 				return false

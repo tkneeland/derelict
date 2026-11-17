@@ -238,7 +238,7 @@ func test_entry_units() -> void:
 	check(NetClient.valid_snapshot(good) and NetClient.valid_snapshot([10, 0, MOVE, [], COMBAT]),
 		"a protocol-7 snapshot [.., mob entries, body entries] is valid (and the 5-field form, with no mob payload)")
 	var bad_snaps := [[10, 0, MOVE, [], COMBAT, [[0, bits, p]], []], [10, 0, MOVE, [], COMBAT, [], [[2, 0, p]]],
-		[10, 0, MOVE, [], COMBAT, []], [10, 0, MOVE, [], COMBAT, {}, []], [10, 0, MOVE, [], COMBAT, [], [], [], []]]
+		[10, 0, MOVE, [], COMBAT, []], [10, 0, MOVE, [], COMBAT, {}, []], [10, 0, MOVE, [], COMBAT, [], [], [], [], []]]
 	var snaps_refused := true
 	for s: Variant in bad_snaps:
 		snaps_refused = snaps_refused and not NetClient.valid_snapshot(s)

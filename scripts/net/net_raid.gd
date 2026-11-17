@@ -12,12 +12,15 @@ extends Node2D
 ## validated intents (NetIntent), never a profile, credits, items or XP. Networked loot (#267, #36 S5): each server
 ## avatar is armed from its server profile's loadout (the N15 kit for an empty one), the server spawns the level's crates
 ## and vault crates as offline, and a client changes an inventory or a container only by sending raid intents
-## (send_raid_intent); it mirrors its own bag and the contents of what it opened from the server (NetClient).
+## (send_raid_intent); it mirrors its own bag and the contents of what it opened from the server (NetClient). Doors (#267
+## D2): the server and every client build the level's doors and vault door exactly as single player places them
+## (_spawn_doors). The server's are simulated and change only through a DOOR intent or the simulation; a client's are
+## driven by the last state it saw for each (NetDoors), and its predicted avatar collides against them.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 8 # v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 9 # v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -102,6 +105,9 @@ var spawn_mobs := true
 var mobs_node: Node2D
 ## Server: the raid's seeded event (#107; #266 D3: only the surge acts), ticked with the server; null with no mobs.
 var events: RaidEvents
+## #267 D2: the level's doors, the vault door first (single player's spawn order): the server's simulated ones, or a
+## client's own nodes driven by the server's state.
+var doors: Array[Door] = []
 
 
 func _ready() -> void:
@@ -149,6 +155,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	server.raid_seed = level.layout_seed
 	_spawn_crates()
+	_spawn_doors()
 	if spawn_mobs or not OS.is_debug_build():
 		_spawn_mobs()
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -184,12 +191,34 @@ func _spawn_mobs() -> void:
 
 
 ## Server (#267): the level's crates and vault crates, spawned and filled exactly as single player's Main does (Looting's
-## spawners, the level's loot seed and indices). Doors are not spawned yet.
+## spawners, the level's loot seed and indices). The doors come with _spawn_doors.
 func _spawn_crates() -> void:
 	var spawner := Looting.new()
 	spawner.spawn_crates(level)
 	spawner.spawn_vault_crates(level)
 	spawner.free()
+
+
+## Server and client (#267 D2): the level's vault door and doors, placed exactly as single player's Main places them
+## (VaultDoor.spawn, then Door.spawn_all), all closed. The server simulates its own; a client's are driven by the server's
+## state (Door.net_driven), so their collision only changes with the state it last saw.
+func _spawn_doors() -> void:
+	doors.clear()
+	var vault := VaultDoor.spawn(level)
+	if vault != null:
+		doors.append(vault)
+	doors.append_array(Door.spawn_all(level))
+	if not is_server():
+		for d in doors:
+			d.net_driven = true
+
+
+## Client (#267 D2): this client's own door node standing at `at` (a door entry's position), or null.
+func local_door_at(at: Vector2) -> Door:
+	for d in doors:
+		if is_instance_valid(d) and d.global_position.distance_squared_to(at) < 0.25:
+			return d
+	return null
 
 
 ## Server: the point the surge's spots are chosen around (single player: its one player): the first live avatar in join
@@ -610,6 +639,7 @@ func _on_raid_info(info: Variant) -> void:
 	if PackedStringArray(info[4]) != level.room_ids:
 		_refuse("NET: map mismatch")
 		return
+	_spawn_doors()
 	my_id = int(info[2])
 	var avatar := _spawn_avatar(my_id, Player.NetRole.PREDICTED)
 	client = NetClient.new(self, avatar)

@@ -20,6 +20,11 @@ extends RefCounted
 ## ProfileStore at PROFILE_DIR (emptied first) and gives A and B fresh in-memory profiles, so an empty loadout (the N15
 ## pistol kit) unless `loadouts` names a fixture for "a" or "b" (a Callable(Profile) that fills it before the client
 ## joins). Any other branch's profile is a fresh file in PROFILE_DIR.
+## Doors (#267 D2: the server and each client build the level's doors, closed, as offline): with `open_doors` (the
+## default) start() opens every server door but the vault's before it returns, and waits until each client's door
+## entries show it, so the scenarios written before doors were networked (a level without doors) keep their geometry:
+## an open door neither collides nor blocks sight. It slides them open silently (no toggle: no sound, no mob hears it).
+## tests/test_net_doors.gd turns it off.
 
 const SEED := 4242
 const WATCHDOG_SEC := 60.0
@@ -54,6 +59,8 @@ var _sentinel_text := ""
 var mob_spawns: Array = []
 ## #267: branch name ("a", "b") -> Callable(Profile) filling that player's server profile before it joins.
 var loadouts := {}
+## #267 D2: start() opens the server's doors (all but the vault door) for the scenarios that predate networked doors.
+var open_doors := true
 
 
 func _init(t: SceneTree) -> void:
@@ -144,6 +151,10 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	if port == 0:
 		return false
 	check((S.multiplayer as SceneMultiplayer).server_relay == false, "server_relay is off on the server")
+	if open_doors:
+		for d: Door in S.doors:
+			if not (d is VaultDoor):
+				d.target_open = true # the server's own slide opens it (_finish_slide), with no sound and no mob alerted
 	_wipe_profiles()
 	S.profiles.dir = PROFILE_DIR
 	for who in ["a", "b"]:
@@ -157,6 +168,23 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 		return false
 	a_id = A.my_id
 	b_id = B.my_id
+	if open_doors and not await wait(_doors_settled, "the server's doors open, as each client sees them"):
+		return false
+	return true
+
+
+## open_doors: every server door but the vault's is open, and each client's door entries (the doors in its sight) say
+## what the server's doors say.
+func _doors_settled() -> bool:
+	var states := {}
+	for d: Door in S.doors:
+		if not (d is VaultDoor) and not d.is_open:
+			return false
+		states[d.uid] = NetDoors.state_of(d)
+	for c: NetClient in [A.client, B.client]:
+		for e: Array in c.doors.values():
+			if int(e[1]) != int(states.get(int(e[0]), -1)):
+				return false
 	return true
 
 
@@ -412,8 +440,11 @@ static func received_record(c: NetClient) -> Array:
 ## Containers (#267): with `ns` NetEvent.NS_CONTAINER, X is a container uid and the id clause reads only container keys:
 ## a container entry (snapshot index 7: the state clause, its stack count) with X's uid, a GONE naming X in that
 ## namespace, a CONTENTS event naming X (the contents clause: these checks are for a V that has not opened X), and an
-## OWN event naming X as V's open container. The position clause is the same, with container_truth. The door clause
-## has nothing to check until doors are networked (#267 D2).
+## OWN event naming X as V's open container. The position clause is the same, with container_truth.
+## Doors (#267 D2): with `ns` NetEvent.NS_DOOR, X is a door uid and the id clause reads only door keys: a door entry
+## (snapshot index 8: the state clause, its state) with X's uid, and a GONE naming X in that namespace. There is no
+## position clause for a door (its place is the shared seed-built level's, which every client already holds), so `truth`
+## is never called.
 ## `ns` (#266) is X's namespace. NetEvent.NS_AVATAR (the default) is the check above. For a mob (NS_MOB) or a mob body
 ## (NS_BODY), whose ids are small per-raid counters, the id clause reads only the keys of that namespace: a mob entry
 ## (snapshot index 5) or a body entry (index 6) with X's id, a GONE naming X in that namespace, and a mob's BULLET_SPAWN
@@ -436,11 +467,12 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int, 
 		var kind: StringName = e[1]
 		var pl: Variant = e[2]
 		var what := "%s at tick %d" % [kind, t]
-		var list_at: int = {NetEvent.NS_AVATAR: 3, NetEvent.NS_MOB: 5, NetEvent.NS_BODY: 6, NetEvent.NS_CONTAINER: 7}[ns]
+		var list_at: int = {NetEvent.NS_AVATAR: 3, NetEvent.NS_MOB: 5, NetEvent.NS_BODY: 6, NetEvent.NS_CONTAINER: 7,
+			NetEvent.NS_DOOR: 8}[ns]
 		if kind == &"snapshot" and pl is Array and (pl as Array).size() > list_at:
 			for entry: Variant in pl[list_at]:
 				if entry is Array and int(entry[0]) == x_id:
-					out.append("id: %s lists X as a %s entry" % [what, ["puppet", "mob", "body", "container"][ns]])
+					out.append("id: %s lists X as a %s entry" % [what, ["puppet", "mob", "body", "container", "door"][ns]])
 		var ev_kind := -1
 		if kind in [&"event", &"contents", &"own"] and pl is Array and not (pl as Array).is_empty():
 			ev_kind = int(pl[0])
@@ -463,7 +495,7 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int, 
 		_leaves(pl, ints, vecs, ev_kind == NetEvent.SOUND)
 		if ns == NetEvent.NS_AVATAR and ints.has(x_id):
 			out.append("id: %s holds X's id" % what)
-		if vecs.is_empty():
+		if vecs.is_empty() or ns == NetEvent.NS_DOOR:
 			continue
 		var tr: Dictionary = truth.call(t)
 		if tr.is_empty():

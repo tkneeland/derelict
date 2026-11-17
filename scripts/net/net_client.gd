@@ -7,7 +7,10 @@ extends RefCounted
 ## the nodes and the RPCs and calls tick() once per physics tick. Networked loot (#267): it keeps the containers in sight
 ## (their entries: kind, position, stack count) and two read-only mirrors built from the server's events, its own bag,
 ## pouch, worn armor and hand (OWN) and the contents of the container it has open (CONTENTS), each stack carrying the
-## server's uid so an intent can name it. The panel that draws them and sends intents is #267 D3.
+## server's uid so an intent can name it. The panel that draws them and sends intents is #267 D3. Doors (#267 D2): each
+## door entry in a snapshot drives this client's own node for that door (NetDoors.apply), so the predicted avatar (and
+## every replay) collides against the last state it saw; a door out of sight keeps that state, and when it is wrong the
+## server's movement result corrects the avatar through the normal reconciliation, with nothing door-specific added.
 
 ## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
 const SEND_FRAMES := 4
@@ -45,6 +48,8 @@ const SNAPSHOT_FIELDS := 5
 const SNAPSHOT_FIELDS_MOBS := 7
 ## Protocol 8 (#267): [..., container entries] (NetLoot.container_entry).
 const SNAPSHOT_FIELDS_LOOT := 8
+## Protocol 9 (#267 D2): [..., door entries] (NetDoors.entry).
+const SNAPSHOT_FIELDS_DOORS := 9
 
 var raid: NetRaid
 var local: Player
@@ -113,7 +118,13 @@ var mobs := {}
 var bodies := {}
 ## N11 ordering rule per namespace (#266): NetEvent.NS_MOB / NS_BODY -> {id: the server tick of the last GONE for
 ## it}. Ids of different namespaces never mix (an avatar's stay in gone_tick).
-var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}, NetEvent.NS_CONTAINER: {}}
+var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}, NetEvent.NS_CONTAINER: {}, NetEvent.NS_DOOR: {}}
+## #267 D2: the doors in sight in the newest applied snapshot (uid -> [uid, state, position]), after the N11 ordering
+## rule in the door namespace; door_nodes maps a server uid to this client's own node at that place (found once), and
+## door_states the last state applied to it (kept after the door leaves sight: the node keeps it too).
+var doors := {}
+var door_nodes := {}
+var door_states := {}
 ## #267: the containers in sight in the newest applied snapshot (uid -> [uid, kind, position, stack count]), after the
 ## N11 ordering rule in the container namespace. Nothing draws them yet (D3).
 var containers := {}
@@ -147,7 +158,8 @@ func _init(owner: NetRaid, avatar: Player) -> void:
 ## valid_body_entry; the 5-field form carries no mob payload). Every field is type-checked and every number finite, so
 ## nothing downstream indexes or converts a bad value.
 static func valid_snapshot(s: Variant) -> bool:
-	if typeof(s) != TYPE_ARRAY or (s as Array).size() not in [SNAPSHOT_FIELDS, SNAPSHOT_FIELDS_MOBS, SNAPSHOT_FIELDS_LOOT]:
+	if typeof(s) != TYPE_ARRAY or (s as Array).size() not in [SNAPSHOT_FIELDS, SNAPSHOT_FIELDS_MOBS, SNAPSHOT_FIELDS_LOOT,
+			SNAPSHOT_FIELDS_DOORS]:
 		return false
 	var a: Array = s
 	if typeof(a[0]) != TYPE_INT or typeof(a[1]) != TYPE_INT or not _valid_move_state(a[2]) or typeof(a[3]) != TYPE_ARRAY \
@@ -172,6 +184,13 @@ static func valid_snapshot(s: Variant) -> bool:
 		return false
 	for e: Variant in a[7]:
 		if not NetLoot.valid_container_entry(e):
+			return false
+	if a.size() == SNAPSHOT_FIELDS_LOOT:
+		return true
+	if typeof(a[8]) != TYPE_ARRAY:
+		return false
+	for e: Variant in a[8]:
+		if not NetDoors.valid_entry(e):
 			return false
 	return true
 
@@ -251,7 +270,10 @@ func store_snapshot(s: Variant) -> bool:
 		_snaps.pop_front()
 	mobs = _ns_entries(s[5] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_MOB, t)
 	bodies = _ns_entries(s[6] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_BODY, t)
-	containers = _ns_entries(s[7] if s.size() == SNAPSHOT_FIELDS_LOOT else [], NetEvent.NS_CONTAINER, t)
+	containers = _ns_entries(s[7] if s.size() >= SNAPSHOT_FIELDS_LOOT else [], NetEvent.NS_CONTAINER, t)
+	doors = _ns_entries(s[8] if s.size() >= SNAPSHOT_FIELDS_DOORS else [], NetEvent.NS_DOOR, t)
+	for id: int in doors:
+		_apply_door(doors[id])
 	_mob_snaps.append([t, mobs])
 	for id: int in mobs:
 		_mob_last_seen[id] = t
@@ -348,6 +370,9 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 	if ns == NetEvent.NS_CONTAINER:
 		containers.erase(id)
 		return
+	if ns == NetEvent.NS_DOOR:
+		doors.erase(id) # its node keeps the last state seen (N4 corrects a stale one)
+		return
 	(mobs if ns == NetEvent.NS_MOB else bodies).erase(id)
 	if ns == NetEvent.NS_MOB:
 		for s: Array in _mob_snaps:
@@ -394,6 +419,22 @@ func _apply_contents(ev: Array) -> bool:
 	contents_id = int(ev[2])
 	contents = inv
 	return true
+
+
+## #267 D2: door entry `e` (in sight) drives this client's own node for that door: found once by its place, then given
+## the entry's state whenever it differs from the last one applied. An entry matching no local door changes nothing.
+func _apply_door(e: Array) -> void:
+	var uid := int(e[0])
+	var d: Door = door_nodes.get(uid)
+	if d == null or not is_instance_valid(d):
+		d = raid.local_door_at(e[2]) if raid != null else null
+		if d == null:
+			return
+		door_nodes[uid] = d
+	var state := int(e[1])
+	if int(door_states.get(uid, -1)) != state:
+		door_states[uid] = state
+		NetDoors.apply(d, state)
 
 
 func _free_puppet(from: Dictionary, id: int) -> void:

@@ -1023,8 +1023,8 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 ## Networking (#154)
 
 Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
-moves players; shooting and PvP run on the server since #264 (#36 S2), and mobs since #266 (#36 S4); loot, doors and
-raid rules join in later slices. Items marked *(default)* are the plan's defaults for the owner's open questions H1-H6
+moves players; shooting and PvP run on the server since #264 (#36 S2), mobs since #266 (#36 S4), and loot and doors
+since #267 (#36 S5); raid rules join in a later slice. Items marked *(default)* are the plan's defaults for the owner's open questions H1-H6
 on #1; change them here when the owner decides.
 
 Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
@@ -1207,9 +1207,10 @@ management** (deciding what each peer may know).
     - Built only on a client with a display, like the HUD (`NetRaid.build_fog()`, which a test calls on a headless
       client): its per-tick sight cast in every headless harness client slowed the in-process harness enough to make
       `tests/test_net.gd`'s prediction check flaky.
-  - Doors: the networked raid has none yet. When S5 adds them, closed doors block the server's sight segment through
-    the same mask (`LineOfSight.MASK`, the world layer a closed door sits on); the client fog passes their corners to
-    `compute_sight` as offline.
+  - Doors (#267 D2, see "Server doors"): a closed server door sits on the world layer the sight segment casts against
+    (`LineOfSight.MASK`), so it blocks `point_in_sight` and the server's rule from the moment its collision changes
+    (the cast reads the live physics space). The client fog passes its own door nodes' corners to `compute_sight` as
+    offline (`FogOfWar` gathers the doors of its own world), and those nodes follow the last state the client saw.
 - **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one
   function, `NetRaid._send(peer, kind, payload)`, for every kind: `snapshot`, `event` (N11), `raid_info`, `profile`,
   and since #267 `contents` and `own` (the loot payloads, sent by the N11 event RPC as `CONTENTS` and `OWN` events; a
@@ -1242,7 +1243,7 @@ management** (deciding what each peer may know).
   `Profile.current` to a read-only sentinel before the server starts and checks it is unchanged after). Process level:
   three Godot processes with the real flags (`tests/test_net_processes.gd`).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs (until
-  #266: see "Server mobs"), crates, doors, extracts, raid timer, fog, darkness or HUD (an HP/ammo HUD since #264). The client never reads or writes a local profile file and
+  #266: see "Server mobs"), crates (until #267: "Server loot"), doors (until #267 D2: "Server doors"), extracts, raid timer, fog, darkness or HUD (an HP/ammo HUD since #264). The client never reads or writes a local profile file and
   never writes the profile: it holds a pushed read-only mirror (the server owns the profile: see "Server-owned profile
   (#155)"). On connect the client's first message is a hello (protocol version, login credential and debug token: see "Login (#156)"), sent
   as a reliable custom packet (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer`
@@ -1262,6 +1263,9 @@ management** (deciding what each peer may know).
   entries]` (see "Server mobs"); the client still accepts the 5-field form as a snapshot with no mob payload.
   Protocol 8 (#267): `[..., mob entries, body entries, container entries]` (see "Server loot"), plus the `GONE` in
   `NS_CONTAINER` and the `CONTENTS` and `OWN` events; the client still accepts the 5- and 7-field forms.
+  Protocol 9 (#267 D2): `[..., container entries, door entries]` (see "Server doors"), plus the `GONE` in `NS_DOOR`;
+  the client still accepts the 5-, 7- and 8-field forms. Bumped from 8 (unreleased) because the snapshot has a new
+  field: a protocol-8 client would refuse it as a malformed snapshot mid-raid, while the bump refuses it at the hello.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1367,6 +1371,33 @@ management** (deciding what each peer may know).
   it open) with `container_truth`, and `loot_uids` reads the stack uids of loot payloads. The harness gives A and B
   in-memory server profiles (an empty loadout, so the kit, unless a test names a loadout fixture) and keeps any other
   branch's profile in its own emptied directory.
+- **Server doors (#267 D2, #36 S5; protocol 9).** *Spawn:* the server and every client build the level's vault door and
+  doors exactly as single player's Main places them (`VaultDoor.spawn`, then `Door.spawn_all`: same seed-built level,
+  same places, all closed; `NetRaid.doors`). *Server-owned state:* the server's doors are simulated as offline. A door
+  changes only through a player's `RaidIntents` DOOR intent (D1's channel and queue: reach from the avatar's server
+  position, the vault door open only with the card checked by the simulation; out of reach, an unknown id or closing
+  the vault door is rejected and counted) or the simulation (a mob opening it, a brute breaking it). A closed door
+  collides for every server avatar and mob and blocks sight (N7 "Doors"). *Doors as entities:* each door is an entity
+  in the door namespace (`NetEvent.NS_DOOR`), named by its `Door.uid`, the id a DOOR intent names.
+  `NetServer.door_relevant(viewer, d)` is the sight rule on the door's centre and a point 2 px outside each face at
+  mid-height (`NetDoors.sight_points`: a closed door's own body blocks a ray to its centre, so it is seen by its face,
+  from either side); while it holds, the viewer's snapshot lists the door at index 8 as `NetDoors.entry`
+  `[uid, state, position]`, the state one of `CLOSED`, `CLOSING` (still open, sliding shut), `OPENING` (still closed,
+  sliding open), `OPEN`, `BROKEN`; when it stops, the viewer gets a `GONE` in `NS_DOOR`. The state of a door out of a
+  viewer's sight is never sent (N7a's state clause). The position is sent although every client holds the level: the
+  server's uid is a process counter the client cannot derive, so the client finds its own node by the door's place
+  (`NetRaid.local_door_at`). Door entries are cut with the mob, body and container entries under R4. *Client
+  prediction:* each door entry drives the client's own node for that door (`NetDoors.apply` →
+  `Door.apply_net_state`; `Door.net_driven`: its slide only animates the panel, the collision is the server's state),
+  so the predicted avatar, and every replay, collides against the last state the client saw. A door out of sight keeps
+  that state. When it is wrong (the door changed while the client could not see it), the server's movement result
+  corrects the avatar through the normal N4 reconciliation; nothing door-specific is added. A client door plays no
+  sound and alerts nothing (the server's simulation did). Offline doors are unchanged (`net_driven` is false there).
+  *Tests:* `tests/test_net_doors.gd` (S5.5: A's close blocks B's server movement and both clients' sight, server
+  `point_in_sight` and each client fog; B, out of sight when it closed, walks into it with its snapshots held back
+  (the S3.3 hook) so its client predicts open and walks through, and reconciliation corrects it to the server's
+  position; S5.6 for doors; forged DOOR intents); `leaks()` checks the door namespace (an entry, a `GONE`), with no
+  position clause for a door (its place is the shared level's).
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
 - **Server mobs (#266, #36 S4 D1; protocol 7).** The regular kinds as built: gunner, crawler, swarm, scavenger, spitter,
   brute, vent moth; the captain, the stalker and the raid event's surge from D3; a client draws mobs from D2.

@@ -24,6 +24,10 @@ extends RefCounted
 ## same sight rule on its fog points), listed in a snapshot with its visible state only while in sight. A peer gets the
 ## contents of the container it opened, and only that peer, while it stays open and in reach, and its own bag, pouch,
 ## armor and hand on every change (_flush_loot, NetLoot payloads).
+## Server doors (#267 D2): the raid's doors (NetRaid.doors, placed as offline) are simulated here as offline and change
+## only through a DOOR intent or the simulation; a closed one sits on the world layer the sight segment casts against, so
+## point_in_sight sees a door's change at once. Each is an entity in the door namespace (door_relevant: the same sight
+## rule on NetDoors.sight_points), listed with its state only while in sight, with a GONE when it leaves.
 
 ## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
 const U32_RANGE := 4294967296.0
@@ -170,6 +174,8 @@ class Peer:
 	var contents_open := 0
 	## The container uids listed in this peer's last snapshot; one leaving gets this peer a GONE (NS_CONTAINER).
 	var known_containers := {}
+	## #267 D2: the door uids listed in this peer's last snapshot; one leaving gets this peer a GONE (NS_DOOR).
+	var known_doors := {}
 	## [Signal, Callable] pairs this server connected for the peer, disconnected when it leaves.
 	var watches: Array = []
 
@@ -182,8 +188,9 @@ var peers := {} # peer id -> Peer
 ## read lazily, once per viewer per snapshot tick (step() drops them after the avatars move on a snapshot tick).
 var _eyes := {}
 var _sight_tick := -1
-## The sight segment cast (point_in_sight), on LineOfSight.MASK: solid tiles block, and so will S5's closed doors, which
-## sit on the same world layer. Platforms and ladders do not.
+## The sight segment cast (point_in_sight), on LineOfSight.MASK: solid tiles block, and so do closed doors (#267 D2), which
+## sit on the same world layer; the cast reads the live physics space, so a door's change counts from the moment its
+## collision changes. Platforms and ladders do not block.
 var _ray := PhysicsRayQueryParameters2D.new()
 ## S3: live server bullets: bullet id -> {node: the Projectile, shooter: peer id or mob id, ns: the shooter's namespace
 ## (NetEvent.NS_AVATAR or NS_MOB), kind: NetEvent.PROJ_*, seq, born: the tick it was fired}, checked every tick for
@@ -945,6 +952,19 @@ func container_relevant(viewer: int, c: LootContainer) -> bool:
 	return false
 
 
+## #267 D2: may `viewer` know the state of door `d`? While one of its sight points (NetDoors.sight_points: its centre and
+## a point just outside each face) is in the viewer's sight; a KIA viewer sees none (F7). N7a's state clause: a door's
+## state reaches a viewer only through this.
+func door_relevant(viewer: int, d: Door) -> bool:
+	var v: Peer = peers.get(viewer)
+	if v == null or v.kia or d == null or not is_instance_valid(d) or not d.is_inside_tree():
+		return false
+	for pt: Vector2 in NetDoors.sight_points(d):
+		if point_in_sight(viewer, pt):
+			return true
+	return false
+
+
 ## Every container in this server's raid (the level's crates, the mobs' bodies, the avatars' bodies and piles), gathered
 ## once per tick.
 func _level_containers() -> Array:
@@ -1014,7 +1034,8 @@ func _clear_from(v: Peer, eye: Vector2, point: Vector2) -> bool:
 
 ## The snapshot for `viewer`: [server tick, ack seq, own movement state, puppet entries, own combat state (HP, ammo,
 ## reload, slot: Player.combat_state), mob entries, body entries, container entries (#267: NetLoot.container_entry, each
-## container in sight with its state)]. Only relevant avatars, mobs and bodies are listed (a
+## container in sight with its state), door entries (#267 D2: NetDoors.entry, each door in sight with its state)]. Only
+## relevant avatars, mobs, bodies, containers and doors are listed (a
 ## KIA avatar and a dead mob never are; a dead mob's body entry begins where its mob entry ends); an entity listed in
 ## this viewer's last snapshot that is not listed now gets it a GONE first, in its own namespace (S3, S4). R4: a
 ## snapshot over SNAPSHOT_BUDGET bytes is cut to fit (_cut_to_budget); a mob or body dropped by the cut is not listed,
@@ -1048,7 +1069,13 @@ func snapshot_for(viewer: int) -> Array:
 	for c: LootContainer in _level_containers():
 		if container_relevant(viewer, c):
 			box_list.append(NetLoot.container_entry(c))
-	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state(), mob_list, body_list, box_list]
+	var door_list := []
+	if raid != null:
+		for d: Door in raid.doors:
+			if door_relevant(viewer, d):
+				door_list.append(NetDoors.entry(d))
+	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state(), mob_list, body_list, box_list,
+		door_list]
 	var size := var_to_bytes(s).size()
 	if OS.is_debug_build():
 		snapshot_uncut_max = maxi(snapshot_uncut_max, size)
@@ -1075,25 +1102,32 @@ func snapshot_for(viewer: int) -> Array:
 		if not now_boxes.has(uid):
 			_emit(viewer, NetEvent.gone(tick, uid, NetEvent.NS_CONTAINER))
 	me.known_containers = now_boxes
+	var now_doors := {}
+	for e: Array in s[8]:
+		now_doors[int(e[0])] = true
+	for uid: int in me.known_doors:
+		if not now_doors.has(uid):
+			_emit(viewer, NetEvent.gone(tick, uid, NetEvent.NS_DOOR))
+	me.known_doors = now_doors
 	me.sent.append([tick, me.ack, s[2]])
 	if me.sent.size() > SENT_RECORD:
 		me.sent.pop_front()
 	return s
 
 
-## R4: drop snapshot `s`'s mob, body and container entries (s[5], s[6], s[7]) farthest from `from` (the viewer's avatar)
-## first until `over` bytes are gone; the avatars and the own state are never dropped. An Array encodes each element as
-## itself, so an entry's own var_to_bytes size is exactly what it adds. Surviving entries keep their id order. Counted in
-## snapshots_cut and snapshot_drops (debug builds). If even every mob, body and container entry is not enough, the
-## snapshot stays over budget (the S4.5 check reports it).
+## R4: drop snapshot `s`'s mob, body, container and door entries (s[5] to s[8]; each carries its position at index 2)
+## farthest from `from` (the viewer's avatar) first until `over` bytes are gone; the avatars and the own state are never
+## dropped. An Array encodes each element as itself, so an entry's own var_to_bytes size is exactly what it adds.
+## Surviving entries keep their id order. Counted in snapshots_cut and snapshot_drops (debug builds). If even every mob,
+## body, container and door entry is not enough, the snapshot stays over budget (the S4.5 check reports it).
 func _cut_to_budget(s: Array, from: Vector2, over: int) -> void:
-	var order := [] # [distance squared, list index (5, 6 or 7), index in that list]
-	for li: int in [5, 6, 7]:
+	var order := [] # [distance squared, list index (5 to 8), index in that list]
+	for li: int in [5, 6, 7, 8]:
 		var list: Array = s[li]
 		for i in list.size():
 			order.append([from.distance_squared_to(list[i][2]), li, i])
 	order.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
-	var drop := {5: {}, 6: {}, 7: {}}
+	var drop := {5: {}, 6: {}, 7: {}, 8: {}}
 	var dropped := 0
 	for o: Array in order:
 		if over <= 0:
@@ -1102,7 +1136,7 @@ func _cut_to_budget(s: Array, from: Vector2, over: int) -> void:
 		over -= var_to_bytes(s[li][o[2]]).size()
 		drop[li][o[2]] = true
 		dropped += 1
-	for li: int in [5, 6, 7]:
+	for li: int in [5, 6, 7, 8]:
 		var kept := []
 		var list: Array = s[li]
 		for i in list.size():
