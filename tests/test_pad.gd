@@ -24,6 +24,7 @@ func _initialize() -> void:
 	await test_pad_b_does_not_release_the_mouse()
 	await test_dpad_selects_a_weapon()
 	await test_stash_pad_focus_only_while_pad_active()
+	await test_trader_pad_reachable()
 	await test_bag_pad_focus_only_while_pad_active()
 	_cleanup()
 	Sfx.sink = null
@@ -331,6 +332,71 @@ func test_stash_pad_focus_only_while_pad_active() -> void:
 	use_keyboard()
 	await process_frame
 	check(vp.gui_get_focus_owner() == null, "a key press takes the pad focus away")
+	screen.queue_free()
+	Profile.current = null
+	await process_frame
+
+
+func pad_a() -> void:
+	pad_button(JOY_BUTTON_A)
+	pad_button(JOY_BUTTON_A, false)
+
+
+## #298: the Trader tab, stock rows and Repair rows are reachable and usable with the pad alone.
+func test_trader_pad_reachable() -> void:
+	await frames(2)
+	var worn := ItemStack.new(ItemRegistry.get_def(&"pistol"))
+	worn.durability = 300.0
+	var profile := Profile.new()
+	Profile.current = profile
+	profile.stash.place(worn, Vector2i.ZERO)
+	profile.credits = 500
+	use_keyboard()
+	var screen := StashScreen.new()
+	root.add_child(screen)
+	await process_frame
+	var vp := screen.get_viewport()
+	var tab: Button = screen._trader_tab
+	var stock: Array = screen._stock_buttons
+	var all: Array = [tab] + stock
+	check(all.all(func(c: Control) -> bool: return c.focus_mode == Control.FOCUS_NONE), "keyboard/mouse: the trader tab and stock are FOCUS_NONE")
+	use_pad()
+	await process_frame
+	check(all.all(func(c: Control) -> bool: return c.focus_mode == Control.FOCUS_ALL), "pad: the trader tab and every stock button are FOCUS_ALL")
+	var loadout: Control = screen.find_children("*", "Control", true, false).filter(
+			func(c: Node) -> bool: return c is StashScreen.GridView and c.inv == profile.loadout)[0]
+	loadout.grab_focus()
+	for i in profile.loadout.width:
+		pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	check(vp.gui_get_focus_owner() == tab, "d-pad Right from the loadout grid focuses the Trader tab")
+	pad_a()
+	check(screen._trader_on, "A on the tab opens the trader")
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(vp.gui_get_focus_owner() == stock[0], "Down from the tab focuses the first stock row")
+	var repair_row: Button = screen.repair_button(worn)
+	check(repair_row != null and repair_row.focus_mode == Control.FOCUS_ALL, "the worn gun's repair row is pad-focusable")
+	for i in stock.size() - 1:
+		pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(vp.gui_get_focus_owner() == stock.back(), "Down walks to the last stock row")
+	var id: StringName = Profile.TRADER_STOCK.back()
+	var before := profile.credits
+	var count_before := profile.stash.items().size()
+	pad_a()
+	check(profile.credits == before - Profile.buy_price(id) and profile.stash.items().size() == count_before + 1, "A on a stock row buys it")
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(vp.gui_get_focus_owner() == screen.repair_button(worn), "Down from the last stock row reaches the repair row")
+	var cost := Profile.repair_cost(worn)
+	before = profile.credits
+	pad_a()
+	check(worn.durability > 300.0 and profile.credits == before - cost, "A on the repair row repairs it")
+	var f := vp.gui_get_focus_owner()
+	check(f != null and is_instance_valid(f) and f.is_inside_tree(), "focus is on a live control after the repair rows rebuild")
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	check(vp.gui_get_focus_owner() == loadout, "Left returns to the loadout grid")
+	use_keyboard()
+	await process_frame
+	check(all.all(func(c: Control) -> bool: return c.focus_mode == Control.FOCUS_NONE) and vp.gui_get_focus_owner() == null,
+			"keyboard/mouse releases pad focus from the trader controls")
 	screen.queue_free()
 	Profile.current = null
 	await process_frame
