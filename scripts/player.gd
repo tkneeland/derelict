@@ -1210,20 +1210,21 @@ func _update_equip(delta: float, frame: NetInput = null) -> void:
 
 
 # --- grenades (#42) -----------------------------------------------------
-# Simulation-side: the throw consumes the thrown item here. Q (throw_grenade) throws along the aim, harder the farther
-# the cursor is (120..320 px/s).
+# Simulation-side: the throw consumes the thrown item here. Q (throw_grenade) throws along the aim angle; holding it
+# charges the speed from 120 to 420 px/s over 0.6 s, a tap throws at 120 (#183).
 
 ## Throw one of `stack` (default: the Throw quick key's selection) along aim_angle at `speed` (default: from the aim
 ## point distance). Always spawns a frag Grenade for now. Refused while looting, using a med, reloading or dead, or
 ## with no throwable. Returns the grenade, or null.
 func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
-	if hp <= 0.0 or looting or med_using or equipping or reloading:
+	if throw_blocked():
 		return null
 	var s := stack if stack != null else quick_stack(ItemDef.QUICK_THROW)
 	if s == null or inventory == null or not inventory.items().has(s) or s.def.quick_category != ItemDef.QUICK_THROW:
 		return null # not a throwable in the bag (#182)
 	if speed < 0.0:
-		speed = Grenade.throw_speed(aim_target().distance_to(global_position + shoulder_local()))
+		speed = Grenade.MIN_SPEED # a tap (#183); a held key passes Grenade.throw_speed(hold time)
+	speed = clampf(speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED) # the simulation never trusts a caller's (or later a client's) strength
 	s.count -= 1
 	if s.count <= 0:
 		inventory.remove(s)
@@ -1260,8 +1261,18 @@ func use_quick(cat: StringName) -> bool:
 		ItemDef.QUICK_HEAL:
 			return start_med(quick_stack(cat))
 		ItemDef.QUICK_THROW:
-			return throw_grenade(-1.0, quick_stack(cat)) != null
+			return throw_grenade(Grenade.throw_speed(quick.released_charge), quick_stack(cat)) != null # hold to charge (#183)
 	return false
+
+
+## True while a throw could not start or continue (the same states throw_grenade refuses): a charge in progress is cancelled.
+func throw_blocked() -> bool:
+	return hp <= 0.0 or looting or med_using or equipping or reloading
+
+
+## The Throw key's charge, 0..1 (the HUD bar).
+func throw_charge_progress() -> float:
+	return clampf(quick.charge / Grenade.CHARGE_TIME, 0.0, 1.0)
 
 
 func _update_quick_keys(delta: float) -> void:

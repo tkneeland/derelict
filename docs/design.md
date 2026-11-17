@@ -295,11 +295,13 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   item). A small HUD cell per key (right of the weapon bar) shows the key and the icon of what a tap would use now (Auto shows
   the med it would pick, marked A); the consuming code stays in `Player.start_med` / `throw_grenade`, which re-check the stack
   is in the bag, so this is client intent only (online quick-use would send the item id and the server would re-validate).
-  **Open decision H2 (#183 wants hold-Q to charge the throw):** `QuickSlots.HOLD_OPENS_WHEEL` (default true) is the single
+  **H2 resolved by #183:** holding the Throw key (Q / LB) charges the throw (see Frag grenades) instead of opening a wheel, so the Throw
+  wheel is off by default (`QuickSlots.THROW_HOLD_CHARGES`, true; false gives it back) and the throw uses the first listed throwable; Heal and Use keep
+  their wheel. `QuickSlots.HOLD_OPENS_WHEEL` (default true) is the global
   switch; set it false and holding a key opens no wheel (a hold is a slow tap), freeing the hold for #183.
 - **Frag grenades** (#42, `scripts/weapons/grenade.gd`): item `frag` (1x1, 0.4 kg, stacks to 3), found in crates at weight 6.
-  Q (`throw_grenade`, the Throw quick key, see Quick-use keys) throws one of the selected throwable (the first listed by default) along the aim; strength is the cursor's distance from the shoulder clamped to
-  120..320 px/s. Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
+  Q (`throw_grenade`, the Throw quick key, see Quick-use keys) throws one of the selected throwable (the first listed by default) along the aim angle (aim up to lob over a wall, level for a flat throw). **Hold to charge** (#183): speed rises from `Grenade.MIN_SPEED` 120 to `MAX_SPEED` 420 px/s over `CHARGE_TIME` 0.6 s, released on key-up (a tap throws at 120); the cursor distance no longer sets strength; a thin HUD bar under the crosshair shows the charge; entering a refused state (med, reload, loot, death) cancels the charge and keeps the frag. A full charge at 60 degrees clears a 4-tile wall (apex ~110 px; the previous 120..320 range could not).
+  Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
   deterministic kinematic arc (gravity 600, a ray per tick against solid tiles only, so one-way platforms are
   ignored) that bounces with restitution 0.4 and explodes 2.0 s after the throw. `Grenade.explode(world, at)` damages
   every node in the `damageable` group (mobs, the player, the dummy) within 48 px of its centre: 80 at the centre

@@ -16,9 +16,12 @@ const ACTIONS := {
 const CATEGORIES: Array[StringName] = [ItemDef.QUICK_HEAL, ItemDef.QUICK_THROW, ItemDef.QUICK_USE]
 ## Seconds a key must stay down to count as a hold. A shorter press is a tap and acts on release.
 const HOLD_TIME := 0.25
-## THE H2 SWITCH (#182 vs #183, owner undecided): true = holding a quick key opens its wheel. Set false and a hold
-## is just a slow tap (the wheel never opens); #183's hold-Q-to-charge can then use the hold instead.
+## Global wheel switch: true = holding a quick key opens its wheel. Set false and a hold is just a slow tap (no wheel
+## on any key). The Throw key's hold is separately claimed by the charge, see THROW_HOLD_CHARGES (#183).
 static var HOLD_OPENS_WHEEL := true
+## #183 (the H2 answer for the Throw key): holding Throw charges the throw instead of opening its wheel; Heal and Use
+## keep the wheel. Set false to give the Throw key its wheel back (a hold is then a slow, minimum-power tap).
+static var THROW_HOLD_CHARGES := true
 ## Mouse: relative motion since the wheel opened, clamped to WHEEL_RADIUS px; inside MOUSE_DEADZONE nothing is lit.
 const WHEEL_RADIUS := 40.0
 const MOUSE_DEADZONE := 10.0
@@ -33,6 +36,10 @@ var open_entries: Array[StringName] = []
 var highlight := -1
 ## True once the mouse moved while the wheel was open (the player warps the cursor back on close).
 var mouse_used := false
+## The Throw key's charge (#183): seconds it has been held while it is charging (0 otherwise), and the hold time of the
+## release that just tapped it (read by Player.use_quick; 0 for a quick tap).
+var charge := 0.0
+var released_charge := 0.0
 
 var _pointer := Vector2.ZERO
 var _down := {}
@@ -214,6 +221,7 @@ static func sample_keys() -> Dictionary:
 ## wheel itself.
 func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 	var tapped: Array[StringName] = []
+	charge = 0.0
 	if not MouseCapture.captured:
 		# The Esc menu owns the pointer: no wheel, no taps, and no stale key state for when the capture returns.
 		close()
@@ -246,10 +254,16 @@ func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 		if down and not was:
 			_held[cat] = 0.0
 		elif not down and not was and keys.pressed.get(act, false):
+			released_charge = 0.0
 			tapped.append(cat) # pressed and released inside one tick
+		var charging := cat == ItemDef.QUICK_THROW and THROW_HOLD_CHARGES
+		if charging and down and p.throw_blocked():
+			_suppress[cat] = true # entering a refused state (reload, med, loot, death) cancels the charge and keeps the frag
 		if down:
 			_held[cat] = float(_held.get(cat, 0.0)) + delta
-			if HOLD_OPENS_WHEEL and _held[cat] >= HOLD_TIME and not _suppress.get(cat, false):
+			if charging and not _suppress.get(cat, false):
+				charge = _held[cat]
+			elif HOLD_OPENS_WHEEL and not charging and _held[cat] >= HOLD_TIME and not _suppress.get(cat, false):
 				if p.hp <= 0.0 or p.looting:
 					_held[cat] = 0.0 # a key held through a loot panel is not a hold when the panel closes
 				elif open(cat, p.inventory):
@@ -260,6 +274,7 @@ func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 			if _suppress.get(cat, false):
 				_suppress[cat] = false
 			else:
+				released_charge = float(_held.get(cat, 0.0)) if charging else 0.0
 				tapped.append(cat)
 		_down[cat] = down
 	prune(p.inventory) # a commit above can never leave a just-consumed id selected

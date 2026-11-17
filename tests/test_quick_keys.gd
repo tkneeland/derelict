@@ -116,6 +116,7 @@ func teardown(w: Dictionary) -> void:
 	pad_button(JOY_BUTTON_LEFT_SHOULDER, false)
 	stick_to(Vector2.ZERO)
 	Sfx.sink = null
+	QuickSlots.THROW_HOLD_CHARGES = true
 	QuickSlots.HOLD_OPENS_WHEEL = true # the H2 switch and the capture are restored on every path, pass or fail
 	MouseCapture.captured = true
 	w.root.queue_free()
@@ -293,6 +294,7 @@ func test_wheel_mouse() -> void:
 
 
 func test_wheel_stick() -> void:
+	QuickSlots.THROW_HOLD_CHARGES = false # these cases exercise the Throw wheel; by default a Throw hold charges the throw (#183)
 	var w := make_world([&"bandage", &"medkit"], 50.0)
 	var p: Player = w.player
 	await frames(2)
@@ -309,6 +311,7 @@ func test_wheel_stick() -> void:
 	await frames(2)
 	check(not p.quick.is_open() and p.quick.selection(HEAL) == &"medkit", "releasing the button selects the lit entry")
 	await teardown(w)
+	QuickSlots.THROW_HOLD_CHARGES = false # teardown restored the default
 	# Throw on LB, same gesture
 	var w2 := make_world([&"frag", ItemRegistry.get_def(&"frag")], 100.0)
 	var rock := ItemDef.make(&"test_rock", "Rock", Vector2i(1, 1), 0.1, 1, 1)
@@ -330,6 +333,7 @@ func test_wheel_stick() -> void:
 # --- AC5: Throw lists every throwable --------------------------------------------
 
 func test_throw_lists_throwables() -> void:
+	QuickSlots.THROW_HOLD_CHARGES = false # the Throw wheel is the non-default switch position (#183)
 	var rock := ItemDef.make(&"test_rock", "Rock", Vector2i(1, 1), 0.1, 3, 1)
 	rock.quick_category = THROW
 	var w := make_world([&"frag", &"scrap", rock], 100.0)
@@ -540,6 +544,7 @@ func test_wheel_gated_on_mouse_capture() -> void:
 
 
 func test_failed_open_does_not_retry() -> void:
+	QuickSlots.THROW_HOLD_CHARGES = false # the Throw wheel is the non-default switch position (#183)
 	var w := make_world([&"bandage"], 50.0)
 	var p: Player = w.player
 	await frames(2)

@@ -10,7 +10,9 @@ const MASK_WORLD := Layers.WORLD
 const FUSE := 2.0
 const RESTITUTION := 0.4
 const MIN_SPEED := 120.0
-const MAX_SPEED := 320.0
+const MAX_SPEED := 420.0 # a full charge (#183): at 60 degrees the apex is ~110 px, over a 4-tile (64 px) wall
+## Seconds of holding the Throw key to reach MAX_SPEED (#183); a tap throws at MIN_SPEED.
+const CHARGE_TIME := 0.6
 const RADIUS := 48.0
 const DAMAGE_CENTRE := 80.0
 const DAMAGE_EDGE := 10.0
@@ -26,9 +28,10 @@ var age := 0.0
 var exploded := false
 
 
-## Throw speed for a cursor `dist` px from the thrower, clamped to 120..320 px/s.
-static func throw_speed(dist: float) -> float:
-	return clampf(dist, MIN_SPEED, MAX_SPEED)
+## Throw speed after holding the Throw key for `held` seconds (#183): MIN_SPEED at 0, rising linearly to MAX_SPEED at
+## CHARGE_TIME, clamped. The cursor distance no longer matters.
+static func throw_speed(held: float) -> float:
+	return lerpf(MIN_SPEED, MAX_SPEED, clampf(held / CHARGE_TIME, 0.0, 1.0))
 
 
 ## Name on the raid summary (#139).
