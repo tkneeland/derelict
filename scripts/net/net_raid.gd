@@ -638,6 +638,16 @@ func spawn_puppet(id: int) -> Player:
 	return p
 
 
+## Client: a presentation-only mob (or body) node (#266 D2), hidden by this client's fog while out of sight.
+func spawn_mob_puppet(kind: int, dead: bool) -> MobPuppet:
+	var p := MobPuppet.new()
+	p.kind = kind
+	p.dead = dead
+	FogOfWar.register(p)
+	avatars_node.add_child(p)
+	return p
+
+
 func remove_puppet(p: Player) -> void:
 	p.queue_free()
 

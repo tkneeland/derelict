@@ -70,6 +70,7 @@ func _initialize() -> void:
 		await scenario_hidden_shooter()
 		_report_snapshot_sizes()
 		check(_connected(A) and _connected(B), "both clients accepted every mob entry and event and are still connected")
+		check_no_client_mob_logic()
 		check(H.profile_untouched(), "S2.7: the server never touched Profile.current")
 	H.cleanup()
 	print("net mobs tests: %d checks, %d failed" % [H.checks, H.failures])
@@ -481,6 +482,35 @@ func scenario_kill_credit() -> void:
 		and A.client.bodies.has(body_id) and not A.client.mobs.has(g_id),
 		"S4.3: A saw the gunner's mob entry (%d snapshots), one GONE in the mob namespace at its death (tick %d), and its body entry [id, GUNNER, position] from that snapshot on (first at %d; %d snapshots, %s)"
 			% [listed.size(), gone_t, first_body, bodies.size(), "positions right" if body_ok else "a wrong field"])
+	await H.ticks(NetClient.INTERP_DELAY_TICKS as int + 8)
+	var bp: MobPuppet = A.client.body_puppets.get(body_id)
+	check(not A.client.mob_puppets.has(g_id) and bp != null and bp.dead and bp.kind == NetMobs.Kind.GUNNER
+		and bp.global_position.distance_to(_g1.global_position) < 2.0 and not bp.is_in_group(&"damageable"),
+		"D2: after the GONE A draws no puppet for mob %d and a static dead-look body puppet for body %d at the body's position" % [g_id, body_id])
+
+
+## D2: a client branch holds mob puppets, but no Mob and nothing that simulates: no CollisionObject2D, no physics
+## processing, nothing in the damageable group.
+func check_no_client_mob_logic() -> void:
+	for c: NetRaid in [A, B]:
+		var label := "A" if c == A else "B"
+		var root := c.get_parent()
+		var puppets := 0
+		var bad := 0
+		var stack: Array[Node] = [root]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if n is MobPuppet:
+				puppets += 1
+				if n.is_physics_processing() or n.is_in_group(&"damageable"):
+					bad += 1
+			if n is Mob or (n.get_parent() is MobPuppet) or (n is MobPuppet and n is CollisionObject2D):
+				bad += 1
+		var mine := c.client.mob_puppets.size() + c.client.body_puppets.size()
+		check(bad == 0 and puppets == mine and mine > 0,
+			"D2: %s's branch has %d mob and body puppets, and no Mob node, collision or physics processing under them (%d violations)"
+				% [label, puppets, bad])
 
 
 ## S4.1: a gunner between A and B, both lit toward it, engages and damages the nearer avatar.
@@ -531,6 +561,16 @@ func scenario_nearer_of_two() -> void:
 	check(not dmg.is_empty() and dmg.all(func(e: Array) -> bool: return e.size() == 4) and not _mob_spawns(near_c, g_id).is_empty(),
 		"S4.1: %s's client got %d DAMAGE events (amount and direction only) and the gunner's shots as spawns naming mob %d"
 			% [near_name, dmg.size(), g_id])
+	# D2: the engaged client draws it: a puppet of the right kind at the server position (parked, so interpolation has
+	# caught up), and each shot as a cosmetic bullet naming the mob, never its own.
+	var pup: MobPuppet = near_c.mob_puppets.get(g_id)
+	check(pup != null and pup.kind == NetMobs.Kind.GUNNER and not pup.dead and pup.global_position.distance_to(g.global_position) < 2.0,
+		"D2: %s's client draws mob %d as a GUNNER puppet at its server position (off by %.2f px)"
+			% [near_name, g_id, pup.global_position.distance_to(g.global_position) if pup != null else -1.0])
+	var shots_drawn := near_c.cosmetic_log.filter(func(r: Dictionary) -> bool:
+		return int(r.shooter_ns) == NetEvent.NS_MOB and int(r.shooter) == g_id and int(r.kind) == NetEvent.PROJ_BULLET and not bool(r.predicted))
+	check(not shots_drawn.is_empty() and shots_drawn.all(func(r: Dictionary) -> bool: return bool(r.snapped) and int(r.id) > 0),
+		"D2: %s's client drew %d cosmetic bullets for the gunner's shots (a mob's spawn is never the own shot)" % [near_name, shots_drawn.size()])
 
 
 ## S4.2: a gunner outside A's sight shoots B, then B kills it; neither the mob nor its body leaks to A.

@@ -1339,6 +1339,15 @@ management** (deciding what each peer may know).
   - **Client (D1).** Accepts and type-checks the mob and body entries and the new events (a malformed one disconnects),
     keeps the newest snapshot's `NetClient.mobs` and `bodies`, and applies the N11 ordering rule per namespace
     (`NetClient.ns_gone_tick`).
+  - **Client mob puppets (D2).** Each mob entry is drawn by a `MobPuppet` (`scripts/net/mob_puppet.gd`): a plain
+    `Node2D` with the kind's offline placeholder art, facing, anim state and HP bar from the entry, and a white flash
+    when its HP drops. It has no collision, physics, AI or `Mob` script, is never damageable and registers no kills.
+    Mob puppets are interpolated like avatar puppets (N5: 100 ms behind, no extrapolation) and removed on their
+    namespaced `GONE` or once the render time passes the last snapshot that listed them. Each body entry is a static
+    dead-look `MobPuppet` (no loot UI, S5) removed with its entry or `GONE`. A mob's `BULLET_SPAWN` or `BULLET_ENTER`
+    draws a `CosmeticBullet` (`acid` for `PROJ_ACID`, lobbed under the spit's gravity), never the own predicted shot;
+    its sound plays at the origin by cue. Puppets and mob cosmetics register with the client fog. Protocol stays 7.
+    The captain and stalker (D3) draw as a gunner until their looks are added.
   - **Tests.** `tests/test_net_mobs.gd`; the S2/S3 net tests start the harness with mobs off (`NetRaid.spawn_mobs`).
 
 ### Server-owned profile (#155)
