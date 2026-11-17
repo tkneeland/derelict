@@ -51,7 +51,7 @@ nobody has to keep a terminal open; `-NoSession` skips it (use it on a machine w
 
 An unattended `claude -p` cannot answer permission prompts. By default it runs under your own Claude settings, whose allow
 rules must cover git, gh, bash and the hive scripts; `-SkipPermissions` (an opt-in on the installer or the script) runs it
-with `--dangerously-skip-permissions` instead. Extra claude flags go in `-ClaudeArgs`. The session is stateless by design
+with `--dangerously-skip-permissions` instead. Extra claude flags go in `-ClaudeArgs` or, per machine and one per line, in `keepalive-args.txt` in the state folder (a scoped allowlist: `--permission-mode`, `acceptEdits`, `--allowedTools`, `Bash(git:*)`, ...). The session is stateless by design
 (AT mode reads GitHub, the channel and the repo), so a fresh session picks up where the last one stopped.
 
 ## Claude Code status line
