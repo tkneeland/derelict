@@ -29,6 +29,10 @@ var _trader_on := false
 ## Repair section of the trader tab (#99): one button per worn stash item, rebuilt by refresh_repairs.
 var _repair_box: Control
 var _repair_buttons := {}
+## Pad focus chain of the trader (#298): the tab, the stock buttons, then the repair rows; Left returns to the loadout.
+var _trader_tab: Button
+var _loadout_grid: Control
+var _stock_buttons: Array[Button] = []
 var _workbench: WorkbenchPanel
 var _level_label: Label
 var _xp_bar: ProgressBar
@@ -139,6 +143,9 @@ func _ready() -> void:
 	tab.toggled.connect(func(on: bool) -> void:
 		if on:
 			bench.button_pressed = false)
+	_trader_tab = tab
+	_loadout_grid = loadout_grid
+	_pad_nav.append(tab) # #298: the trader is pad-reachable
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()
@@ -201,6 +208,8 @@ func _apply_device(_device: int, release := true) -> void:
 	_esc_hint.text = InputGlyphs.fill(ESC_HINT) # prompts follow the device (#152)
 	for c in _pad_nav:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
+	for b: Button in _repair_buttons.values(): # rebuilt by refresh_repairs, so not in _pad_nav (#298)
+		b.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	if pad and get_viewport().gui_get_focus_owner() == null:
 		_pad_nav[0].grab_focus()
 	elif not pad and release:
@@ -428,7 +437,10 @@ func set_trader_open(on: bool) -> void:
 	_trader_on = on
 	_trader_panel.visible = on
 	if not on:
-		get_viewport().gui_release_focus() # never leave Space / Enter on a hidden button (#100)
+		if InputDevice.is_pad() and _trader_tab != null:
+			_trader_tab.grab_focus() # #298: the pad stays on the tab, never on a hidden button
+		else:
+			get_viewport().gui_release_focus() # never leave Space / Enter on a hidden button (#100)
 	for g in find_children("*", "Control", true, false):
 		if g is GridView:
 			g.queue_redraw() # sell prices show only while the trader is open
@@ -490,6 +502,8 @@ func _build_trader_panel() -> void:
 		b.position = Vector2(0, y)
 		b.pressed.connect(buy_item.bind(id))
 		b.focus_mode = Control.FOCUS_NONE
+		_stock_buttons.append(b)
+		_pad_nav.append(b) # #298
 		_trader_panel.add_child(b)
 		b.size = Vector2(150, 16) # after add_child: the minimum size now reflects the 8 px override, not the 16 px default
 		var icon := IconView.new() # the item's icon at the right end of its stock row (#115)
@@ -531,6 +545,8 @@ func repair_button(stack: ItemStack) -> Button:
 func refresh_repairs() -> void:
 	if _repair_box == null:
 		return
+	var vp := get_viewport() if is_inside_tree() else null
+	var row := _repair_buttons.values().find(vp.gui_get_focus_owner()) if vp != null else -1
 	for c in _repair_box.get_children():
 		c.queue_free()
 		_repair_box.remove_child(c)
@@ -553,7 +569,31 @@ func refresh_repairs() -> void:
 		_repair_box.add_child(b)
 		b.size = Vector2(150, 16)
 		_repair_buttons[s] = b
+		b.focus_mode = Control.FOCUS_ALL if InputDevice.is_pad() else Control.FOCUS_NONE
 		y += 18
+	_relink_trader_focus()
+	if row >= 0 and InputDevice.is_pad(): # the focused row was freed: land on a live control (#298)
+		var rows := _repair_buttons.values()
+		var target: Control = rows[mini(row, rows.size() - 1)] if not rows.is_empty() else _stock_buttons.back()
+		target.grab_focus()
+
+
+## Chains tab -> stock rows -> repair rows with d-pad Up/Down; every row's Left is the loadout grid (#298).
+## Runs after each refresh_repairs, since the repair buttons are new every time.
+func _relink_trader_focus() -> void:
+	if _trader_tab == null:
+		return
+	var chain: Array[Control] = [_trader_tab]
+	chain.append_array(_stock_buttons)
+	for b in _repair_buttons.values():
+		chain.append(b)
+	for i in chain.size():
+		var c := chain[i]
+		c.set_focus_neighbor(SIDE_TOP, c.get_path_to(chain[maxi(i - 1, 0)]))
+		c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(chain[mini(i + 1, chain.size() - 1)]))
+		if i > 0:
+			c.set_focus_neighbor(SIDE_LEFT, c.get_path_to(_loadout_grid))
+			c.set_focus_neighbor(SIDE_RIGHT, c.get_path_to(c))
 
 
 ## Level and XP bar (read-only: the numbers come from Profile).

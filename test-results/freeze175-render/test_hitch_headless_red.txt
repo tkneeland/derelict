@@ -1,0 +1,32 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Static function "session_line()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:79)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "sl" variable because the value doesn't have a set type.
+          at: GDScript::reload (res://tests/test_hitch.gd:79)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:85)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:87)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:89)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:91)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:93)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:96)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:98)
+SCRIPT ERROR: Parse Error: Static function "classify()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:99)
+SCRIPT ERROR: Parse Error: Too many arguments for "record_frame()" call. Expected at most 2 but received 3.
+          at: GDScript::reload (res://tests/test_hitch.gd:105)
+SCRIPT ERROR: Parse Error: Static function "window_state()" not found in base "HitchLogger".
+          at: GDScript::reload (res://tests/test_hitch.gd:108)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "ws" variable because the value doesn't have a set type.
+          at: GDScript::reload (res://tests/test_hitch.gd:108)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "lf" variable because the value doesn't have a set type.
+          at: GDScript::reload (res://tests/test_hitch.gd:126)
+ERROR: Failed to load script "res://tests/test_hitch.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript.cpp:2907)

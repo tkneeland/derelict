@@ -904,7 +904,19 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Dev tools
 
 - **Hitch logger (#121, #175)**: in debug builds (`OS.is_debug_build()`, even with the debug gate off, so normal playtests record freezes) the `HitchWatch` autoload (`scripts/debug/hitch_logger.gd`) appends any
-  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> run=<pid>:<mode> phases=[...] mon=[...] events=[...]`.
+  frame over 100 ms to `user://hitches.log` as `timestamp frame=<ms> scene=<name> run=<pid>:<mode> phases=[...] win=[...] class=<class> mon=[...] events=[...]`.
+  `win` is the window state at the stall (`focus`, `draw` = `window_can_draw()`, `mode`, `screen`, `hz`, `vsync`, `drawn` = frames drawn
+  since the previous frame, `change` = the last focus/can_draw flip and its age, e.g. `hidden@1200ms`); `class` is the pure
+  `HitchLogger.classify()` result: `render`, `process`, `physics`, `os` (the dominant phase), `no-draw` (a window that could not draw:
+  `draw=0`, or `drawn=0` with the os phase dominant, and no render phase; a process or physics stall is never no-draw; never on a headless display, which uses the dominant phase) or `unknown` (no phases). The first
+  hitch of each log path per process is preceded by one session line (`session driver=.. method=.. adapter=.. vendor=.. type=.. api=..
+  screens=..`); it is written once per log path per process, so deleting the log mid-process does not write another.
+  `HitchWatch.last_frame()` returns `{ms, phases, win, class}` of the frame just closed for every frame (set before the phase reset;
+  read it from a `process_frame` listener, `phase_ms()` is already reset by then). All of this sampling stays behind the
+  `OS.is_debug_build()` gate. `tests/soak_raid.gd` prints the session line, tags each frame over 250 ms with class and window state,
+  takes `--vsync=on|off` (it prints the mode read back; `off` is uncapped unless `--maxfps=N`; both restored at finish) and
+  summarises both `all over 250ms` and `visible over 250ms` (no-draw reported separately; unknown counts as visible; the no-draw
+  exclusion from the bar waits for owner approval that the occlusion hypothesis is confirmed).
   `run` names the process (`game`, `headless`, or `script <path>` for `godot -s`); `godot -s` runs (tests, perf harnesses) log to
   `user://hitches_scripts.log` instead, because headless tests on a busy machine have multi-second frames (a level built in one
   frame) that read like game freezes (#175). `phases` splits the frame's wall time into `process` (scripts, timers, tweens,
@@ -1021,6 +1033,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
+  The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
 
 ## Networking (#154)
 

@@ -140,6 +140,7 @@ hive_review_passed() { # <repo-slug> <pr>
   [ "$REQUIRE_REVIEW_PASS" = 1 ] || return 0
   if [ "$PRIVATE" = 1 ]; then [ -f "$HIVE_STATE/review-passed/${1//\//__}-$2" ]; else gh pr view "$2" -R "$1" --json labels -q '.labels[].name' 2>/dev/null | grep -qx review-passed; fi; }
 hive_mark_review() { # <repo-slug> <pr> passed|blocked|clear
+  hive_guard mark-review || return 1
   local k=${1//\//__}-$2 d
   if [ "$PRIVATE" = 1 ]; then
     rm -f "$HIVE_STATE/review-passed/$k" "$HIVE_STATE/review-blocked/$k"
@@ -219,6 +220,42 @@ hive_msg_quota_until() {
   local u; u=$(tr -d '\r ' 2>/dev/null < "$HIVE_STATE/.msg-backoff-until")
   case $u in ''|*[!0-9]*) return 1;; esac
   [ "$u" -gt "${HIVE_NOW:-$(date -u +%s)}" ] && echo "$u"
+}
+# ---- control-panel mode (issue #300) -----------------------------------------------------------------------
+# hive_pid_alive <pid>: Git Bash-safe (ps -W lists Windows pids); unknown when neither tool works counts as dead
+hive_pid_alive() { [ -n "$1" ] || return 1; kill -0 "$1" 2>/dev/null && return 0
+  if ps -W >/dev/null 2>&1; then ps -W 2>/dev/null | awk -v p="$1" '$1==p||$4==p{f=1} END{exit !f}'; else return 1; fi; }
+# hive_keepalive_running: this account's keepalive (hive-keepalive.sh, or the PowerShell one on Windows) is alive. Reads the first
+# field of $HIVE_STATE/keepalive.pid ("<pid>" or "<pid> <ticks>") and guards against a recycled pid by checking the command line.
+hive_keepalive_running() {
+  local p cmd w
+  [ -f "$HIVE_STATE/keepalive.pid" ] || return 1
+  p=$(head -n 1 "$HIVE_STATE/keepalive.pid" 2>/dev/null | tr -d '\r'); p=${p%%[[:space:]]*}
+  case $p in ''|*[!0-9]*) return 1;; esac
+  hive_pid_alive "$p" || return 1
+  cmd=$(ps -p "$p" -o command= 2>/dev/null | head -n 1)
+  [ -n "$cmd" ] || cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)   # Git Bash: ps has no -o, but /proc has the script's argv
+  if [ -n "$cmd" ]; then case $cmd in *hive-keepalive.sh*) return 0;; *) return 1;; esac; fi
+  w=$(ps -W 2>/dev/null | awk -v p="$p" '$1==p||$4==p{print; exit}')
+  if [ -n "$w" ]; then case $(printf '%s' "$w" | tr 'A-Z' 'a-z') in *powershell*|*pwsh*) return 0;; *) return 1;; esac; fi
+  return 0   # alive but neither ps could name it: trust the pid file
+}
+# hive_control_panel: an interactive session on a machine whose always-on keepalive session runs. Advisory, not a security boundary.
+# hive_in_session_screen: an always-on session started before HIVE_SESSION existed has no env var; it is still the keepalive's
+# `screen -dmS hive-<repo>-<account>` child, so a SCREEN ancestor with that session name marks it (no-op where ps -o is missing).
+hive_in_session_screen() {
+  local p=$$ i c
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d '[:space:]'); case $p in ''|0|1|*[!0-9]*) return 1;; esac
+    c=$(ps -o command= -p "$p" 2>/dev/null)
+    case $c in *"-dmS hive-"*"-$HIVE_ACCOUNT "*|*"-dmS hive-"*"-$HIVE_ACCOUNT") return 0;; esac
+  done; return 1; }
+hive_control_panel() { [ "${HIVE_SESSION:-}" != always-on ] && hive_keepalive_running && ! hive_in_session_screen; }
+# hive_guard <action>: refuses AT-only actions from a control-panel session
+hive_guard() {
+  hive_control_panel || return 0
+  echo "hive: $1 refused: this is a control-panel session (the always-on session owns AT work). Pass it on with a ticket or PR comment, or by typing into the always-on screen session." >&2
+  return 1
 }
 # hive_pidlock <pidfile>: takes a pidfile lock for this shell ($$; noclobber makes the create atomic). Exit 1 when a live
 # process holds it; a stale file (dead pid) is replaced. hive_pidunlock <pidfile> removes it only while it holds our pid.

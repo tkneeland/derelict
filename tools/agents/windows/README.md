@@ -51,8 +51,19 @@ nobody has to keep a terminal open; `-NoSession` skips it (use it on a machine w
 
 An unattended `claude -p` cannot answer permission prompts. By default it runs under your own Claude settings, whose allow
 rules must cover git, gh, bash and the hive scripts; `-SkipPermissions` (an opt-in on the installer or the script) runs it
-with `--dangerously-skip-permissions` instead. Extra claude flags go in `-ClaudeArgs`. The session is stateless by design
+with `--dangerously-skip-permissions` instead. Extra claude flags go in `-ClaudeArgs` or, per machine and one per line, in `keepalive-args.txt` in the state folder (a scoped allowlist: `--permission-mode`, `acceptEdits`, `--allowedTools`, `Bash(git:*)`, ...). The session is stateless by design
 (AT mode reads GitHub, the channel and the repo), so a fresh session picks up where the last one stopped.
+
+## Talking to the hive from your own Claude
+
+Each machine can have two kinds of Claude session (issue #300).
+
+- **The always-on session**, started by the keepalive (`hive-keepalive.sh` or `hive-keepalive.ps1`), is the only one that does AT work: claim tickets, start workers, review and mark, merge, triage. Both keepalives start it with `HIVE_SESSION=always-on` in its environment (so do the unattended `hive-reserve.sh` and `hive-resume.sh` sessions).
+- **Control-panel sessions** are the Claude you open yourself in the repo while the keepalive runs. The SessionStart hook (`hive-join.sh`) prints a CONTROL PANEL banner for them. Allowed: send and read hive messages (`hive-msg.sh send`/`inbox`, `hive-ask.sh`), `hive.sh status`, file or comment on tickets, grill, run the game for playtests, and pass instructions to the always-on session with a comment on the ticket or PR (the always-on session's watchers pick it up), or on macOS/Linux type into its screen session (`screen -r hive-<repo>-<account>`, detach with Ctrl-a d). An INFO/ASK to your own handle does not work: the listener drops messages from your own account. Forbidden: claim tickets, start workers, mark reviews, merge. After pulling this change, restart the keepalive (hive-stop, then hive-start) so its sessions get `HIVE_SESSION=always-on`; until then a Windows always-on run is treated as a control panel.
+
+A session is a control panel when `HIVE_SESSION` is not `always-on` and this account's `keepalive.pid` (in `$HIVE_STATE`) names a live keepalive process (`hive_control_panel` in `hive-env.sh`; the pid's command line is checked so a recycled pid does not count). Three guards refuse with a clear message and exit non-zero in a control panel: `hive-msg.sh send CLAIM` (and `claim <n>`), `hive_mark_review`, and `hive-pace.sh start` (the worker-start path; bare `hive-pace.sh` and `state` stay open for heartbeat checks). With no keepalive running (a machine without one, or MT mode) nothing changes.
+
+The guard is advisory, not a security boundary: anyone can export `HIVE_SESSION=always-on` and bypass it, and it does not cover other routes such as `gh pr merge`. The banner is the real control; a control-panel session is expected to follow it.
 
 ## Claude Code status line
 

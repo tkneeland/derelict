@@ -170,4 +170,4 @@ sed -e "s#{{ACCOUNT}}#$HIVE_ACCOUNT#g" -e "s#{{TICKETS}}#${work[*]}#g" -e "s#{{R
 log "starting $SESSION for #${work[*]} (needed=$needed)"
 # absolute claude path and plain bash -c: a login shell resets PATH and loses ~/.local/bin
 cl=$(command -v claude) || { log "claude not on PATH"; exit 0; }
-screen -dmS "$SESSION" bash -c "export HIVE_ACCOUNT=$HIVE_ACCOUNT PATH=$(printf '%q' "$PATH"); cd $(printf '%q' "$ROOT") && $(printf '%q' "$cl") -p --dangerously-skip-permissions < $(printf '%q' "$pf") >> $(printf '%q' "$HIVE_STATE/reserve-session.log") 2>&1"
+screen -dmS "$SESSION" bash -c "export HIVE_ACCOUNT=$HIVE_ACCOUNT HIVE_SESSION=always-on PATH=$(printf '%q' "$PATH"); cd $(printf '%q' "$ROOT") && $(printf '%q' "$cl") -p --dangerously-skip-permissions < $(printf '%q' "$pf") >> $(printf '%q' "$HIVE_STATE/reserve-session.log") 2>&1"

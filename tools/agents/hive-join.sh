@@ -10,7 +10,7 @@
 # Silent on success apart from the status. Never blocks or fails the session: the whole check runs under a watchdog
 # (HIVE_JOIN_TIMEOUT seconds, default 4) and the exit code is always 0. No network use of its own; the cached status
 # starts a detached refresh (hive.sh: at most once a minute, one at a time) that outlives the watchdog by design.
-# Env (tests): HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
+# Env (tests): HIVE_JOIN_NO_START=1 (never start a supervisor; only report what would restart), HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
 # SINGLE_ACCOUNT (and PRIVATE) mode: only the team-memory reminder and the local status line; no channel to restart.
 AG=$(cd "$(dirname "$0")" && pwd)
 if [ -z "${HIVE_JOIN_INNER:-}" ]; then
@@ -28,6 +28,12 @@ fi
 unset HIVE_JOIN_INNER   # do not leak into supervisors we spawn
 . "$AG/hive-env.sh" >/dev/null 2>&1 || { echo "hive: no account conf for this machine (set HIVE_ACCOUNT), not joined"; exit 0; }
 echo "hive: read docs/agents/team-memory.md (the hive's shared memory) before working."
+# first, before the slow steps, so the watchdog cannot cut the banner off
+if hive_control_panel; then
+  echo "hive: CONTROL PANEL session. This account's always-on keepalive session does all AT work; follow this instead of the AT prompt."
+  echo "  ALLOWED: send and read hive messages (hive-msg.sh send/inbox, hive-ask.sh); hive.sh status; file or comment on tickets; grill; run the game for playtests; pass instructions to the always-on session with a ticket or PR comment, or by typing into its screen session (an INFO/ASK to your own handle is dropped by the listener)."
+  echo "  FORBIDDEN: claim tickets, start workers, mark reviews, merge."
+fi
 
 case ${HIVE_JOIN_OS:-$(uname -s)} in MINGW*|MSYS*|CYGWIN*|windows) WIN=1;; *) WIN=0;; esac
 age() { local m; m=$(hive_mtime "$1") || { echo 999999; return; }; echo $(( $(date +%s) - m )); }
@@ -52,9 +58,6 @@ start_unix() {
 # any running `hive-msg.sh listen` (bare, launchd, keepalive or our supervisor) is alive: never start a second one
 listener_running() { LC_ALL=C pgrep -f 'hive-msg.sh listen' >/dev/null 2>&1 || ps -ax -o command 2>/dev/null | grep -q '[h]ive-msg.sh listen' \
   || ps -W 2>/dev/null | grep -q '[h]ive-msg.sh listen'; }
-# pid_alive <pid>: Git Bash-safe (ps -W lists Windows pids); unknown when neither tool works counts as alive
-pid_alive() { [ -n "$1" ] || return 1; kill -0 "$1" 2>/dev/null && return 0
-  if ps -W >/dev/null 2>&1; then ps -W 2>/dev/null | awk -v p="$1" '$1==p||$4==p{f=1} END{exit !f}'; else return 1; fi; }
 need=""
 # msg: the listener + heartbeat supervisor rewrites msg-status.json every 60 s
 if [ "$SINGLE_ACCOUNT" != 1 ] && [ -f "$HIVE_STATE/msg.conf" ] && [ "$(age "$HIVE_STATE/msg-status.json")" -gt "${HIVE_JOIN_STALE:-180}" ] && ! listener_running; then need="$need msg"; fi
@@ -62,10 +65,11 @@ if [ "$SINGLE_ACCOUNT" != 1 ] && [ -f "$HIVE_STATE/msg.conf" ] && [ "$(age "$HIV
 if [ "$WIN" = 1 ]; then
   [ -f "$HIVE_STATE/triage-status.json" ] && [ "$(age "$HIVE_STATE/.triage-watch-alive")" -gt 900 ] && need="$need triage"
   [ -f "$HIVE_STATE/automerge-status.json" ] && [ "$(age "$HIVE_STATE/automerge-status.json")" -gt 86400 ] \
-    && ! pid_alive "$(cat "$HIVE_STATE/automerge.pid" 2>/dev/null | tr -d '\r')" && need="$need automerge"
+    && ! hive_pid_alive "$(cat "$HIVE_STATE/automerge.pid" 2>/dev/null | tr -d '\r')" && need="$need automerge"
   [ -f "$HIVE_STATE/beacon-status.json" ] && [ "$(age "$HIVE_STATE/beacon-status.json")" -gt 900 ] && need="$need beacon"
 fi
-if [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
+if [ -n "$need" ] && [ -n "${HIVE_JOIN_NO_START:-}" ]; then echo "hive: would restart${need} (HIVE_JOIN_NO_START set, nothing started)"
+elif [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
   if [ "$WIN" = 1 ]; then
     # one detached hive-start.ps1 for everything (it skips watchers that already run), so the watchdog never cuts a launch in half
     ps=powershell.exe; command -v powershell.exe >/dev/null 2>&1 || ps=powershell
