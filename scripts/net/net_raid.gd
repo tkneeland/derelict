@@ -50,6 +50,8 @@ var my_id := 0
 var connected := false
 var avatars_node: Node2D
 var camera: GameCamera
+## Client: the line-of-sight fog on the predicted avatar (#265 D2): presentation only, the server's relevant() stays the authority.
+var fog: FogOfWar
 ## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
 var hud: CanvasLayer
 var report: FileAccess
@@ -517,6 +519,9 @@ func _on_raid_info(info: Variant) -> void:
 		add_child(camera)
 		camera.apply_limits(level.world_rect())
 		camera.make_current()
+	fog = FogOfWar.new()
+	fog.setup(level, avatar, camera)
+	add_child(fog)
 	if standalone and DisplayServer.get_name() != "headless":
 		build_hud()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
@@ -574,7 +579,9 @@ func _on_event(ev: Variant) -> void:
 
 
 func spawn_puppet(id: int) -> Player:
-	return _spawn_avatar(id, Player.NetRole.PUPPET)
+	var p := _spawn_avatar(id, Player.NetRole.PUPPET)
+	FogOfWar.register(p) # hidden by this client's fog while out of its avatar's sight
+	return p
 
 
 func remove_puppet(p: Player) -> void:

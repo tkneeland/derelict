@@ -1151,6 +1151,9 @@ management** (deciding what each peer may know).
     the snapshot; a disconnect sends it at once. The client removes the puppet at once (no grace).
   - **Sound cues:** a shot by an avatar a peer cannot see, within `Sfx.MAX_DISTANCE` (900 px) of that peer's avatar,
     gets it a `SOUND` (cue `GUNSHOT`, the muzzle position, tick), no entity id; the client plays it with `Sfx.play_at`.
+  - **Client fog (#265 D2):** each client runs its own `FogOfWar` on its predicted avatar (built when it joins, headless
+    included; never on the server) for terrain dimming and hiding puppets and cosmetic bullets out of sight. It is
+    presentation only; the server's `relevant()` stays the authority on what a client knows. No protocol change.
   - Doors: the networked raid has none yet. When S5 adds them, closed doors block sight through the same world collision
     layer (and their corners go to `compute_sight` as the fog's do).
 - **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one

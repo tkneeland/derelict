@@ -307,6 +307,7 @@ func _on_bullet_spawn(ev: Array) -> void:
 func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shooter: int) -> Dictionary:
 	var node := CosmeticBullet.new()
 	node.velocity = vel
+	FogOfWar.register(node)
 	raid.avatars_node.add_child(node)
 	node.global_position = at
 	var rec := {}
