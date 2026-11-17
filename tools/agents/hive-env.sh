@@ -234,6 +234,7 @@ hive_keepalive_running() {
   case $p in ''|*[!0-9]*) return 1;; esac
   hive_pid_alive "$p" || return 1
   cmd=$(ps -p "$p" -o command= 2>/dev/null | head -n 1)
+  [ -n "$cmd" ] || cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)   # Git Bash: ps has no -o, but /proc has the script's argv
   if [ -n "$cmd" ]; then case $cmd in *hive-keepalive.sh*) return 0;; *) return 1;; esac; fi
   w=$(ps -W 2>/dev/null | awk -v p="$p" '$1==p||$4==p{print; exit}')
   if [ -n "$w" ]; then case $(printf '%s' "$w" | tr 'A-Z' 'a-z') in *powershell*|*pwsh*) return 0;; *) return 1;; esac; fi
