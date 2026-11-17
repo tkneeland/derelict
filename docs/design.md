@@ -1023,7 +1023,8 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 ## Networking (#154)
 
 Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
-moves players only; mobs, loot and shooting join in slice 2. Items marked *(default)* are the plan's defaults for the
+moves players; shooting and PvP run on the server since #264 (#36 S2); mobs, loot, doors and raid rules join in later
+slices. Items marked *(default)* are the plan's defaults for the
 owner's open questions H1-H6 on #1; change them here when the owner decides.
 
 Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
@@ -1042,7 +1043,8 @@ management** (deciding what each peer may know).
   last 4 unacked input frames (unreliable ordered), so a lost packet costs nothing. The server sends each peer a
   snapshot at 20 Hz (every 3rd tick).
 - **N3 Input frames** are the only client-to-server gameplay message: `[seq, move_x, move_y, buttons, aim]` (buttons:
-  jump held, up held, down held, jump pressed, up pressed). A client never sends a position, velocity or outcome.
+  jump held, up held, down held, jump pressed, up pressed; protocol 5 sends the v3 frame, N3b). A client never sends a
+  position, velocity or outcome.
   - The input RPC is the only `any_peer` method; every server-to-client RPC is `authority`, so the engine drops it if a
     client calls it.
   - The server rejects (and counts) a packet that is not an Array of 1-8 well-formed frames, whole. It clamps the axes
@@ -1081,12 +1083,18 @@ management** (deciding what each peer may know).
     (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
     loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
     `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
-- **N3b Input frame v3 (#36 plan; the offline seam is #262, sent from S2 with protocol 3).** Per-tick combat controls
+- **N3b Input frame v3 (#36 plan; the offline seam is #262, sent since #264 at protocol 5).** Per-tick combat controls
   go in the input frame, not intents: `[seq, move_x, move_y, buttons, aim, slot]`. The buttons add fire held, fire
   pressed, reload pressed, melee pressed and flashlight pressed; `slot` is the selected weapon slot (0-2, clamped).
   `NetInput.encode_v3` / `decode_v3` carry it (decode rejects a malformed frame the way v2 does, requires an int slot,
-  masks unknown bits); until S2 the wire stays v2 (`encode` sends the v2 buttons only) and `PROTOCOL_VERSION` is
-  unchanged. A held repeat clears the new "pressed" edges and dropped frames fold them forward, like jump.
+  masks unknown bits). Clients send v3 (`NetClient` packs `encode_v3`) and the server decodes only v3
+  (`NetInput.decode_packet`), so a v2 frame is now malformed; `encode` / `decode` stay as the v2 codec. A held repeat
+  clears the new "pressed" edges and dropped frames fold them forward, like jump. A slot past the held guns selects
+  nothing (the server avatar keeps its gun).
+  - Server: each tick a live avatar runs `step_movement` then `Player.step_combat` on the same frame, so the gun, its
+    `fire_rate` cooldown, the magazine and the reload timer are the server's alone; a flood of fire presses never
+    shoots faster. A server avatar's trigger ignores `MouseCapture`, and the debug build's infinite reserve is offline
+    only: a network avatar reloads from its carried `ammo`.
   - Offline seam: `Player` combat and its cancels read a frame, not `Input` directly: the gun (fire held, reload), melee, the
     med cancel (fire held, jump or up pressed) and the armor-equip cancel (a new fire press, jump or up pressed).
     OFFLINE samples that frame from `Input` once per tick exactly as before (a direct call outside the tick, such as
@@ -1101,7 +1109,9 @@ management** (deciding what each peer may know).
   newest snapshot's state at the acked `seq` with its prediction; on a mismatch (over 0.01 px or a different flag) it
   restores the server's state and replays the unacked frames silently. A correction over 0.5 px is drawn as an offset
   that decays over 0.1 s; one over 64 px snaps. All movement stepping runs inside the physics frame. Movement timers
-  are separate from gun and visual timers, so a replay never speeds up the gun.
+  are separate from gun and visual timers, so a replay never speeds up the gun. The movement state ends with the
+  carried weight (#264): a server avatar carries its kit, so a client restores the server's weight with the rest of the
+  state and predicts at it (a different weight counts as a mismatch).
 - **N5 Other players** are drawn by snapshot interpolation 100 ms (two snapshot intervals) in the past *(default, H3:
   set by playtest)*, linearly between the two snapshots around that time, holding the last pose when starved (no
   extrapolation). A puppet missing from one snapshot stays; it is removed only once the render time has passed the last
@@ -1112,12 +1122,29 @@ management** (deciding what each peer may know).
   shows its shot at once and matches it to the server's by (shooter, input `seq`). Hits, damage and kills are the
   server's alone. No lag-compensation rewind at first, since bullets are visible travelling projectiles *(default,
   H2: revisit after a networked playtest)*.
+  - As built (#264, server half): a server avatar's shot spawns a real `Projectile` in the server's world with
+    `hit_mask = Projectile.HIT_MASK | Layers.PLAYER` (the shooter excluded by RID, as offline); `Player.take_damage`,
+    with armor, runs on the server. The server names each bullet (`NetServer.bullets`) and sends the spawn event (bullet
+    id, shooter peer id, the shooter's input `seq`, origin at the muzzle, velocity, tick) to every peer, since
+    `relevant()` is all-true until S3; the bullet's end (`Projectile.ended`) goes to every peer as a hit or despawn
+    event (bullet id, tick). The server draws nothing (no casing). Clients only log the events so far: cosmetic bullets,
+    the predicted shot and the HUD are the client half (#264 D2).
 - **N7 Interest management.** Each peer's snapshot is built through one filter, `NetServer.relevant(viewer, entity)`.
   Slice 1: every avatar is relevant. From slice 2 an entity's state is sent only while it is in sight of that peer's
   player by the fog's own rule (cast from the shoulder; solid tiles and closed doors block), computed on the server.
   When sight is lost the server sends one "gone" notice and the client hides the entity at once, as the fog does now:
   no grace period of live state *(default, H4)*. Sounds go out as positional cue events, never entity state. A hidden
   enemy's state never reaches the client, so a wallhack has nothing to show.
+- **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one
+  function, `NetRaid._send(peer, kind, payload)`, for every kind: `snapshot`, `event` (N11), `raid_info` and `profile`
+  (and intent replies and container contents from S5). In a debug build only, with the test flag
+  `NetRaid.capture_outbox` set, `_send` first appends `[server tick, kind, deep copy of payload]` to the peer's
+  `NetServer.Peer.outbox`, a ring of the last 600 ticks (10 s). A test avatar with no network behind it gets nothing.
+  Leak checks (S3 on) read the outbox, never `Peer.sent`. **Leak** (for viewer V and an entity X the server says V
+  cannot see at tick T): X's id as an entity key; a `Vector2` within 2 px of X or inside its hitbox (positional sound
+  cues excepted); a damage, hit or death event naming X as attacker or source; contents of a container V has not
+  opened in reach; the state of a body, pile or door out of V's sight. A bullet entering V's view without a shooter id
+  is not a leak of its shooter.
 - **N8 Launch flags.** One binary. `--server [--port N] [--bind IP] [--seed S]` runs a dedicated server for one raid
   (with `--headless`); `--connect <host> [--port N]` joins as a client. Flags work before or after `--`. No flag:
   single-player as before (dev and offline tests). `--server` and `--connect` are the real launch path and work in
@@ -1128,8 +1155,10 @@ management** (deciding what each peer may know).
   `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
   with `--server` it still exits non-zero, so a misconfigured server is loud.
 - **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
-  `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/test_net.gd`). Process level: three
-  Godot processes with the real flags (`tests/test_net_processes.gd`).
+  `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/net_harness.gd`, used by
+  `tests/test_net.gd` and `tests/test_net_combat.gd`; it sets `Profile.current` to a read-only sentinel before the
+  server starts and checks it is unchanged after). Process level: three Godot processes with the real flags
+  (`tests/test_net_processes.gd`).
 - **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
   crates, doors, extracts, raid timer, fog, darkness or HUD. The client never reads or writes a local profile file and
   never writes the profile: it holds a pushed read-only mirror (the server owns the profile: see "Server-owned profile
@@ -1143,6 +1172,41 @@ management** (deciding what each peer may know).
   disconnects it (`NET: malformed raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
   avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
   `last_rooms`.
+- **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
+  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot]`. The
+  client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
+- **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
+  `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
+  - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to every peer (N6);
+  - `BULLET_HIT` and `BULLET_DESPAWN` (bullet id), to every peer;
+  - `DAMAGE` (amount after armor, direction), to the victim only: no attacker or source id (N7a);
+  - `DEATH`, to the victim.
+  - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
+    malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). "Gone", sound cues, container
+    contents and results join in later slices. **Ordering rule** (S3): the client keeps, per entity, the tick of the
+    last "gone"; a snapshot older than it has that entity's entry ignored, a newer one re-adds it. Events for one entity
+    apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late.
+- **N12 Spread.** Offline keeps `randf_range(-spread, spread)` exactly. A server avatar's `spread_provider` is
+  `NetServer._spread_offset`: the roll is the first 4 bytes of SHA-256 (`HashingContext`) of the raid seed, a per-raid
+  salt, the peer id and the frame's input `seq`, mapped to `-spread..spread`. The salt is 16 bytes from
+  `Crypto.generate_random_bytes`, drawn when the server starts; it is never sent, printed, logged or put in any
+  payload, so a client cannot pre-cancel the spread with a forged aim. A repeated (held) frame keeps its `seq`, so two
+  shots on one repeated frame share a roll. The shooter's client will draw its own shot with plain random spread and
+  snap it to the spawn event for its (shooter, `seq`) (client half).
+- **N15 Server kit (until #155 drives the loadout).** `NetServer.arm_avatar` gives every avatar, on the server and
+  before it enters the tree (so `Player._ready`'s default SMG never applies): a pistol (equipped), one `ammo` stack of 3
+  pistol magazines (36 rounds), one bandage, no armor worn; and its `NetServer.Peer` an empty secure pouch and a
+  balance of `ExtractZone.SMUGGLER_FEE` (250) credits, which nothing reads until S6. Perks and level are the defaults.
+  The server never reads the local profile (`Profile.current`), and nothing from a client's profile is sent or trusted;
+  `Peer.profile` and `raid_inventory` (#155) are not touched by the kit.
+- **Death (KIA, #264).** At 0 HP a server avatar is killed in action: out of play (never stepped again, in nobody's
+  snapshot, not damageable, no collision), the peer stays connected (it keeps getting its own snapshots at 0 HP) and
+  does not respawn. Its bag and worn armor stay where it fell as a `LootContainer` player body (`NetServer.Peer.body`).
+  The raid result (`resolve_raid`) is not applied yet: raid rules and results are S6.
+- **Q14 PvPvE.** Players can shoot each other (server bullets hit `Layers.PLAYER`). Friendly fire is on for everyone
+  until parties exist.
+- **Q18 Body loot.** A dead player's body holds everything it carried and wore except the secure pouch, which stays
+  with the player. Looting a body over the network arrives with networked loot (S5).
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
 
 ### Server-owned profile (#155)
@@ -1197,7 +1261,7 @@ single-player, dev and offline tests only.
 Owner decision (#1, round 12): **Steam login only**, no passwords of our own, plus a debug login for dev and tests. The
 server derives the player id; a client never names one.
 
-- **Hello (protocol version 4).** `[magic 0x48, version u32, kind u8, credential length u16, credential, token]`. `kind`
+- **Hello (protocol version 4 on; 5 since #264).** `[magic 0x48, version u32, kind u8, credential length u16, credential, token]`. `kind`
   is `KIND_STEAM` (1: the credential is a Steam auth session ticket, at most 1024 bytes) or `KIND_DEV` (0: the credential
   is the dev-login name). The v3 debug player id is gone. Code: `NetAuth` (`scripts/net/net_auth.gd`), the hello codec in
   `NetRaid`.
