@@ -1023,9 +1023,9 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 ## Networking (#154)
 
 Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
-moves players; shooting and PvP run on the server since #264 (#36 S2); mobs, loot, doors and raid rules join in later
-slices. Items marked *(default)* are the plan's defaults for the owner's open questions H1-H6 on #1; change them here
-when the owner decides.
+moves players; shooting and PvP run on the server since #264 (#36 S2), and mobs since #266 (#36 S4); loot, doors and
+raid rules join in later slices. Items marked *(default)* are the plan's defaults for the owner's open questions H1-H6
+on #1; change them here when the owner decides.
 
 Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
 player's body in a networked raid), **input frame** (one tick of a player's controls), **snapshot** (the server's
@@ -1039,6 +1039,11 @@ management** (deciding what each peer may know).
   snapshot by RPC, so one function decides what each peer may know (N7). Default port 24600 *(default, H1)*.
   WebSocket/WebRTC are rejected (TCP head-of-line blocking; browsers are not a target). A Steam sockets peer is a later
   transport swap behind the same `MultiplayerPeer`, decided with Steam login.
+  - ENet's packet throttle is off for every client (the server sets its deceleration to 0 on connect, and ENet sends the
+    setting to the client): the default throttle lowers itself on round-trip jitter alone, not loss, and then drops that
+    share of a peer's unreliable packets at the sender, so a burst of reliable events (a firefight) could starve the
+    peer's snapshots. Snapshots are already small and budgeted (R4 in the #36 plan: one snapshot fits one UDP datagram,
+    at most 1200 bytes; see "Server mobs"), so nothing needs throttling. (#266)
 - **N2 Rates.** Server and clients simulate at the 60 Hz physics rate. A client sends one packet per tick holding its
   last 4 unacked input frames (unreliable ordered), so a lost packet costs nothing. The server sends each peer a
   snapshot at 20 Hz (every 3rd tick).
@@ -1214,8 +1219,8 @@ management** (deciding what each peer may know).
   `tests/test_net.gd`, `tests/test_net_combat.gd`, `tests/test_net_interest.gd` and `tests/test_net_fog.gd`; it sets
   `Profile.current` to a read-only sentinel before the server starts and checks it is unchanged after). Process level:
   three Godot processes with the real flags (`tests/test_net_processes.gd`).
-- **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
-  crates, doors, extracts, raid timer, fog, darkness or HUD (an HP/ammo HUD since #264). The client never reads or writes a local profile file and
+- **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs (until
+  #266: see "Server mobs"), crates, doors, extracts, raid timer, fog, darkness or HUD (an HP/ammo HUD since #264). The client never reads or writes a local profile file and
   never writes the profile: it holds a pushed read-only mirror (the server owns the profile: see "Server-owned profile
   (#155)"). On connect the client's first message is a hello (protocol version, login credential and debug token: see "Login (#156)"), sent
   as a reliable custom packet (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer`
@@ -1231,7 +1236,8 @@ management** (deciding what each peer may know).
   combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot]`. The
   client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
-  `GONE`, `BULLET_ENTER` and `SOUND`.
+  `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
+  entries]` (see "Server mobs"); the client still accepts the 5-field form as a snapshot with no mob payload.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1245,6 +1251,11 @@ management** (deciding what each peer may know).
   - `GONE` (entity id), once, when an avatar the peer was told about leaves its sight (sight lost, KIA or disconnect;
     #265);
   - `SOUND` (cue, position; no entity id), an unseen gunshot within 900 px (N7, #265).
+  - Protocol 7 (#266, see "Server mobs"): a mob's shot is `BULLET_SPAWN` with the mob id, `seq` 0, then `NS_MOB` and
+    the projectile kind (and, for acid, the spit gravity); a mob's or a mob body's `GONE` adds its namespace (`NS_MOB`,
+    `NS_BODY`; an avatar's keeps the 3-field form); an acid `BULLET_ENTER` adds `PROJ_ACID` and the spit gravity; an
+    unseen acid lob is an `ACID` cue (positional, as `GUNSHOT`); and a map-wide `SOUND` (cue only, no position or
+    id) carries the captain's `BOSS_ROAR`.
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
     malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and results join
     in later slices. **Ordering rule** (built in #265): the client keeps, per entity, the server tick of the last
@@ -1252,8 +1263,8 @@ management** (deciding what each peer may know).
     entity left sight), a later one re-adds it. On a `GONE` the client drops the puppet and the entity's stored entries
     up to that tick at once. Events for one entity apply in tick order; a cosmetic bullet is fast-forwarded by the
     ticks it arrived late. Debug builds also keep every applied snapshot (`NetClient.snapshot_log`) and every played
-    sound (`sound_log`: cues and seen remote shots), and a test hook (`hold_snapshots`) holds snapshots back to deliver
-    them late (S3.3).
+    sound (`sound_log`: cues and seen remote shots, and from #266 each map-wide cue with a null position), and a test
+    hook (`hold_snapshots`) holds snapshots back to deliver them late (S3.3).
   - As built (#264 D2, client half; `NetClient`, `CosmeticBullet`): bullets a client draws are `CosmeticBullet` nodes
     (no physics, no collision, no damage, never a `Projectile`); the server's events place and end them.
     - Own shot: when the frame fires and the local gun can (fire-rate timer, magazine, not reloading or switching) the
@@ -1297,6 +1308,140 @@ management** (deciding what each peer may know).
 - **Q18 Body loot.** A dead player's body holds everything it carried and wore except the secure pouch, which stays
   with the player. Looting a body over the network arrives with networked loot (S5).
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
+- **Server mobs (#266, #36 S4 D1; protocol 7).** The regular kinds as built: gunner, crawler, swarm, scavenger, spitter,
+  brute, vent moth; the captain, the stalker and the raid event's surge from D3; a client draws mobs from D2.
+  - **Shared spawn.** `MobSpawner` (`scripts/mob/mob_spawner.gd`) holds the roster code `Main` used to inline:
+    `spawn_regular`, `spawn_captain`, `spawn_stalker`, `spawn_surge`. `Main` calls it unchanged (single player is the
+    same roster, order, loot seeds and candidates). The server (`NetRaid._spawn_mobs`) calls `spawn_regular` with the
+    level it built from the raid seed, under a `Mobs` node, so it spawns exactly the single-player roster.
+  - **Candidates.** Every mob's candidates are every live avatar (#263 `add_target`): a mob spawned before anyone
+    joined gets each avatar when its peer joins (`NetServer.add_peer`), and a mob added later gets every live avatar
+    (`NetServer.add_mob`, via the `Mobs` node's `child_entered_tree`).
+  - **Ids and namespaces.** A mob gets a small per-raid id (1, 2, ... in spawn order; `NetMobs`); a mob that dies
+    leaving a body gives that body the next body id (1, 2, ... in order of death). Ids live in their own namespaces
+    (`NetEvent.NS_MOB`, `NS_BODY`), never mixed with an avatar's ENet peer id (`NS_AVATAR`).
+  - **Entries.** Mob entry `[id, bits, position]`, `bits` = kind (4 bits) | `Mob.State` (3) | facing left (1) | HP byte
+    `ceil(hp / max_hp x 255)`, 1-255 for a live mob (8): 36 bytes encoded, for the R4 budget. Body entry `[id, kind,
+    position]`, no contents (looting is S5). A dead mob's entry ends (a `GONE` in the mob namespace at the next
+    snapshot) and its body entry begins in that same snapshot; a vent moth leaves no body.
+  - **Ids are monotonic.** Mob ids and body ids only ever count up in a raid, so a client can count the spawns and the
+    deaths it is told about (the highest id it has seen). That is accepted: the layout seed, which every client gets in
+    `raid_info` (#154, before S4), already gives away the whole starting roster, and the ids say no more than that
+    plus how many joined or died, never where.
+  - **Sight.** A mob reaches a viewer only through `NetServer.mob_relevant`: one of its fog sample points in sight
+    (`point_in_sight`, the N7 rule, one ray per point); a body through `body_relevant` on three points just above where
+    it lies. Each viewer gets a namespaced `GONE` when one leaves its sight; a KIA viewer sees none (F7 from #265: a
+    dead player cannot ghost for a live one). Each mob class holds its own points (`fog_points_at`, a static on `Mob`
+    and on each kind that overrides it), so a client's `MobPuppet` is tested by its fog at the same points
+    (`NetMobs.sample_points`).
+  - **Events (protocol 7).** Avatar shapes are unchanged. A mob's bullet is `BULLET_SPAWN [.., mob id, 0, origin,
+    velocity, NS_MOB, PROJ_BULLET]` and its acid `[.., NS_MOB, PROJ_ACID, gravity]`: the shooter's spit gravity
+    (`AcidSpit.gravity`, a float, 0 to 10000) rides along so the client's arc follows the server's. A mob's or body's
+    `GONE` is `[GONE, tick, id, namespace]`; a `BULLET_ENTER` adds the projectile kind and the gravity only for acid
+    (`[.., PROJ_ACID, gravity]`), so a plain bullet entering view never says whether a mob or a player fired it. Cues:
+    `GUNSHOT` and `ACID` (positional, `[SOUND, tick, cue, position]`), and from D3 `BOSS_ROAR` (map-wide only,
+    `[SOUND, tick, cue]`); a cue in the other form is malformed.
+  - **Mob projectiles** (a gunner's or scavenger's bullet, a spitter's or the captain's acid) are server `Projectile`s
+    hitting world and `PLAYER`, as offline, and go through the S3 rules: the spawn (naming the mob) only to viewers
+    that see the mob, otherwise a `BULLET_ENTER` where it enters view and never within the mob's hitbox + 2 px (F1
+    from #265: a hidden shooter's muzzle is never placed; judged from the mob's recorded positions this tick and last),
+    leave-despawn, ends only to the viewers that see them, and a `SOUND` cue for an unseen shot within 900 px. A mob
+    shoots in its own `_physics_process`, after the server's step in the frame, so its shot is announced in the next
+    step, once `NetMobs.record` has the mob where it stood when it fired, and stamped with that tick: the spawn, the
+    mob's recorded position and its snapshot entry agree (N1 in the #266 review). A mob that died between its shot and
+    that step still counts as seen where it fell.
+  - **Kill credit.** `Mob.take_damage` keeps the last damage source; `Mob.killer()` is it when it is a player. A death
+    calls the raid group's `register_kill(xp, mob, killer)` (single player: the one run, as before), and on the server
+    `NetServer.register_kill` credits the killer's W3 `RaidRun` (`NetServer.Peer.run`); a kill naming no avatar (a
+    grenade until S5) is nobody's. Raid end and results stay S6. There is no `Raid` (group `raid`) on the server yet,
+    so the group call reaches nobody there and `NetServer` is the one credit path; when S6 puts a `Raid` on the server,
+    exactly one of the two must credit the kill (not both, or a kill counts twice).
+  - **Noticing** uses the server avatar's `flashlight_on` (toggled by the input frame's flashlight bit) and its aim:
+    the #61 rule, unchanged.
+  - **Client (D1).** Accepts and type-checks the mob and body entries and the new events (a malformed one disconnects),
+    keeps the newest snapshot's `NetClient.mobs` and `bodies`, and applies the N11 ordering rule per namespace
+    (`NetClient.ns_gone_tick`).
+  - **Client mob puppets (D2).** Each mob entry is drawn by a `MobPuppet` (`scripts/net/mob_puppet.gd`): a plain
+    `Node2D` with the kind's offline placeholder art, facing, anim state and HP bar from the entry, and a white flash
+    when its HP drops. It has no collision, physics, AI or `Mob` script, is never damageable and registers no kills.
+    Mob puppets are interpolated like avatar puppets (N5: 100 ms behind, no extrapolation) and removed on their
+    namespaced `GONE` or once the render time passes the last snapshot that listed them. Each body entry is a static
+    dead-look `MobPuppet` (no loot UI, S5) removed with its entry or `GONE`. A mob's `BULLET_SPAWN` or `BULLET_ENTER`
+    draws a `CosmeticBullet` (`acid` for `PROJ_ACID`, lobbed under the gravity its event carries), never the own
+    predicted shot; its sound plays at the origin by cue. Puppets and mob cosmetics register with the client fog.
+    Protocol stays 7. The captain and the stalker draw with their offline looks (D3): the captain's growths follow the
+    phase its HP fraction gives, without the wind-up flash; the stalker has its pale eyes and no health bar. A vent
+    crawler is a crawler. Only a body entry draws a corpse: a swarm crawler past the pack's first
+    `SWARM_LOOT_BODIES` and a vent moth leave no body, so a client's puppet of one simply goes on its `GONE` (offline
+    they leave a corpse look for a moment; that presentation is S7).
+  - **Captain (D3).** `NetRaid._spawn_mobs` spawns it after the regular kinds through `MobSpawner.spawn_captain`, as
+    `Main` does: on a level with a lair, with its loot seed index, lair rect and vents. Its phase-2 vent crawlers are
+    added under the `Mobs` node, so each gets the next mob id and every live avatar as a candidate (`add_mob`); they
+    also inherit the captain's candidates (#263). Offline every captain sound is map-wide and positional (heard through
+    fog). On the wire its roars, at each phase change and at its death, go out map-wide as `[SOUND, tick, BOSS_ROAR]`
+    with no position and no id (`NetServer.map_wide_cue`, to every live peer; a KIA peer hears none), so they never
+    give away where an unseen captain is. Its acid lob is a mob projectile (D1's rules), so a viewer that cannot see the
+    captain gets a positional `ACID` cue within 900 px of the lob, as for any unseen shot: N7a's exemption for sound
+    cues (a position, never an id). Its steps, growls and vent hiss are not sent. The lair lights (phase 3) are
+    presentation, S7.
+  - **Stalker (D3).** Spawned through `MobSpawner.spawn_stalker` on the same raid-chance roll as offline (about 1 raid
+    in 8 from the layout seed; forced by `Debug.force_stalker` in debug builds). In the vents (`is_venting()`: hidden,
+    no body) it is relevant to nobody, wherever it stands, so no entry is sent and a viewer that knew it gets a `GONE`
+    as it slips in. On the server it has no fog, so `player_sees` takes its no-fog branch: a clear ray within 400 px
+    from any live candidate's eye, and every live avatar is a candidate. It takes no damage, so its HP byte always reads
+    full, and it never leaves a body.
+  - **Raid events (D3).** The server runs the raid's seeded event as offline (`RaidEvents.setup_server`: the same
+    layout seed, table, chance and trigger time, the raid length from `Raid.duration_for`), ticked by `NetRaid` before
+    each server step, with no `Raid` on the server (raid rules are S6). Only the infestation surge acts: its crawlers
+    spawn through `MobSpawner.spawn_surge` under the `Mobs` node, at the spots offline picks around its player, here
+    around the first live avatar in join order (`NetRaid.surge_origin`; the player spawn with none live), with the
+    same loot seed indices, as server mobs with every live avatar as a candidate. The spots are out of sight of that
+    first live avatar only, and by offline's rule (`RaidEvents.sight_blocked`: a tile-stepped line from its feet, not
+    the N7 sight rule), falling back to the farthest spots even in sight on a sparse map; any other avatar may see a
+    crawler appear (seed 4242, origin at the spawn: 2 of the 3 spots are in the spawn room). The other kinds trigger
+    but do nothing on the server yet: the hull breach needs extract zones (S6), the supply drop needs networked loot
+    (S5), and the blackout is presentation (S7), as are the event's announcement and the surge's screech, which are not
+    sent.
+  - **Snapshot budget (R4, the #36 plan).** One snapshot must fit one UDP datagram without fragmentation: at most
+    1200 bytes of `var_to_bytes` payload (`NetServer.SNAPSHOT_BUDGET`, under a 1400-byte path MTU less ENet and UDP/IP
+    headers); never raised. `NetServer.snapshot_for` measures each snapshot it builds; over the budget it drops mob and
+    body entries, farthest from the viewer's avatar first, until it fits (`_cut_to_budget`; avatars and the own state
+    are never dropped). An entity dropped by the cut is simply not listed, so a viewer that knew it gets the same
+    namespaced `GONE` as when it leaves sight, and it re-enters like a re-sighting once it fits (the N11 ordering rule
+    takes it back from a later snapshot). Debug builds count the cut snapshots and dropped entries
+    (`NetServer.snapshots_cut`, `snapshot_drops`) and the largest snapshot before any cut (`snapshot_uncut_max`).
+    A mob a viewer sees but whose entry was cut can still have its shots reach that viewer as spawns naming it.
+  - **Tick time and snapshot size (D4, S4.4, S4.5).** `tests/test_net_mobs.gd` ends with a report-only scenario run
+    twice (`NetHarness.perf_start` / `perf_run`): the seed-4242 roster (28 mobs) and 8 test avatars with no network
+    (`NetServer.add_peer(.., remote = false)`), 600 real engine physics frames with the mobs' own AI and physics
+    running against the avatars, (1) spread over the map, each beside a roster mob, and (2) clustered: the 8 side by
+    side in the spawn room, all in each other's sight, pulling the trigger as fast as the pistol fires (so every shot's
+    spawn or entry decision and `_check_bullets` run for every viewer), next to a full swarm (`RoomLayout.SWARM_MAX`, 8
+    new swarm crawlers) and 12 roster mobs moved in, 4 of them killed so their bodies lie there too: R4's worst case.
+    Each prints `INFO: S4.4 [spread|clustered, holding fire] server tick (whole physics frame) p50 X ms, p95 Y ms, max Z
+    ms over 600 ticks (..)`. The whole tick is timed from the start of the physics frame (where the events,
+    `NetServer.step` and, on a snapshot tick, `snapshot_for` of all 8 viewers run) to the end of the last node's
+    `_physics_process` (a probe node at the highest processing priority), so it includes every mob's AI, rays and
+    `move_and_slide`; a second line reports the net server logic alone, labelled as such.
+    `Performance.TIME_PHYSICS_PROCESS` is not usable per tick (the engine refreshes it about once a second, as the
+    worst frame of that second, physics step included), so it is printed only as an upper-bound cross-check. It never
+    fails on the numbers (machine load varies), only on the run not happening. The by-hand check is
+    `godot --headless --path . -s tests/perf_net_server.gd` (not a `test_*.gd`, so `run_all.sh` skips it): the same
+    two scenarios, exiting 1 when either one's whole-tick p95 is not under 16.6 ms. Its output is kept in
+    `test-results/perf-net-server/`. Measured on the dev machine (5 runs): spread, whole tick p50 2.0-2.7 ms, p95
+    5.4-8.5 ms, max 8.9-11.7 ms; clustered and holding fire, whole tick p50 2.9-3.6 ms, p95 8.6-9.7 ms, max 11.9-13.2
+    ms (the net logic alone p95 5.8-6.6 ms). Snapshot size: every snapshot is measured over the whole run, as it leaves (`NetRaid._send` calls
+    `NetServer.note_snapshot` in debug builds) or, for the perf avatars with no network, as `snapshot_for` builds it
+    (`perf_run` calls `note_snapshot`): a size histogram, count and maximum per server (`snapshot_hist`,
+    `snapshot_count`, `snapshot_max`). The worst case needs the cut: before it, the clustered snapshot reaches 1540
+    bytes (the networked scenario that crowds 34 gunners beside A, 1776); with it, every snapshot of every run is
+    within 1200 (max 1200, p95 1180 over about 4280 snapshots; 13924 entries dropped in the clustered run, 120 in the
+    networked one, none in the spread run). The test prints `INFO: S4.5 snapshot bytes max M, p95 P (budget 1200) ..` with the drops and
+    asserts max <= 1200 in every run and that a run that needed the cut used it. Delta compression is not used.
+  - **Tests.** `tests/test_net_mobs.gd`. The in-process S2/S3 net tests start the harness with mobs off, and so do
+    the login and profile tests (`tests/test_net_auth.gd`, `tests/test_net_profile.gd`): `NetRaid.spawn_mobs`, read
+    only in debug builds (a release server always spawns its mobs). `tests/test_net_processes.gd` runs a real
+    `--server` process, which spawns its mobs as any server does.
 
 ### Server-owned profile (#155)
 

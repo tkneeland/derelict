@@ -103,9 +103,13 @@ func eye_global() -> Vector2:
 	return global_position
 
 
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## A moth's fog sample points were it at `p` (a client's MobPuppet reads them).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p, p + Vector2(0, -4), p + Vector2(0, 4), p + Vector2(-6, 0), p + Vector2(6, 0)])
+
+
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 func is_telegraphing() -> bool:

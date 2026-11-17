@@ -73,10 +73,14 @@ func xp_reward() -> int:
 	return 60
 
 
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## A brute's fog sample points were it standing at `p` (a client's MobPuppet reads them).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -16), p + Vector2(0, -30),
 		p + Vector2(-12, -16), p + Vector2(12, -16)])
+
+
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 ## True during the charge's wind-up (the telegraph: the red rear-up and the roar).

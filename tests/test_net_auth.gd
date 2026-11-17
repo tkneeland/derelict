@@ -158,6 +158,7 @@ func _branch(branch_name: String, config := {}) -> NetRaid:
 func _server(branch_name: String, config := {}, validator: AuthValidator = null) -> NetRaid:
 	var s := _branch(branch_name, config)
 	s.auth = validator
+	s.spawn_mobs = false # a login test: no mobs (#266)
 	for attempt in 2:
 		var port := randi_range(20000, 45000)
 		if s.start_server("127.0.0.1", port, SEED) == OK:

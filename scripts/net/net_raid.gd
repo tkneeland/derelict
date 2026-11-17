@@ -5,14 +5,16 @@ extends Node2D
 ## server's seed, owns the avatars and drives the tick order. Server logic lives in NetServer, client logic in
 ## NetClient. Slice 2's server combat (#264): avatars shoot and take damage on the server (PvP, the N15 kit), and every
 ## server-to-client payload leaves through _send (N7a); N11 events go by _net_event. A client draws cosmetic bullets and
-## an HP/ammo HUD; mobs, loot, doors and fog come later. The profile is server-owned (#155): the server
+## an HP/ammo HUD; loot and doors come later. Server mobs (#266): the server spawns the level's mob roster (the regular
+## kinds, the captain, the stalker) through MobSpawner (Main's own spawner) under its Mobs node and runs the raid's
+## seeded event (the surge); a client draws them as MobPuppets. The profile is server-owned (#155): the server
 ## loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror and sends
 ## validated intents (NetIntent), never a profile, credits, items or XP.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 6 # v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 7 # v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -26,6 +28,10 @@ const HELLO_TIMEOUT_SEC := 5.0
 ## A refused peer is sent its reject code, then disconnected this long after (so the code arrives first).
 const REJECT_GRACE_SEC := 0.3
 const MAX_PEERS := 8
+## N1: ENet's default packet throttle interval and acceleration (ENET_PEER_PACKET_THROTTLE_INTERVAL and _ACCELERATION),
+## kept when _unthrottle sets the deceleration to 0.
+const THROTTLE_INTERVAL_MS := 5000
+const THROTTLE_ACCELERATION := 2
 ## A client that has not joined (connected and received raid_info) within this fails.
 const CONNECT_TIMEOUT_SEC := 10.0
 ## A peer whose Steam ticket is still being validated after this long is refused (the validator itself gives up at 8 s).
@@ -85,6 +91,14 @@ var profiles_received := 0
 ## Server, tests only: keep every payload _send sends in the peer's N7a outbox (NetServer.Peer.outbox). Read only in a
 ## debug build; a release build never records.
 var capture_outbox := false
+## Server, tests only: spawn the level's mobs (#266). The in-process tests of the avatar-only slices (S2, S3) and of
+## login and the profile turn it off before start_server, so their scenarios stay about avatars. Read only in a debug
+## build: a release server always spawns its mobs.
+var spawn_mobs := true
+## Server: the parent of every mob and of every projectile a mob fires (null with no mobs).
+var mobs_node: Node2D
+## Server: the raid's seeded event (#107; #266 D3: only the surge acts), ticked with the server; null with no mobs.
+var events: RaidEvents
 
 
 func _ready() -> void:
@@ -131,6 +145,8 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	server.raid_seed = level.layout_seed
+	if spawn_mobs or not OS.is_debug_build():
+		_spawn_mobs()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	_mp().peer_packet.connect(_on_peer_packet)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -138,10 +154,63 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 	return OK
 
 
+## Server (#266, #36 S4): the level's mob roster, spawned by MobSpawner exactly as single player's Main spawns it (same
+## level seeds, indices and order): the regular kinds (D1), then the captain when the level has a lair and the stalker
+## on the same raid-chance roll (D3), all under the Mobs node. Every mob (the captain's vent crawlers and the surge's
+## crawlers too) and every projectile a mob fires is handed to the server as it enters the tree (_on_mobs_child). The
+## captain's map-wide roars go out as map-wide cues (NetServer.map_wide_cue). The raid's seeded event runs here too
+## (RaidEvents.setup_server); only its surge acts in S4.
+func _spawn_mobs() -> void:
+	mobs_node = Node2D.new()
+	mobs_node.name = "Mobs"
+	add_child(mobs_node)
+	mobs_node.child_entered_tree.connect(_on_mobs_child)
+	var none: Array[Player] = [] # no avatar yet: NetServer.add_peer adds each to every live mob
+	MobSpawner.spawn_regular(mobs_node, level, none)
+	var captain := MobSpawner.spawn_captain(mobs_node, level, none)
+	if captain != null: # offline every captain sound is map-wide; only its roars go out, and with no position (N7a)
+		captain.phase_changed.connect(func(_phase: int) -> void: server.map_wide_cue(NetEvent.BOSS_ROAR))
+		captain.died.connect(func(_at: Vector2) -> void: server.map_wide_cue(NetEvent.BOSS_ROAR))
+	MobSpawner.spawn_stalker(mobs_node, level, none)
+	events = RaidEvents.new()
+	events.name = "RaidEvents"
+	add_child(events)
+	events.setup_server(level, Raid.duration_for(level), surge_origin)
+	events.surge_spawned.connect(func(at: Array) -> void: MobSpawner.spawn_surge(mobs_node, level, at, none))
+
+
+## Server: the point the surge's spots are chosen around (single player: its one player): the first live avatar in join
+## order, or the level's player spawn while none is live.
+func surge_origin() -> Vector2:
+	for p: NetServer.Peer in server.peers.values():
+		if not p.kia and p.avatar != null and p.avatar.is_inside_tree():
+			return p.avatar.global_position
+	return level.player_spawn
+
+
+func _on_mobs_child(n: Node) -> void:
+	if n is Mob:
+		server.add_mob(n as Mob)
+	elif n is Projectile and (n as Projectile).shooter is Mob:
+		server.add_mob_projectile(n as Projectile)
+
+
 func _on_peer_connected(id: int) -> void:
 	if not is_server():
 		return
+	_unthrottle(id)
 	_unaccepted[id] = 0.0 # no avatar and no raid_info until the peer's hello checks out
+
+
+## N1: ENet's packet throttle off for peer `id` (deceleration 0, so it stays at PACKET_THROTTLE_SCALE). ENet's default
+## throttle lowers itself on round-trip jitter alone, not loss, and then discards that share of the peer's unreliable
+## packets at the sender: a burst of reliable events (a firefight) on a jittery link could starve its snapshots
+## entirely. The configuration is sent to the client too, so its input packets are never throttled either.
+func _unthrottle(id: int) -> void:
+	var enp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var pp := enp.get_peer(id) if enp != null else null
+	if pp != null:
+		pp.throttle_configure(THROTTLE_INTERVAL_MS, THROTTLE_ACCELERATION, 0)
 
 
 ## A custom packet from a peer: the hello (accept the peer, or refuse it before anything spawns), or, once accepted, a
@@ -227,7 +296,8 @@ func push_profile(id: int) -> void:
 
 ## N7a: the one way a server-to-client payload leaves, for every kind: &"snapshot", &"event" (N11), &"raid_info" and
 ## &"profile". In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
-## outbox. A peer with no network behind it (a test avatar) gets nothing.
+## outbox; in any debug build a snapshot's size also goes into the run's size record (NetServer.note_snapshot, S4.5). A
+## peer with no network behind it (a test avatar) gets nothing.
 func _send(id: int, kind: StringName, payload: Variant) -> void:
 	var p: NetServer.Peer = server.peers.get(id) if server != null else null
 	if p != null and not p.remote:
@@ -235,8 +305,11 @@ func _send(id: int, kind: StringName, payload: Variant) -> void:
 	var mp := multiplayer.multiplayer_peer
 	if mp == null or mp.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
-	if OS.is_debug_build() and capture_outbox and p != null:
-		server.record_outbox(p, kind, payload)
+	if OS.is_debug_build() and p != null:
+		if kind == &"snapshot":
+			server.note_snapshot(payload)
+		if capture_outbox:
+			server.record_outbox(p, kind, payload)
 	match kind:
 		&"snapshot":
 			_net_snapshot.rpc_id(id, payload)
@@ -594,6 +667,16 @@ func spawn_puppet(id: int) -> Player:
 	return p
 
 
+## Client: a presentation-only mob (or body) node (#266 D2), hidden by this client's fog while out of sight.
+func spawn_mob_puppet(kind: int, dead: bool) -> MobPuppet:
+	var p := MobPuppet.new()
+	p.kind = kind
+	p.dead = dead
+	FogOfWar.register(p)
+	avatars_node.add_child(p)
+	return p
+
+
 func remove_puppet(p: Player) -> void:
 	p.queue_free()
 
@@ -642,6 +725,8 @@ func _net_event(ev: Variant) -> void:
 
 func _physics_process(delta: float) -> void:
 	if server != null:
+		if events != null:
+			events.tick(delta) # before the step, so a surge's crawlers are recorded on the tick they appear
 		if server.step(delta):
 			for id: int in server.peers:
 				if server.peers[id].remote:

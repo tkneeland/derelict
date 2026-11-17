@@ -1,0 +1,118 @@
+# Server mobs verification at 68901d1 (base e266d5a), Windows 11, Godot 4.6.2 headless, ENet on 127.0.0.1
+## build: godot --headless --path . --import --quit
+build done
+## D6: git diff --exit-code e266d5a -- project.godot
+diff exit=0
+## E6/D7: offline mob, event and raid-run tests byte-identical to e266d5a
+diff exit=0
+## protocol: PROTOCOL_VERSION := 7
+## S4.1-S4.5: server mobs (noticing, leaks incl. boundary/muzzle/acid/vent/surge/body, kill credit, tick report, snapshot budget with the R4 cut)
+## tests/test_net_mobs.gd exit=0 bad=0
+PASS: N11 per namespace: a mob GONE hides mob 3 (body 3 stays), a snapshot built before it does not bring it back, a later one does; an avatar GONE and a body GONE with the same number never touch mob 3
+PASS: S4.3: the dead gunner is a lootable body on the server (body id 1, holding 2 stacks)
+PASS: S4.3: the killing hit was A's, and A's run got the kill and its 25 XP (kill XP 25, kills 1)
+PASS: S4.3: B's run got nothing (kill XP 0, kills 0)
+PASS: N1: the server's ENet peer for A has the throttle off as applied: deceleration 0 (0), acceleration 2, interval 5000 ms (ENet's defaults)
+PASS: N1: the server's ENet packet throttle toward A held at 32/32 through A's fire: no unreliable snapshot was dropped by the sender
+PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 294), and its body entry [id, GUNNER, position] from that snapshot on (first at 294; 8 snapshots, positions right)
+PASS: S4.1: the gunner engaged and damaged the nearer avatar B (110 px; HP 100 -> 84, 8 per bullet), not the first registered, and the farther one kept 100 HP
+PASS: S4.1: B's client got 2 DAMAGE events (amount and direction only) and the gunner's shots as spawns naming mob 2
+PASS: S4.3: B's killing hit credited B's run with 25 XP
+PASS: S4.2: the hidden gunner's bullets reached A only as 3 BULLET_ENTERs [kind, tick, bullet id, position, velocity], never a spawn
+PASS: S4.2: A heard each of the 3 hidden shots as a GUNSHOT cue with no entity id (3 cues)
+PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 433-514 (36 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 433-514 (36 snapshots and events; 0 leaks)
+PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 433-514 (36 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 433-514 (36 snapshots and events; 0 leaks)
+PASS: S4.2 (a): one sample point in A's sight (truth) makes the gunner relevant on the server (mob_relevant), and A got its entry
+PASS: S4.2 (a): 6 px past the edge every sample point is out of A's sight (truth) at all 45 ticks, the server agrees (not relevant), and A got one GONE in the mob namespace
+PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 529-573 (15 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 529-573 (15 snapshots and events; 0 leaks)
+PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 27.3 px from its position)
+PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 583-650 (31 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 583-650 (31 snapshots and events; 0 leaks)
+PASS: N1: every one of its shots reached A as a spawn exactly when the server's record of where it stood at the spawn's tick is in A's sight, and each of A's 45 snapshots listed it exactly then (0 spawns, 0 snapshots disagree)
+PASS: S4.2 (c): the hidden spitter's globs reached A only as 1 BULLET_ENTERs [.., ACID, gravity 400], never a spawn, and A drew them under that gravity
+PASS: S4.2 (c): A heard each of the 1 hidden lobs as a positional ACID cue with no entity id (1 cues)
+PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 804-905 (37 payloads, 3 events checked; 0 leaks)
+PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 804-905 (37 snapshots and events; 0 leaks)
+PASS: S4.2 (c): in A's sight the spitter's 1 lobs reached A as spawns [.., mob 30, 0, origin, velocity, NS_MOB, ACID, gravity 400], drawn under that gravity
+PASS: S4.2 (e): A got body 3's entry, and never the mob's entry or a GONE for it
+PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1091-1113 (8 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1091-1113 (8 snapshots and events; 0 leaks)
+PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1135-1196 (21 payloads, 1 events checked; 0 leaks)
+PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1135-1196 (21 snapshots and events; 0 leaks)
+PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1137-1196 (20 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1137-1196 (20 snapshots and events; 0 leaks)
+PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1137-1196 (20 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1137-1196 (20 snapshots and events; 0 leaks)
+PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1198-1347 (50 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1198-1347 (50 snapshots and events; 0 leaks)
+PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1546-1591 (15 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1546-1591 (15 snapshots and events; 0 leaks)
+INFO: S4.5 [networked run] snapshot bytes max 1200, p95 516 over 1078 snapshots (largest before the R4 cut 1776; 8 snapshots cut, 120 entries dropped)
+INFO: S4.4 [spread] server tick (whole physics frame) p50 2.224 ms, p95 7.400 ms, max 10.823 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
+INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.649 ms, p95 5.549 ms
+INFO: S4.4 [spread] mean 3.8 mob and body entries per snapshot (1600 snapshots)
+INFO: S4.5 [S4.4 spread] snapshot bytes max 624, p95 624 over 1600 snapshots (largest before the R4 cut 624; 0 snapshots cut, 0 entries dropped)
+PASS: S4.4 [spread]: 600 ticks ran with 8 avatars (no network) and the full 28-mob roster
+INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 3.050 ms, p95 8.440 ms, max 18.338 ms over 600 ticks (8 avatars, 36 mobs, 5 bodies, 468 bullets fired)
+INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.751 ms, p95 5.970 ms
+INFO: S4.4 [clustered, holding fire] mean 11.0 mob and body entries per snapshot (1600 snapshots)
+INFO: S4.5 [S4.4 clustered, holding fire] snapshot bytes max 1180, p95 1180 over 1600 snapshots (largest before the R4 cut 1540; 1600 snapshots cut, 13924 entries dropped)
+PASS: S4.4 [clustered, holding fire]: 600 ticks ran with 8 avatars (no network) and the full 28-mob roster, 8 swarm crawlers, 5 bodies, 468 bullets
+INFO: S4.5 snapshot bytes max 1200, p95 1180 (budget 1200) over 4278 snapshots in 3 runs; largest before the R4 cut 1776, 14044 entries dropped
+PASS: S4.5: every snapshot of every run (4278 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1200), the worst case kept within it by the R4 cut (14044 entries dropped)
+net mobs tests: 116 checks, 0 failed
+## S2/S3 regression and network neighbours
+## tests/test_net_interest.gd exit=0 bad=0
+PASS: N13: the server's sight rect is 640x360 grown by 32 + 80 px on each side, centred on the shoulder eye ([P: (-248.0, 104.0), S: (864.0, 584.0)])
+net interest tests: 66 checks, 0 failed
+## tests/test_net_fog.gd exit=0 bad=0
+PASS: N13: A's fog view [P: (-32.0, 150.9467), S: (648.0, 424.0)] stays inside the N13 rect; it lights no tile and shows no entity at (630.0, 396.0)
+net fog tests: 12 checks, 0 failed
+## tests/test_net_combat.gd exit=0 bad=0
+PASS: N15: peer 1309735421's server avatar holds only the pistol, magazine full (no default SMG)
+PASS: N15: peer 1309735421 carries the kit's bag
+PASS: N15: peer 1309735421 holds 250 credits and an empty pouch
+PASS: N15: peer 203638114's server avatar holds only the pistol, magazine full (no default SMG)
+PASS: N15: peer 203638114 carries the kit's bag
+PASS: N15: peer 203638114 holds 250 credits and an empty pouch
+net combat tests: 89 checks, 0 failed
+## tests/test_net.gd exit=0 bad=0
+net tests: 122 checks, 0 failed
+## tests/test_net_capacity.gd exit=0 bad=0
+net capacity tests: 20 checks, 0 failed
+## tests/test_net_profile.gd exit=0 bad=0
+net profile tests: 92 checks, 0 failed
+## tests/test_net_auth.gd exit=0 bad=0
+net auth tests: 91 checks, 0 failed
+## tests/test_net_input_v3.gd exit=0 bad=0
+net input v3 tests: 26 checks, 0 failed
+## tests/test_net_processes.gd exit=0 bad=0
+net process tests: 8 checks, 0 failed
+## E6: offline mob, event and raid-run tests
+## tests/test_mob.gd exit=0 bad=0
+mob tests: 43 checks, 0 failed
+## tests/test_crawler.gd exit=0 bad=0
+crawler tests: 44 checks, 0 failed
+## tests/test_scav.gd exit=0 bad=0
+scav tests: 82 checks, 0 failed
+## tests/test_spitter.gd exit=0 bad=0
+spitter tests: 49 checks, 0 failed
+## tests/test_brute.gd exit=0 bad=0
+brute tests: 62 checks, 0 failed
+## tests/test_boss.gd exit=0 bad=0
+boss tests: 133 checks, 0 failed
+## tests/test_stalker.gd exit=0 bad=0
+stalker tests: 71 checks, 0 failed
+## tests/test_swarm.gd exit=0 bad=0
+swarm tests: 50 checks, 0 failed
+## tests/test_vent_moth.gd exit=0 bad=0
+vent moth tests: 76 checks, 0 failed
+## tests/test_mob_targets.gd exit=0 bad=0
+mob target tests: 38 checks, 0 failed
+## tests/test_events.gd exit=0 bad=0
+events tests: 35 checks, 0 failed
+## tests/test_raid_runs.gd exit=0 bad=0
+raid run tests: 39 checks, 0 failed

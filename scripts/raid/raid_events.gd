@@ -2,11 +2,12 @@ class_name RaidEvents
 extends Node
 ## Raid events (#107, slice of #78). About 40% of raids roll one event from a seeded table: blackout, infestation
 ## surge, hull breach or supply drop. Everything is decided here, in the simulation, from the level's layout_seed;
-## lights, sounds and the HUD line only present it. The Raid owns this node and ticks it.
+## lights, sounds and the HUD line only present it. The Raid owns this node and ticks it; on the dedicated server NetRaid
+## does (setup_server, #266).
 
 signal announced(text: String)
 signal blackout_changed(active: bool)
-## Surge: the positions the extra crawlers spawn at (Main instantiates them).
+## Surge: the positions the extra crawlers spawn at (Main, or the server's NetRaid, instantiates them).
 signal surge_spawned(positions: Array)
 
 enum Kind { NONE, BLACKOUT, SURGE, BREACH, SUPPLY }
@@ -44,6 +45,9 @@ var _level: Level
 var _player: Player
 var _seed := 0
 var _surge_left := -1.0
+## The dedicated server's events (setup_server, #266 D3): no Raid and no local player.
+var _server := false
+var _origin := Callable()
 
 
 # --- pure functions of the seed ------------------------------------------------------
@@ -124,6 +128,19 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 		_announce("EVENT: " + kind_name(kind))
 
 
+## The dedicated server's events (#266, #36 S4 D3): the same seeded roll and trigger time as setup, with no Raid and no
+## local player; NetRaid owns this node and ticks it. Only the infestation surge acts, its spots chosen around the point
+## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; a blackout (S7), hull breach
+## (S6) or supply drop (S5) triggers but does nothing yet. No sound is played here.
+func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
+	_server = true
+	_level = level
+	_origin = origin
+	_seed = level.layout_seed
+	kind = roll(_seed)
+	trigger_at = trigger_time(_seed, kind, raid_duration)
+
+
 ## Debug: makes `k` the raid's event and triggers it on the next tick.
 func force(k: Kind) -> void:
 	kind = k
@@ -165,6 +182,8 @@ func restore_power() -> void:
 
 
 func _trigger() -> void:
+	if _server and kind != Kind.SURGE:
+		return # the server's blackout, breach and supply drop come with S7, S6 and S5
 	match kind:
 		Kind.BLACKOUT:
 			blackout_left = BLACKOUT_TIME
@@ -172,7 +191,8 @@ func _trigger() -> void:
 			_announce("BLACKOUT: the emergency lights are down. Find the power switch.")
 		Kind.SURGE:
 			_surge_left = SURGE_WARNING
-			Sfx.play_at(&"crawler_screech", _player.global_position, 0.0, true)
+			if not _server:
+				Sfx.play_at(&"crawler_screech", _player.global_position, 0.0, true)
 			_announce("INFESTATION SURGE: something is coming.")
 		Kind.BREACH:
 			_breach()
@@ -208,7 +228,7 @@ func _surge_positions() -> Array:
 	for src in [_level.crawler_spawns, _level.mob_spawns, _level.door_spawns, _level.crate_spawns]:
 		cands.append_array(src)
 	var r := _rng(_seed, 3)
-	var from := _player.global_position
+	var from: Vector2 = _origin.call() if _server else _player.global_position
 	var out: Array = []
 	var pool := cands.filter(func(c: Vector2) -> bool:
 		var d := c.distance_to(from)

@@ -94,6 +94,8 @@ var _cover_x := NAN
 var _flash := 0.0
 var _shake := 0.0
 var _blast_soak_now := -1.0 # >= 0 only inside take_blast_damage
+## Whatever dealt the last hit (a player, a grenade...); on death it names the killer (#266, see killer()).
+var last_damage_source: Node = null
 
 
 func _ready() -> void:
@@ -134,11 +136,16 @@ func _listen_footsteps() -> void:
 			hear(p.global_position)
 
 
-## Fog sample points, as the dummy: feet, centre, head, left/right at mid-height.
-func fog_sample_points() -> PackedVector2Array:
-	var p := global_position
+## Fog sample points of a gunner (and a scavenger) standing at `p`, as the dummy: feet, centre, head, left/right at
+## mid-height. Each kind with its own points overrides this (a client's MobPuppet reads them through NetMobs).
+static func fog_points_at(p: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([p + Vector2(0, -1), p + Vector2(0, -15), p + Vector2(0, -29),
 		p + Vector2(-5, -15), p + Vector2(5, -15)])
+
+
+## Fog sample points where the mob stands (fog_points_at).
+func fog_sample_points() -> PackedVector2Array:
+	return fog_points_at(global_position)
 
 
 func eye_global() -> Vector2:
@@ -153,6 +160,7 @@ func centre_global() -> Vector2:
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if state == State.DEAD:
 		return
+	last_damage_source = source
 	hp -= amount * (1.0 - (soak if _blast_soak_now < 0.0 else _blast_soak_now))
 	_flash = 0.07
 	_shake = 2.0
@@ -290,7 +298,15 @@ func _die() -> void:
 	_sound_at(&"dummy_death", centre_global())
 	Fx.burst(get_parent(), global_position, Color(0.9, 0.35, 0.3))
 	died.emit(global_position)
-	get_tree().call_group(&"raid", &"register_kill", xp_reward(), self) # the raid tallies kill XP (#53)
+	get_tree().call_group(&"raid", &"register_kill", xp_reward(), self, killer()) # the killer's run tallies kill XP (#53, #266)
+
+
+## The avatar that dealt the last hit (#266): the last damage source when it is a player, else null (a grenade, a
+## mob's own doing, or nothing known). A death credits its kill to this avatar's run.
+func killer() -> Player:
+	if is_instance_valid(last_damage_source) and last_damage_source is Player:
+		return last_damage_source as Player
+	return null
 
 
 ## Its hit and death sounds: positional world sounds. The captain (#34) overrides it to be heard map-wide.
