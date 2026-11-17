@@ -159,7 +159,7 @@ func check(ok: bool, what: String) -> bool:
 # --- units ----------------------------------------------------------------------
 
 func test_event_units() -> void:
-	check(NetRaid.PROTOCOL_VERSION == 7, "protocol 7 (server mobs)")
+	check(NetRaid.PROTOCOL_VERSION >= 7, "protocol 7 or later (server mobs; %d)" % NetRaid.PROTOCOL_VERSION)
 	var shot := NetEvent.mob_shot(40, 9, 3, Vector2(10, 20), Vector2(-520, 0), NetEvent.PROJ_ACID, 400.0)
 	check(shot == [NetEvent.BULLET_SPAWN, 40, 9, 3, 0, Vector2(10, 20), Vector2(-520, 0), NetEvent.NS_MOB, NetEvent.PROJ_ACID, 400.0]
 		and NetEvent.valid(shot) and NetEvent.shooter_ns(shot) == NetEvent.NS_MOB and NetEvent.projectile_kind(shot) == NetEvent.PROJ_ACID
@@ -238,7 +238,7 @@ func test_entry_units() -> void:
 	check(NetClient.valid_snapshot(good) and NetClient.valid_snapshot([10, 0, MOVE, [], COMBAT]),
 		"a protocol-7 snapshot [.., mob entries, body entries] is valid (and the 5-field form, with no mob payload)")
 	var bad_snaps := [[10, 0, MOVE, [], COMBAT, [[0, bits, p]], []], [10, 0, MOVE, [], COMBAT, [], [[2, 0, p]]],
-		[10, 0, MOVE, [], COMBAT, []], [10, 0, MOVE, [], COMBAT, {}, []], [10, 0, MOVE, [], COMBAT, [], [], []]]
+		[10, 0, MOVE, [], COMBAT, []], [10, 0, MOVE, [], COMBAT, {}, []], [10, 0, MOVE, [], COMBAT, [], [], [], [], []]]
 	var snaps_refused := true
 	for s: Variant in bad_snaps:
 		snaps_refused = snaps_refused and not NetClient.valid_snapshot(s)

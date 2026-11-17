@@ -586,12 +586,23 @@ func scenario_two_clients_see_each_other() -> void:
 	check(B.client.local.global_position.distance_to(_server_pos(b_id)) <= 0.5,
 		"(f) B's prediction within 0.5 px of the server's B (%.3f)" % B.client.local.global_position.distance_to(_server_pos(b_id)))
 
-	# (g) B3: no mobs, loot, doors or projectiles on the server.
+	# (g) B3: no mobs or projectiles on the server. Since #267 (S5) the server spawns the level's crates and vault
+	# crates as offline, and since #267 D2 its doors and vault door: those are its only containers and doors here.
 	var found := []
+	var crates := 0
+	var doors := 0
 	for n in S.find_children("*", "", true, false):
-		if n is Mob or n is LootContainer or n is Door or n is VaultDoor or n is Projectile:
+		if n is LootContainer and (n as LootContainer).kind == LootContainer.Kind.CRATE and n.get_parent() == S.level:
+			crates += 1
+		elif n is Door and S.doors.has(n) and n.get_parent() == S.level:
+			doors += 1
+		elif n is Mob or n is LootContainer or n is Door or n is Projectile:
 			found.append(n.name)
-	check(found.is_empty(), "(g) the server raid has no Mob, LootContainer, Door or Projectile (%s)" % [found])
+	var want_doors := S.level.door_spawns.size() + (1 if S.level.has_vault() else 0)
+	check(found.is_empty() and crates == S.level.crate_spawns.size() + S.level.vault_crate_spawns.size()
+		and doors == want_doors and S.doors.size() == want_doors,
+		"(g) the server raid has no Mob or Projectile; its only containers are the level's %d crates and its only doors the level's %d (%s)"
+		% [crates, doors, found])
 
 
 func scenario_forged_position_ignored() -> void:

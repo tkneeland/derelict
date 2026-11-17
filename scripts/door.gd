@@ -22,6 +22,9 @@ var broken := false
 ## Entity id (#259): a player's door intent names the door by it. Unique in this process, never saved.
 var uid := 0
 static var _next_uid := 0
+## #267 D2: true on a networked client, where the server's state drives the door (apply_net_state): its own slide then
+## only animates the panel and never changes the collision. False offline and on the server.
+var net_driven := false
 
 var _t := 0.0 # panel slide, 0 closed .. 1 open
 var _occluder: LightOccluder2D # blocks light while the door is closed (#96)
@@ -129,8 +132,23 @@ func _physics_process(delta: float) -> void:
 	if _t == goal:
 		return
 	_t = move_toward(_t, goal, delta / SLIDE_TIME)
-	if _t == goal:
+	if _t == goal and not net_driven:
 		_finish_slide()
+	queue_redraw()
+
+
+## #267 D2: a networked client's door takes the state the server last sent for it (NetDoors.apply): `open` is the
+## collision (closed, it collides and blocks the fog's sight, so the predicted avatar meets it), `target` where the panel
+## slides, `smashed` a brute broke it. Plays nothing and alerts no mob: the server's simulation did that.
+func apply_net_state(open: bool, target: bool, smashed: bool) -> void:
+	net_driven = true
+	if smashed and not broken:
+		broken = true
+		_t = 1.0
+	is_open = open
+	target_open = target
+	collision_layer = 0 if open else Layers.WORLD
+	_occluder.visible = not open
 	queue_redraw()
 
 

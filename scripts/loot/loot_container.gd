@@ -9,6 +9,8 @@ const GROUP := "loot_containers"
 const CRATE_GRID := Vector2i(4, 3)
 const CRATE_SIZE := Vector2(16, 16)
 const PILE_SIZE := Vector2(8, 8)
+## A player body lying on the floor: its drawn torso (28 x 6) with the head a px higher, origin at the bottom centre.
+const BODY_SIZE := Vector2(28, 7)
 
 var kind := Kind.CRATE
 var inventory := Inventory.new(CRATE_GRID.x, CRATE_GRID.y)
