@@ -15,7 +15,7 @@ extends SceneTree
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
-const DT := 1.0 / 60.0
+const DT := NetHarness.DT
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 ## A well-formed combat own-state (Player.combat_state) for hand-built snapshots.
 const OWN_COMBAT := [100.0, 12, false, 0.0, 0]
@@ -38,6 +38,7 @@ var b_id := 0
 
 func _initialize() -> void:
 	H = NetHarness.new(self) # sets max_physics_steps_per_frame = 1: the multiplayer poll runs between every two ticks
+	# Its own watchdog, not H.arm_watchdog: it also frees the unit-world branches the harness does not know.
 	create_timer(NetHarness.WATCHDOG_SEC, true, false, true).timeout.connect(func() -> void:
 		print("FAIL: watchdog (%.0f s)" % NetHarness.WATCHDOG_SEC)
 		_cleanup()

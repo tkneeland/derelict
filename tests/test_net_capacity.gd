@@ -6,15 +6,15 @@ extends SceneTree
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const CLIENTS := 8
-## How long the 9th connection gets to be accepted before it counts as refused (it never gets a hello answer).
-const REFUSAL_WAIT_SEC := 4.0
+## The 9th client must report failure within the client's connect timeout plus this slack.
+const REFUSAL_SLACK_SEC := 3.0
 
 var H: NetHarness
 
 
 func _initialize() -> void:
 	H = NetHarness.new(self)
-	H.arm_watchdog()
+	H.arm_watchdog(NetHarness.WATCHDOG_SEC + 30.0) # the 9th client's connect timeout is waited out
 	await process_frame
 	await _run()
 	H.check(H.profile_untouched(), "the sentinel Profile.current is unchanged after the server ran")
@@ -48,10 +48,15 @@ func _run() -> void:
 	var refused_before := H.S.refused
 	var ninth := H.branch("Ninth")
 	H.check(ninth.start_client("127.0.0.1", H.port) == OK, "the 9th client starts connecting")
-	var until := Time.get_ticks_msec() + int(REFUSAL_WAIT_SEC * 1000.0)
-	while Time.get_ticks_msec() < until and ninth.client == null:
-		await physics_frame
-	H.check(ninth.client == null and not ninth.connected, "the 9th connection is refused: it never joins")
+	var failed := [false]
+	ninth.multiplayer.connection_failed.connect(func() -> void: failed[0] = true)
+	# Failure: the engine's connection_failed, or NetRaid's own connect timeout (it closes the peer and runs
+	# _connection_failed): the 9th client's connection is no longer connecting or connected.
+	var gave_up := func() -> bool:
+		var mp := ninth.multiplayer.multiplayer_peer
+		return failed[0] or ninth.client != null or not (mp is ENetMultiplayerPeer) 				or mp.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED
+	var reported: bool = await H.wait(gave_up, "the 9th client to report failure", NetRaid.CONNECT_TIMEOUT_SEC + REFUSAL_SLACK_SEC)
+	H.check(reported and ninth.client == null and not ninth.connected, "the 9th connection is refused: it reported failure and never joined")
 	H.check(H.S.server.peers.size() == CLIENTS and H.S.avatars_node.get_child_count() == CLIENTS,
 			"the server still lists 8 peers and 8 avatars")
 	print("INFO: server refused counter %d -> %d (ENet refuses at connect, before any hello)"

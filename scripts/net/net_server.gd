@@ -6,6 +6,8 @@ extends RefCounted
 ## events (sent through NetRaid._send, N7a), rolls the salted spread (N12) and arms every avatar with the fixed kit
 ## (N15). It never reads the global Input or the local profile.
 
+## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
+const U32_RANGE := 4294967296.0
 ## Snapshots go out every SNAPSHOT_EVERY ticks (60 Hz / 3 = 20 Hz).
 const SNAPSHOT_EVERY := 3
 ## Input buffer trim (N3, a tunable default): when the buffer has stayed above TRIM_ABOVE frames for TRIM_AFTER
@@ -173,7 +175,7 @@ static func spread_roll(seed_value: int, salt: PackedByteArray, peer_id: int, se
 		ctx.update(salt)
 	ctx.update(tail)
 	var digest := ctx.finish()
-	return float(digest.decode_u32(0)) / 4294967296.0
+	return float(digest.decode_u32(0)) / U32_RANGE
 
 
 ## N12: a SERVER avatar's spread provider (Player.spread_provider, bound to its peer id): the shot's angle offset in
@@ -235,8 +237,12 @@ func _on_died(id: int) -> void:
 			var s := av.armor.take_off(slot)
 			if s == null:
 				continue
-			while not body.inventory.auto_place(s):
+			var rows_left := ArmorSet.SLOTS.size() + 8 # a stack that never fits must not spin forever
+			while not body.inventory.auto_place(s) and rows_left > 0:
 				body.inventory.resize(body.inventory.width, body.inventory.height + 1)
+				rows_left -= 1
+			if rows_left == 0 and not body.inventory.auto_place(s):
+				push_warning("NetServer: dropped armor piece %s: it does not fit the body container" % s)
 	var parent: Node = raid.level if raid != null and raid.level != null else av.get_parent()
 	parent.add_child(body)
 	body.global_position = av.global_position

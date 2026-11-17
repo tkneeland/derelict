@@ -4,10 +4,10 @@ extends Node2D
 ## match. It holds every @rpc method (one script on both sides, so the RPC configs match), builds the Level from the
 ## server's seed, owns the avatars and drives the tick order. Server logic lives in NetServer, client logic in
 ## NetClient. Slice 2's server combat (#264): avatars shoot and take damage on the server (PvP, the N15 kit), and every
-## server-to-client payload leaves through _send (N7a); N11 events go by _net_event. No mobs, loot, doors, fog or HUD
-## yet, and a client does not draw bullets yet. The profile is server-owned (#155):
-## the server loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror
-## and sends validated intents (NetIntent), never a profile, credits, items or XP.
+## server-to-client payload leaves through _send (N7a); N11 events go by _net_event. A client draws cosmetic bullets and
+## an HP/ammo HUD; mobs, loot, doors and fog come later. The profile is server-owned (#155): the server
+## loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror and sends
+## validated intents (NetIntent), never a profile, credits, items or XP.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
@@ -50,6 +50,8 @@ var my_id := 0
 var connected := false
 var avatars_node: Node2D
 var camera: GameCamera
+## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
+var hud: CanvasLayer
 var report: FileAccess
 var autopilot_phase := "wait"
 var _autopilot_left := 0
@@ -77,8 +79,6 @@ var _credential: Array = []
 const LOGIN_FAILED_SCENE := "res://scenes/login_failed.tscn"
 ## Client: the server's profile as last pushed (a read-only mirror: save() never writes). Null until the first push.
 var profile: Profile
-## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
-var hud: CanvasLayer
 var profiles_received := 0
 ## Server, tests only: keep every payload _send sends in the peer's N7a outbox (NetServer.Peer.outbox). Read only in a
 ## debug build; a release build never records.
@@ -693,8 +693,8 @@ func _spawn_avatar(id: int, role: Player.NetRole) -> Player:
 	p.net_role = role
 	if role == Player.NetRole.SERVER:
 		NetServer.arm_avatar(p) # the N15 kit, set and equipped before _ready (no default SMG)
-	elif role == Player.NetRole.PREDICTED:
-		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)]) # the cosmetic shot predicts with the kit's gun (D2)
+	else: # PREDICTED and PUPPET: drawn with the kit's gun (the cosmetic shot predicts with it, D2)
+		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)])
 	avatars_node.add_child(p)
 	p.set_level(level)
 	p.global_position = level.player_spawn

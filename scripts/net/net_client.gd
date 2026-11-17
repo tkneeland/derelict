@@ -2,7 +2,8 @@ class_name NetClient
 extends RefCounted
 ## A client's side of a networked raid (#154, design.md "Networking"): sends input frames (N2, N3), predicts its own
 ## avatar and reconciles it against the newest snapshot (N4), and draws the other players as puppets interpolated
-## INTERP_DELAY_TICKS in the past (N5). NetRaid owns the nodes and the RPCs and calls tick() once per physics tick.
+## INTERP_DELAY_TICKS in the past (N5). It also applies the N11 events: cosmetic bullets and the own combat state
+## (HP, ammo). NetRaid owns the nodes and the RPCs and calls tick() once per physics tick.
 
 ## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
 const SEND_FRAMES := 4
@@ -21,6 +22,16 @@ const MAX_SNAPSHOTS := 32
 const MAX_PENDING := 120
 ## The estimated server tick is pulled back when it runs this far ahead of the newest snapshot.
 const EST_MAX_LEAD := 3
+## N11 events kept in the debug test record at most.
+const MAX_EVENTS := 600
+## Cosmetic bullets (D2): a predicted one the server never confirms goes after this many seconds.
+const UNCONFIRMED_SEC := 0.5
+## Any cosmetic bullet goes after this many seconds (the fallback when no end event arrives).
+const COSMETIC_LIFE_SEC := 1.0
+## A spawn event is fast-forwarded by the ticks it came late, at most this many.
+const MAX_LATE_TICKS := 30
+## Cosmetic bullet records kept (debug builds, test record).
+const MAX_COSMETIC_RECORDS := 200
 
 var raid: NetRaid
 var local: Player
@@ -55,23 +66,19 @@ var last_ack := 0
 ## Per reconciled snapshot: [server tick, ack, matched, position error] (test record).
 var reconcile_log: Array = []
 ## The combat own-state of the newest snapshot (Player.combat_state: HP, ammo, reloading, reload progress, slot); empty
-## until the first snapshot. Nothing draws it yet (the HUD reads it from #264's client half).
+## until the first snapshot. A test record: the HUD reads the local avatar, which _apply_own_combat overwrites.
 var own_combat: Array = []
-## N11 events received and accepted, oldest first, the last MAX_EVENTS (test record; nothing draws them yet).
+## N11 events received and accepted, oldest first, the last MAX_EVENTS (debug builds only; a test record: _apply_event
+## drives the cosmetics).
 var events: Array = []
+## Count of accepted N11 events (every build).
 var events_received := 0
-const MAX_EVENTS := 600
-## Cosmetic bullets (D2): a predicted one the server never confirms goes after this; any one after its life (the fallback).
-const UNCONFIRMED_SEC := 0.5
-const COSMETIC_LIFE_SEC := 1.0
-## A spawn event is fast-forwarded by the ticks it came late, at most this many.
-const MAX_LATE_TICKS := 30
-const MAX_COSMETIC_RECORDS := 200
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
 ## snap_origin, snap_dir, removed, removed_by}, the last MAX_COSMETIC_RECORDS.
 var cosmetic_log: Array = []
+## Seconds until the predicted shot's fire-rate timer lets the next one draw.
 var _pred_cd := 0.0
 
 
@@ -130,14 +137,47 @@ static func _valid_combat_state(c: Variant) -> bool:
 		and typeof(a[4]) == TYPE_INT
 
 
-## RPC handler side: keep a well-formed N11 event in the received log. Returns false (and keeps nothing) for a
-## malformed one; the caller disconnects, as for a malformed snapshot.
+## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
+static func _valid_puppet_entry(e: Variant) -> bool:
+	if typeof(e) != TYPE_ARRAY or (e as Array).size() != Player.PUPPET_FIELDS:
+		return false
+	var a: Array = e
+	return typeof(a[0]) == TYPE_INT and _is_vec(a[1]) and typeof(a[2]) == TYPE_BOOL and typeof(a[3]) == TYPE_BOOL \
+		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL
+
+
+
+## RPC handler side: keep only the newest snapshot for reconciliation, and every snapshot's puppet entries for
+## interpolation. Returns false (and stores nothing) for a malformed snapshot; a stale one is ignored and returns true.
+func store_snapshot(s: Variant) -> bool:
+	if not valid_snapshot(s):
+		return false
+	var t: int = s[0]
+	if t <= newest_tick:
+		return true
+	newest_tick = t
+	_newest = s
+	own_combat = s[4]
+	var entries := {}
+	for e: Array in s[3]:
+		entries[int(e[0])] = e
+		last_seen[int(e[0])] = t
+	_snaps.append([t, entries])
+	if _snaps.size() > MAX_SNAPSHOTS:
+		_snaps.pop_front()
+	snapshots_seen += 1
+	return true
+
+
+## RPC handler side: apply a well-formed N11 event (the test log `events` is kept in debug builds only). Returns false
+## (and keeps nothing) for a malformed one; the caller disconnects, as for a malformed snapshot.
 func store_event(ev: Variant) -> bool:
 	if not NetEvent.valid(ev):
 		return false
-	events.append(ev)
-	if events.size() > MAX_EVENTS:
-		events.pop_front()
+	if OS.is_debug_build():
+		events.append(ev)
+		if events.size() > MAX_EVENTS:
+			events.pop_front()
 	events_received += 1
 	_apply_event(ev)
 	return true
@@ -236,17 +276,20 @@ func _step_cosmetics(delta: float) -> void:
 func _predict_shot(f: NetInput, delta: float) -> void:
 	_pred_cd = maxf(_pred_cd - delta, 0.0)
 	var g := local.gun
-	if g == null or not f.fire_held() or not (g.auto or f.fire_pressed()):
+	if g == null or local.hp <= 0.0 or not f.fire_held() or not (g.auto or f.fire_pressed()):
 		return
 	if _pred_cd > 0.0 or local.ammo <= 0 or local.reloading or local.switching:
 		return
 	_pred_cd = 1.0 / g.fire_rate
 	local.ammo -= 1
 	var spread := g.spread_deg
-	if not local.is_on_floor():
+	if not local.is_on_floor() and not local.on_ladder: # as Player._fire (the server's rule)
 		spread = local.air_spread_deg
 	elif local.crouching:
 		spread *= local.crouch_spread_mult
+	var worn := local.gun_stack()
+	if worn != null:
+		spread *= worn.spread_mult()
 	var dir := Vector2.from_angle(local.aim_angle + deg_to_rad(randf_range(-spread, spread)))
 	_new_cosmetic(local.muzzle_global(), dir * g.bullet_speed, true, f.seq, raid.my_id)
 
@@ -260,37 +303,6 @@ func _apply_own_combat(c: Array) -> void:
 	local.ammo = int(c[1])
 	local.reloading = bool(c[2])
 	local.reload_progress = float(c[3])
-
-
-## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
-static func _valid_puppet_entry(e: Variant) -> bool:
-	if typeof(e) != TYPE_ARRAY or (e as Array).size() != Player.PUPPET_FIELDS:
-		return false
-	var a: Array = e
-	return typeof(a[0]) == TYPE_INT and _is_vec(a[1]) and typeof(a[2]) == TYPE_BOOL and typeof(a[3]) == TYPE_BOOL \
-		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL
-
-
-## RPC handler side: keep only the newest snapshot for reconciliation, and every snapshot's puppet entries for
-## interpolation. Returns false (and stores nothing) for a malformed snapshot; a stale one is ignored and returns true.
-func store_snapshot(s: Variant) -> bool:
-	if not valid_snapshot(s):
-		return false
-	var t: int = s[0]
-	if t <= newest_tick:
-		return true
-	newest_tick = t
-	_newest = s
-	own_combat = s[4]
-	var entries := {}
-	for e: Array in s[3]:
-		entries[int(e[0])] = e
-		last_seen[int(e[0])] = t
-	_snaps.append([t, entries])
-	if _snaps.size() > MAX_SNAPSHOTS:
-		_snaps.pop_front()
-	snapshots_seen += 1
-	return true
 
 
 ## One client physics tick, in the N4 order: reconcile, sample input, step the local avatar, send; then the puppets.

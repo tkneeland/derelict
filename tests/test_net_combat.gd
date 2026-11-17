@@ -1,5 +1,6 @@
 extends SceneTree
-## Networked combat, server half (#264, #36 S2; design.md "Networking" N3b, N6, N7a, N11, N12, N15, Q14, Q18).
+## Networked combat, server and client halves (D1, D2; #264, #36 S2; design.md "Networking" N3b, N6, N7a, N11, N12, N15,
+## Q14, Q18).
 ## Run: godot --headless --path . -s tests/test_net_combat.gd
 ## In process on tests/net_harness.gd (server S, clients A and B over real ENet on 127.0.0.1), with the server's N7a
 ## outbox on and every printed line captured:
@@ -18,7 +19,7 @@ extends SceneTree
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
-const DT := 1.0 / 60.0
+const DT := NetHarness.DT
 ## Up and to the left: away from B (who stands to A's right), so these shots hit nobody.
 const AWAY := -PI * 0.75
 
@@ -33,6 +34,10 @@ var _out: OutputCapture
 var _scanned := 0
 var _leaks := 0
 var _kinds := {}
+## Payloads already scanned (the ring keeps them across scans): peer, tick, kind and a hash of the bytes.
+var _seen := {}
+## Bullet ids of the a_shoots_b hits (the forged-aim shots are not among them).
+var _hit_ids: Array = []
 
 
 ## Every line the engine logs (print and errors), so the salt can be searched for in the output too.
@@ -67,13 +72,19 @@ func _initialize() -> void:
 		_scan_outboxes() # the join payloads (raid_info, profile) leave the 10 s outbox before the end
 		await move_b_apart()
 		await scenario_forged_aim_still_spreads()
+		_scan_outboxes() # after every scenario: the 600-tick outbox ring would age payloads out unscanned
 		await scenario_forged_traffic()
+		_scan_outboxes()
 		await scenario_out_of_range_slot()
+		_scan_outboxes()
 		await scenario_a_shoots_b()
+		_scan_outboxes()
 		scenario_cosmetic_bullets()
 		await scenario_unconfirmed_bullet()
+		_scan_outboxes()
 		scenario_hud()
 		await scenario_b_dies()
+		_scan_outboxes()
 		await scenario_fire_flood()
 		_scan_outboxes()
 		check_salt_never_leaves()
@@ -290,6 +301,7 @@ func scenario_forged_traffic() -> void:
 	A._net_event.rpc_id(b_id, NetEvent.damage(S.server.tick, 999.0, Vector2.LEFT)) # ... on another client (relay is off)
 	B._net_event.rpc_id(1, NetEvent.damage(S.server.tick, 999.0, Vector2.LEFT))
 	await H.ticks(30)
+	_check_rpc_config()
 	check(S.server.rejected - rej0 == 5, "five damage/HP/kill-shaped input packets rejected (%d)" % (S.server.rejected - rej0))
 	check(av_a.hp == hp_a and av_b.hp == hp_b and not S.server.peers[a_id].kia and not S.server.peers[b_id].kia,
 		"no HP changed and nobody died (A %.0f, B %.0f)" % [av_a.hp, av_b.hp])
@@ -300,6 +312,19 @@ func scenario_forged_traffic() -> void:
 		and B.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED,
 		"both clients stay connected")
 	A.client.pause_sending = false
+
+
+## S2.3: the engine's RPC table of the NetRaid node: _net_input is the only any_peer method, the rest are authority.
+func _check_rpc_config() -> void:
+	var rpcs: Dictionary = {}
+	var node_cfg: Variant = (A.get_script() as Script).get_rpc_config() # the @rpc annotations (the node config is for rpc_config() calls)
+	if node_cfg is Dictionary:
+		rpcs = node_cfg
+	var ok := rpcs.size() == 5
+	for name: StringName in [&"_net_event", &"_net_snapshot", &"_net_raid_info", &"_net_profile"]:
+		ok = ok and rpcs.has(name) and rpcs[name].rpc_mode == MultiplayerAPI.RPC_MODE_AUTHORITY
+	ok = ok and rpcs.has(&"_net_input") and rpcs[&"_net_input"].rpc_mode == MultiplayerAPI.RPC_MODE_ANY_PEER
+	check(ok, "the RPC config of NetRaid: _net_input is the only any_peer method; _net_event, _net_snapshot, _net_raid_info and _net_profile are authority (%s)" % [rpcs.keys()])
 
 
 ## S2.3: a slot past the weapon slots is clamped (and with one gun selects nothing); a non-int slot was rejected above.
@@ -348,6 +373,7 @@ func scenario_a_shoots_b() -> void:
 	var a_damage0 := _count(A.client, NetEvent.DAMAGE)
 	for k in 3:
 		var bullet_id := await _hit_b()
+		_hit_ids.append(bullet_id)
 		check(bullet_id > 0 and av_b.hp == 100.0 - dmg * (k + 1),
 			"hit %d: B's server HP is %.1f (100 - %d x %.0f)" % [k + 1, av_b.hp, k + 1, dmg])
 		check(_count(A.client, NetEvent.BULLET_SPAWN, bullet_id) == 1 and _count(B.client, NetEvent.BULLET_SPAWN, bullet_id) == 1,
@@ -383,6 +409,8 @@ func scenario_cosmetic_bullets() -> void:
 	for e: Array in A.client.events:
 		if e[0] != NetEvent.BULLET_SPAWN or e[3] != a_id:
 			continue
+		if not _hit_ids.has(e[2]):
+			continue
 		var ra := _record(A.client, e[2])
 		var rb := _record(B.client, e[2])
 		if ra.is_empty() or rb.is_empty():
@@ -392,8 +420,11 @@ func scenario_cosmetic_bullets() -> void:
 		var late_b: int = rb.late
 		var want_a: Vector2 = (e[5] as Vector2) + (e[6] as Vector2) * float(late_a) * DT
 		var want_b: Vector2 = (e[5] as Vector2) + (e[6] as Vector2) * float(late_b) * DT
-		a_ok = a_ok and bool(ra.predicted) and bool(ra.snapped) and int(ra.seq) == int(e[4]) and late_a >= 0 			and (ra.snap_origin as Vector2).distance_to(want_a) <= 0.01 			and absf(angle_difference((ra.snap_dir as Vector2).angle(), (e[6] as Vector2).angle())) <= 0.001
-		b_ok = b_ok and not bool(rb.predicted) and int(rb.shooter) == a_id and (rb.origin as Vector2).distance_to(want_b) <= 0.01 			and absf(angle_difference((rb.dir as Vector2).angle(), (e[6] as Vector2).angle())) <= 0.001
+		# Independent bounds: localhost lateness is 0..6 ticks, and un-fast-forwarding the snap lands on the event's origin.
+		var back_a: Vector2 = (ra.snap_origin as Vector2) - (e[6] as Vector2) * float(late_a) * DT
+		var back_b: Vector2 = (rb.origin as Vector2) - (e[6] as Vector2) * float(late_b) * DT
+		a_ok = a_ok and bool(ra.predicted) and bool(ra.snapped) and int(ra.seq) == int(e[4]) 			and late_a >= 0 and late_a <= 6 and back_a.distance_to(e[5]) <= 0.01 			and (ra.snap_origin as Vector2).distance_to(want_a) <= 0.01 			and absf(angle_difference((ra.snap_dir as Vector2).angle(), (e[6] as Vector2).angle())) <= 0.001
+		b_ok = b_ok and not bool(rb.predicted) and int(rb.shooter) == a_id 			and late_b >= 0 and late_b <= 6 and back_b.distance_to(e[5]) <= 0.01 			and (rb.origin as Vector2).distance_to(want_b) <= 0.01 			and absf(angle_difference((rb.dir as Vector2).angle(), (e[6] as Vector2).angle())) <= 0.001
 		if _count(A.client, NetEvent.BULLET_HIT, e[2]) + _count(A.client, NetEvent.BULLET_DESPAWN, e[2]) > 0:
 			ended_ok = ended_ok and bool(ra.removed) and ra.removed_by == "end"
 		if _count(B.client, NetEvent.BULLET_HIT, e[2]) + _count(B.client, NetEvent.BULLET_DESPAWN, e[2]) > 0:
@@ -591,6 +622,10 @@ func _scan_outboxes() -> void:
 	var forms := _salt_forms(salt)
 	for p: NetServer.Peer in S.server.peers.values():
 		for e: Array in p.outbox:
+			var key := "%d|%d|%s|%d" % [p.id, e[0], e[1], var_to_bytes(e[2]).hex_encode().hash()]
+			if _seen.has(key):
+				continue
+			_seen[key] = true
 			_scanned += 1
 			_kinds[e[1]] = true
 			var leak := _has_bytes(var_to_bytes(e[2]), salt)
@@ -626,13 +661,21 @@ func check_profile_untouched() -> void:
 	check(H.profile_untouched(), "S2.7: the sentinel Profile.current is the same, unchanged profile after the server ran")
 	var named := []
 	var files := 0
-	for f in DirAccess.get_files_at("res://scripts/net"):
-		if not f.ends_with(".gd"):
-			continue
+	var paths: Array[String] = []
+	for dir in ["net", "inventory", "weapons"]:
+		for f in DirAccess.get_files_at("res://scripts/" + dir):
+			if f.ends_with(".gd"):
+				paths.append("res://scripts/%s/%s" % [dir, f])
+	for f in ["player", "projectile", "level", "loot/loot_container", "fx/combat_feedback"]:
+		paths.append("res://scripts/%s.gd" % f)
+	for path in paths:
 		files += 1
-		if FileAccess.get_file_as_string("res://scripts/net/" + f).contains("Profile.current"):
-			named.append(f)
-	check(files >= 10 and named.is_empty(), "S2.7: none of the %d scripts under scripts/net names Profile.current %s" % [files, named])
+		for line in FileAccess.get_file_as_string(path).split("
+"):
+			if line.get_slice("#", 0).contains("Profile.current"): # code, not comments
+				named.append(path)
+				break
+	check(files >= 30 and named.is_empty(), "S2.7: none of the %d scripts a server instantiates names Profile.current %s" % [files, named])
 
 
 ## {item id: total count} of an inventory.

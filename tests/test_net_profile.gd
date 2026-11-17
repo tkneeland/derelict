@@ -92,7 +92,7 @@ func _stored(id: String) -> Profile:
 func test_units() -> void:
 	var h := NetRaid.decode_hello(NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, "tok", NetAuth.KIND_DEV, "abc_1-Z".to_utf8_buffer()))
 	check(h == [NetRaid.PROTOCOL_VERSION, NetAuth.KIND_DEV, "abc_1-Z".to_utf8_buffer(), "tok"], "hello round trip carries version, credential kind, credential and token")
-	check(NetRaid.PROTOCOL_VERSION == 4, "the protocol version is bumped for the login credential")
+	check(NetRaid.PROTOCOL_VERSION >= 4, "the protocol version carries the login credential (v4, #156) and later bumps")
 	check(NetRaid.decode_hello(PackedByteArray([0x48, 4, 0, 0, 0, 0, 9, 0, 65])).is_empty(), "a credential length past the packet is malformed")
 	check(NetRaid.decode_hello(PackedByteArray([0x48, 4, 0, 0, 0, 0, 0])).is_empty(), "a hello without the credential length is malformed")
 	for good in ["a", "Alice_1", "x-y", "A".repeat(32)]:
@@ -264,7 +264,7 @@ func scenario_extract() -> void:
 	check(not FileAccess.file_exists(S.profiles.path_for(IDS[0])), "joining alone writes no server file yet")
 	var pa := _peer(A)
 	check(pa.player_id == IDS[0] and pa.profile != null and pa.raid_inventory == pa.profile.loadout,
-		"the server avatar carries the player's loadout as its raid inventory")
+		"the peer's raid inventory is the profile's loadout (from #264 the avatar itself fights with the N15 kit, not this)")
 	pa.raid_inventory.auto_place(_stack(&"rifle"))
 	pa.raid_inventory.auto_place(_stack(&"ammo", 30))
 	var n0 := A.profiles_received

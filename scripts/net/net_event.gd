@@ -16,6 +16,8 @@ const DAMAGE := 4
 const DEATH := 5
 
 
+## A bullet left a gun: where it starts, its velocity, and the shooter's input seq (the shooter's client matches its
+## predicted bullet by it).
 static func bullet_spawn(tick: int, bullet_id: int, shooter: int, seq: int, origin: Vector2, velocity: Vector2) -> Array:
 	return [BULLET_SPAWN, tick, bullet_id, shooter, seq, origin, velocity]
 
@@ -25,10 +27,12 @@ static func bullet_end(tick: int, bullet_id: int, hit: bool) -> Array:
 	return [BULLET_HIT if hit else BULLET_DESPAWN, tick, bullet_id]
 
 
+## Damage the victim took: the amount and the direction it came from (no source: N7a).
 static func damage(tick: int, amount: float, direction: Vector2) -> Array:
 	return [DAMAGE, tick, float(amount), direction]
 
 
+## The victim died (KIA).
 static func death(tick: int) -> Array:
 	return [DEATH, tick]
 
