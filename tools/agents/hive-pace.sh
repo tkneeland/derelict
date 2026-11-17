@@ -8,6 +8,7 @@
 #       ON_PACE otherwise: keep the current number of workers
 #       Weekly guard (wins over the 5h pace): used7 > elapsed7 x 100 + 5, or 100 - used7 <= MIN_WEEKLY_REMAINING_FOR_TICKETS -> AHEAD.
 #       Missing, unreadable or stale (> PACE_STALE_SECS, default 1800) snapshot -> ON_PACE (never start a burst on bad data).
+#   hive-pace.sh start     same output as state, but refused (exit 1) in a control-panel session (issue #300): run it before every worker start
 #   hive-pace.sh target    the 5h target percent now (elapsed5 x 100, rounded), empty when there is no window or no fresh snapshot
 #   hive-pace.sh explain   one line with every number behind the state
 #   hive-pace.sh max       the effective MAX_WORKERS (account conf, overridden by pace-tuning.conf), within 1..4
@@ -170,6 +171,7 @@ cmd_report() {
 }
 case ${1:-state} in
   state) compute; echo "$state";;
+  start) hive_guard worker-start || exit 1; compute; echo "$state";;
   target) compute; echo "$tgt";;
   explain) compute; echo "$state used5=${u5:-?} target=${tgt:-?} margin=$PACE_MARGIN used7=${u7:-?} elapsed7=${e7:-?} max_workers=$MAX_WORKERS snapshot=$([ "$s_ok" = 1 ] && echo fresh || echo "missing-or-stale")";;
   max) echo "$MAX_WORKERS";;
@@ -177,5 +179,5 @@ case ${1:-state} in
   tune) cmd_tune;;
   lastwin) [ -s "$PWIN" ] && tail -n 1 "$PWIN" | awk -F, '$1 ~ /^[0-9]+$/ { print $2, $4 }';;
   report) cmd_report;;
-  *) echo "usage: hive-pace.sh [state|target|explain|max|log <agents> [ready]|tune|lastwin|report]" >&2; exit 2;;
+  *) echo "usage: hive-pace.sh [state|start|target|explain|max|log <agents> [ready]|tune|lastwin|report]" >&2; exit 2;;
 esac
