@@ -7,6 +7,9 @@ extends Node
 ## Every change a player asks for (open, close, the bag, quick-moves, drops, cursor clicks and drags, doors) is sent as
 ## a raid intent (#259, RaidIntents): this session builds the intent from what the player pointed at, and
 ## RaidIntents.apply validates it (reach, ownership, state) before anything changes. The session is the intent's actor.
+## Networked client (#267 D3): with `net_send` set the same session builds the same intents but sends them to the server
+## instead of applying them; its state (bag open, the open container, the bag, pouch and hand) is only the server's, set by
+## apply_net_view when the client's mirrors change, and its tick changes nothing. Offline and on the server it is unset.
 
 signal opened(container: LootContainer)
 signal closed(container: LootContainer)
@@ -29,10 +32,57 @@ var intents_rejected := 0
 var last_rejection: StringName = &""
 ## The pile the last accepted drop intent made (RaidIntents sets it; drop() returns it).
 var last_drop: LootContainer
+## #267 D3, a networked client only: where an intent goes (Callable(intent: Dictionary); NetRaid.send_raid_intent), the
+## mirror of the server's bag, the client's container views in sight (server uid -> LootContainer, NetClient's own
+## Dictionary) and its door nodes (Door -> server uid). Unset (offline, the server): intents are applied here.
+var net_send := Callable()
+var net_bag: Inventory
+var net_views := {}
+var net_doors := {}
 
 
 func setup(p_player: Player) -> void:
 	player = p_player
+
+
+## True on a networked client (#267 D3): intents are sent, never applied here.
+func is_networked() -> bool:
+	return net_send.is_valid()
+
+
+## The bag this session's grids name `bag`: the player's own, or on a networked client the mirror of the server's.
+func bag() -> Inventory:
+	if is_networked():
+		return net_bag
+	return player.inventory if is_instance_valid(player) else null
+
+
+## Every intent this session builds goes here: offline (and on the server) RaidIntents applies it now; on a networked
+## client it is sent and nothing changes until the server's mirrors say so (true: it was sent).
+func _intent(intent: Dictionary) -> bool:
+	if is_networked():
+		net_send.call(intent)
+		return true
+	return RaidIntents.apply(self, intent)
+
+
+## #267 D3, a networked client: take the server's view, as the client's mirrors last said it. The open container is this
+## client's view node for it (null: none), with the mirrored contents. Each change plays and signals as an applied
+## intent would offline (the panel shows and hides on them); nothing is sent from here.
+func apply_net_view(p_bag_open: bool, open: LootContainer, p_bag: Inventory, p_pouch: Inventory, hand: ItemStack) -> void:
+	net_bag = p_bag
+	pouch = p_pouch
+	if hold != null:
+		hold.held = hand
+		hold.origin = null
+	if _has_current() and not is_same(current, open):
+		_leave_container()
+	if bag_open and not p_bag_open:
+		_leave_bag()
+	if p_bag_open and not bag_open and player != null:
+		_enter_bag()
+	if open != null and not is_same(current, open) and player != null:
+		_enter_container(open)
 
 
 ## Places a crate at every level.crate_spawns spot, each filled from its own seed (level seed + index).
@@ -60,13 +110,13 @@ func spawn_vault_crates(level: Level) -> Array[LootContainer]:
 func open_bag() -> bool:
 	if bag_open or _has_current() or player == null or player.hp <= 0.0:
 		return false
-	return RaidIntents.apply(self, {"action": RaidIntents.BAG, "open": true})
+	return _intent({"action": RaidIntents.BAG, "open": true})
 
 
 func close_bag() -> void:
 	if not bag_open:
 		return
-	RaidIntents.apply(self, {"action": RaidIntents.BAG, "open": false})
+	_intent({"action": RaidIntents.BAG, "open": false})
 
 
 ## Applied by RaidIntents only (a BAG intent).
@@ -100,10 +150,11 @@ func _release_gui_focus() -> void:
 ## nearest door (#45) instead, so a door never steals E from a container. Returns true if a container opened or a
 ## door toggled.
 func interact() -> bool:
+	var closing := bag_open and is_networked() # a client's close is only sent: its bag shows open until the server says
 	close_bag()
 	if nearest() != null:
-		return try_open()
-	return toggle_door()
+		return try_open(closing)
+	return toggle_door(closing)
 
 
 ## Nearest door within Door.INTERACT_RANGE of the player's feet, or null.
@@ -112,7 +163,9 @@ func nearest_door() -> Door:
 		return null
 	var best: Door = null
 	var best_d := Door.INTERACT_RANGE
-	for n in get_tree().get_nodes_in_group(Door.GROUP):
+	for n in (net_doors.keys() if is_networked() else get_tree().get_nodes_in_group(Door.GROUP)):
+		if not is_instance_valid(n):
+			continue
 		var d := n as Door
 		var dist := d.global_position.distance_to(player.global_position)
 		if dist <= best_d:
@@ -124,32 +177,33 @@ func nearest_door() -> Door:
 ## Sends a door intent for the nearest door in range: the other way from where it is going (the vault door: open; the
 ## simulation checks the card). Returns true when there was a door to ask: E is taken even when the door refuses
 ## (the locked vault door answers with its message, a broken door stays open).
-func toggle_door() -> bool:
-	if _has_current() or bag_open or player == null or player.hp <= 0.0:
+func toggle_door(closing_bag := false) -> bool:
+	if _has_current() or (bag_open and not closing_bag) or player == null or player.hp <= 0.0:
 		return false
 	var d := nearest_door()
 	if d == null:
 		return false
-	RaidIntents.apply(self, {"action": RaidIntents.DOOR, "door": d.uid, "open": d is VaultDoor or not d.target_open})
+	var id: int = int(net_doors.get(d, 0)) if is_networked() else d.uid # a client names the server's door
+	_intent({"action": RaidIntents.DOOR, "door": id, "open": d is VaultDoor or not d.target_open})
 	return true
 
 
 ## Click in the bag: a raid-grid stack goes to the pouch, a pouch stack back to the raid grid.
 func bag_move(stack: ItemStack) -> bool:
-	return stack != null and RaidIntents.apply(self, _item_intent(RaidIntents.BAG_MOVE, stack))
+	return stack != null and _intent(_item_intent(RaidIntents.BAG_MOVE, stack))
 
 
 ## Right-click in the bag: the stack leaves the bag or pouch and lies at the player's feet as a PILE container.
 func drop(stack: ItemStack) -> LootContainer:
 	last_drop = null
-	if stack == null or not RaidIntents.apply(self, _item_intent(RaidIntents.DROP, stack)):
+	if stack == null or not _intent(_item_intent(RaidIntents.DROP, stack)):
 		return null
 	return last_drop
 
 
 ## Ctrl-click in the bag (#180): start wearing an armor piece from the bag or pouch. False when refused.
 func wear(stack: ItemStack) -> bool:
-	return stack != null and RaidIntents.apply(self, _item_intent(RaidIntents.WEAR, stack))
+	return stack != null and _intent(_item_intent(RaidIntents.WEAR, stack))
 
 
 ## The intent for an item action on `stack`, named by its instance id and the grid of ours it is in (&"" when it is in
@@ -170,7 +224,7 @@ var hold: StackCursor
 func grid_reachable(inv: Inventory) -> bool:
 	if inv == null or player == null:
 		return false
-	if inv == player.inventory:
+	if inv == bag():
 		return true
 	if bag_open:
 		return inv == pouch
@@ -184,7 +238,7 @@ func hold_click(cursor: StackCursor, inv: Inventory, cell: Vector2i, right: bool
 	if not _is_hand(cursor) or inv == null:
 		return false
 	var at := inv.item_at(cell)
-	return RaidIntents.apply(self, {"action": RaidIntents.CELL, "grid": RaidIntents.grid_name(self, inv), "cell": cell,
+	return _intent({"action": RaidIntents.CELL, "grid": RaidIntents.grid_name(self, inv), "cell": cell,
 		"right": right, "item": at.uid if at != null else 0, "held": _held_uid()})
 
 
@@ -198,7 +252,7 @@ func hold_paint(cursor: StackCursor, targets: Array, one_each: bool) -> bool:
 			cells.append([RaidIntents.grid_name(self, t.inv), t.cell])
 	if cells.is_empty():
 		return false
-	return RaidIntents.apply(self, {"action": RaidIntents.PAINT, "targets": cells, "one_each": one_each, "held": _held_uid()})
+	return _intent({"action": RaidIntents.PAINT, "targets": cells, "one_each": one_each, "held": _held_uid()})
 
 
 ## The hand is registered once, by whatever owns the cursor (the loot panel's setup), never adopted from a caller.
@@ -219,7 +273,7 @@ func _held_uid() -> int:
 func release_hold() -> bool:
 	if hold == null or not hold.is_holding():
 		return true
-	return RaidIntents.apply(self, {"action": RaidIntents.RELEASE})
+	return _intent({"action": RaidIntents.RELEASE})
 
 
 ## Applied by RaidIntents only (a RELEASE intent).
@@ -284,8 +338,10 @@ func nearest() -> LootContainer:
 		return null
 	var best: LootContainer = null
 	var best_d := OPEN_RANGE
-	for n in get_tree().get_nodes_in_group(LootContainer.GROUP):
+	for n in (net_views.values() if is_networked() else get_tree().get_nodes_in_group(LootContainer.GROUP)):
 		var c := n as LootContainer
+		if c == null or not is_instance_valid(c) or not c.is_inside_tree():
+			continue
 		var d := c.global_position.distance_to(player.global_position)
 		if d <= best_d:
 			best = c
@@ -294,13 +350,14 @@ func nearest() -> LootContainer:
 
 
 ## Opens the nearest container in range. Returns true if one opened.
-func try_open() -> bool:
-	if _has_current() or bag_open or player == null or player.hp <= 0.0:
+## `closing_bag` (a networked client): a BAG close was just sent ahead of this, so the server applies it first.
+func try_open(closing_bag := false) -> bool:
+	if _has_current() or (bag_open and not closing_bag) or player == null or player.hp <= 0.0:
 		return false
 	var c := nearest()
 	if c == null:
 		return false
-	return RaidIntents.apply(self, {"action": RaidIntents.OPEN, "container": c.uid})
+	return _intent({"action": RaidIntents.OPEN, "container": c.uid})
 
 
 ## Applied by RaidIntents only (an OPEN intent).
@@ -314,7 +371,7 @@ func _enter_container(c: LootContainer) -> void:
 func close() -> void:
 	if not _has_current():
 		return
-	RaidIntents.apply(self, {"action": RaidIntents.CLOSE})
+	_intent({"action": RaidIntents.CLOSE})
 
 
 ## Applied by RaidIntents (a CLOSE intent) and by the tick, which closes a container that left reach or the world.
@@ -332,7 +389,7 @@ func _leave_container() -> void:
 ## Quick-move: a stack in the open container goes to the player, a stack the player carries goes to the
 ## container. Returns true when the whole stack moved; on false it stays where it was (merges aside).
 func transfer(stack: ItemStack) -> bool:
-	return stack != null and RaidIntents.apply(self, _item_intent(RaidIntents.TRANSFER, stack))
+	return stack != null and _intent(_item_intent(RaidIntents.TRANSFER, stack))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -343,6 +400,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if is_networked():
+		return # a client's session only shows the server's: its tick closes what the server's closes
 	if bag_open and player.hp <= 0.0:
 		_leave_bag() # the simulation closes it, not an intent
 	if not _has_current():

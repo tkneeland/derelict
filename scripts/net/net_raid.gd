@@ -15,12 +15,14 @@ extends Node2D
 ## (send_raid_intent); it mirrors its own bag and the contents of what it opened from the server (NetClient). Doors (#267
 ## D2): the server and every client build the level's doors and vault door exactly as single player places them
 ## (_spawn_doors). The server's are simulated and change only through a DOOR intent or the simulation; a client's are
-## driven by the last state it saw for each (NetDoors), and its predicted avatar collides against them.
+## driven by the last state it saw for each (NetDoors), and its predicted avatar collides against them. The client loot
+## UI (#267 D3, build_loot_ui): the real LootPanel over a networked Looting session that sends every gesture as a raid
+## intent and shows only the server's mirrors; quick-use meds and grenades are intents too, a grenade a server projectile.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 9 # v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 10 # v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -66,6 +68,11 @@ var camera: GameCamera
 var fog: FogOfWar
 ## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
 var hud: CanvasLayer
+## Client (#267 D3, build_loot_ui): the networked loot session and the loot panel over it (and their layer); null on the
+## server and in a headless client a test has not given one.
+var looting: Looting
+var loot_panel: LootPanel
+var loot_layer: CanvasLayer
 var report: FileAccess
 var autopilot_phase := "wait"
 var _autopilot_left := 0
@@ -651,6 +658,8 @@ func _on_raid_info(info: Variant) -> void:
 		camera.make_current()
 		build_hud()
 		build_fog()
+		build_loot_ui()
+		client.quick_keys = true # F / Q (and their wheels) send MED / THROW intents
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
 		report = FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
@@ -687,6 +696,32 @@ func build_hud() -> void:
 	var wb := WeaponBar.new()
 	wb.player = client.local
 	hud.add_child(wb)
+
+
+## Client with a display (or a test): the loot UI (#267 D3). A Looting session in networked mode (its intents go to
+## send_raid_intent, never applied here; its player is the predicted avatar, which only positions the E key's nearest
+## container or door) and the real LootPanel over it, on its own layer. NetClient hands the session the server's mirrors
+## whenever they change and draws the containers in sight as view nodes for it. Idempotent; never on the server. Not
+## built in a headless client unless a test calls it.
+func build_loot_ui() -> void:
+	if client == null or looting != null:
+		return
+	looting = Looting.new()
+	looting.name = "NetLooting"
+	looting.setup(client.local)
+	looting.net_send = send_raid_intent
+	looting.net_views = client.container_views
+	looting.net_doors = client.door_uids
+	add_child(looting)
+	loot_layer = CanvasLayer.new()
+	loot_layer.name = "NetLoot"
+	add_child(loot_layer)
+	loot_panel = LootPanel.new()
+	loot_panel.setup(looting, client.local)
+	loot_layer.add_child(loot_panel)
+	client.loot = looting
+	client._sync_container_views()
+	client._sync_loot_view()
 
 
 func _refuse(msg: String) -> void:
@@ -792,6 +827,8 @@ func _physics_process(delta: float) -> void:
 		_autopilot()
 		if client.input_override == null:
 			client.local.update_local_aim()
+		if client.quick_keys:
+			client.tick_quick_keys(delta)
 		client.tick(delta)
 		_report_tick()
 

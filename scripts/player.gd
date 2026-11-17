@@ -6,6 +6,8 @@ extends CharacterBody2D
 signal shot_fired(direction: Vector2)
 ## A shot's bullet, emitted once it is in the tree (#264: the server sends each one out as an N11 spawn event).
 signal projectile_spawned(bullet: Projectile)
+## A grenade left this player's hand, in flight (#267 D3: a server names it and sends it through N6).
+signal grenade_thrown(grenade: Grenade)
 signal damaged(amount: float)
 signal died
 
@@ -1234,6 +1236,7 @@ func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 	get_parent().add_child(g)
 	g.global_position = global_position + shoulder_local()
 	g.velocity = dir * speed
+	grenade_thrown.emit(g)
 	return g
 
 

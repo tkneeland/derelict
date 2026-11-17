@@ -4,7 +4,9 @@ extends Control
 ## cell, items drawn as icons with the stack count (ItemIcons). Click an item to quick-move it to the other grid (Looting
 ## does the move). E or Esc closes it; it consumes that key in _input, before Player._input feeds
 ## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only: every gesture goes to
-## Looting, which sends it as a raid intent (#259, RaidIntents); the panel never touches a grid itself.
+## Looting, which sends it as a raid intent (#259, RaidIntents); the panel never touches a grid itself. On a networked
+## client (#267 D3) the same panel draws the client's mirrors of the server's grids and hand, and its Looting sends each
+## intent to the server instead of applying it: the view changes only when the server's next mirror arrives.
 
 const CELL := 18 # item rect 16 px: icons draw 1:1 and an "x60" count in the 8 px pixel font fits (#56)
 const GAP := 24
@@ -174,12 +176,19 @@ func _release_held() -> void:
 
 ## The two grids shown (either may be null). Container mode: [container, player]. Bag mode (#57, Tab):
 ## [player, secure pouch], the pouch null (hidden) with no profile.
+## On a networked client (#267 D3) every grid is a mirror of the server's: the bag from the session, the open container's
+## contents on its view node.
 func grids() -> Array:
 	if looting != null and looting.bag_open:
-		return [player.inventory if player != null else null, looting.pouch]
+		return [_bag(), looting.pouch]
 	var c: Inventory = looting.current.inventory if looting != null and is_instance_valid(looting.current) else null
-	var p: Inventory = player.inventory if player != null else null
-	return [c, p]
+	return [c, _bag()]
+
+
+func _bag() -> Inventory:
+	if looting != null and looting.is_networked():
+		return looting.bag()
+	return player.inventory if player != null else null
 
 
 ## Top-left of grid i (0 = container, 1 = player) in panel coordinates; the pair is centred.

@@ -12,7 +12,8 @@ extends RefCounted
 ## player's bag or a container the actor has not opened.
 ##
 ## Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the Looting tick
-## closing a container out of CLOSE_RANGE) and med/grenade use, which Player re-checks today and become intents in S5.
+## closing a container out of CLOSE_RANGE). Quick-use (#267 D3): MED and THROW are intents on a networked server; offline
+## the quick keys still call Player.start_med / throw_grenade directly, which re-check the same things.
 
 # Actions and their fields (besides "action"). Every listed field is required, with exactly that type; no extra keys.
 const OPEN := &"open" ## container: int. Open that container (in OPEN_RANGE, nothing else open).
@@ -26,6 +27,11 @@ const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int
 const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
 const RELEASE := &"release" ## The held stack goes back (origin, bag, pouch), else to the floor. Always allowed.
 const DOOR := &"door" ## door: int, open: bool. Open or close a door in reach (the vault door: open only).
+## #267 D3, quick-use. MED: item: int. Start using that med from the bag (0: the best one, Player.best_med: the Heal
+## key's Auto). THROW: item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed
+## (the offline cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
+const MED := &"med"
+const THROW := &"throw"
 
 # Grids, named relative to the actor.
 const GRID_BAG := &"bag"
@@ -47,6 +53,8 @@ const FIELDS := {
 	PAINT: {"targets": TYPE_ARRAY, "one_each": TYPE_BOOL, "held": TYPE_INT},
 	RELEASE: {},
 	DOOR: {"door": TYPE_INT, "open": TYPE_BOOL},
+	MED: {"item": TYPE_INT},
+	THROW: {"item": TYPE_INT, "speed": TYPE_FLOAT},
 }
 
 # Rejection reasons (Looting.last_rejection).
@@ -60,6 +68,7 @@ const REACH := &"reach" ## the container, door or grid is out of the actor's rea
 const NOT_OWNED := &"not_owned" ## the stack or grid is not one the actor may touch, or the id is not where it says
 const NOT_WEARABLE := &"not_wearable" ## a WEAR naming a stack that is not armor (ammo, a med): Player.start_equip would refuse it
 const DUPLICATE := &"duplicate" ## more than one stack carries that instance id: refuse rather than move a copy
+const NOT_USABLE := &"not_usable" ## a MED naming no med, a THROW naming no throwable: Player would refuse it
 
 
 ## Validates `intent` for `actor` and applies it. False (and counted on the actor) when it is rejected; then nothing
@@ -192,6 +201,31 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return REACH
 			if not d.accepts_intent(intent.open):
 				return STATE
+		MED: # what Player.start_med re-checks
+			if not alive:
+				return DEAD
+			if p.med_using or p.equipping or p.reloading or p.hp >= p.max_hp:
+				return STATE
+			if intent.item == 0:
+				return OK if p.best_med() != null else STATE
+			var why := _owns(actor, p.inventory, intent.item)
+			if why != OK:
+				return why
+			var m := _stack(actor, GRID_BAG, intent.item)
+			if m.def.heal <= 0.0 or m.def.use_time <= 0.0:
+				return NOT_USABLE
+		THROW: # what Player.throw_grenade re-checks
+			if not alive:
+				return DEAD
+			if p.looting or p.med_using or p.equipping or p.reloading:
+				return STATE
+			if not is_finite(intent.speed):
+				return MALFORMED
+			var why := _owns(actor, p.inventory, intent.item)
+			if why != OK:
+				return why
+			if _stack(actor, GRID_BAG, intent.item).def.quick_category != ItemDef.QUICK_THROW:
+				return NOT_USABLE
 	return OK
 
 
@@ -199,7 +233,7 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 static func grid(actor: Looting, name: StringName) -> Inventory:
 	match name:
 		GRID_BAG:
-			return actor.player.inventory if is_instance_valid(actor.player) else null
+			return actor.bag()
 		GRID_POUCH:
 			return actor.pouch
 		GRID_CONTAINER:
@@ -340,6 +374,11 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 			else:
 				d.toggle(actor.player)
 			return true
+		MED:
+			return actor.player.start_med(_stack(actor, GRID_BAG, intent.item) if intent.item != 0 else null)
+		THROW:
+			var speed := clampf(intent.speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED)
+			return actor.player.throw_grenade(speed, _stack(actor, GRID_BAG, intent.item)) != null
 	return false
 
 

@@ -1084,9 +1084,9 @@ management** (deciding what each peer may know).
   - A repeated intent is refused by the state check (the stack has left the named grid, the cell changed, the door is
     already going that way), so applying one twice never moves anything twice.
   - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
-    container out of reach or the bag of a dead player). Quick-use meds, grenades and the flashlight battery swap
-    (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
-    loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
+    container out of reach or the bag of a dead player). Quick-use meds and grenades are intents on a networked server
+    since #267 D3 (`MED`, `THROW`: see "Quick-use intents"); the flashlight battery swap (N3a lists "swap battery") is
+    still re-checked by `FlashlightBattery` only. Also deferred: the equip timer's completion (`Player._update_equip`) already re-checks
     `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
   - **As built (#267 D1, protocol 8).** *Transport, a recorded deviation from the plan's `_net_intent` RPC:* a raid
     intent rides #155's reliable `send_bytes` intent channel as its own packet type, `NetIntent.RAID_MAGIC` (`0x4C`)
@@ -1266,6 +1266,9 @@ management** (deciding what each peer may know).
   Protocol 9 (#267 D2): `[..., container entries, door entries]` (see "Server doors"), plus the `GONE` in `NS_DOOR`;
   the client still accepts the 5-, 7- and 8-field forms. Bumped from 8 (unreleased) because the snapshot has a new
   field: a protocol-8 client would refuse it as a malformed snapshot mid-raid, while the bump refuses it at the hello.
+  Protocol 10 (#267 D3): the snapshot is unchanged; the events add the grenade's spawn and entry forms (`PROJ_GRENADE`),
+  `EXPLOSION`, the `BLAST` cue and `REFUSED`, and the raid intents `MED` and `THROW` (see "Server grenades", "Quick-use
+  intents", "Door feedback"). Bumped because a protocol-9 client would refuse those events as malformed mid-raid.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1284,6 +1287,9 @@ management** (deciding what each peer may know).
     `NS_BODY`; an avatar's keeps the 3-field form); an acid `BULLET_ENTER` adds `PROJ_ACID` and the spit gravity; an
     unseen acid lob is an `ACID` cue (positional, as `GUNSHOT`); and a map-wide `SOUND` (cue only, no position or
     id) carries the captain's `BOSS_ROAR`.
+  - Protocol 10 (#267 D3): a grenade's `BULLET_SPAWN` is 10 fields (`NS_AVATAR`, `PROJ_GRENADE`, its gravity) and its
+    `BULLET_ENTER` 7 (`PROJ_GRENADE`, gravity); `EXPLOSION` (grenade id, position) to the peers in sight of a blast;
+    `SOUND` with the positional `BLAST` cue to the rest within 900 px; `REFUSED` (reason, door uid) to the actor alone.
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
     malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and results join
     in later slices. **Ordering rule** (built in #265): the client keeps, per entity, the server tick of the last
@@ -1360,7 +1366,7 @@ management** (deciding what each peer may know).
   false]` once a CLOSE or leaving reach ends them (N7a's contents clause). *Own-state mirror:* each peer gets `OWN
   [tick, bag open, open container uid, bag, pouch, worn armor, hand]` whenever it changes (sent at the end of the tick,
   only when it differs from the last one): the authoritative mirror its UI shows. Never another avatar's. Both are sent
-  through `_send` (kinds `contents` and `own`) by the N11 event RPC. *Client (minimal, the panel is D3):* `NetClient`
+  through `_send` (kinds `contents` and `own`) by the N11 event RPC. *Client (the panel is D3: "Client loot UI"):* `NetClient`
   keeps `containers` (the entries in sight, the N11 ordering rule per namespace), the own mirror (`bag`, `pouch`,
   `armor_pieces`, `hand`, `bag_open`, `open_container`) and the open `contents`, as `Inventory` / `ItemStack` objects
   carrying the server's uids, so an intent can name them; its avatar's guns follow the mirrored bag. A payload that is
@@ -1398,6 +1404,56 @@ management** (deciding what each peer may know).
   (the S3.3 hook) so its client predicts open and walks through, and reconciliation corrects it to the server's
   position; S5.6 for doors; forged DOOR intents); `leaks()` checks the door namespace (an entry, a `GONE`), with no
   position clause for a door (its place is the shared level's).
+- **Client loot UI (#267 D3, #36 S5; protocol 10).** The loot panel and the bag on a networked client are views of the
+  server's state. A client with a display (or a test: `NetRaid.build_loot_ui()`, idempotent, never on the server) builds
+  the real `LootPanel` over a `Looting` session in networked mode (`Looting.net_send` = `NetRaid.send_raid_intent`), the
+  way `Main` builds them offline. Every gesture (E on a container or door, Tab, a shift-click quick-move, a drop, a wear,
+  a cell click, a drag, a release, closing) builds the same `RaidIntents` intent `Looting` builds offline (one code path,
+  `Looting._intent`) and sends it; nothing is applied locally (the session's own `intents_applied` stays 0). The session's
+  state is only the server's: `NetClient` hands it the mirrors on every `OWN` (`Looting.apply_net_view`: bag open, the open
+  container, the bag, pouch and hand), so the panel opens, closes, and shows a stack moved, held or placed only when the
+  server's next mirror arrives; the opening and closing play and signal as an applied intent does offline. The client
+  draws each container in sight as a view node (`NetClient.container_views`: a `LootContainer` outside
+  `LootContainer.GROUP`, so nothing finds or simulates it as a real one, carrying the server's uid, placed by its entry;
+  the open one carries the `CONTENTS` mirror and stays until the server closes it). The E key's nearest container is
+  among those views and its nearest door among the client's mapped door nodes (`NetClient.door_uids`: a door is named by
+  the server's uid). E with the bag open sends the bag's close and then the open, which the server applies in that
+  order. The session's tick changes nothing (the server's closes a container out of reach). Offline `Looting` is
+  unchanged: with `net_send` unset it applies its intents through `RaidIntents.apply` as before.
+- **Quick-use intents (#267 D3).** Two more `RaidIntents` actions, ids only plus one control: `MED {item}` (a med stack's
+  uid in the bag; 0 = the Heal key's Auto, the server's `Player.best_med`) and `THROW {item, speed: float}` (a throwable's
+  uid; the speed is the offline cursor-distance control, clamped to `Grenade.MIN_SPEED..MAX_SPEED`, the one non-id
+  field: a recorded deviation from "ids only", since a dedicated server has no cursor). They are validated like the
+  others (well-formed, ownership: the stack is the actor's and in its bag once; state, what `Player` re-checks offline:
+  alive, not already healing or equipping, not reloading, below full HP for a med, not looting for a throw; a stack that
+  is not a med or not a throwable is `not_usable`) and applied through the avatar's own `Player.start_med` /
+  `throw_grenade`, exactly as offline. The med is timed on the server and cancelled by the server's frame (fire held, a
+  jump or up press) or a hit, as offline; its heal and the item's use reach the client through the combat own-state and
+  `OWN`. A client with a display reads the quick keys each tick (`QuickSlots.tick` over the mirrored bag:
+  taps and the wheel) and sends `NetClient.use_quick(cat)`. Offline, `Player`'s own med and grenade paths are unchanged
+  (the quick keys still call `start_med` / `throw_grenade`). *Prediction:* the predicted avatar does not know the med or
+  equip slowdown, so walking while healing is corrected by the normal N4 reconciliation (as walking while equipping was
+  since D1).
+- **Server grenades (#267 D3, N6).** A thrown grenade is a server projectile: `Player.grenade_thrown` names it
+  (`NetServer._on_grenade`, kind `PROJ_GRENADE`, announced after the step's avatar loop at one sight time, F6). Its spawn
+  `[BULLET_SPAWN, tick, id, thrower, 0, origin, velocity, NS_AVATAR, PROJ_GRENADE, gravity]` goes to the peers that see
+  the thrower (a throw is silent: no cue to the rest); any other peer gets `BULLET_ENTER [..., PROJ_GRENADE, gravity]` (no
+  thrower id) where it enters its sight, never within the thrower's hitbox grown by `MUZZLE_MARGIN` (F1), and a despawn
+  where it leaves. Its blast (`Grenade.detonated`, before the damage) goes as `EXPLOSION [tick, id, position]` only to the
+  live peers in sight of it (F1 again: a blast inside the hitbox of a thrower the peer cannot see is not placed), and as
+  a positional `BLAST` cue to the others within `Sfx.MAX_DISTANCE` (a peer that knew the grenade gets its despawn
+  first). The damage is the offline blast's, on the server, and reaches each victim as a `DAMAGE` (amount and
+  direction only); a kill by it is the thrower's. The client draws a `CosmeticGrenade` (the grenade's own arc,
+  `Grenade.advance`, bounces included, in its own world: no fuse, no damage, no alert), removes it on the `EXPLOSION` or a
+  despawn, and plays the blast's effects (`Grenade.effects`: sound, burst, ping, shake).
+- **Door feedback (#267 D3).** A client plays a door's sound when a door it saw in the last snapshot changes state
+  (opening, closing, broken), as the server's simulation played it offline (`NetClient.door_sound_log`, debug). The
+  locked vault door's refusal goes to the actor alone: a DOOR intent that the vault door refused (still locked: no card)
+  gets that peer, and nobody else, `REFUSED [tick, REFUSED_LOCKED, door uid]`, and its client shows the door's LOCKED
+  message (`VaultDoor.show_locked`). *Tests:* `tests/test_net_loot_ui.gd` (S5.1 through A's panel; the panel applies
+  nothing itself; meds healing over the use time and cancelled by a hit and by B's own jump frame; forged MED and THROW
+  intents; a hidden thrower's grenade damaging B and C, reaching them with no thrower id and the leak checker clean;
+  the vault door's refusal to its actor only; a door's sound on both clients in sight).
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
 - **Server mobs (#266, #36 S4 D1; protocol 7).** The regular kinds as built: gunner, crawler, swarm, scavenger, spitter,
   brute, vent moth; the captain, the stalker and the raid event's surge from D3; a client draws mobs from D2.
@@ -1443,8 +1499,8 @@ management** (deciding what each peer may know).
     that step still counts as seen where it fell.
   - **Kill credit.** `Mob.take_damage` keeps the last damage source; `Mob.killer()` is it when it is a player. A death
     calls the raid group's `register_kill(xp, mob, killer)` (single player: the one run, as before), and on the server
-    `NetServer.register_kill` credits the killer's W3 `RaidRun` (`NetServer.Peer.run`); a kill naming no avatar (a
-    grenade until S5) is nobody's. Raid end and results stay S6. There is no `Raid` (group `raid`) on the server yet,
+    `NetServer.register_kill` credits the killer's W3 `RaidRun` (`NetServer.Peer.run`); a grenade's kill is its thrower's (#267 D3); a kill
+    naming no avatar is nobody's. Raid end and results stay S6. There is no `Raid` (group `raid`) on the server yet,
     so the group call reaches nobody there and `NetServer` is the one credit path; when S6 puts a `Raid` on the server,
     exactly one of the two must credit the kill (not both, or a kill counts twice).
   - **Noticing** uses the server avatar's `flashlight_on` (toggled by the input frame's flashlight bit) and its aim:

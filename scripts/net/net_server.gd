@@ -28,6 +28,12 @@ extends RefCounted
 ## only through a DOOR intent or the simulation; a closed one sits on the world layer the sight segment casts against, so
 ## point_in_sight sees a door's change at once. Each is an entity in the door namespace (door_relevant: the same sight
 ## rule on NetDoors.sight_points), listed with its state only while in sight, with a GONE when it leaves.
+## Quick-use and grenades (#267 D3): MED and THROW arrive as raid intents (the same queue). A thrown grenade is a server
+## projectile in `_live` (kind PROJ_GRENADE) under N6's rules (spawn to the peers that see the thrower, an entry where
+## it enters a sight past F1's muzzle margin, a despawn where it leaves); its blast (Grenade.detonated) goes as an
+## EXPLOSION to the peers in sight of it and a BLAST cue to the rest within Sfx.MAX_DISTANCE, and its damage reaches
+## each victim as a DAMAGE (amount and direction). A DOOR intent the locked vault door refuses gets its actor, and only
+## it, a REFUSED event.
 
 ## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
 const U32_RANGE := 4294967296.0
@@ -206,6 +212,10 @@ var _fired: Array[int] = []
 var _mob_fired: Array[int] = []
 ## True while step() runs the avatar loop.
 var _stepping := false
+## True while step() applies the raid intent queue (#267 D3: a THROW's grenade is announced after the avatar loop, F6).
+var _applying := false
+## #267 D3: each live thrown grenade's thrower (Grenade -> peer id), so a kill by its blast is the thrower's.
+var _thrown := {}
 ## The raid's layout seed (an N12 spread input; set by NetRaid.start_server).
 var raid_seed := 0
 ## N12: the per-raid server secret mixed into every spread roll. Never sent, printed, logged or put in any payload.
@@ -265,6 +275,7 @@ func add_peer(id: int, avatar: Player, remote := true, profile: Profile = null) 
 	if avatar != null and avatar.net_role == Player.NetRole.SERVER:
 		avatar.spread_provider = _spread_offset.bind(id)
 		avatar.projectile_spawned.connect(_on_projectile.bind(id))
+		avatar.grenade_thrown.connect(_on_grenade.bind(id))
 		avatar.damaged.connect(_on_damaged.bind(id))
 		avatar.died.connect(_on_died.bind(id))
 		_open_session(p)
@@ -317,9 +328,12 @@ func _on_mob_died(_at: Vector2, id: int) -> void:
 	register_kill(m.xp_reward(), m, m.killer())
 
 
-## S4 (Raid.register_kill's rule on the server): the kill and its XP go to the run of `killer`'s avatar; a kill naming
-## no avatar (a grenade until S5, or nothing known) is nobody's.
+## S4 (Raid.register_kill's rule on the server): the kill and its XP go to the run of `killer`'s avatar; a grenade's
+## (#267 D3) to its thrower's; a kill naming no avatar (nothing known) is nobody's.
 func register_kill(xp: int, mob: Node, killer: Node) -> void:
+	if killer is Grenade and _thrown.has(killer):
+		var tp: Peer = peers.get(int(_thrown[killer]))
+		killer = tp.avatar if tp != null else null
 	var r := run_for(killer)
 	if r != null:
 		r.register_kill(xp, mob)
@@ -432,6 +446,7 @@ func _apply_raid_intents() -> void:
 	if ids.is_empty():
 		return
 	ids.sort()
+	_applying = true
 	for id: int in ids:
 		var p: Peer = peers[id]
 		var queue := p.raid_queue
@@ -445,7 +460,18 @@ func _apply_raid_intents() -> void:
 				_count_rejection(p, p.looting.last_rejection)
 			else:
 				p.raid_applied += 1
+				if intent.action == RaidIntents.DOOR:
+					_door_feedback(p, intent.door)
 		p.own_dirty = true
+	_applying = false
+
+
+## #267 D3: an applied DOOR intent the vault door refused (it is still locked: no card) gets its actor a REFUSED event,
+## and nobody else (the locked message is the actor's alone, as offline).
+func _door_feedback(p: Peer, uid: int) -> void:
+	var v := RaidIntents.find_door(p.looting, uid) as VaultDoor
+	if v != null and v.is_locked():
+		_emit(p.id, NetEvent.refused(tick, NetEvent.REFUSED_LOCKED, uid))
 
 
 ## At the end of a tick, for every networked peer with a session: the contents of the container it has open (on the open
@@ -569,6 +595,47 @@ func _on_projectile(b: Projectile, id: int) -> void:
 		_announce(bullet_id)
 
 
+## #267 D3: avatar `id` threw grenade `g` (a THROW intent, applied at the start of a step): it gets a bullet id and goes
+## through N6 like a shot (announced after this step's avatar loop, at one sight time: F6); its blast is _on_detonated.
+func _on_grenade(g: Grenade, id: int) -> void:
+	bullets += 1
+	var bullet_id := bullets
+	_thrown[g] = id
+	g.detonated.connect(_on_detonated.bind(bullet_id))
+	g.tree_exiting.connect(func() -> void: _thrown.erase(g))
+	_live[bullet_id] = {"node": g, "shooter": id, "ns": NetEvent.NS_AVATAR, "kind": NetEvent.PROJ_GRENADE, "seq": 0,
+		"gravity": g.gravity, "born": tick}
+	if _stepping or _applying:
+		_fired.append(bullet_id)
+	else:
+		_announce(bullet_id)
+
+
+## #267 D3: grenade `bullet_id` went off at `at` (before its damage is dealt). A live peer with the blast in its sight gets
+## an EXPLOSION (the grenade id, where), unless the blast is inside its thrower's hitbox grown by MUZZLE_MARGIN and that
+## peer cannot see the thrower (F1: it would place a hidden thrower); any other live peer within Sfx.MAX_DISTANCE gets a
+## BLAST cue there (N7: no id), and one that knew the grenade a despawn first. The damage follows as DAMAGE events.
+func _on_detonated(at: Vector2, bullet_id: int) -> void:
+	var lb: Dictionary = _live.get(bullet_id, {})
+	_live.erase(bullet_id)
+	_fired.erase(bullet_id)
+	var thrower := int(lb.get("shooter", 0))
+	var on_thrower := _near_shooter(thrower, at)
+	for viewer: int in peers:
+		var v: Peer = peers[viewer]
+		var knew := v.known_bullets.has(bullet_id)
+		v.known_bullets.erase(bullet_id)
+		if v.kia:
+			continue
+		if point_in_sight(viewer, at) and (not on_thrower or relevant(viewer, thrower)):
+			_emit(viewer, NetEvent.explosion(tick, bullet_id, at))
+			continue
+		if knew:
+			_emit(viewer, NetEvent.bullet_end(tick, bullet_id, false))
+		if v.avatar != null and v.avatar.global_position.distance_to(at) <= Sfx.MAX_DISTANCE:
+			_emit(viewer, NetEvent.sound(tick, NetEvent.BLAST, at))
+
+
 ## A new bullet's spawn, at the shot tick: a live peer to whom the shooter is relevant under N7's snapshot-tick sight
 ## cache gets the spawn event (shooter id and seq, N11); any other live peer gets nothing until the bullet enters its
 ## sight (_check_bullets: BULLET_ENTER, N6), and a SOUND cue at the muzzle when it is within Sfx.MAX_DISTANCE of the
@@ -578,12 +645,18 @@ func _announce(bullet_id: int) -> void:
 	var lb: Dictionary = _live.get(bullet_id, {})
 	if lb.is_empty() or not is_instance_valid(lb.node):
 		return
-	var b: Projectile = lb.node
+	var b: Node2D = lb.node # a Projectile, or (#267 D3) a Grenade
+	var vel: Vector2 = lb.node.velocity
 	var shooter: int = lb.shooter
 	var ns := int(lb.ns)
-	var ev := NetEvent.bullet_spawn(int(lb.born), bullet_id, shooter, int(lb.seq), b.global_position, b.velocity) \
-		if ns == NetEvent.NS_AVATAR else NetEvent.mob_shot(int(lb.born), bullet_id, shooter, b.global_position, b.velocity,
-			int(lb.kind), float(lb.get("gravity", 0.0)))
+	var kind := int(lb.kind)
+	var ev: Array
+	if kind == NetEvent.PROJ_GRENADE:
+		ev = NetEvent.grenade_spawn(int(lb.born), bullet_id, shooter, b.global_position, vel, float(lb.gravity))
+	elif ns == NetEvent.NS_AVATAR:
+		ev = NetEvent.bullet_spawn(int(lb.born), bullet_id, shooter, int(lb.seq), b.global_position, vel)
+	else:
+		ev = NetEvent.mob_shot(int(lb.born), bullet_id, shooter, b.global_position, vel, kind, float(lb.get("gravity", 0.0)))
 	for viewer: int in peers:
 		var v: Peer = peers[viewer]
 		if v.kia:
@@ -592,8 +665,9 @@ func _announce(bullet_id: int) -> void:
 		if sees_shooter:
 			v.known_bullets[bullet_id] = true
 			_emit(viewer, ev)
-		elif v.avatar != null and v.avatar.global_position.distance_to(b.global_position) <= Sfx.MAX_DISTANCE:
-			_emit(viewer, NetEvent.sound(int(lb.born), NetEvent.cue_for(int(lb.kind)), b.global_position))
+		elif kind != NetEvent.PROJ_GRENADE and v.avatar != null \
+				and v.avatar.global_position.distance_to(b.global_position) <= Sfx.MAX_DISTANCE: # a throw is silent
+			_emit(viewer, NetEvent.sound(int(lb.born), NetEvent.cue_for(kind), b.global_position))
 
 
 ## A bullet's end goes only to the peers that still know it (it was in their sight at this tick's check). A hit whose
@@ -655,7 +729,8 @@ func _check_bullets() -> void:
 			continue
 		if int(lb.born) == tick:
 			continue
-		var b: Projectile = lb.node
+		var b: Node2D = lb.node # a Projectile, or (#267 D3) a Grenade
+		var vel: Vector2 = lb.node.velocity
 		var at := b.global_position
 		var at_muzzle := _near_shooter(int(lb.shooter), at) if int(lb.ns) == NetEvent.NS_AVATAR \
 			else mobs.near(int(lb.shooter), at, MUZZLE_MARGIN)
@@ -668,7 +743,7 @@ func _check_bullets() -> void:
 					_emit(viewer, NetEvent.bullet_end(tick - 1, bullet_id, false))
 			elif seen and not at_muzzle:
 				v.known_bullets[bullet_id] = true
-				_emit(viewer, NetEvent.bullet_enter(tick - 1, bullet_id, at, b.velocity, int(lb.kind),
+				_emit(viewer, NetEvent.bullet_enter(tick - 1, bullet_id, at, vel, int(lb.kind),
 					float(lb.get("gravity", 0.0))))
 
 

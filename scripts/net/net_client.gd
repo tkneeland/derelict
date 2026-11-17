@@ -11,6 +11,13 @@ extends RefCounted
 ## door entry in a snapshot drives this client's own node for that door (NetDoors.apply), so the predicted avatar (and
 ## every replay) collides against the last state it saw; a door out of sight keeps that state, and when it is wrong the
 ## server's movement result corrects the avatar through the normal reconciliation, with nothing door-specific added.
+## The loot UI (#267 D3): with a loot session (`loot`, NetRaid.build_loot_ui) the client draws each container in sight as
+## a view node (container_views: a LootContainer outside LootContainer.GROUP, named by the server's uid) and hands the
+## session its mirrors whenever they change (_sync_loot_view), so the real LootPanel shows the server's bag, pouch, hand
+## and open contents; every gesture goes back as an intent. A seen door's change plays its sound; the server's REFUSED
+## (the locked vault door, to this actor only) shows the door's message. Grenades (PROJ_GRENADE) are drawn as
+## CosmeticGrenade nodes and ended by the server's EXPLOSION, which plays the blast's effects (Grenade.effects); quick-use
+## sends MED and THROW intents (quick_intent).
 
 ## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
 const SEND_FRAMES := 4
@@ -42,7 +49,10 @@ const MAX_COSMETIC_RECORDS := 200
 ## Received snapshots kept in the debug test record (30 s at 20 Hz).
 const MAX_SNAPSHOT_LOG := 600
 ## The sound a SOUND cue plays, by cue: one entry per NetEvent.CUES value (NetEvent.valid admits no other cue).
-const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit", NetEvent.BOSS_ROAR: &"boss_roar"}
+const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit", NetEvent.BOSS_ROAR: &"boss_roar",
+	NetEvent.BLAST: &"explosion"}
+## A cosmetic grenade (#267 D3) goes after this many seconds when no explosion or despawn ends it (the fuse, plus slack).
+const GRENADE_LIFE_SEC := Grenade.FUSE + 0.5
 ## Fields of a snapshot before protocol 7's mob payload, and with it ([..., mob entries, body entries], #266).
 const SNAPSHOT_FIELDS := 5
 const SNAPSHOT_FIELDS_MOBS := 7
@@ -146,6 +156,18 @@ var mob_puppets := {}
 var body_puppets := {}
 var _mob_snaps: Array = [] # [tick, {mob id: entry}], as _snaps
 var _mob_last_seen := {}
+## #267 D3: the client's loot session (NetRaid.build_loot_ui; null without the loot UI), its view node per container in
+## sight (server uid -> LootContainer, kept while that container is open too; only with the loot UI) and each mapped door
+## node's server uid (Door -> uid). The session reads both Dictionaries; they are never replaced.
+var loot: Looting
+var container_views := {}
+var door_uids := {}
+## Debug builds only (test record): [client tick, door uid, sound] per door sound played, [client tick, grenade id,
+## position] per explosion drawn, the last MAX_EVENTS.
+var door_sound_log: Array = []
+var explosion_log: Array = []
+## Read the quick keys each tick (a client with a display; NetRaid sets it): taps send MED / THROW intents.
+var quick_keys := false
 
 
 func _init(owner: NetRaid, avatar: Player) -> void:
@@ -271,9 +293,11 @@ func store_snapshot(s: Variant) -> bool:
 	mobs = _ns_entries(s[5] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_MOB, t)
 	bodies = _ns_entries(s[6] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_BODY, t)
 	containers = _ns_entries(s[7] if s.size() >= SNAPSHOT_FIELDS_LOOT else [], NetEvent.NS_CONTAINER, t)
+	_sync_container_views()
+	var seen := doors # in sight in the last snapshot (a GONE removed those that left): their changes are seen
 	doors = _ns_entries(s[8] if s.size() >= SNAPSHOT_FIELDS_DOORS else [], NetEvent.NS_DOOR, t)
 	for id: int in doors:
-		_apply_door(doors[id])
+		_apply_door(doors[id], seen.has(id))
 	_mob_snaps.append([t, mobs])
 	for id: int in mobs:
 		_mob_last_seen[id] = t
@@ -340,6 +364,10 @@ func _apply_event(ev: Array) -> void:
 				_on_map_wide_sound(int(ev[2]))
 			else:
 				_on_sound(int(ev[2]), ev[3])
+		NetEvent.EXPLOSION:
+			_on_explosion(int(ev[2]), ev[3])
+		NetEvent.REFUSED:
+			_on_refused(int(ev[2]), int(ev[3]))
 
 
 # --- interest management (#265 S3): GONE and positional sounds -------------------------------------------------------
@@ -369,6 +397,8 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 	gones[id] = t
 	if ns == NetEvent.NS_CONTAINER:
 		containers.erase(id)
+		if id != open_container:
+			_free_view(id)
 		return
 	if ns == NetEvent.NS_DOOR:
 		doors.erase(id) # its node keeps the last state seen (N4 corrects a stale one)
@@ -402,6 +432,7 @@ func _apply_own(ev: Array) -> bool:
 	open_container = m.open
 	if local != null:
 		local.sync_guns(Main.carried_guns(bag))
+	_sync_loot_view()
 	return true
 
 
@@ -418,12 +449,73 @@ func _apply_contents(ev: Array) -> bool:
 		return false
 	contents_id = int(ev[2])
 	contents = inv
+	var v: LootContainer = container_views.get(contents_id)
+	if v != null and is_instance_valid(v):
+		v.inventory = inv # the open view shows the server's contents; a closed one keeps its last (the panel closes on OWN)
 	return true
+
+
+# --- the loot UI (#267 D3) ------------------------------------------------------------------------------------------------
+
+## With the loot UI: a view node per container in sight (its kind and place from its entry), freed when the entry goes,
+## except the open one, which stays until the server says it closed.
+func _sync_container_views() -> void:
+	if loot == null or raid == null or raid.avatars_node == null:
+		return
+	for uid: int in container_views.keys():
+		if not containers.has(uid) and uid != open_container:
+			_free_view(uid)
+	for uid: int in containers:
+		var e: Array = containers[uid]
+		var v := _view(uid, int(e[1]))
+		if v.global_position != e[2] or not v.visible:
+			v.global_position = e[2]
+			v.visible = true
+			v.queue_redraw()
+
+
+## This client's view node for server container `uid`, made on first use: a LootContainer outside LootContainer.GROUP (so
+## nothing simulates or finds it as a real one), carrying the server's uid, hidden until an entry places it.
+func _view(uid: int, kind: int) -> LootContainer:
+	var v: LootContainer = container_views.get(uid)
+	if v != null and is_instance_valid(v):
+		return v
+	v = LootContainer.new()
+	v.remove_from_group(LootContainer.GROUP)
+	v.uid = uid
+	v.kind = kind as LootContainer.Kind
+	v.visible = false
+	raid.avatars_node.add_child(v)
+	container_views[uid] = v
+	return v
+
+
+func _free_view(uid: int) -> void:
+	var v: LootContainer = container_views.get(uid)
+	container_views.erase(uid)
+	if v != null and is_instance_valid(v):
+		v.queue_free()
+
+
+## Hand the loot session the mirrors as they are now: bag open, the open container's view (with the open contents), the
+## bag, pouch and hand. Called on every OWN and when the loot UI is built.
+func _sync_loot_view() -> void:
+	if loot == null or bag == null:
+		return
+	var v: LootContainer = null
+	if open_container != 0:
+		var e: Array = containers.get(open_container, [])
+		v = _view(open_container, int(e[1]) if not e.is_empty() else LootContainer.Kind.CRATE)
+		if contents_id == open_container and contents != null:
+			v.inventory = contents
+	loot.apply_net_view(bag_open, v, bag, pouch, hand)
 
 
 ## #267 D2: door entry `e` (in sight) drives this client's own node for that door: found once by its place, then given
 ## the entry's state whenever it differs from the last one applied. An entry matching no local door changes nothing.
-func _apply_door(e: Array) -> void:
+## #267 D3: when the door was in sight in the last snapshot too (`seen`), its change plays the door's sound here, as the
+## server's toggle played it offline.
+func _apply_door(e: Array, seen := false) -> void:
 	var uid := int(e[0])
 	var d: Door = door_nodes.get(uid)
 	if d == null or not is_instance_valid(d):
@@ -431,10 +523,78 @@ func _apply_door(e: Array) -> void:
 		if d == null:
 			return
 		door_nodes[uid] = d
+		door_uids[d] = uid
 	var state := int(e[1])
-	if int(door_states.get(uid, -1)) != state:
+	var old := int(door_states.get(uid, -1))
+	if old != state:
 		door_states[uid] = state
 		NetDoors.apply(d, state)
+		if seen and old >= 0:
+			_door_sound(uid, d, old, state)
+
+
+## A seen door went from `old` to `state` (NetDoors): its slide's sound, or a brute's break, at its centre.
+func _door_sound(uid: int, d: Door, old: int, state: int) -> void:
+	var sounds: Array[StringName] = []
+	if state == NetDoors.BROKEN:
+		sounds = [&"impact_wall", &"door_open"]
+	elif old != NetDoors.BROKEN and (old & 2 != 0) != (state & 2 != 0):
+		sounds = [&"door_open" if state & 2 != 0 else &"door_close"]
+	for s in sounds:
+		Sfx.play_at(s, d.centre_global(), 0.0, false, false, raid)
+		if OS.is_debug_build():
+			door_sound_log.append([client_tick, uid, s])
+			if door_sound_log.size() > MAX_EVENTS:
+				door_sound_log.pop_front()
+
+
+## REFUSED (to this actor only): the locked vault door shows its message, on this client's node for it.
+func _on_refused(reason: int, uid: int) -> void:
+	if reason != NetEvent.REFUSED_LOCKED:
+		return
+	var v := door_nodes.get(uid) as VaultDoor
+	if v == null and raid != null:
+		for d in raid.doors:
+			if d is VaultDoor:
+				v = d
+	if v != null and is_instance_valid(v):
+		v.show_locked()
+
+
+## The intent a tap on quick key `cat` sends (empty: nothing to send), from the mirrored bag and the avatar's own quick
+## selection: Heal names the selected med's stack, or 0 for Auto (the server picks its best_med); Throw the selected
+## throwable's stack, at the speed the aim point's distance gives, as offline.
+func quick_intent(cat: StringName) -> Dictionary:
+	if bag == null or local == null:
+		return {}
+	var s := QuickSlots.stack_of(bag, local.quick.effective_id(cat, bag))
+	match cat:
+		ItemDef.QUICK_HEAL:
+			return {"action": RaidIntents.MED, "item": s.uid if s != null else 0}
+		ItemDef.QUICK_THROW:
+			if s == null:
+				return {}
+			var speed := Grenade.throw_speed(local.aim_target().distance_to(local.global_position + local.shoulder_local()))
+			return {"action": RaidIntents.THROW, "item": s.uid, "speed": float(speed)}
+	return {}
+
+
+## Send the quick-use intent for `cat`. True when one was sent; the server decides whether it happens.
+func use_quick(cat: StringName) -> bool:
+	var intent := quick_intent(cat)
+	if intent.is_empty() or raid == null:
+		return false
+	raid.send_raid_intent(intent)
+	return true
+
+
+## A client with a display, once per tick: the quick keys (QuickSlots: taps, and the wheel over the mirrored bag) send
+## their intents.
+func tick_quick_keys(delta: float) -> void:
+	if bag == null or local == null:
+		return
+	for cat in local.quick.tick(delta, local, QuickSlots.sample_keys(), bag):
+		use_quick(cat)
 
 
 func _free_puppet(from: Dictionary, id: int) -> void:
@@ -484,9 +644,14 @@ func _late_ticks(event_tick: int) -> int:
 func _on_bullet_enter(ev: Array) -> void:
 	var vel: Vector2 = ev[4]
 	var late := _late_ticks(int(ev[1]))
-	var c := _new_cosmetic((ev[3] as Vector2) + vel * float(late) * _physics_delta(), vel, false, -1, -1)
-	(c.node as CosmeticBullet).acid = NetEvent.projectile_kind(ev) == NetEvent.PROJ_ACID
-	(c.node as CosmeticBullet).gravity = NetEvent.gravity_of(ev)
+	var c: Dictionary
+	if NetEvent.projectile_kind(ev) == NetEvent.PROJ_GRENADE: # #267 D3: it flies its own arc, fast-forwarded tick by tick
+		c = _new_cosmetic(ev[3], vel, false, -1, -1, NetEvent.gravity_of(ev))
+		_fast_forward(c, late)
+	else:
+		c = _new_cosmetic((ev[3] as Vector2) + vel * float(late) * _physics_delta(), vel, false, -1, -1)
+		(c.node as CosmeticBullet).acid = NetEvent.projectile_kind(ev) == NetEvent.PROJ_ACID
+		(c.node as CosmeticBullet).gravity = NetEvent.gravity_of(ev)
 	c.id = int(ev[2])
 	c.age = float(late) * _physics_delta()
 	var rec: Dictionary = c.rec
@@ -502,6 +667,9 @@ func _on_bullet_enter(ev: Array) -> void:
 ## or it would have come as an entry) is also heard at its origin, as a SOUND cue is (F9). A mob's shot (#266) is never
 ## the own one, whatever its small id; its cue is its projectile kind's.
 func _on_bullet_spawn(ev: Array) -> void:
+	if NetEvent.projectile_kind(ev) == NetEvent.PROJ_GRENADE:
+		_on_grenade_spawn(ev)
+		return
 	var bullet_id: int = ev[2]
 	var shooter: int = ev[3]
 	var bseq: int = ev[4]
@@ -540,9 +708,57 @@ func _on_bullet_spawn(ev: Array) -> void:
 		rec.snap_dir = vel.normalized()
 
 
-func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shooter: int) -> Dictionary:
-	var node := CosmeticBullet.new()
-	node.velocity = vel
+## #267 D3: a grenade's spawn (a thrower this client sees: never predicted, a throw is an intent). Drawn from its origin
+## along its own arc, fast-forwarded by the ticks the event came late; the thrower's throw makes no sound offline either.
+func _on_grenade_spawn(ev: Array) -> void:
+	var late := _late_ticks(int(ev[1]))
+	var c := _new_cosmetic(ev[5], ev[6], false, int(ev[4]), int(ev[3]), NetEvent.gravity_of(ev))
+	_fast_forward(c, late)
+	c.id = int(ev[2])
+	var rec: Dictionary = c.rec
+	if not rec.is_empty():
+		rec.id = c.id
+		rec.shooter_ns = NetEvent.NS_AVATAR
+		rec.kind = NetEvent.PROJ_GRENADE
+		rec.gravity = NetEvent.gravity_of(ev)
+		rec.snapped = true
+		rec.late = late
+
+
+## A cosmetic grenade stepped `late` ticks ahead (the ticks its event came late).
+func _fast_forward(c: Dictionary, late: int) -> void:
+	for i in late:
+		(c.node as CosmeticGrenade).advance(_physics_delta())
+	c.age = float(late) * _physics_delta()
+
+
+## #267 D3: a blast this client is in sight of: its grenade (if drawn) goes, and the blast's effects play where it was.
+func _on_explosion(grenade_id: int, at: Vector2) -> void:
+	for c: Dictionary in cosmetics:
+		if int(c.id) == grenade_id:
+			_remove_cosmetic(c, "explosion")
+			break
+	if OS.is_debug_build():
+		explosion_log.append([client_tick, grenade_id, at])
+		if explosion_log.size() > MAX_EVENTS:
+			explosion_log.pop_front()
+	if raid != null and raid.avatars_node != null:
+		Grenade.effects(raid.avatars_node, at, raid.camera)
+
+
+## A drawn projectile: a CosmeticBullet, or (`grenade_gravity` >= 0, #267 D3) a CosmeticGrenade under that gravity.
+func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shooter: int, grenade_gravity := -1.0) -> Dictionary:
+	var grenade := grenade_gravity >= 0.0
+	var node: Node2D
+	if grenade:
+		var g := CosmeticGrenade.new()
+		g.velocity = vel
+		g.gravity = grenade_gravity
+		node = g
+	else:
+		var b := CosmeticBullet.new()
+		b.velocity = vel
+		node = b
 	FogOfWar.register(node)
 	raid.avatars_node.add_child(node)
 	node.global_position = at
@@ -555,7 +771,8 @@ func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shoote
 		cosmetic_log.append(rec)
 		if cosmetic_log.size() > MAX_COSMETIC_RECORDS:
 			cosmetic_log.pop_front()
-	var c := {"node": node, "id": -1, "seq": bseq, "predicted": predicted, "snapped": not predicted, "age": 0.0, "rec": rec}
+	var c := {"node": node, "id": -1, "seq": bseq, "predicted": predicted, "snapped": not predicted, "age": 0.0, "rec": rec,
+		"life": GRENADE_LIFE_SEC if grenade else COSMETIC_LIFE_SEC}
 	cosmetics.append(c)
 	return c
 
@@ -572,15 +789,18 @@ func _remove_cosmetic(c: Dictionary, why: String) -> void:
 ## Advance every cosmetic bullet one tick; an unconfirmed predicted one goes after UNCONFIRMED_SEC, any one after its life.
 func _step_cosmetics(delta: float) -> void:
 	for c: Dictionary in cosmetics.duplicate():
-		var node: CosmeticBullet = c.node
-		node.velocity.y += node.gravity * delta # an acid glob's spit gravity from its event; 0 for a bullet
-		node.global_position += node.velocity * delta
-		node.travelled += node.velocity.length() * delta
-		node.queue_redraw()
+		if c.node is CosmeticGrenade:
+			(c.node as CosmeticGrenade).advance(delta) # #267 D3: the grenade's own arc, bounces included
+		else:
+			var node: CosmeticBullet = c.node
+			node.velocity.y += node.gravity * delta # an acid glob's spit gravity from its event; 0 for a bullet
+			node.global_position += node.velocity * delta
+			node.travelled += node.velocity.length() * delta
+			node.queue_redraw()
 		c.age += delta
 		if bool(c.predicted) and not bool(c.snapped) and float(c.age) > UNCONFIRMED_SEC:
 			_remove_cosmetic(c, "unconfirmed")
-		elif float(c.age) > COSMETIC_LIFE_SEC:
+		elif float(c.age) > float(c.life):
 			_remove_cosmetic(c, "life")
 
 
@@ -592,6 +812,8 @@ func _predict_shot(f: NetInput, delta: float) -> void:
 	if g == null or local.hp <= 0.0 or not f.fire_held() or not (g.auto or f.fire_pressed()):
 		return
 	if _pred_cd > 0.0 or local.ammo <= 0 or local.reloading or local.switching:
+		return
+	if local.looting: # #267 D3: the loot panel or bag is open (the server's word): a click there is no shot, as offline
 		return
 	_pred_cd = 1.0 / g.fire_rate
 	local.ammo -= 1

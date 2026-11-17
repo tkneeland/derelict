@@ -63,6 +63,11 @@ func interact(by: Node, inventories: Array) -> void:
 		super.toggle(by)
 		queue_redraw()
 		return
+	show_locked()
+
+
+## The locked message for MESSAGE_TIME. A networked client shows it when the server refused its actor's intent (#267 D3).
+func show_locked() -> void:
 	if not is_instance_valid(_label):
 		_msg_left = MESSAGE_TIME
 		return

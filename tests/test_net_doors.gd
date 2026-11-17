@@ -80,7 +80,7 @@ func test_units() -> void:
 		and not NetClient.valid_snapshot(snap.slice(0, 8) + [[[12, 9, Vector2.ZERO]]]),
 		"the protocol-9 snapshot carries door entries (index 8), each checked; the 8-field form is still read")
 	check(NetEvent.valid(NetEvent.gone(3, 12, NetEvent.NS_DOOR)), "a GONE in the door namespace is valid")
-	check(NetRaid.PROTOCOL_VERSION == 9, "protocol 9 (networked doors: a new snapshot field)")
+	check(NetRaid.PROTOCOL_VERSION == 10, "protocol 10 (networked doors since protocol 9: a new snapshot field)")
 
 	# A client's door node follows the server's state: the collision only changes with it, never by its own slide.
 	var d := Door.new()
