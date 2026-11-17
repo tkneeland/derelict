@@ -1303,7 +1303,7 @@ management** (deciding what each peer may know).
   with the player. Looting a body over the network arrives with networked loot (S5).
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
 - **Server mobs (#266, #36 S4 D1; protocol 7).** The regular kinds as built: gunner, crawler, swarm, scavenger, spitter,
-  brute, vent moth. The captain, the stalker and the surge come with D3; a client draws mobs from D2.
+  brute, vent moth; the captain, the stalker and the raid event's surge from D3; a client draws mobs from D2.
   - **Shared spawn.** `MobSpawner` (`scripts/mob/mob_spawner.gd`) holds the roster code `Main` used to inline:
     `spawn_regular`, `spawn_captain`, `spawn_stalker`, `spawn_surge`. `Main` calls it unchanged (single player is the
     same roster, order, loot seeds and candidates). The server (`NetRaid._spawn_mobs`) calls `spawn_regular` with the
@@ -1324,7 +1324,8 @@ management** (deciding what each peer may know).
   - **Events (protocol 7).** Avatar shapes are unchanged. A mob's shot is `BULLET_SPAWN [.., mob id, 0, origin,
     velocity, NS_MOB, projectile kind]`; a mob's or body's `GONE` is `[GONE, tick, id, namespace]`; a `BULLET_ENTER`
     adds the projectile kind only for acid (`PROJ_ACID`), so a plain bullet entering view never says whether a mob or a
-    player fired it. Cues: `GUNSHOT` and `ACID`.
+    player fired it. Cues: `GUNSHOT` and `ACID` (positional, `[SOUND, tick, cue, position]`), and from D3 `BOSS_ROAR`
+    (map-wide only, `[SOUND, tick, cue]`); a cue in the other form is malformed.
   - **Mob projectiles** (a gunner's or scavenger's bullet, a spitter's acid) are server `Projectile`s hitting world and
     `PLAYER`, as offline, and go through the S3 rules: the spawn (naming the mob) only to viewers that see the mob,
     otherwise a `BULLET_ENTER` where it enters view and never within the mob's hitbox + 2 px (F1, from the mob's
@@ -1347,7 +1348,31 @@ management** (deciding what each peer may know).
     dead-look `MobPuppet` (no loot UI, S5) removed with its entry or `GONE`. A mob's `BULLET_SPAWN` or `BULLET_ENTER`
     draws a `CosmeticBullet` (`acid` for `PROJ_ACID`, lobbed under the spit's gravity), never the own predicted shot;
     its sound plays at the origin by cue. Puppets and mob cosmetics register with the client fog. Protocol stays 7.
-    The captain and stalker (D3) draw as a gunner until their looks are added.
+    The captain and the stalker draw with their offline looks (D3): the captain's growths follow the phase its HP
+    fraction gives, without the wind-up flash; the stalker has its pale eyes and no health bar. A vent crawler is a
+    crawler.
+  - **Captain (D3).** `NetRaid._spawn_mobs` spawns it after the regular kinds through `MobSpawner.spawn_captain`, as
+    `Main` does: on a level with a lair, with its loot seed index, lair rect and vents. Its phase-2 vent crawlers are
+    added under the `Mobs` node, so each gets the next mob id and every live avatar as a candidate (`add_mob`); they
+    also inherit the captain's candidates (#263). Its acid lob is a mob projectile (D1's rules). Offline every captain
+    sound is map-wide and positional (heard through fog); on the wire only its roar goes out, at each phase change and
+    at its death, as a map-wide cue `[SOUND, tick, BOSS_ROAR]` with no position and no id (`NetServer.map_wide_cue`,
+    to every live peer; a KIA peer hears none), so it never gives away where an unseen captain is. Its steps, growls
+    and vent hiss are not sent. The lair lights (phase 3) are presentation, S7.
+  - **Stalker (D3).** Spawned through `MobSpawner.spawn_stalker` on the same raid-chance roll as offline (about 1 raid
+    in 8 from the layout seed; forced by `Debug.force_stalker` in debug builds). In the vents (`is_venting()`: hidden,
+    no body) it is relevant to nobody, wherever it stands, so no entry is sent and a viewer that knew it gets a `GONE`
+    as it slips in. On the server it has no fog, so `player_sees` takes its no-fog branch: a clear ray within 400 px
+    from any live candidate's eye, and every live avatar is a candidate. It takes no damage, so its HP byte always reads
+    full, and it never leaves a body.
+  - **Raid events (D3).** The server runs the raid's seeded event as offline (`RaidEvents.setup_server`: the same
+    layout seed, table, chance and trigger time, the raid length from `Raid.duration_for`), ticked by `NetRaid` before
+    each server step, with no `Raid` on the server (raid rules are S6). Only the infestation surge acts: its crawlers
+    spawn through `MobSpawner.spawn_surge` under the `Mobs` node, at the spots offline picks around its player, here
+    around the first live avatar in join order (`NetRaid.surge_origin`; the player spawn with none live), with the
+    same loot seed indices, as server mobs with every live avatar as a candidate. The other kinds trigger but do
+    nothing on the server yet: the hull breach needs extract zones (S6), the supply drop needs networked loot (S5), and
+    the blackout is presentation (S7), as are the event's announcement and the surge's screech, which are not sent.
   - **Tests.** `tests/test_net_mobs.gd`; the S2/S3 net tests start the harness with mobs off (`NetRaid.spawn_mobs`).
 
 ### Server-owned profile (#155)

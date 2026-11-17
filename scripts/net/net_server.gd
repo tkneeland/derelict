@@ -300,6 +300,14 @@ func _spread_offset(spread: float, id: int) -> float:
 	return lerpf(-spread, spread, spread_roll(raid_seed, _salt, id, p.current_seq if p != null else 0))
 
 
+## D3: a map-wide cue (NetEvent.MAP_WIDE_CUES: the captain's roar) to every live peer, with no position and no id, so it
+## never says where its source is (N7a); a KIA peer hears nothing (F7).
+func map_wide_cue(cue: int) -> void:
+	for p: Peer in peers.values():
+		if not p.kia:
+			_emit(p.id, NetEvent.map_wide_sound(tick, cue))
+
+
 ## Send one N11 event to `viewer` through NetRaid._send (no-op without a raid: unit tests).
 func _emit(viewer: int, ev: Array) -> void:
 	if raid != null:
@@ -633,11 +641,14 @@ func relevant(viewer: int, entity: int) -> bool:
 
 ## S4: may `viewer` know about mob `id`? A live mob is relevant while one of its sight points (Mob.fog_sample_points, the
 ## points the fog tests for it) is in the viewer's sight (point_in_sight); a dead mob never is (its body may be:
-## body_relevant), and a KIA viewer sees no mob (F7).
+## body_relevant), and a KIA viewer sees no mob (F7). A stalker in the vents (D3: hidden, no body) is nobody's, wherever
+## it stands, so a viewer that knew it gets a GONE as it slips in.
 func mob_relevant(viewer: int, id: int) -> bool:
 	var m := mobs.mob(id)
 	var v: Peer = peers.get(viewer)
 	if m == null or v == null or v.kia or m.state == Mob.State.DEAD or not m.is_inside_tree():
+		return false
+	if m is Stalker and (m as Stalker).is_venting():
 		return false
 	for pt: Vector2 in m.fog_sample_points():
 		if point_in_sight(viewer, pt):

@@ -18,10 +18,21 @@ extends SceneTree
 ##   S4.2: a gunner outside A's sight shoots B; its bullets reach A only as BULLET_ENTERs and its shots as SOUND cues, and
 ##     after B kills it its body stays out of A's sight: no N7a leak of the mob or the body in A's outbox or received
 ##     record (tests/net_harness.gd leaks() in the mob and body namespaces)
+## D3 (the captain, the stalker and the surge; the stalker is forced, as Debug.force_stalker does, offline and on the
+## server alike):
+##   specials: the server's captain (seed 4242 has a lair) and stalker spawn as single player's do, and the server rolls
+##     the same raid event
+##   captain in sight: moved into A's sight it reaches A as a CAPTAIN entry and puppet, and leaves with a GONE
+##   captain vents: out of A's sight, phase 2 puts out vent crawlers with mob ids and both avatars as candidates; its roar
+##     reaches A and B as a map-wide cue (no position, no id), and nothing leaks the captain to A (S4.2)
+##   stalker: player_sees reads every live avatar; while it is in the vents, even inside A's sight, it is in no payload
+##     to A (S4.2); out of the vents and in sight A gets its STALKER entry, and slipping into the vents gets A a GONE
+##   surge: a forced surge spawns, on the server, single player's crawler positions and loot seeds for the same origin,
+##     as server mobs with both avatars as candidates
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
-const WATCHDOG_SEC := 150.0
+const WATCHDOG_SEC := 220.0
 ## A gunner's kill XP (design.md "Risk and progression": 25).
 const GUNNER_XP := 25
 ## B's spot on the spawn room's floor, right of A (x 184).
@@ -38,6 +49,11 @@ const HIDDEN_X := 700.0
 ## A movement state and a combat state for unit snapshots.
 const MOVE := [Vector2.ZERO, Vector2.ZERO, false, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, false, 0.0]
 const COMBAT := [100.0, 12, false, 0.0, 0]
+## D3: a parked captain or stalker moved this far right of A, on its floor, is in A's sight.
+const IN_SIGHT_GAP := 150.0
+## D3: where the stalker starts its trip into the vents: on the spawn room's floor, past A's N13 rect and over 400 px
+## (Stalker.PLAYER_SIGHT) from both avatars' eyes.
+const STALKER_OUT_X := 1000.0
 
 var H: NetHarness
 var S: NetRaid
@@ -61,13 +77,18 @@ func _initialize() -> void:
 	test_entry_units()
 	test_client_namespace_units()
 	test_leak_checker_units()
-	var offline: Array = await _offline_roster()
+	var offline: Dictionary = await _offline_roster()
 	if await _start():
-		check_roster(offline)
+		check_roster(offline.regular)
+		check_specials(offline)
 		await scenario_noticing()
 		await scenario_kill_credit()
 		await scenario_nearer_of_two()
 		await scenario_hidden_shooter()
+		await scenario_captain_in_sight()
+		await scenario_captain_vents()
+		await scenario_stalker()
+		await scenario_surge()
 		_report_snapshot_sizes()
 		check(_connected(A) and _connected(B), "both clients accepted every mob entry and event and are still connected")
 		check_no_client_mob_logic()
@@ -104,13 +125,18 @@ func test_event_units() -> void:
 		"acid enters view with its kind; a plain bullet enters in the 5-field form, whoever fired it")
 	check(NetEvent.valid(NetEvent.sound(43, NetEvent.ACID, Vector2(700, 380))) and NetEvent.cue_for(NetEvent.PROJ_ACID) == NetEvent.ACID
 		and NetEvent.cue_for(NetEvent.PROJ_BULLET) == NetEvent.GUNSHOT, "an unseen lob is heard as an ACID cue, a bullet as GUNSHOT")
+	var roar := NetEvent.map_wide_sound(44, NetEvent.BOSS_ROAR)
+	check(roar == [NetEvent.SOUND, 44, 3] and NetEvent.valid(roar),
+		"D3: the captain's roar is a map-wide cue [SOUND, tick, BOSS_ROAR (3)]: no position, no entity id, and valid")
 	var v := Vector2.ZERO
 	var bad := [
 		[NetEvent.GONE, 1, 3, NetEvent.NS_AVATAR], [NetEvent.GONE, 1, 3, 9], [NetEvent.GONE, 1, 3, "1"], [NetEvent.GONE, 1, 3.0, NetEvent.NS_MOB],
 		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_AVATAR, NetEvent.PROJ_BULLET],
 		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, 7], [NetEvent.BULLET_SPAWN, 1, 9, 0, 0, v, v, NetEvent.NS_MOB, 0],
 		[NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB], [NetEvent.BULLET_SPAWN, 1, 9, 3, 0, v, v, NetEvent.NS_MOB, 0.0],
-		[NetEvent.BULLET_ENTER, 1, 9, v, v, 9], [NetEvent.BULLET_ENTER, 1, 9, v, v, "acid"], [NetEvent.SOUND, 1, 3, v],
+		[NetEvent.BULLET_ENTER, 1, 9, v, v, 9], [NetEvent.BULLET_ENTER, 1, 9, v, v, "acid"], [NetEvent.SOUND, 1, 9, v],
+		[NetEvent.SOUND, 1, NetEvent.BOSS_ROAR, v], [NetEvent.SOUND, 1, NetEvent.GUNSHOT], [NetEvent.SOUND, 1, 9],
+		[NetEvent.SOUND, 1, float(NetEvent.BOSS_ROAR)],
 	]
 	var all_bad := true
 	for e: Variant in bad:
@@ -227,25 +253,75 @@ func _kind_name(m: Mob) -> String:
 	return n + (" (swarm)" if m is Crawler and (m as Crawler).is_swarm else "")
 
 
-## The regular-kind roster single player spawns for seed 4242: main.tscn with its level's seed set to 4242 (and no rooms
-## avoided, the smuggler on, as the server builds it) before the level builds, read before any frame runs. No profile, so
-## not the guided raid.
-func _offline_roster() -> Array:
+## Debug.force_stalker on (a debug build's forced stalker, as offline's `--stalker`) or back to its default.
+func _force_stalker(on: bool) -> void:
+	var dbg := root.get_node("/root/Debug")
+	dbg.enabled = true if on else OS.is_debug_build()
+	dbg.force_stalker = on
+
+
+## What single player spawns for seed 4242: main.tscn with its level's seed set to 4242 (and no rooms avoided, the
+## smuggler on, as the server builds it) before the level builds, with the stalker forced, read before any frame runs.
+## No profile, so not the guided raid. {regular: [[kind, position]] in spawn order, captain: {pos, loot_seed, home,
+## vents}, stalker: {pos, seed, spots}, event: [kind, trigger time]}.
+func _offline_roster() -> Dictionary:
 	var saved := Profile.current
 	Profile.current = null
+	_force_stalker(true)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.tree_entered.connect(_set_seed.bind(main), CONNECT_ONE_SHOT)
 	root.add_child(main)
-	var out := []
+	_force_stalker(false)
+	var out := {"regular": [], "captain": {}, "stalker": {}, "event": []}
 	for n in main.get_children():
-		if n is Mob and not (n is Captain) and not (n is Stalker):
-			out.append([_kind_name(n), (n as Mob).global_position])
+		if n is Captain:
+			var c := n as Captain
+			out.captain = {"pos": c.global_position, "loot_seed": c.loot_seed, "home": c.home_rect, "vents": c.vents.duplicate(),
+				"loot_root": (main.get_node("Level") as Level).loot_seed}
+		elif n is Stalker:
+			var s := n as Stalker
+			out.stalker = {"pos": s.global_position, "seed": s.seed_value, "spots": s.spots.duplicate()}
+		elif n is Mob:
+			(out.regular as Array).append([_kind_name(n), (n as Mob).global_position])
+	var ev: RaidEvents = (main.get_node("Raid") as Raid).events
+	if ev != null:
+		out.event = [ev.kind, ev.trigger_at]
 	var built: int = (main.get_node("Level") as Level).layout_seed
 	main.queue_free()
 	await process_frame
 	await process_frame
 	Profile.current = saved
 	check(built == SEED, "fixture: single player's Main built seed %d (got %d)" % [SEED, built])
+	return out
+
+
+## Single player's surge for seed 4242 with its player standing at `origin`: main.tscn built as in _offline_roster but
+## never processed, its RaidEvents forced to a surge and ticked by hand past the warning. Main rolls its level's loot
+## seed per raid; it is set to `loot_root` (the server's) first, so the crawlers' loot seeds compare. [position, loot
+## seed] of each crawler Main spawned for it, in order.
+func _offline_surge(origin: Vector2, loot_root: int) -> Array:
+	var saved := Profile.current
+	Profile.current = null
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	main.tree_entered.connect(_set_seed.bind(main), CONNECT_ONE_SHOT)
+	root.add_child(main)
+	var raid := main.get_node("Raid") as Raid
+	raid.process_mode = Node.PROCESS_MODE_DISABLED # the Raid sets itself ALWAYS; it is ticked by hand here
+	(main.get_node("Player") as Player).global_position = origin
+	(main.get_node("Level") as Level).loot_seed = loot_root
+	var before := main.get_children()
+	var out := []
+	if raid.events != null:
+		raid.events.force(RaidEvents.Kind.SURGE)
+		raid.events.tick(0.0)
+		raid.events.tick(RaidEvents.SURGE_WARNING + 0.01)
+		for n in main.get_children():
+			if n is Crawler and not before.has(n):
+				out.append([(n as Crawler).global_position, (n as Crawler).loot_seed])
+	main.queue_free()
+	await process_frame
+	Profile.current = saved
 	return out
 
 
@@ -262,8 +338,9 @@ func check_roster(offline: Array) -> void:
 	var ids_ok := true
 	for i in H.mob_spawns.size():
 		var m: Mob = H.mob_spawns[i][0]
-		server.append([_kind_name(m), H.mob_spawns[i][1]])
 		ids_ok = ids_ok and S.server.mobs.id_of(m) == i + 1
+		if not (m is Captain or m is Stalker): # D3's kinds: check_specials
+			server.append([_kind_name(m), H.mob_spawns[i][1]])
 	var counts := {}
 	for e: Array in offline:
 		counts[e[0]] = int(counts.get(e[0], 0)) + 1
@@ -275,13 +352,48 @@ func check_roster(offline: Array) -> void:
 			print("  roster differs at %d: server %s, offline %s" % [i, server[i], offline[i]])
 	check(same and not offline.is_empty() and counts.size() >= 3,
 		"roster: the server spawned single player's regular-kind roster for seed %d: %d mobs, kinds, order and positions equal" % [SEED, server.size()])
-	check(ids_ok and S.server.mobs.count() == server.size(), "every server mob has an id 1..%d in its own namespace, in spawn order" % server.size())
+	check(ids_ok and S.server.mobs.count() == H.mob_spawns.size(),
+		"every server mob (the captain and the stalker too) has an id 1..%d in its own namespace, in spawn order" % H.mob_spawns.size())
+
+
+## D3: the captain and the (forced) stalker spawn on the server exactly as single player's, and the server rolls the
+## raid's event from the same seed and table.
+func check_specials(offline: Dictionary) -> void:
+	var caps := H.mob_spawns.filter(func(e: Array) -> bool: return e[0] is Captain)
+	var stalkers := H.mob_spawns.filter(func(e: Array) -> bool: return e[0] is Stalker)
+	var oc: Dictionary = offline.captain
+	var cap_ok := S.level.has_lair() and caps.size() == 1 and not oc.is_empty()
+	if cap_ok:
+		# Main rolls its level's loot seed per raid (the server's waits for S5): the captain's body seed is the same index
+		# (#34: 300) into each side's own roll.
+		var c: Captain = caps[0][0]
+		var same := [(caps[0][1] as Vector2) == (oc.pos as Vector2), c.loot_seed == LootTable.seed_for(S.level.loot_seed, 300)
+			and int(oc.loot_seed) == LootTable.seed_for(int(oc.loot_root), 300), c.home_rect == (oc.home as Rect2),
+			c.vents == oc.vents and not c.vents.is_empty()]
+		cap_ok = not same.has(false)
+		if not cap_ok:
+			print("  captain [position, loot index, lair, vents] equal: %s; server %s %d %s %s" % [same, caps[0][1], c.loot_seed, c.home_rect, c.vents])
+	check(cap_ok, "D3: seed %d has a lair, and the server spawned its one captain as single player does: position %s, loot seed index, lair %s and %d vents equal"
+		% [SEED, oc.get("pos"), oc.get("home"), (oc.get("vents", []) as Array).size()])
+	var os: Dictionary = offline.stalker
+	var st_ok := stalkers.size() == 1 and not os.is_empty()
+	if st_ok:
+		var s: Stalker = stalkers[0][0]
+		st_ok = (stalkers[0][1] as Vector2) == (os.pos as Vector2) and s.seed_value == int(os.seed) and s.spots == os.spots and not s.spots.is_empty()
+	check(st_ok, "D3: with the stalker forced (seed %d does not roll one: %s), the server spawned one stalker as single player does: position %s, seed and %d roam spots equal"
+		% [SEED, Stalker.rolls(SEED), os.get("pos"), (os.get("spots", []) as Array).size()])
+	var ev: Array = offline.event
+	check(S.events != null and ev.size() == 2 and S.events.kind == int(ev[0]) and S.events.trigger_at == float(ev[1])
+		and S.events.kind == RaidEvents.roll(SEED),
+		"D3: the server rolled seed %d's raid event as single player does: %s at %.1f s" % [SEED, RaidEvents.kind_name(S.events.kind) if S.events != null else "-", S.events.trigger_at if S.events != null else -1.0])
 
 
 # --- live -------------------------------------------------------------------------
 
 func _start() -> bool:
+	_force_stalker(true) # the server spawns its roster inside start_server
 	var started: bool = await H.start(SEED, true, true)
+	_force_stalker(false)
 	S = H.S
 	A = H.A
 	B = H.B
@@ -650,7 +762,252 @@ func scenario_hidden_shooter() -> void:
 	print("INFO: N7a container contents: N/A in D1 (a body entry carries no contents; looting is S5)")
 
 
-func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int, t1: int) -> void:
+## The server's captain, or null.
+func _captain() -> Captain:
+	for e: Array in H.mob_spawns:
+		if e[0] is Captain:
+			return e[0]
+	return null
+
+
+## The server's stalker, or null.
+func _stalker() -> Stalker:
+	for e: Array in H.mob_spawns:
+		if e[0] is Stalker:
+			return e[0]
+	return null
+
+
+## The newest mob entry for `id` that client `c` received in a snapshot after server tick `after`, or [].
+func _last_entry(c: NetClient, id: int, after: int) -> Array:
+	var found := []
+	for s: Array in c.snapshot_log:
+		if int(s[0]) > after and s.size() > 5:
+			for e: Array in s[5]:
+				if int(e[0]) == id:
+					found = e
+	return found
+
+
+## Client `c`'s map-wide BOSS_ROAR cues.
+func _roars(c: NetClient) -> Array:
+	return _events(c, NetEvent.SOUND).filter(func(e: Array) -> bool: return e.size() == 3 and int(e[2]) == NetEvent.BOSS_ROAR)
+
+
+## The kind and position of client `c`'s newest entry for mob `id` after `after`, and of its puppet, against where the
+## server mob `m` stands: true when the entry and puppet are of `kind`, live, and there.
+func _drawn_as(c: NetClient, id: int, after: int, m: Mob, kind: int) -> bool:
+	var e := _last_entry(c, id, after)
+	var pup: MobPuppet = c.mob_puppets.get(id)
+	return not e.is_empty() and int(NetMobs.unpack(int(e[1])).kind) == kind and (e[2] as Vector2).distance_to(m.global_position) < 0.01 \
+		and pup != null and pup.kind == kind and not pup.dead and pup.global_position.distance_to(m.global_position) < 2.0
+
+
+## D3: the captain (parked in its lair) moved into A's sight reaches A as a CAPTAIN entry and puppet; moved back, A gets
+## its GONE.
+func scenario_captain_in_sight() -> void:
+	print("-- captain_in_sight")
+	if _abort:
+		return
+	var c := _captain()
+	if not check(c != null, "fixture: the server has a captain"):
+		return
+	var cid := S.server.mobs.id_of(c)
+	var lair_at := c.global_position
+	var t0 := S.server.tick
+	c.global_position = Vector2(H.avatar(a_id).global_position.x + IN_SIGHT_GAP, floor_y - 1.0)
+	var listed: bool = await H.wait(func() -> bool: return not _last_entry(A.client, cid, t0).is_empty(), "A to get the captain's entry", 3.0)
+	await H.ticks(NetClient.INTERP_DELAY_TICKS as int + 8)
+	check(listed and _drawn_as(A.client, cid, t0, c, NetMobs.Kind.CAPTAIN),
+		"D3: the captain in A's sight reaches A as a CAPTAIN entry [id %d, bits, position] and A draws a CAPTAIN puppet there" % cid)
+	var g0 := _gones(A.client, cid, NetEvent.NS_MOB).size()
+	c.global_position = lair_at
+	var gone: bool = await H.wait(func() -> bool: return _gones(A.client, cid, NetEvent.NS_MOB).size() > g0, "the captain's GONE at A", 3.0)
+	check(gone and not A.client.mob_puppets.has(cid), "D3: back in its lair, out of A's sight, the captain gets A a GONE in the mob namespace and its puppet goes")
+
+
+## D3: out of A's sight, the captain enters phase 2: its vent crawlers are server mobs with every avatar as a candidate,
+## its roar reaches A and B as a map-wide cue, and nothing in A's payloads gives the captain away (S4.2).
+func scenario_captain_vents() -> void:
+	print("-- captain_vents")
+	if _abort:
+		return
+	var c := _captain()
+	if c == null:
+		return
+	var cid := S.server.mobs.id_of(c)
+	var av_a := H.avatar(a_id)
+	var av_b := H.avatar(b_id)
+	await H.ticks(NetServer.SNAPSHOT_EVERY + 1)
+	var t0 := S.server.tick
+	var n0 := S.server.mobs.count()
+	var roars_a := _roars(A.client).size()
+	var roars_b := _roars(B.client).size()
+	var seen := {"hidden": true, "ticks": 0}
+	var watch := func() -> void:
+		var rect := NetServer.sight_rect(av_a)
+		for pt in c.fog_sample_points():
+			if rect.has_point(pt):
+				seen.hidden = false
+		if S.server.mob_relevant(a_id, cid):
+			seen.hidden = false
+		seen.ticks = int(seen.ticks) + 1
+	physics_frame.connect(watch)
+	c.take_damage((c.hp - c.max_hp * 0.5) / (1.0 - c.soak), Vector2.LEFT, c.damage_center(), null) # to half HP: phase 2
+	var phase := c.phase
+	c.process_mode = Node.PROCESS_MODE_INHERIT
+	var vented: bool = await H.wait(func() -> bool: return c.vent_crawlers().size() >= Captain.VENT_WAVE, "the captain's first vent wave", 3.0)
+	c.process_mode = Node.PROCESS_MODE_DISABLED
+	var crawlers: Array[Crawler] = c.vent_crawlers().duplicate()
+	for v in crawlers:
+		v.process_mode = Node.PROCESS_MODE_DISABLED
+	await H.ticks(60) # a second of S4.2 interval after the roar
+	physics_frame.disconnect(watch)
+	var t1 := S.server.tick
+	var ids_ok := vented and crawlers.size() == Captain.VENT_WAVE and S.server.mobs.count() == n0 + Captain.VENT_WAVE
+	for i in crawlers.size():
+		var v := crawlers[i]
+		var vid := S.server.mobs.id_of(v)
+		ids_ok = ids_ok and vid == n0 + 1 + i and S.server.mobs.mob(vid) == v and NetMobs.kind_of(v) == NetMobs.Kind.CRAWLER \
+			and v.targets.size() == 2 and v.targets.has(av_a) and v.targets.has(av_b)
+	check(phase == 2 and ids_ok,
+		"D3: in phase %d the captain's vents put out %d crawlers, each a server mob with the next ids (%d..%d, mob namespace), drawn as a CRAWLER, with both avatars as candidates"
+			% [phase, crawlers.size(), n0 + 1, n0 + crawlers.size()])
+	var new_a := _roars(A.client).slice(roars_a)
+	var new_b := _roars(B.client).slice(roars_b)
+	var logged := A.client.sound_log.filter(func(r: Array) -> bool: return int(r[1]) == NetEvent.BOSS_ROAR and r[2] == null)
+	check(bool(seen.hidden) and new_a.size() == 1 and new_b.size() == 1 and NetEvent.valid(new_a[0]) and not logged.is_empty(),
+		"D3: the captain (out of A's sight at all %d ticks) roared at phase 2, and A and B each got one map-wide cue [SOUND, tick, BOSS_ROAR], no position or id (A played it flat)"
+			% int(seen.ticks))
+	_check_no_leaks("S4.2 (the captain)", NetEvent.NS_MOB, cid, H.mob_truth(cid), t0, t1)
+
+
+## D3: the stalker. Its server-side player_sees reads every live avatar; in the vents it is in no payload to A even
+## inside A's sight (S4.2); out of the vents and in A's sight A gets its entry; slipping into the vents gets A a GONE.
+func scenario_stalker() -> void:
+	print("-- stalker")
+	if _abort:
+		return
+	var s := _stalker()
+	if not check(s != null, "fixture: the server has the forced stalker"):
+		return
+	var sid := S.server.mobs.id_of(s)
+	var av_a := H.avatar(a_id)
+	var av_b := H.avatar(b_id)
+	var eye_a := av_a.global_position + av_a.shoulder_local()
+	var eye_b := av_b.global_position + av_b.shoulder_local()
+	var reach := Stalker.PLAYER_SIGHT
+	# player_sees (the no-fog branch): a point only A sees, one only B sees, one neither does.
+	var only_a := Vector2.INF
+	for dx in range(0, 240, 8):
+		var p := eye_a - Vector2(dx, 0)
+		if p.distance_to(eye_b) > reach + 8.0 and S.server.point_in_sight(a_id, p):
+			only_a = p
+			break
+	var only_b := eye_b + Vector2(250, 0)
+	var neither := eye_b + Vector2(0, -2.0 * reach)
+	check(only_a != Vector2.INF and only_b.distance_to(eye_a) > reach + 8.0 and s.targets.has(av_a) and s.targets.has(av_b)
+		and s.player_sees(only_a) and s.player_sees(only_b) and not s.player_sees(neither),
+		"D3: the server stalker's player_sees reads every live avatar's eye (a clear ray within %.0f px): it sees %s only A sees and %s only B sees, and not %s"
+			% [reach, only_a, only_b, neither])
+	# Into the vents: from the far end of the spawn floor, toward a noise on another storey out of everyone's sight.
+	var p_out := Vector2(STALKER_OUT_X, floor_y - 1.0)
+	var p_in := Vector2(av_a.global_position.x + IN_SIGHT_GAP, floor_y - 1.0)
+	var rect_a := NetServer.sight_rect(av_a)
+	var emerge := Vector2.INF
+	for sp: Vector2 in s.spots:
+		if sp.distance_to(eye_a) > reach + 32.0 and sp.distance_to(eye_b) > reach + 32.0 and absf(sp.y - floor_y) > Stalker.STOREY_DY + 8.0 \
+				and not rect_a.has_point(sp) and (emerge == Vector2.INF or sp.distance_to(p_out) < emerge.distance_to(p_out)):
+			emerge = sp
+	if not check(emerge != Vector2.INF and p_out.distance_to(eye_a) > reach + 32.0 and p_out.distance_to(eye_b) > reach + 32.0
+			and not rect_a.has_point(p_out), "fixture: the stalker starts at %s, out of A's sight and out of both avatars' reach, toward roam spot %s on another storey" % [p_out, emerge]):
+		return
+	s.global_position = p_out
+	s.velocity = Vector2.ZERO
+	s.process_mode = Node.PROCESS_MODE_INHERIT
+	s.hear(emerge)
+	var vented: bool = await H.wait(s.is_venting, "the stalker to slip into the vents", 3.0)
+	s.global_position = p_in # in the vents, but standing in A's sight: only the venting rule keeps it from A
+	var t0 := S.server.tick + 1
+	var rec := {"venting": {}, "relevant": false, "in_sight": true}
+	var watch := func() -> void:
+		rec.venting[S.server.tick + 1] = s.is_venting() # the state the coming tick's snapshot reads
+		if s.is_venting():
+			if S.server.mob_relevant(a_id, sid):
+				rec.relevant = true
+			var any := false
+			for pt in s.fog_sample_points():
+				any = any or S.server.point_in_sight(a_id, pt)
+			rec.in_sight = bool(rec.in_sight) and any
+	physics_frame.connect(watch)
+	var out: bool = await H.wait(func() -> bool: return not s.is_venting(), "the stalker to come out of the vents", 6.0)
+	s.process_mode = Node.PROCESS_MODE_DISABLED
+	physics_frame.disconnect(watch)
+	var t1 := t0
+	for t: int in rec.venting:
+		if rec.venting[t]:
+			t1 = maxi(t1, t)
+	t1 -= 1
+	check(vented and out and not bool(rec.relevant) and bool(rec.in_sight) and t1 > t0 + NetServer.SNAPSHOT_EVERY * 4,
+		"D3: the stalker was in the vents at ticks %d-%d, its sight points in A's sight at every one, and mob_relevant kept it from A" % [t0, t1])
+	_check_no_leaks("S4.2 (the venting stalker)", NetEvent.NS_MOB, sid, H.mob_truth(sid), t0, t1, false)
+	check(s.global_position.distance_to(emerge) < 1.0 and not S.server.mob_relevant(a_id, sid),
+		"D3: it came out of the vents at %s, out of A's sight" % s.global_position)
+	# Out of the vents and in sight: A gets its entry.
+	var t2 := S.server.tick
+	s.global_position = p_in
+	var listed: bool = await H.wait(func() -> bool: return not _last_entry(A.client, sid, t2).is_empty(), "A to get the stalker's entry", 3.0)
+	await H.ticks(NetClient.INTERP_DELAY_TICKS as int + 8)
+	check(listed and _drawn_as(A.client, sid, t2, s, NetMobs.Kind.STALKER),
+		"D3: out of the vents and in A's sight, the stalker reaches A as a STALKER entry [id %d, bits, position] and A draws a STALKER puppet there" % sid)
+	# Slipping into the vents in A's sight: a GONE.
+	var g0 := _gones(A.client, sid, NetEvent.NS_MOB).size()
+	s.mode = Stalker.Mode.VENT
+	var gone: bool = await H.wait(func() -> bool: return _gones(A.client, sid, NetEvent.NS_MOB).size() > g0, "the stalker's GONE at A", 3.0)
+	check(gone and not A.client.mob_puppets.has(sid), "D3: slipping into the vents in A's sight, the stalker gets A a GONE in the mob namespace and its puppet goes")
+	s.mode = Stalker.Mode.PROWL
+	s.global_position = emerge
+
+
+## D3: a forced surge on the server spawns single player's crawlers (positions and loot seeds) for the same origin, as
+## server mobs with both avatars as candidates.
+func scenario_surge() -> void:
+	print("-- surge")
+	if _abort:
+		return
+	if not check(S.events != null, "fixture: the server runs the raid's events"):
+		return
+	var av_a := H.avatar(a_id)
+	var av_b := H.avatar(b_id)
+	var n0 := S.server.mobs.count()
+	var got := {"at": [], "origin": Vector2.INF}
+	var on_surge := func(at: Array) -> void:
+		got.at = at.duplicate()
+		got.origin = S.surge_origin()
+		for id in range(n0 + 1, S.server.mobs.count() + 1): # parked as they appear
+			S.server.mobs.mob(id).process_mode = Node.PROCESS_MODE_DISABLED
+	S.events.surge_spawned.connect(on_surge, CONNECT_ONE_SHOT)
+	S.events.force(RaidEvents.Kind.SURGE)
+	var spawned: bool = await H.wait(func() -> bool: return not (got.at as Array).is_empty(), "the server's surge", RaidEvents.SURGE_WARNING + 3.0)
+	var server_side := []
+	var mobs_ok := spawned
+	for id in range(n0 + 1, S.server.mobs.count() + 1):
+		var m := S.server.mobs.mob(id)
+		mobs_ok = mobs_ok and m is Crawler and not (m as Crawler).is_swarm and m.targets.size() == 2 and m.targets.has(av_a) and m.targets.has(av_b)
+		server_side.append([m.global_position, (m as Crawler).loot_seed if m is Crawler else -1])
+	var offline: Array = await _offline_surge(got.origin, S.level.loot_seed)
+	var positions := []
+	for e: Array in offline:
+		positions.append(e[0])
+	print("INFO: surge around %s: server %s, offline %s" % [got.origin, server_side, offline])
+	check(spawned and offline.size() == RaidEvents.SURGE_COUNT and server_side == offline and got.at == positions,
+		"D3: a forced surge spawned %d crawlers on the server at single player's positions with its loot seeds, for the same origin %s"
+			% [server_side.size(), got.origin])
+	check(mobs_ok and S.server.mobs.count() == n0 + RaidEvents.SURGE_COUNT,
+		"D3: the surge's crawlers are server mobs (ids %d..%d, mob namespace) with both avatars as candidates" % [n0 + 1, S.server.mobs.count()])
+
+
+func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int, t1: int, need_events := true) -> void:
 	var sent_all := _outbox(a_id)
 	var got_all := NetHarness.received_record(A.client)
 	var sent := 0
@@ -662,7 +1019,7 @@ func _check_no_leaks(label: String, ns: int, x_id: int, truth: Callable, t0: int
 	var found := NetHarness.leaks(sent_all, x_id, truth, t0, t1, ns)
 	for line: String in found.slice(0, 10):
 		print("  leak: %s" % line)
-	check(sent >= (t1 - t0) / NetServer.SNAPSHOT_EVERY and sent_events > 0 and found.is_empty(),
+	check(sent >= (t1 - t0) / NetServer.SNAPSHOT_EVERY and (sent_events > 0 or not need_events) and found.is_empty(),
 		"%s: no N7a leak in A's outbox, ticks %d-%d (%d payloads, %d events checked; %d leaks)" % [label, t0, t1, sent, sent_events, found.size()])
 	var got_in := 0
 	for e: Array in got_all:

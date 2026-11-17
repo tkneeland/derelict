@@ -10,7 +10,7 @@ extends RefCounted
 ## and keeps the positions the sight rules need: each registered mob's position this tick and last (the F1 muzzle rule
 ## for its bullets) and, in debug builds with the N7a capture on, a per-tick history (the tests' ground truth).
 
-## Mob kinds on the wire. The captain and the stalker are reserved for #36 S4 D3.
+## Mob kinds on the wire. The captain and the stalker came with #36 S4 D3; a captain's vent crawler is a CRAWLER.
 enum Kind { NONE, GUNNER, CRAWLER, SWARM, SCAVENGER, SPITTER, BRUTE, MOTH, CAPTAIN, STALKER }
 const KIND_MAX := Kind.STALKER
 const KIND_MASK := 0xF

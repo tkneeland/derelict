@@ -13,6 +13,7 @@ extends RefCounted
 ##   BULLET_ENTER   [kind, tick, bullet id, position: Vector2, velocity: Vector2]  (#265 N6: a bullet whose shooter this
 ##                  peer cannot see, from where it enters its sight; no shooter id and no seq)
 ##   SOUND          [kind, tick, cue, position: Vector2]  (#265 N7: a positional cue, e.g. an unseen gunshot; no entity id)
+##   SOUND          [kind, tick, cue]  (#266 D3: a map-wide cue, heard everywhere: no position and no entity id)
 ## Protocol 7 (#266, #36 S4) adds mobs and mob bodies, whose small per-raid ids live in their own namespaces (NS_MOB,
 ## NS_BODY), never confused with an avatar's ENet peer id (NS_AVATAR). The avatar shapes above are unchanged; a mob's
 ## add trailing fields:
@@ -31,10 +32,16 @@ const GONE := 6
 const BULLET_ENTER := 7
 const SOUND := 8
 
-## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob.
+## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob. BOSS_ROAR (#266 D3):
+## the captain's roar at a phase change and at its death, heard map-wide offline; on the wire a map-wide cue, so it never
+## says where an unseen captain is.
 const GUNSHOT := 1
 const ACID := 2
-const CUES := [GUNSHOT, ACID]
+const BOSS_ROAR := 3
+const CUES := [GUNSHOT, ACID, BOSS_ROAR]
+## Cues sent positionally (the 4-field SOUND) and map-wide (the 3-field SOUND, no position); no cue has both forms.
+const POSITIONAL_CUES := [GUNSHOT, ACID]
+const MAP_WIDE_CUES := [BOSS_ROAR]
 
 ## Entity namespaces (#266): an avatar is named by its ENet peer id, a mob and a mob body each by a small per-raid id.
 const NS_AVATAR := 0
@@ -117,6 +124,11 @@ static func sound(tick: int, cue: int, position: Vector2) -> Array:
 	return [SOUND, tick, cue, position]
 
 
+## A map-wide cue (#266 D3): what was heard and nothing else, no position and no entity id.
+static func map_wide_sound(tick: int, cue: int) -> Array:
+	return [SOUND, tick, cue]
+
+
 ## True when `ev` is a well-formed event of a known kind: every field type-checked, every number finite.
 static func valid(ev: Variant) -> bool:
 	if typeof(ev) != TYPE_ARRAY:
@@ -151,7 +163,9 @@ static func valid(ev: Variant) -> bool:
 			return typeof(a[2]) == TYPE_INT and _is_vec(a[3]) and _is_vec(a[4]) \
 				and (a.size() == 5 or (typeof(a[5]) == TYPE_INT and PROJ_KINDS.has(int(a[5]))))
 		SOUND:
-			return a.size() == 4 and typeof(a[2]) == TYPE_INT and CUES.has(int(a[2])) and _is_vec(a[3])
+			if a.size() == 3:
+				return typeof(a[2]) == TYPE_INT and MAP_WIDE_CUES.has(int(a[2]))
+			return a.size() == 4 and typeof(a[2]) == TYPE_INT and POSITIONAL_CUES.has(int(a[2])) and _is_vec(a[3])
 	return false
 
 

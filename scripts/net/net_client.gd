@@ -36,7 +36,7 @@ const MAX_COSMETIC_RECORDS := 200
 ## Received snapshots kept in the debug test record (30 s at 20 Hz).
 const MAX_SNAPSHOT_LOG := 600
 ## The sound a SOUND cue plays, by cue: one entry per NetEvent.CUES value (NetEvent.valid admits no other cue).
-const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit"}
+const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit", NetEvent.BOSS_ROAR: &"boss_roar"}
 ## Fields of a snapshot before protocol 7's mob payload, and with it ([..., mob entries, body entries], #266).
 const SNAPSHOT_FIELDS := 5
 const SNAPSHOT_FIELDS_MOBS := 7
@@ -94,7 +94,8 @@ var gone_tick := {}
 ## Debug builds only (test record): every well-formed snapshot applied, as received, the last MAX_SNAPSHOT_LOG.
 var snapshot_log: Array = []
 ## Debug builds only (test record): every positional sound played for an event (a SOUND cue, or a remote shooter's
-## BULLET_SPAWN heard at its origin as GUNSHOT), [client tick, cue, position], the last MAX_EVENTS.
+## BULLET_SPAWN heard at its origin as GUNSHOT), [client tick, cue, position], and every map-wide cue (D3) with a null
+## position, the last MAX_EVENTS.
 var sound_log: Array = []
 ## Debug builds only (test hook, S3.3): while true, store_snapshot keeps each well-formed snapshot in `held` instead of
 ## applying it, as if the unreliable snapshot channel ran late; the test then delivers them through NetRaid._on_snapshot.
@@ -282,7 +283,10 @@ func _apply_event(ev: Array) -> void:
 			else:
 				_on_ns_gone(ns, int(ev[2]), int(ev[1]))
 		NetEvent.SOUND:
-			_on_sound(int(ev[2]), ev[3])
+			if ev.size() == 3:
+				_on_map_wide_sound(int(ev[2]))
+			else:
+				_on_sound(int(ev[2]), ev[3])
 
 
 # --- interest management (#265 S3): GONE and positional sounds -------------------------------------------------------
@@ -331,6 +335,16 @@ func _free_puppet(from: Dictionary, id: int) -> void:
 ## N7: a positional cue (no entity): played where it happened (nothing audible headless); debug builds keep a record.
 func _on_sound(cue: int, at: Vector2) -> void:
 	_play_cue(cue, at)
+
+
+## D3: a map-wide cue (no position, no entity: the captain's roar), played flat, as offline's map-wide sounds reach the
+## player wherever it is; debug builds record it in sound_log with a null position.
+func _on_map_wide_sound(cue: int) -> void:
+	if OS.is_debug_build():
+		sound_log.append([client_tick, cue, null])
+		if sound_log.size() > MAX_EVENTS:
+			sound_log.pop_front()
+	Sfx.play(CUE_SOUNDS[cue])
 
 
 ## Play `cue` (a NetEvent.CUES value; every one has a CUE_SOUNDS entry) at `at` with Sfx.play_at; debug builds record it
