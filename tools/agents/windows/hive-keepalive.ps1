@@ -60,12 +60,14 @@ function Find-Claude {
   throw "claude.exe not found (looked on PATH, ~\.local\bin, %APPDATA%\npm)."
 }
 
-# one keepalive per account per machine
+# one keepalive per account per machine. The pid file is "<pid> <start time ticks>": a live process with another start
+# time is a recycled pid, not a running keepalive.
 if (Test-Path $pidFile) {
-  $old = Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue
-  if ($old -and $old.Id -ne $PID -and $old.ProcessName -like "powershell*") { Write-Host "keepalive already running (pid $($old.Id))"; exit 0 }
+  $parts = ((Get-Content $pidFile) | Select-Object -First 1) -split ' '
+  $old = Get-Process -Id ([int]$parts[0]) -ErrorAction SilentlyContinue
+  if ($old -and $old.Id -ne $PID -and $old.ProcessName -like "powershell*" -and $parts.Count -gt 1 -and [string]$old.StartTime.ToUniversalTime().Ticks -eq $parts[1]) { Write-Host "keepalive already running (pid $($old.Id))"; exit 0 }
 }
-Set-Content -Path $pidFile -Value $PID
+Set-Content -Path $pidFile -Value "$PID $((Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks)"
 $claude = if ($ClaudePath) { $ClaudePath } else { Find-Claude }
 $keep = (Join-Path $here "..\hive-keepalive.sh").Replace("\", "/")
 $promptFile = Join-Path $stateDir "keepalive-prompt.txt"

@@ -23,7 +23,7 @@ foreach ($kind in @("triage", "automerge", "beacon", "msg")) {
 $kpid = Join-Path $stateDir "keepalive.pid"
 $kstate = "stopped"
 if (Test-Path $kpid) {
-  $kp = Get-Process -Id ([int](Get-Content $kpid)) -ErrorAction SilentlyContinue
+  $kp = Get-Process -Id ([int](((Get-Content $kpid) | Select-Object -First 1) -split " ")[0]) -ErrorAction SilentlyContinue
   if ($kp -and $kp.ProcessName -like "powershell*") { $kstate = "running (pid $($kp.Id))" } else { $kstate = "dead (stale pid file)" }
 }
 Write-Host ("{0,-10} {1}" -f "keepalive", $kstate)
