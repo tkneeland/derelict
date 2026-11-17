@@ -6,6 +6,8 @@ extends CharacterBody2D
 signal shot_fired(direction: Vector2)
 ## A shot's bullet, emitted once it is in the tree (#264: the server sends each one out as an N11 spawn event).
 signal projectile_spawned(bullet: Projectile)
+## A grenade left this player's hand, in flight (#267 D3: a server names it and sends it through N6).
+signal grenade_thrown(grenade: Grenade)
 signal damaged(amount: float)
 signal died
 
@@ -194,7 +196,7 @@ func _ready() -> void:
 	hp = max_hp
 	if net_role == NetRole.OFFLINE or net_role == NetRole.SERVER:
 		add_to_group(&"damageable")
-	if guns.is_empty():
+	if guns.is_empty() and net_role != NetRole.SERVER: # a server avatar fights only with guns it carried (#267)
 		equip([GunRegistry.get_def(&"smg")])
 	_collider = $CollisionShape2D
 	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance
@@ -684,8 +686,9 @@ func step_movement(frame: NetInput, delta: float) -> void:
 ## One combat step on `frame` (#262 W1; S2 calls it for a SERVER avatar after step_movement): gun timers, the frame's
 ## weapon slot and flashlight press, melee, the med and armor-equip cancels, and the gun, all read from `frame`, never
 ## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
-## flashlight act as input events in _unhandled_input there). Not stepped here yet: the battery drain and the quick
-## keys (they still read Input through QuickSlots.sample_keys); S2/S5 bring them onto the frame or intents.
+## flashlight act as input events in _unhandled_input there). Not stepped here: the battery drain (a server avatar's
+## battery never drains yet) and the quick keys, which offline still read Input through QuickSlots.sample_keys and on a
+## networked server arrive as MED and THROW raid intents (#267 D3, RaidIntents).
 func step_combat(frame: NetInput, delta: float) -> void:
 	_tick_gun_timers(delta)
 	if frame.slot != slot:
@@ -1235,6 +1238,7 @@ func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 	get_parent().add_child(g)
 	g.global_position = global_position + shoulder_local()
 	g.velocity = dir * speed
+	grenade_thrown.emit(g)
 	return g
 
 

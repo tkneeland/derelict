@@ -218,8 +218,10 @@ static func sample_keys() -> Dictionary:
 
 ## Once per physics tick, on `keys` (sample_keys: the three quick-key actions and the right stick). Returns the
 ## categories TAPPED this tick (pressed and released inside HOLD_TIME); opens, commits and closes the
-## wheel itself.
-func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
+## wheel itself. `inv` (#267 D3): the bag the wheel lists, when it is not `p`'s own (a networked client's mirror of the
+## server's bag); null = p.inventory.
+func tick(delta: float, p: Player, keys: Dictionary, inv: Inventory = null) -> Array[StringName]:
+	var bag := inv if inv != null else p.inventory
 	var tapped: Array[StringName] = []
 	charge = 0.0
 	if not MouseCapture.captured:
@@ -229,7 +231,7 @@ func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 		_held.clear()
 		_suppress.clear()
 		return tapped
-	prune(p.inventory)
+	prune(bag)
 	if is_open() and (p.hp <= 0.0 or p.looting):
 		close() # the loot panel and death own the pointer; nothing is committed
 	for cat in CATEGORIES:
@@ -266,7 +268,7 @@ func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 			elif HOLD_OPENS_WHEEL and not charging and _held[cat] >= HOLD_TIME and not _suppress.get(cat, false):
 				if p.hp <= 0.0 or p.looting:
 					_held[cat] = 0.0 # a key held through a loot panel is not a hold when the panel closes
-				elif open(cat, p.inventory):
+				elif open(cat, bag):
 					_suppress[cat] = true
 				else:
 					_suppress[cat] = true # nothing to list: the press is handled until release (no retry, no tap)
@@ -277,5 +279,5 @@ func tick(delta: float, p: Player, keys: Dictionary) -> Array[StringName]:
 				released_charge = float(_held.get(cat, 0.0)) if charging else 0.0
 				tapped.append(cat)
 		_down[cat] = down
-	prune(p.inventory) # a commit above can never leave a just-consumed id selected
+	prune(bag) # a commit above can never leave a just-consumed id selected
 	return tapped

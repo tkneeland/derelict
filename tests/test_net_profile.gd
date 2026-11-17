@@ -265,7 +265,11 @@ func scenario_extract() -> void:
 	check(not FileAccess.file_exists(S.profiles.path_for(IDS[0])), "joining alone writes no server file yet")
 	var pa := _peer(A)
 	check(pa.player_id == IDS[0] and pa.profile != null and pa.raid_inventory == pa.profile.loadout,
-		"the peer's raid inventory is the profile's loadout (from #264 the avatar itself fights with the N15 kit, not this)")
+		"the peer's raid inventory is the profile's loadout, the bag its avatar carries (#267)")
+	check(pa.raid_inventory == pa.avatar.inventory and _count(pa.raid_inventory, &"pistol") == 1,
+		"a fresh profile's empty loadout was armed with the N15 pistol kit (#267 fallback)")
+	for s in pa.raid_inventory.items(): # this scenario counts only the loot below
+		pa.raid_inventory.remove(s)
 	pa.raid_inventory.auto_place(_stack(&"rifle"))
 	pa.raid_inventory.auto_place(_stack(&"ammo", 30))
 	var n0 := A.profiles_received
@@ -441,8 +445,9 @@ func scenario_disconnect_mia() -> void:
 	_bad.append(D)
 	check(D.start_client("127.0.0.1", _port) == OK, "the same id reconnects")
 	await _wait(func() -> bool: return D.profile != null, "the reconnected client to receive its profile")
-	check(D.profile.loadout.items().is_empty() and _count(D.profile.stash, &"rifle") == 0 and _peer(D).in_raid,
-		"the reconnect gets the post-MIA profile and is in a fresh raid")
+	check(_count(D.profile.loadout, &"rifle") == 0 and _count(D.profile.stash, &"rifle") == 0 and _peer(D).in_raid
+		and _count(D.profile.loadout, &"pistol") == 1,
+		"the reconnect gets the post-MIA profile (no rifle anywhere) and is in a fresh raid, its empty loadout armed with the kit (#267)")
 
 
 # --- (e) ------------------------------------------------------------------------
