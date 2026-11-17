@@ -1039,6 +1039,10 @@ management** (deciding what each peer may know).
   snapshot by RPC, so one function decides what each peer may know (N7). Default port 24600 *(default, H1)*.
   WebSocket/WebRTC are rejected (TCP head-of-line blocking; browsers are not a target). A Steam sockets peer is a later
   transport swap behind the same `MultiplayerPeer`, decided with Steam login.
+  - ENet's packet throttle is off for every client (the server sets its deceleration to 0 on connect, and ENet sends the
+    setting to the client): the default throttle lowers itself on round-trip jitter alone, not loss, and then drops that
+    share of a peer's unreliable packets at the sender, so a burst of reliable events (a firefight) could starve the
+    peer's snapshots. Snapshots are already small and budgeted (R4), so nothing needs throttling. (#266)
 - **N2 Rates.** Server and clients simulate at the 60 Hz physics rate. A client sends one packet per tick holding its
   last 4 unacked input frames (unreliable ordered), so a lost packet costs nothing. The server sends each peer a
   snapshot at 20 Hz (every 3rd tick).

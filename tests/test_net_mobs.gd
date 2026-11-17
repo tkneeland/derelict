@@ -387,6 +387,14 @@ func _snaps_listing(c: NetClient, index: int, id: int) -> Array:
 		return false)
 
 
+## The server's ENet packet throttle toward peer `id` (0..PACKET_THROTTLE_SCALE: the share of unreliable packets ENet
+## lets through), or -1 without an ENet peer for it.
+func _packet_throttle(id: int) -> int:
+	var enp := S.multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var pp := enp.get_peer(id) if enp != null else null
+	return int(pp.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE)) if pp != null else -1
+
+
 func _no_mob_bullets() -> bool:
 	for n in S.mobs_node.get_children():
 		if n is Projectile:
@@ -465,6 +473,10 @@ func scenario_kill_credit() -> void:
 				var tr: Dictionary = truth.call(int(s[0]))
 				body_ok = body_ok and int(e[1]) == NetMobs.Kind.GUNNER and not tr.is_empty() and (e[2] as Vector2).distance_to(tr.pos) < 0.01
 	var first_body := int(bodies[0][0]) if not bodies.is_empty() else -1
+	var throttle := _packet_throttle(a_id)
+	check(throttle == ENetPacketPeer.PACKET_THROTTLE_SCALE,
+		"N1: the server's ENet packet throttle toward A held at %d/%d through A's fire: no unreliable snapshot was dropped by the sender"
+			% [throttle, ENetPacketPeer.PACKET_THROTTLE_SCALE])
 	check(not listed.is_empty() and gones.size() == 1 and after.is_empty() and body_ok and first_body == gone_t
 		and A.client.bodies.has(body_id) and not A.client.mobs.has(g_id),
 		"S4.3: A saw the gunner's mob entry (%d snapshots), one GONE in the mob namespace at its death (tick %d), and its body entry [id, GUNNER, position] from that snapshot on (first at %d; %d snapshots, %s)"

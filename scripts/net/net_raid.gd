@@ -28,6 +28,10 @@ const HELLO_TIMEOUT_SEC := 5.0
 ## A refused peer is sent its reject code, then disconnected this long after (so the code arrives first).
 const REJECT_GRACE_SEC := 0.3
 const MAX_PEERS := 8
+## N1: ENet's default packet throttle interval and acceleration (ENET_PEER_PACKET_THROTTLE_INTERVAL and _ACCELERATION),
+## kept when _unthrottle sets the deceleration to 0.
+const THROTTLE_INTERVAL_MS := 5000
+const THROTTLE_ACCELERATION := 2
 ## A client that has not joined (connected and received raid_info) within this fails.
 const CONNECT_TIMEOUT_SEC := 10.0
 ## A peer whose Steam ticket is still being validated after this long is refused (the validator itself gives up at 8 s).
@@ -169,7 +173,19 @@ func _on_mobs_child(n: Node) -> void:
 func _on_peer_connected(id: int) -> void:
 	if not is_server():
 		return
+	_unthrottle(id)
 	_unaccepted[id] = 0.0 # no avatar and no raid_info until the peer's hello checks out
+
+
+## N1: ENet's packet throttle off for peer `id` (deceleration 0, so it stays at PACKET_THROTTLE_SCALE). ENet's default
+## throttle lowers itself on round-trip jitter alone, not loss, and then discards that share of the peer's unreliable
+## packets at the sender: a burst of reliable events (a firefight) on a jittery link could starve its snapshots
+## entirely. The configuration is sent to the client too, so its input packets are never throttled either.
+func _unthrottle(id: int) -> void:
+	var enp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var pp := enp.get_peer(id) if enp != null else null
+	if pp != null:
+		pp.throttle_configure(THROTTLE_INTERVAL_MS, THROTTLE_ACCELERATION, 0)
 
 
 ## A custom packet from a peer: the hello (accept the peer, or refuse it before anything spawns), or, once accepted, a
