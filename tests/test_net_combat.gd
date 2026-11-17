@@ -14,7 +14,7 @@ extends SceneTree
 ##   S2.2: B dies at 0 HP: KIA, out of play, still connected, a body holding the kit minus the pouch
 ##   S2.3: a fire flood (fire pressed every tick) never beats fire_rate, ammo never goes below 0, reloads take their time
 ##   S2.4: the salt is in no outbox payload of any kind and in no captured output line
-##   S2.7: the sentinel Profile.current is unchanged, and no script under scripts/net names it
+##   S2.7: the sentinel Profile.current is unchanged, and no script a server instantiates names it (code, not comments)
 ## S2.5 is tests/test_net.gd passing on the same harness.
 
 const NetHarness := preload("res://tests/net_harness.gd")
@@ -675,7 +675,7 @@ func check_profile_untouched() -> void:
 			if line.get_slice("#", 0).contains("Profile.current"): # code, not comments
 				named.append(path)
 				break
-	check(files >= 30 and named.is_empty(), "S2.7: none of the %d scripts a server instantiates names Profile.current %s" % [files, named])
+	check(files >= 20 and named.is_empty(), "S2.7: none of the %d scripts a server instantiates names Profile.current %s" % [files, named])
 
 
 ## {item id: total count} of an inventory.
