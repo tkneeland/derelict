@@ -131,7 +131,7 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 ## The dedicated server's events (#266, #36 S4 D3): the same seeded roll and trigger time as setup, with no Raid and no
 ## local player; NetRaid owns this node and ticks it. Only the infestation surge acts, its spots chosen around the point
 ## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; a blackout (S7), hull breach
-## (S6) or supply drop (S5) triggers but does nothing yet. No sound is played here.
+## (S6) or supply drop (S7: its announcement and beacon) triggers but does nothing yet. No sound is played here.
 func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 	_server = true
 	_level = level
@@ -183,7 +183,7 @@ func restore_power() -> void:
 
 func _trigger() -> void:
 	if _server and kind != Kind.SURGE:
-		return # the server's blackout, breach and supply drop come with S7, S6 and S5
+		return # the server's blackout, breach and supply drop come with S7, S6 and S7
 	match kind:
 		Kind.BLACKOUT:
 			blackout_left = BLACKOUT_TIME

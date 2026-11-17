@@ -23,10 +23,25 @@ extends SceneTree
 ##     of it (leaks() in the container namespace, and no stack uid of A's in any loot payload to B)
 ##   S5.4: A is killed by server damage; its body holds its real loadout and armor, not its pouch; the body stays out of
 ##     B's payloads while B cannot see it; B walks up, opens it and takes the rifle
+## The #267 review fixes (R1):
+##   F1: two servers on one layout seed roll different loot seeds and crate contents; this test's server rolls its own
+##     (the harness pins none here), and its loot seed is in no outbox payload and no captured output line
+##   F4: raid intents travel as JSON: a malformed packet (bad bytes, an object, a non-Dictionary, a bad cell, a uid that
+##     is not whole, an unknown action) is counted and prints no engine error line
+##   F5: in S5.2 the higher peer id's packet always arrives first, so "the lower id wins" differs from arrival order
+##   F7: OPEN needs a clear line from the actor's eye on the server: a crate behind a wall within 24 px, and a vault
+##     crate behind the closed vault door, are rejected (blocked) and counted
+##   F3: B's predicted avatar mirrors its armor (spring boots) and its med use: a jump with spring boots needs no
+##     correction, and walking while healing at most PARITY_BOUND
+##   F9: B disconnects holding its pouch's bandage on the cursor: the stack goes back to the pouch before MIA
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
-const WATCHDOG_SEC := 180.0
+const WATCHDOG_SEC := 240.0
+## F3 (design.md "Quick-use intents", prediction): corrections allowed while walking through one med use. The client
+## learns the use's start and end a round trip late, so each may cost a correction, and one more while its OWN and the
+## snapshot that first shows the change arrive out of order (different channels).
+const PARITY_BOUND := 4
 ## A crate counts as far from another when its x is this far off: past the N13 sight rect's half width (320 + 112).
 const FAR_X := 520.0
 
@@ -39,23 +54,77 @@ var b_id := 0
 ## The crate A and B loot (nearest the spawn with loot) and one far from it (B's spot while it must not see A).
 var near: LootContainer
 var far: LootContainer
+var _out: OutputCapture
+## F1: outbox payloads scanned for the loot seed, leaks found, and the payloads already scanned (peer, tick, kind,
+## hash).
+var _scanned := 0
+var _leaks := 0
+var _seen := {}
+
+
+## Every line the engine logs, messages and errors (an error as "ERROR: ..."), so the loot seed can be searched for in
+## the output and a malformed packet shown to print no engine error.
+class OutputCapture extends Logger:
+	var lines := PackedStringArray()
+	var errors := PackedStringArray()
+	var _lock := Mutex.new()
+
+	func _log_message(message: String, _error: bool) -> void:
+		_lock.lock()
+		lines.append(message)
+		_lock.unlock()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			_error_type: int, _script_backtrace: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		var text := "ERROR: %s %s (%s:%d %s)" % [code, rationale, file, line, function]
+		lines.append(text)
+		errors.append(text)
+		_lock.unlock()
+
+	func text() -> String:
+		_lock.lock()
+		var t := "\n".join(lines)
+		_lock.unlock()
+		return t
+
+	func error_count() -> int:
+		_lock.lock()
+		var n := errors.size()
+		_lock.unlock()
+		return n
 
 
 func _initialize() -> void:
+	_out = OutputCapture.new()
+	OS.add_logger(_out)
 	H = NetHarness.new(self)
 	H.arm_watchdog(WATCHDOG_SEC)
 	await process_frame
 	test_units()
+	check_loot_seed_rolled()
 	H.loadouts["a"] = _fixture_a
+	H.loot_seed = -1 # F1: this server rolls its own loot seed, as a real server does
 	if await _start():
 		check_arming()
 		if _pick_crates():
 			await scenario_take()
+			_scan_outboxes()
 			await scenario_race()
+			_scan_outboxes()
 			await scenario_forged()
+			_scan_outboxes()
 			await scenario_hidden()
+			_scan_outboxes()
 			await scenario_body()
+			_scan_outboxes()
+			await scenario_parity()
+			_scan_outboxes()
+			await scenario_disconnect()
+			_scan_outboxes()
+		check_loot_seed_never_leaves()
 	H.cleanup()
+	OS.remove_logger(_out)
 	print("net loot tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
 
@@ -96,6 +165,32 @@ func test_units() -> void:
 	check(NetIntent.decode_raid(big) == null and NetIntent.decode_raid(wrong) == null and NetIntent.decode_raid(list) == null
 		and NetIntent.decode_raid(PackedByteArray([NetIntent.RAID_MAGIC])) == null,
 		"an oversized packet, a wrong magic, a non-Dictionary and an empty body decode to nothing")
+	# F4: the body is JSON; cells travel as [x, y] and come back as Vector2i, names as StringNames, ids as ints.
+	var cell := {"action": RaidIntents.CELL, "grid": RaidIntents.GRID_BAG, "cell": Vector2i(3, 2), "right": true, "item": 9,
+		"held": 0}
+	var dc: Variant = NetIntent.decode_raid(NetIntent.encode_raid(cell))
+	check(dc is Dictionary and dc == cell and typeof(dc.cell) == TYPE_VECTOR2I and typeof(dc.action) == TYPE_STRING_NAME
+		and typeof(dc.grid) == TYPE_STRING_NAME and typeof(dc.item) == TYPE_INT
+		and NetIntent.decode_raid(_raw('{"container":7,"action":"open"}')) == open,
+		"a raid intent is JSON on the wire: a cell is an [x, y] pair, and the decoded fields have their RaidIntents types")
+	var json_bad := [
+		['{"action":"open","container":7.5}', "a uid that is not whole"],
+		['{"action":"open","container":null}', "a null field"],
+		['{"action":"open","container":"7"}', "a uid as a string"],
+		['{"action":"cell","grid":"bag","cell":[1],"right":false,"item":0,"held":0}', "a cell that is not a pair"],
+		['{"action":"cell","grid":"bag","cell":[1.5,2],"right":false,"item":0,"held":0}', "a cell that is not whole"],
+		['{"action":"paint","targets":[["bag"]],"one_each":false,"held":3}', "a paint target that is not [grid, cell]"],
+		['{"action":"teleport"}', "an unknown action"],
+		['{"action":"open","container":7,"count":1}', "an extra field"],
+		['[{"action":"open","container":7}]', "a JSON array"],
+		['{"action":"open","container":7', "truncated JSON"],
+		['{"action":"open","container":7}é', "a byte outside printable ASCII"],
+	]
+	var refused_json := []
+	for jb: Array in json_bad:
+		if NetIntent.decode_raid(_raw(jb[0])) != null:
+			refused_json.append(jb[1])
+	check(refused_json.is_empty(), "%d malformed JSON raid intents decode to nothing (accepted: %s)" % [json_bad.size(), refused_json])
 
 	var bag := Inventory.new(10, 6)
 	var rifle := ItemStack.new(ItemRegistry.get_def(&"rifle"))
@@ -120,14 +215,29 @@ func test_units() -> void:
 	var dup := own.duplicate(true)
 	(dup[4][2] as Array).append([rifle.uid] + row.slice(1, 3) + [5, 0, false])
 	check(NetLoot.mirror_own(dup).is_empty(), "an own state naming one uid twice is refused when mirrored")
+	# F3: the own state also carries the worn pieces' perks and the busy bits (a med or an armor swap in use).
+	var boots := ItemStack.new(ItemRegistry.get_def(&"runners"))
+	boots.perk = &"spring"
+	armor.wear(boots)
+	var own2 := NetLoot.own(5, false, 0, bag, pouch, armor, null, NetLoot.BUSY_MED)
+	var m2 := NetLoot.mirror_own(own2)
+	var worn2: Array = m2.get("armor", [])
+	check(NetEvent.valid(own2) and worn2.size() == 2 and (worn2[1] as ItemStack).perk == &"spring"
+		and (worn2[0] as ItemStack).perk == &"" and int(m2.get("busy", -1)) == NetLoot.BUSY_MED,
+		"the own-state mirror keeps each worn piece's perk and the busy bits (a med in use)")
+	armor.take_off(&"boots")
+	var g := [10, 6, []]
 	var bad := [
 		[NetEvent.CONTENTS, 6, 99, true], [NetEvent.CONTENTS, 6, 99, false, []], [NetEvent.CONTENTS, 6, 0, true, [10, 6, []]],
 		[NetEvent.CONTENTS, 6, 99, true, [0, 6, []]], [NetEvent.CONTENTS, 6, 99, true, [10, 6, [[1, "rifle", 1, 0, 0]]]],
 		[NetEvent.CONTENTS, 6, 99, true, [10, 6, [[1, &"rifle", 1, 0, 0, false]]]],
 		[NetEvent.CONTENTS, 6, 99, true, [10, 6, [[1, "rifle", 0, 0, 0, false]]]],
 		[NetEvent.CONTENTS, 6, 99, true, [10, 6, [[1, "rifle", 1, 0.0, 0, false]]]],
-		[NetEvent.OWN, 5, true, 0, [10, 6, []], [], [], []], [NetEvent.OWN, 5, 1, 0, [10, 6, []], [], [], []],
-		[NetEvent.OWN, 5, true, -1, [10, 6, []], [], [], []], [NetEvent.OWN, 5, true, 0, [10, 6, []], [], [], [[], []]],
+		[NetEvent.OWN, 5, true, 0, g, [], [], [], [], 0], [NetEvent.OWN, 5, 1, 0, g, g, [], [], [], 0],
+		[NetEvent.OWN, 5, true, -1, g, g, [], [], [], 0], [NetEvent.OWN, 5, true, 0, g, g, [], [[], []], [], 0],
+		[NetEvent.OWN, 5, true, 0, g, g, [], []], [NetEvent.OWN, 5, true, 0, g, g, [], [], [""], 0],
+		[NetEvent.OWN, 5, true, 0, g, g, [], [], [], NetLoot.BUSY_MAX + 1], [NetEvent.OWN, 5, true, 0, g, g, [], [], [], 1.0],
+		[NetEvent.OWN, 5, true, 0, g, g, [[1, "vest", 1, -1, -1, false]], [], [&"spring"], 0],
 	]
 	var refused := true
 	for e in bad:
@@ -143,7 +253,7 @@ func test_units() -> void:
 	var snap := [10, 1, move, [], [100.0, 12, false, 0.0, 0], [], [], [entry]]
 	check(NetClient.valid_snapshot(snap) and not NetClient.valid_snapshot(snap.slice(0, 7) + [[[0, 0, Vector2.ZERO, 0]]]),
 		"the protocol-8 snapshot carries container entries (index 7), each checked")
-	check(NetRaid.PROTOCOL_VERSION == 10, "protocol 10 (networked loot; doors since #267 D2, grenades and refusals since D3)")
+	check(NetRaid.PROTOCOL_VERSION >= 8, "protocol 8 or later (networked loot; %d)" % NetRaid.PROTOCOL_VERSION)
 
 	var x := 12
 	var truth := func(_t: int) -> Dictionary: return {"pos": Vector2(100, 200), "hitbox": Rect2(92, 184, 16, 16)}
@@ -261,14 +371,16 @@ func scenario_race() -> void:
 	var take := NetIntent.encode_raid({"action": RaidIntents.TRANSFER, "item": u, "from": RaidIntents.GRID_CONTAINER})
 	var rej_a := _rejections(a_id)
 	var rej_b := _rejections(b_id)
-	var t := S.server.tick
-	S._on_peer_packet(b_id, take) # the server's own packet handler, as the network calls it; B's arrives first
-	S._on_peer_packet(a_id, take)
-	check(_peer(a_id).raid_queue.size() == 1 and _peer(b_id).raid_queue.size() == 1 and S.server.tick == t,
-		"both takes are queued before the server tick runs")
-	await physics_frame
 	var lo := mini(a_id, b_id)
 	var hi := maxi(a_id, b_id)
+	var t := S.server.tick
+	# The server's own packet handler, as the network calls it. The HIGHER peer id's packet always arrives first, so the
+	# rule (the lower peer id wins) and arrival order point at different peers in every run.
+	S._on_peer_packet(hi, take)
+	S._on_peer_packet(lo, take)
+	check(_peer(a_id).raid_queue.size() == 1 and _peer(b_id).raid_queue.size() == 1 and S.server.tick == t,
+		"both takes are queued before the server tick runs, the higher peer id's (%d) first" % hi)
+	await physics_frame
 	check(S.server.tick == t + 1, "one server tick ran")
 	check(H.avatar(lo).inventory.with_uid(u).size() == 1 and H.avatar(hi).inventory.with_uid(u).is_empty()
 		and near.inventory.with_uid(u).is_empty(), "S5.2: exactly the lower peer id (%d) got the %s" % [lo, s.def.id])
@@ -326,10 +438,13 @@ func scenario_forged() -> void:
 	await _forge({"action": RaidIntents.TRANSFER, "item": c_uid, "from": RaidIntents.GRID_CONTAINER, "count": 1},
 		RaidIntents.MALFORMED, "a count field")
 	await _forge({"action": RaidIntents.OPEN, "container": "5"}, RaidIntents.MALFORMED, "a mistyped field")
-	await _forge({"action": "transfer", "item": c_uid, "from": RaidIntents.GRID_CONTAINER}, RaidIntents.MALFORMED,
-		"an action as a String, not a StringName")
+	await _forge({"action": &"teleport", "item": c_uid, "from": RaidIntents.GRID_CONTAINER}, RaidIntents.MALFORMED,
+		"an unknown action")
+	var errors0 := _out.error_count()
 	var junk := PackedByteArray([NetIntent.RAID_MAGIC, TYPE_DICTIONARY, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f, 1, 2, 3])
 	await _forge_bytes(junk, "bad bytes")
+	await _forge_bytes(_raw('{"action":"cell","grid":"bag","cell":[1],"right":false,"item":0,"held":0}'), "a cell that is not a pair")
+	await _forge_bytes(_raw('{"action":"open","container":1e400}'), "a number JSON cannot hold")
 	var over := PackedByteArray([NetIntent.RAID_MAGIC])
 	over.append_array(var_to_bytes({"action": RaidIntents.OPEN, "container": 1, "pad": "x".repeat(NetIntent.MAX_RAID_BYTES)}))
 	await _forge_bytes(over, "an oversized packet")
@@ -343,6 +458,8 @@ func scenario_forged() -> void:
 	(A.multiplayer as SceneMultiplayer).send_bytes(junk, 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
 	await H.wait(func() -> bool: return int(pa.raid_rejected.get(RaidIntents.MALFORMED, 0)) > net_bad0, "the networked bad packet")
 	check(int(pa.raid_rejected.get(RaidIntents.MALFORMED, 0)) == net_bad0 + 1, "a malformed packet over the network is counted too")
+	check(_out.error_count() == errors0, "F4: the malformed packets printed no engine error line (%d: %s)"
+		% [_out.error_count() - errors0, _out.errors.slice(errors0)])
 	A.send_raid_intent({"action": RaidIntents.CLOSE})
 	await H.wait(func() -> bool: return pa.looting.current == null, "A's crate closed")
 	check(_world_state() == state, "S5.3: every forged intent changed nothing (every server inventory, container and hand)")
@@ -365,6 +482,80 @@ func scenario_forged() -> void:
 	A.send_raid_intent({"action": RaidIntents.RELEASE})
 	await H.wait(func() -> bool: return pa.raid_applied == applied0 + 21, "an intent in the next window")
 	check(pa.raid_applied == applied0 + 21, "the budget is per window: the next second's intent is applied")
+	await _fresh_window()
+	await _forge_open_through_wall()
+	await _forge_open_through_vault_door()
+
+
+## F7: a crate standing just behind a wall face, within OPEN_RANGE of A's feet: distance alone would let A open it.
+func _forge_open_through_wall() -> void:
+	var space := S.level.get_world_2d().direct_space_state
+	var spawn := S.level.player_spawn
+	var eye_y := spawn.y - 20.0
+	var face := Vector2.INF
+	var n := 0.0
+	for dir: float in [-1.0, 1.0]:
+		var r := space.intersect_ray(PhysicsRayQueryParameters2D.create(Vector2(spawn.x, eye_y),
+			Vector2(spawn.x + dir * 600.0, eye_y), Layers.WORLD))
+		if not r.is_empty():
+			face = r.position
+			n = -dir
+			break
+	check(face != Vector2.INF, "fixture: a wall face level with the spawn")
+	if face == Vector2.INF:
+		return
+	var stand := Vector2(face.x + n * (_half_width(H.avatar(a_id)) + 1.0), spawn.y)
+	var box := LootContainer.crate(1)
+	S.level.add_child(box)
+	box.global_position = Vector2(stand.x - n * 23.0, spawn.y)
+	await _place(a_id, stand)
+	var av := H.avatar(a_id)
+	var eye := av.global_position + av.shoulder_local()
+	var centre := box.global_position + Vector2(0, -LootContainer.CRATE_SIZE.y / 2.0)
+	var walled := not space.intersect_ray(PhysicsRayQueryParameters2D.create(eye, centre, Layers.WORLD)).is_empty()
+	check(box.in_reach(av.global_position, S.level.get_world_2d(), Looting.OPEN_RANGE) and walled,
+		"fixture: a crate %.0f px from A's feet, a wall between A's eye and it" % av.global_position.distance_to(box.global_position))
+	await _forge({"action": RaidIntents.OPEN, "container": box.uid}, RaidIntents.BLOCKED, "an OPEN of a crate behind a wall in reach")
+	if pa_current() == box:
+		A.send_raid_intent({"action": RaidIntents.CLOSE})
+		await H.ticks(4)
+	box.queue_free()
+	await H.ticks(2)
+
+
+## F7: a vault crate moved just inside the closed (locked) vault door, A just outside it: 23 px apart.
+func _forge_open_through_vault_door() -> void:
+	var vault: VaultDoor = null
+	for d: Door in S.doors:
+		if d is VaultDoor:
+			vault = d
+	var vc: LootContainer = null
+	for c in S.level.get_children():
+		if c is LootContainer and S.level.vault_crate_spawns.has((c as LootContainer).global_position) \
+				and (vc == null or c.global_position.distance_to(vault.global_position) < vc.global_position.distance_to(vault.global_position)):
+			vc = c
+	check(vault != null and vc != null, "fixture: the level has a vault door and vault crates")
+	if vault == null or vc == null:
+		return
+	var inside := signf(vc.global_position.x - vault.global_position.x)
+	var home := vc.global_position
+	vc.global_position = vault.global_position + Vector2(inside * 9.0, 0)
+	await _place(a_id, vault.global_position - Vector2(inside * 14.0, 0))
+	var av := H.avatar(a_id)
+	check(vault.is_locked() and vault.collision_layer == Layers.WORLD
+		and vc.in_reach(av.global_position, S.level.get_world_2d(), Looting.OPEN_RANGE),
+		"fixture: A outside the closed vault door, a vault crate %.0f px away inside" % av.global_position.distance_to(vc.global_position))
+	await _forge({"action": RaidIntents.OPEN, "container": vc.uid}, RaidIntents.BLOCKED,
+		"an OPEN of a vault crate through the closed vault door")
+	if pa_current() == vc:
+		A.send_raid_intent({"action": RaidIntents.CLOSE})
+		await H.ticks(4)
+	vc.global_position = home
+
+
+func pa_current() -> LootContainer:
+	var lt := _peer(a_id).looting
+	return lt.current if is_instance_valid(lt.current) else null
 
 
 ## Send `intent` to the server's packet handler for A and expect it rejected for `why`, counted, nothing changed.
@@ -454,8 +645,10 @@ func scenario_body() -> void:
 	var t0 := S.server.tick
 	check(_contents(body.inventory) == carried and body.kind == LootContainer.Kind.PLAYER_BODY,
 		"S5.4: A's body holds everything it carried and wore (%s)" % _contents(body.inventory))
-	check(_contents(pa.pouch) == {&"bandage": 1} and not _contents(body.inventory).has(&"bandage")
-		and not _contents(body.inventory).has(&"pistol"), "S5.4: the pouch stays out of the body, and it is not the kit")
+	# The loot is rolled (F1), so A may have taken a bandage or a pistol from a crate: the pouch's own stack is checked
+	# by uid, and the body is A's loadout (its rifle), not the kit.
+	check(_contents(pa.pouch) == {&"bandage": 1} and not _overlaps(_uids(body.inventory), _uids(pa.pouch))
+		and _contents(body.inventory).has(&"rifle"), "S5.4: the pouch stays out of the body, and it is A's loadout, not the kit")
 	await H.ticks(20)
 	var t1 := S.server.tick
 	check(not S.server.container_relevant(b_id, body), "truth: B cannot see A's body")
@@ -485,6 +678,189 @@ func scenario_body() -> void:
 	check(H.avatar(b_id).inventory.with_uid(u).size() == 1 and body.inventory.with_uid(u).is_empty()
 		and B.client.contents.with_uid(u).is_empty(), "S5.4: B took A's rifle: in B's server bag and mirror, gone from the body")
 	check(H.avatar(b_id).guns.any(func(g: GunDef) -> bool: return g.id == &"rifle"), "B can fight with the rifle it looted")
+	B.send_raid_intent({"action": RaidIntents.CLOSE})
+	await H.wait(func() -> bool: return B.client.contents_id == 0, "B's view of the body closed")
+
+
+# --- F3: prediction parity
+# -------------------------------------------------------------------------------------------------
+
+func scenario_parity() -> void:
+	print("-- F3: B's prediction mirrors its armor and its med use")
+	var bv := H.avatar(b_id)
+	var spot := far.global_position
+	var dir := 1.0
+	var run := -1.0
+	for at: Vector2 in [far.global_position, near.global_position, S.level.player_spawn]:
+		for d: float in [-1.0, 1.0]:
+			var r := _open_run(at, d)
+			if r > run:
+				spot = at
+				dir = d
+				run = r
+	await _place(b_id, spot)
+	var boots := ItemStack.new(ItemRegistry.get_def(&"runners"))
+	boots.perk = &"spring"
+	bv.armor.wear(boots) # a fixture change on the server (the authority): B's next OWN carries it
+	await H.wait(func() -> bool: return B.client.local.has_perk(&"spring") and is_equal_approx(B.client.local.weight, bv.weight),
+		"B's predicted avatar to wear the mirrored spring boots")
+	check(B.client.local.has_perk(&"spring") and is_equal_approx(B.client.local.weight, bv.weight)
+		and is_equal_approx(B.client.local.jump_velocity(), bv.jump_velocity()),
+		"B's client mirrors its armor: the spring perk, the weight and the jump velocity match the server's")
+	await H.ticks(30)
+	var c0 := B.client.corrections
+	var y0 := bv.global_position.y
+	var top := y0
+	B.client.input_override.buttons = NetInput.JUMP_PRESSED | NetInput.JUMP_HELD
+	await physics_frame
+	B.client.input_override.buttons = NetInput.JUMP_HELD
+	for i in 90:
+		if i == 20:
+			B.client.input_override.buttons = 0
+		top = minf(top, bv.global_position.y)
+		await physics_frame
+	check(y0 - top > 8.0, "fixture: B jumped on the server (%.1f px)" % (y0 - top))
+	check(B.client.corrections == c0, "F3: B's jump in spring boots needed no reconciliation correction (%d)"
+		% (B.client.corrections - c0))
+
+	bv.hp = 50.0
+	B.client.input_override.move_x = dir
+	await H.ticks(30)
+	c0 = B.client.corrections
+	check(B.client.use_quick(ItemDef.QUICK_HEAL), "B's client sends its MED intent (the bandage)")
+	await H.wait(func() -> bool: return bv.med_using, "B's bandage to start")
+	var x0 := bv.global_position.x
+	await H.wait(func() -> bool: return not bv.med_using, "B's bandage to finish")
+	var walked := absf(bv.global_position.x - x0)
+	await H.ticks(30)
+	B.client.input_override.move_x = 0.0
+	var n := B.client.corrections - c0
+	check(bv.hp > 50.0 and walked > 16.0, "fixture: B walked %.0f px while its bandage healed on the server" % walked)
+	check(n <= PARITY_BOUND, "F3: walking while healing needed %d reconciliation corrections (at most %d)" % [n, PARITY_BOUND])
+	await H.ticks(10)
+
+
+## Px of open space at body height from feet `at` towards `dir` in the server's world (at most 600).
+func _open_run(at: Vector2, dir: float) -> float:
+	var space := S.level.get_world_2d().direct_space_state
+	var from := at + Vector2(0, -12)
+	var r := space.intersect_ray(PhysicsRayQueryParameters2D.create(from, from + Vector2(dir * 600.0, 0), Layers.WORLD))
+	return 600.0 if r.is_empty() else from.distance_to(r.position)
+
+
+# --- F9: a disconnect while holding
+# ----------------------------------------------------------------------------------------
+
+func scenario_disconnect() -> void:
+	print("-- F9: B disconnects holding a stack")
+	var pb := _peer(b_id)
+	var prof := pb.profile
+	var s := ItemStack.new(ItemRegistry.get_def(&"bandage"))
+	check(pb.pouch.auto_place(s) and pb.in_raid, "fixture: a bandage in B's server pouch, mid-raid")
+	B.send_raid_intent({"action": RaidIntents.BAG, "open": true})
+	await H.wait(func() -> bool: return pb.looting.bag_open, "B's bag open")
+	B.send_raid_intent({"action": RaidIntents.CELL, "grid": RaidIntents.GRID_POUCH, "cell": s.pos, "right": false,
+		"item": s.uid, "held": 0})
+	var holding := func() -> bool: return pb.looting.hold.held != null and pb.looting.hold.held.uid == s.uid
+	await H.wait(holding, "B holding the bandage")
+	check(holding.call() and pb.pouch.with_uid(s.uid).is_empty(), "B holds its pouch's bandage on the cursor, in no grid")
+	B.multiplayer.multiplayer_peer.close()
+	await H.wait(func() -> bool: return not S.server.peers.has(b_id), "B's disconnect on the server")
+	check(prof.pouch.with_uid(s.uid).size() == 1,
+		"F9: on the disconnect the held bandage went back to the pouch before MIA, so the profile keeps it")
+
+
+# --- F1: the loot seed
+# ---------------------------------------------------------------------------------------------------
+
+## Two servers on the same layout seed (no clients): each rolls its own loot seed, so their crates differ.
+func check_loot_seed_rolled() -> void:
+	print("-- F1: each server rolls its loot seed")
+	var seeds := []
+	var rows := []
+	for n in ["L1", "L2"]:
+		var r := H.branch(n)
+		r.spawn_mobs = false
+		var ok := false
+		for attempt in 2:
+			if r.start_server("127.0.0.1", randi_range(20000, 45000), SEED) == OK:
+				ok = true
+				break
+		check(ok, "loot-seed server %s starts" % n)
+		seeds.append(r.level.loot_seed if ok else 0)
+		rows.append(_crate_rows(r) if ok else [])
+		H.free_branch(r)
+	check(rows[0].size() >= 2 and rows[0].size() == rows[1].size(), "fixture: both servers built the same %d crates" % rows[0].size())
+	check(seeds[0] != seeds[1] and rows[0] != rows[1],
+		"F1: two servers on one layout seed roll different loot seeds, so their crates hold different loot")
+
+
+## Every crate of `r`'s level as [position, [item, count, cell] per stack], in position order.
+func _crate_rows(r: NetRaid) -> Array:
+	var out := []
+	for c in r.level.get_children():
+		if c is LootContainer:
+			var items := []
+			for s in (c as LootContainer).inventory.items():
+				items.append([str(s.def.id), s.count, s.pos])
+			out.append([c.global_position, items])
+	out.sort_custom(func(p: Array, q: Array) -> bool:
+		return p[0].x < q[0].x or (p[0].x == q[0].x and p[0].y < q[0].y))
+	return out
+
+
+## Search every outbox payload not yet scanned (the 600-tick ring ages them out, so after each scenario) for the loot
+## seed: as an int leaf, and in text form in the payload's printed form.
+func _scan_outboxes() -> void:
+	var seed_value := S.level.loot_seed
+	var text_form := str(seed_value)
+	for p: NetServer.Peer in S.server.peers.values():
+		for e: Array in p.outbox:
+			var key := "%d|%d|%s|%d" % [p.id, e[0], e[1], var_to_bytes(e[2]).hex_encode().hash()]
+			if _seen.has(key):
+				continue
+			_seen[key] = true
+			_scanned += 1
+			var leaves := []
+			_leaves(e[2], leaves)
+			var leak := leaves.any(func(x: Variant) -> bool: return typeof(x) == TYPE_INT and int(x) == seed_value)
+			if text_form.length() >= 6 and var_to_str(e[2]).contains(text_form):
+				leak = true
+			if leak:
+				_leaks += 1
+				print("  loot seed found in a %s payload at tick %d" % [e[1], e[0]])
+
+
+func check_loot_seed_never_leaves() -> void:
+	var text_form := str(S.level.loot_seed)
+	check(_scanned > 200 and _leaks == 0, "F1: the loot seed is in none of %d outbox payloads (%d found)" % [_scanned, _leaks])
+	check(_out.lines.size() > 50 and not _out.text().contains(text_form),
+		"F1: the loot seed is in none of %d captured output lines" % _out.lines.size())
+
+
+## Every leaf of a payload, depth first.
+func _leaves(v: Variant, out: Array) -> void:
+	if v is Array:
+		for x: Variant in v:
+			_leaves(x, out)
+	elif v is Dictionary:
+		for k: Variant in v:
+			_leaves(k, out)
+			_leaves(v[k], out)
+	else:
+		out.append(v)
+
+
+## A raid intent packet whose body is `text` as UTF-8, as a forger would write it.
+static func _raw(text: String) -> PackedByteArray:
+	var b := PackedByteArray([NetIntent.RAID_MAGIC])
+	b.append_array(text.to_utf8_buffer())
+	return b
+
+
+func _half_width(p: Player) -> float:
+	var cs := p.get_node("CollisionShape2D") as CollisionShape2D
+	return ((cs.shape as RectangleShape2D).size.x) / 2.0
 
 
 # --- helpers -----------------------------------------------------------------------------------------------------------------

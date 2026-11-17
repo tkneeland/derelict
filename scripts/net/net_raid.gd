@@ -5,24 +5,25 @@ extends Node2D
 ## server's seed, owns the avatars and drives the tick order. Server logic lives in NetServer, client logic in
 ## NetClient. Slice 2's server combat (#264): avatars shoot and take damage on the server (PvP, the N15 kit), and every
 ## server-to-client payload leaves through _send (N7a); N11 events go by _net_event. A client draws cosmetic bullets and
-## an HP/ammo HUD; loot and doors come later. Server mobs (#266): the server spawns the level's mob roster (the regular
-## kinds, the captain, the stalker) through MobSpawner (Main's own spawner) under its Mobs node and runs the raid's
-## seeded event (the surge); a client draws them as MobPuppets. The profile is server-owned (#155): the server
+## an HP/ammo HUD (loot and doors since #267, below). Server mobs (#266): the server spawns the level's mob roster (the
+## regular kinds, the captain, the stalker) through MobSpawner (Main's own spawner) under its Mobs node and runs the
+## raid's seeded event (the surge); a client draws them as MobPuppets. The profile is server-owned (#155): the server
 ## loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror and sends
 ## validated intents (NetIntent), never a profile, credits, items or XP. Networked loot (#267, #36 S5): each server
 ## avatar is armed from its server profile's loadout (the N15 kit for an empty one), the server spawns the level's crates
-## and vault crates as offline, and a client changes an inventory or a container only by sending raid intents
-## (send_raid_intent); it mirrors its own bag and the contents of what it opened from the server (NetClient). Doors (#267
-## D2): the server and every client build the level's doors and vault door exactly as single player places them
-## (_spawn_doors). The server's are simulated and change only through a DOOR intent or the simulation; a client's are
-## driven by the last state it saw for each (NetDoors), and its predicted avatar collides against them. The client loot
-## UI (#267 D3, build_loot_ui): the real LootPanel over a networked Looting session that sends every gesture as a raid
-## intent and shows only the server's mirrors; quick-use meds and grenades are intents too, a grenade a server projectile.
+## and vault crates as offline (with a loot seed it rolls per raid and never sends or logs: #267 R1), and a client
+## changes an inventory or a container only by sending raid intents (send_raid_intent); it mirrors its own bag and the
+## contents of what it opened from the server (NetClient). Doors (#267 D2): the server and every client build the
+## level's doors and vault door exactly as single player places them (_spawn_doors). The server's are simulated and
+## change only through a DOOR intent or the simulation; a client's are driven by the last state it saw for each
+## (NetDoors), and its predicted avatar collides against them. The client loot UI (#267 D3, build_loot_ui): the real
+## LootPanel over a networked Looting session that sends every gesture as a raid intent and shows only the server's
+## mirrors; quick-use meds and grenades are intents too, a grenade a server projectile.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 10 # v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 10 # v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -49,6 +50,11 @@ const HEADLESS_MAX_FPS := 120
 ## Debug autopilot: start once another avatar has been seen for this many consecutive ticks.
 const AUTOPILOT_WAIT_TICKS := 30
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
+## Bytes of the per-raid loot seed (Level.loot_seed) drawn from a crypto RNG: as many as offline's randi() gives.
+const LOOT_SEED_BYTES := 4
+## Client: a door entry names this client's own door node standing within this many px of the entry's position (the
+## same seed-built level puts both at the same place; the margin only absorbs float rounding).
+const DOOR_MATCH_PX := 0.5
 
 signal level_ready
 
@@ -108,6 +114,9 @@ var capture_outbox := false
 ## login and the profile turn it off before start_server, so their scenarios stay about avatars. Read only in a debug
 ## build: a release server always spawns its mobs.
 var spawn_mobs := true
+## Server, tests only: the loot seed to use instead of the per-raid roll (start_server), so a test's crates and bodies
+## hold known loot; -1 (the default) rolls. Read only in a debug build: a release server always rolls its own.
+var test_loot_seed := -1
 ## Server: the parent of every mob and of every projectile a mob fires (null with no mobs).
 var mobs_node: Node2D
 ## Server: the raid's seeded event (#107; #266 D3: only the surge acts), ticked with the server; null with no mobs.
@@ -161,6 +170,12 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	server.raid_seed = level.layout_seed
+	# #267 R1: a fresh loot roll every raid, as Main's randi() offline, but from a crypto RNG: the layout seed is public
+	# (raid_info), so a predictable loot seed would let a client derive every container's contents. Never sent or
+	# logged.
+	level.loot_seed = Crypto.new().generate_random_bytes(LOOT_SEED_BYTES).decode_u32(0)
+	if OS.is_debug_build() and test_loot_seed >= 0:
+		level.loot_seed = test_loot_seed
 	_spawn_crates()
 	_spawn_doors()
 	if spawn_mobs or not OS.is_debug_build():
@@ -198,7 +213,7 @@ func _spawn_mobs() -> void:
 
 
 ## Server (#267): the level's crates and vault crates, spawned and filled exactly as single player's Main does (Looting's
-## spawners, the level's loot seed and indices). The doors come with _spawn_doors.
+## spawners, the level's loot seed, rolled in start_server, and indices). The doors come with _spawn_doors.
 func _spawn_crates() -> void:
 	var spawner := Looting.new()
 	spawner.spawn_crates(level)
@@ -223,7 +238,7 @@ func _spawn_doors() -> void:
 ## Client (#267 D2): this client's own door node standing at `at` (a door entry's position), or null.
 func local_door_at(at: Vector2) -> Door:
 	for d in doors:
-		if is_instance_valid(d) and d.global_position.distance_squared_to(at) < 0.25:
+		if is_instance_valid(d) and d.global_position.distance_to(at) < DOOR_MATCH_PX:
 			return d
 	return null
 
@@ -459,6 +474,8 @@ func _on_peer_disconnected(id: int) -> void:
 	_unaccepted.erase(id)
 	_validating.erase(id)
 	var gone: NetServer.Peer = server.peers.get(id)
+	if gone != null and gone.looting != null and is_instance_valid(gone.looting):
+		gone.looting.release_hold() # #267 R1: as at death, a held stack goes back (its grid, bag or pouch) first
 	if gone != null and gone.profile != null:
 		if gone.in_raid:
 			_apply_result(gone, &"mia", -1) # a mid-raid disconnect is a death (saved before the profile closes)
@@ -720,8 +737,8 @@ func build_loot_ui() -> void:
 	loot_panel.setup(looting, client.local)
 	loot_layer.add_child(loot_panel)
 	client.loot = looting
-	client._sync_container_views()
-	client._sync_loot_view()
+	client.sync_container_views()
+	client.sync_loot_view()
 
 
 func _refuse(msg: String) -> void:
@@ -889,7 +906,7 @@ func _spawn_avatar(id: int, role: Player.NetRole, profile: Profile = null) -> Pl
 	p.net_role = role
 	if role == Player.NetRole.SERVER:
 		NetServer.arm_avatar(p, profile) # #267: the server profile's loadout (the N15 kit when empty), before _ready
-	else: # PREDICTED and PUPPET: drawn with the kit's gun (the cosmetic shot predicts with it, D2)
+	else: # PREDICTED and PUPPET start with the kit's gun; a PREDICTED avatar's follow its OWN mirror's bag (#267)
 		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)])
 	avatars_node.add_child(p)
 	p.set_level(level)

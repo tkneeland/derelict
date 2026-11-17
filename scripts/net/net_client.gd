@@ -7,13 +7,15 @@ extends RefCounted
 ## the nodes and the RPCs and calls tick() once per physics tick. Networked loot (#267): it keeps the containers in sight
 ## (their entries: kind, position, stack count) and two read-only mirrors built from the server's events, its own bag,
 ## pouch, worn armor and hand (OWN) and the contents of the container it has open (CONTENTS), each stack carrying the
-## server's uid so an intent can name it. The panel that draws them and sends intents is #267 D3. Doors (#267 D2): each
+## server's uid so an intent can name it; the loot panel (#267 D3, below) draws them. The own state's worn pieces (with
+## their perks), bag and busy bits also go onto the predicted avatar (#267 R1), so it jumps and walks as the server
+## moves it: a spring perk, the carried weight, a med's or armor swap's slowdown. Doors (#267 D2): each
 ## door entry in a snapshot drives this client's own node for that door (NetDoors.apply), so the predicted avatar (and
 ## every replay) collides against the last state it saw; a door out of sight keeps that state, and when it is wrong the
 ## server's movement result corrects the avatar through the normal reconciliation, with nothing door-specific added.
 ## The loot UI (#267 D3): with a loot session (`loot`, NetRaid.build_loot_ui) the client draws each container in sight as
 ## a view node (container_views: a LootContainer outside LootContainer.GROUP, named by the server's uid) and hands the
-## session its mirrors whenever they change (_sync_loot_view), so the real LootPanel shows the server's bag, pouch, hand
+## session its mirrors whenever they change (sync_loot_view), so the real LootPanel shows the server's bag, pouch, hand
 ## and open contents; every gesture goes back as an intent. A seen door's change plays its sound; the server's REFUSED
 ## (the locked vault door, to this actor only) shows the door's message. Grenades (PROJ_GRENADE) are drawn as
 ## CosmeticGrenade nodes and ended by the server's EXPLOSION, which plays the blast's effects (Grenade.effects); quick-use
@@ -126,8 +128,8 @@ var held: Array = []
 ## ordering rule in each namespace. mob_puppets and body_puppets draw them (D2); nothing on a client simulates a mob.
 var mobs := {}
 var bodies := {}
-## N11 ordering rule per namespace (#266): NetEvent.NS_MOB / NS_BODY -> {id: the server tick of the last GONE for
-## it}. Ids of different namespaces never mix (an avatar's stay in gone_tick).
+## N11 ordering rule per namespace (#266, #267): NetEvent.NS_MOB / NS_BODY / NS_CONTAINER / NS_DOOR -> {id: the server
+## tick of the last GONE for it}. Ids of different namespaces never mix (an avatar's stay in gone_tick).
 var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}, NetEvent.NS_CONTAINER: {}, NetEvent.NS_DOOR: {}}
 ## #267 D2: the doors in sight in the newest applied snapshot (uid -> [uid, state, position]), after the N11 ordering
 ## rule in the door namespace; door_nodes maps a server uid to this client's own node at that place (found once), and
@@ -136,7 +138,7 @@ var doors := {}
 var door_nodes := {}
 var door_states := {}
 ## #267: the containers in sight in the newest applied snapshot (uid -> [uid, kind, position, stack count]), after the
-## N11 ordering rule in the container namespace. Nothing draws them yet (D3).
+## N11 ordering rule in the container namespace. With the loot UI each is drawn as a view node (container_views, D3).
 var containers := {}
 ## #267 own-state mirror (the newest OWN event; own_tick -1 until the first): the bag and pouch as Inventories, the worn
 ## armor pieces and the held stack, whether the bag is open on the server and which container is open (0: none).
@@ -293,7 +295,7 @@ func store_snapshot(s: Variant) -> bool:
 	mobs = _ns_entries(s[5] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_MOB, t)
 	bodies = _ns_entries(s[6] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_BODY, t)
 	containers = _ns_entries(s[7] if s.size() >= SNAPSHOT_FIELDS_LOOT else [], NetEvent.NS_CONTAINER, t)
-	_sync_container_views()
+	sync_container_views()
 	var seen := doors # in sight in the last snapshot (a GONE removed those that left): their changes are seen
 	doors = _ns_entries(s[8] if s.size() >= SNAPSHOT_FIELDS_DOORS else [], NetEvent.NS_DOOR, t)
 	for id: int in doors:
@@ -418,7 +420,10 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 
 ## An OWN event: the server's view of this player's bag, pouch, armor, hand, bag open and open container, mirrored with
 ## the server's uids. The local avatar's guns follow the carried ones (Main.carried_guns, as the server's), so a predicted
-## shot uses the gun the server fires. False when it cannot be mirrored.
+## shot uses the gun the server fires. The predicted avatar also carries the mirrored bag and wears the mirrored armor
+## (perks included), so its weight, jump and worn-gun spread are the server avatar's, and takes the busy bits (a med or
+## armor swap in use: Player.MED_SPEED_MULT). It never steps a med or swap itself: the server's OWN starts and ends
+## them. False when it cannot be mirrored.
 func _apply_own(ev: Array) -> bool:
 	var m := NetLoot.mirror_own(ev)
 	if m.is_empty():
@@ -431,8 +436,15 @@ func _apply_own(ev: Array) -> bool:
 	bag_open = m.bag_open
 	open_container = m.open
 	if local != null:
+		var worn := ArmorSet.new()
+		for s: ItemStack in armor_pieces:
+			worn.wear(s)
+		local.armor = worn
+		local.inventory = bag
+		local.med_using = int(m.busy) & NetLoot.BUSY_MED != 0
+		local.equipping = int(m.busy) & NetLoot.BUSY_EQUIP != 0
 		local.sync_guns(Main.carried_guns(bag))
-	_sync_loot_view()
+	sync_loot_view()
 	return true
 
 
@@ -458,8 +470,8 @@ func _apply_contents(ev: Array) -> bool:
 # --- the loot UI (#267 D3) ------------------------------------------------------------------------------------------------
 
 ## With the loot UI: a view node per container in sight (its kind and place from its entry), freed when the entry goes,
-## except the open one, which stays until the server says it closed.
-func _sync_container_views() -> void:
+## except the open one, which stays until the server says it closed. Called on every snapshot and when the UI is built.
+func sync_container_views() -> void:
 	if loot == null or raid == null or raid.avatars_node == null:
 		return
 	for uid: int in container_views.keys():
@@ -499,7 +511,7 @@ func _free_view(uid: int) -> void:
 
 ## Hand the loot session the mirrors as they are now: bag open, the open container's view (with the open contents), the
 ## bag, pouch and hand. Called on every OWN and when the loot UI is built.
-func _sync_loot_view() -> void:
+func sync_loot_view() -> void:
 	if loot == null or bag == null:
 		return
 	var v: LootContainer = null
@@ -538,8 +550,8 @@ func _door_sound(uid: int, d: Door, old: int, state: int) -> void:
 	var sounds: Array[StringName] = []
 	if state == NetDoors.BROKEN:
 		sounds = [&"impact_wall", &"door_open"]
-	elif old != NetDoors.BROKEN and (old & 2 != 0) != (state & 2 != 0):
-		sounds = [&"door_open" if state & 2 != 0 else &"door_close"]
+	elif old != NetDoors.BROKEN and NetDoors.targets_open(old) != NetDoors.targets_open(state):
+		sounds = [&"door_open" if NetDoors.targets_open(state) else &"door_close"]
 	for s in sounds:
 		Sfx.play_at(s, d.centre_global(), 0.0, false, false, raid)
 		if OS.is_debug_build():
@@ -786,7 +798,8 @@ func _remove_cosmetic(c: Dictionary, why: String) -> void:
 	cosmetics.erase(c)
 
 
-## Advance every cosmetic bullet one tick; an unconfirmed predicted one goes after UNCONFIRMED_SEC, any one after its life.
+## Advance every cosmetic bullet and grenade one tick; an unconfirmed predicted one goes after UNCONFIRMED_SEC, any one
+## after its life.
 func _step_cosmetics(delta: float) -> void:
 	for c: Dictionary in cosmetics.duplicate():
 		if c.node is CosmeticGrenade:

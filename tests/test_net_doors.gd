@@ -5,7 +5,8 @@ extends SceneTree
 ## N7a outbox on, no mobs. The test moves server avatars directly (the server is the authority on positions; each client
 ## is corrected by reconciliation) and picks one of the server's own spawned doors with open floor on both sides.
 ##   units: the door entry (NetDoors: [uid, state, position], malformed ones refused), the 9-field snapshot, the door
-##     namespace's GONE, protocol 9, a client door node driven by the server's state, and the leak checker's door clause
+##     namespace's GONE, protocol 9 or later, a client door node driven by the server's state, a server door's state,
+##     and the leak checker's door clause
 ##   spawn: the server and each client build the level's doors and vault door exactly where offline places them
 ##   S5.5: A, in reach, opens then closes the door through the real intent channel; B, walking into the doorway on the
 ##     server, is blocked; the server's point_in_sight across the closed door is false for both at once, and each
@@ -16,7 +17,7 @@ extends SceneTree
 ##     reaches it only after it got there, as when a door comes into sight within a round trip): B's client predicts open
 ##     and walks through, the server blocks it, and the normal N4 reconciliation corrects B to the server's position
 ##   forged: DOOR intents out of reach, naming an unknown id, and closing the vault door are rejected, counted by reason,
-##     and change no door
+##     and change no door (the vault door's refusal and the door sounds are tests/test_net_loot_ui.gd's, D3)
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -80,7 +81,7 @@ func test_units() -> void:
 		and not NetClient.valid_snapshot(snap.slice(0, 8) + [[[12, 9, Vector2.ZERO]]]),
 		"the protocol-9 snapshot carries door entries (index 8), each checked; the 8-field form is still read")
 	check(NetEvent.valid(NetEvent.gone(3, 12, NetEvent.NS_DOOR)), "a GONE in the door namespace is valid")
-	check(NetRaid.PROTOCOL_VERSION == 10, "protocol 10 (networked doors since protocol 9: a new snapshot field)")
+	check(NetRaid.PROTOCOL_VERSION >= 9, "protocol 9 or later (networked doors: a new snapshot field; %d)" % NetRaid.PROTOCOL_VERSION)
 
 	# A client's door node follows the server's state: the collision only changes with it, never by its own slide.
 	var d := Door.new()

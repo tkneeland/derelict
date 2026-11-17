@@ -25,6 +25,8 @@ extends RefCounted
 ## entries show it, so the scenarios written before doors were networked (a level without doors) keep their geometry:
 ## an open door neither collides nor blocks sight. It slides them open silently (no toggle: no sound, no mob hears it).
 ## tests/test_net_doors.gd turns it off.
+## Loot (#267 R1): a real server rolls its loot seed per raid; start() pins it to `loot_seed` (0 by default, so every
+## scenario keeps the loot it was written against) unless a test sets -1.
 
 const SEED := 4242
 const WATCHDOG_SEC := 60.0
@@ -61,6 +63,9 @@ var mob_spawns: Array = []
 var loadouts := {}
 ## #267 D2: start() opens the server's doors (all but the vault door) for the scenarios that predate networked doors.
 var open_doors := true
+## #267 R1: the loot seed start() and perf_start() pin on the server (NetRaid.test_loot_seed, a debug-only hook): 0, the
+## loot every scenario written before the server rolled its own; -1 lets the server roll, as a real server does.
+var loot_seed := 0
 
 
 func _init(t: SceneTree) -> void:
@@ -135,6 +140,7 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	S = branch("S")
 	S.capture_outbox = capture
 	S.spawn_mobs = mobs
+	S.test_loot_seed = loot_seed
 	var p := 0
 	for attempt in 2:
 		p = randi_range(20000, 45000)
@@ -199,6 +205,7 @@ func _doors_settled() -> bool:
 func perf_start(avatars := 8, seed_value := SEED, clustered := false) -> bool:
 	S = branch("S")
 	S.spawn_mobs = true
+	S.test_loot_seed = loot_seed
 	var p := 0
 	for attempt in 2:
 		p = randi_range(20000, 45000)
@@ -391,7 +398,7 @@ func body_truth(id: int) -> Callable:
 ## lies, "hitbox": its drawn box over that spot}.
 static func container_truth(c: LootContainer) -> Callable:
 	var at := c.global_position
-	var size := Vector2(28, 7) # a body lying down
+	var size := LootContainer.BODY_SIZE # a body lying down
 	if c.kind == LootContainer.Kind.CRATE:
 		size = LootContainer.CRATE_SIZE
 	elif c.kind == LootContainer.Kind.PILE:
@@ -555,6 +562,19 @@ static func _wipe_profiles() -> void:
 		return
 	for f in d.get_files():
 		d.remove(f)
+
+
+## Stop `raid` ticking, close its peer and free its branch now (a test that starts an extra server for a moment).
+func free_branch(raid: NetRaid) -> void:
+	raid.set_physics_process(false)
+	raid.set_process(false)
+	if raid.multiplayer.multiplayer_peer != null:
+		raid.multiplayer.multiplayer_peer.close()
+	var vp := raid.get_parent() as SubViewport
+	raids.erase(raid)
+	branches.erase(vp)
+	tree.set_multiplayer(null, vp.get_path())
+	vp.queue_free()
 
 
 ## Stop every raid ticking, close every peer and free every branch. Safe to call more than once.

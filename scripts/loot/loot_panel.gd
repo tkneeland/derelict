@@ -6,7 +6,10 @@ extends Control
 ## MouseCapture, so the Esc that closes the panel never releases the mouse. Presentation only: every gesture goes to
 ## Looting, which sends it as a raid intent (#259, RaidIntents); the panel never touches a grid itself. On a networked
 ## client (#267 D3) the same panel draws the client's mirrors of the server's grids and hand, and its Looting sends each
-## intent to the server instead of applying it: the view changes only when the server's next mirror arrives.
+## intent to the server instead of applying it: the view changes only when the server's next mirror arrives. A click or
+## drag remembers each cell by its grid's name (RaidIntents: bag, pouch, container) and resolves it to the grid the
+## session holds when the intent is sent (#267 R1), so a new mirror arriving mid-drag (every OWN or CONTENTS replaces
+## the grid objects) keeps its cells. Offline the names resolve to the same grids as before.
 
 const CELL := 18 # item rect 16 px: icons draw 1:1 and an "x60" count in the 8 px pixel font fits (#56)
 const GAP := 24
@@ -133,7 +136,8 @@ func _gui_input(event: InputEvent) -> void:
 # Same gestures as the stash screen, all decided by StackCursor / Inventory: left click holds / places a stack, right
 # click holds half / places one, dragging with a held stack paints it over cells, shift-click quick-moves.
 
-## {inv, cell} for the grid cell under a panel point, or an empty Dictionary.
+## {inv, cell, grid} for the grid cell under a panel point, or an empty Dictionary. `grid` is the grid's RaidIntents
+## name (&"" when it is none of the session's grids).
 func cell_at(pos: Vector2) -> Dictionary:
 	var g := grids()
 	for i in 2:
@@ -142,16 +146,25 @@ func cell_at(pos: Vector2) -> Dictionary:
 			continue
 		var cell := Vector2i(((pos - grid_origin(i)) / CELL).floor())
 		if cell.x >= 0 and cell.y >= 0 and cell.x < inv.width and cell.y < inv.height:
-			return {"inv": inv, "cell": cell}
+			return {"inv": inv, "cell": cell, "grid": RaidIntents.grid_name(looting, inv) if looting != null else &""}
 	return {}
 
 
+## The grid a remembered hit names now: the session's grid by that name (a networked client's newest mirror), or the
+## grid object itself for a hit that named none.
+func _grid_of(hit: Dictionary) -> Inventory:
+	if looting != null and hit.grid != &"":
+		return RaidIntents.grid(looting, hit.grid)
+	return hit.inv
+
+
 func _cell_click(hit: Dictionary, button: int) -> void:
-	looting.hold_click(cursor, hit.inv, hit.cell, button == MOUSE_BUTTON_RIGHT)
+	looting.hold_click(cursor, _grid_of(hit), hit.cell, button == MOUSE_BUTTON_RIGHT)
 
 
 func _drag_to(hit: Dictionary) -> void:
-	if hit.is_empty() or _drag.targets.any(func(t: Dictionary) -> bool: return t.inv == hit.inv and t.cell == hit.cell):
+	if hit.is_empty() or _drag.targets.any(func(t: Dictionary) -> bool:
+			return t.cell == hit.cell and (t.grid == hit.grid if t.grid != &"" else t.inv == hit.inv)):
 		return
 	_drag.targets.append(hit)
 
@@ -164,7 +177,10 @@ func _release_click() -> void:
 	if d.targets.size() == 1:
 		_cell_click(d.targets[0], d.button)
 	else:
-		looting.hold_paint(cursor, d.targets, d.button == MOUSE_BUTTON_RIGHT)
+		var targets: Array = []
+		for t: Dictionary in d.targets:
+			targets.append({"inv": _grid_of(t), "cell": t.cell})
+		looting.hold_paint(cursor, targets, d.button == MOUSE_BUTTON_RIGHT)
 
 
 ## A stack still on the cursor goes back where it came from, else the player's grids, else the floor (Looting decides).

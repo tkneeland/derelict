@@ -28,8 +28,9 @@ extends RefCounted
 ##   GONE           [kind, tick, container uid, NS_CONTAINER]
 ##   CONTENTS       [kind, tick, container uid, true, grid] / [kind, tick, container uid, false]  (only to the peer that
 ##                  opened it, N7a; the server's _send kind is &"contents")
-##   OWN            [kind, tick, bag open, open container uid, bag grid, pouch grid, worn armor, hand]  (only to its own
-##                  peer; the _send kind is &"own")
+##   OWN            [kind, tick, bag open, open container uid, bag grid, pouch grid, worn armor, hand, worn perks,
+##                  busy bits]  (only to its own peer; the _send kind is &"own"; the last two since #267 R1, still
+##                  protocol 10: NetLoot)
 ## Protocol 9 (#267 D2) adds the door namespace (NS_DOOR: every door and the vault door, named by its Door.uid; the entry
 ## is NetDoors'):
 ##   GONE           [kind, tick, door uid, NS_DOOR]
@@ -148,7 +149,8 @@ static func death(tick: int) -> Array:
 
 ## An entity left the viewer's sight. An avatar (a peer id, the 3-field form): sight lost, KIA or disconnect. A mob or a
 ## mob body (#266: a small id in NS_MOB / NS_BODY, the namespaced form): sight lost, or the mob died (its body begins). A
-## container (#267, NS_CONTAINER): sight lost, or it left the world.
+## container (#267, NS_CONTAINER): sight lost, or it left the world. A door (#267 D2, NS_DOOR): sight lost (a door never
+## leaves the world).
 static func gone(tick: int, entity: int, ns := NS_AVATAR) -> Array:
 	return [GONE, tick, entity] if ns == NS_AVATAR else [GONE, tick, entity, ns]
 

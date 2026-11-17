@@ -12,7 +12,10 @@ extends RefCounted
 ##                    reach: on the open and on every change)
 ##                    [NetEvent.CONTENTS, tick, container uid, false]  (closed, or out of reach: the contents end)
 ##   OWN              [NetEvent.OWN, tick, bag open, open container uid (0: none), bag grid, pouch grid,
-##                    [worn armor stack entry, ...], [held stack entry] or []]  (to its own peer only, on every change)
+##                    [worn armor stack entry, ...], [held stack entry] or [], [perk per worn piece: String, "" for
+##                    none], busy bits (BUSY_MED | BUSY_EQUIP)]  (to its own peer only, on every change). The perks and
+##                    busy bits (#267 R1) let the client predict its avatar as the server moves it: a spring perk's
+##                    jump, a med's or armor swap's slowdown.
 ## and builds a client's mirrors (Inventory and ItemStack objects carrying the server's uids) from them. The payloads
 ## carry no Vector2 except a container entry's position, and no peer id.
 
@@ -23,6 +26,12 @@ const MAX_ARMOR := 4
 const KIND_MAX := LootContainer.Kind.PILE
 const ENTRY_FIELDS := 4
 const STACK_FIELDS := 6
+## OWN's busy bits: a med in use (Player.med_using), an armor swap in progress (Player.equipping). Both slow the avatar
+## (Player.MED_SPEED_MULT).
+const BUSY_MED := 1
+const BUSY_EQUIP := 2
+const BUSY_MAX := BUSY_MED | BUSY_EQUIP
+const OWN_FIELDS := 10
 
 
 ## A container's snapshot entry now.
@@ -59,15 +68,23 @@ static func contents_closed(tick: int, uid: int) -> Array:
 	return [NetEvent.CONTENTS, tick, uid, false]
 
 
-## A peer's own state: its bag (open or not), the container it has open, its bag and pouch, its worn armor and its hand.
+## A peer's own state: its bag (open or not), the container it has open, its bag and pouch, its worn armor (and each
+## piece's perk), its hand, and its busy bits (busy_of).
 static func own(tick: int, bag_open: bool, open_uid: int, bag: Inventory, pouch: Inventory, armor: ArmorSet,
-		hand: ItemStack) -> Array:
+		hand: ItemStack, busy := 0) -> Array:
 	var worn := []
+	var perks := []
 	if armor != null:
 		for s in armor.pieces():
 			worn.append(stack_entry(s))
+			perks.append(str(s.perk))
 	return [NetEvent.OWN, tick, bag_open, open_uid, grid_entry(bag), grid_entry(pouch), worn,
-		[stack_entry(hand)] if hand != null else []]
+		[stack_entry(hand)] if hand != null else [], perks, busy]
+
+
+## `p`'s busy bits now: BUSY_MED while it uses a med, BUSY_EQUIP while it swaps armor.
+static func busy_of(p: Player) -> int:
+	return (BUSY_MED if p.med_using else 0) | (BUSY_EQUIP if p.equipping else 0)
 
 
 ## The shape of a CONTENTS event (NetEvent.valid calls this): every field type-checked.
@@ -81,7 +98,7 @@ static func valid_contents(a: Array) -> bool:
 
 ## The shape of an OWN event (NetEvent.valid calls this).
 static func valid_own(a: Array) -> bool:
-	if a.size() != 8 or typeof(a[2]) != TYPE_BOOL or typeof(a[3]) != TYPE_INT or int(a[3]) < 0:
+	if a.size() != OWN_FIELDS or typeof(a[2]) != TYPE_BOOL or typeof(a[3]) != TYPE_INT or int(a[3]) < 0:
 		return false
 	if not _valid_grid(a[4]) or not _valid_grid(a[5]) or typeof(a[6]) != TYPE_ARRAY or typeof(a[7]) != TYPE_ARRAY:
 		return false
@@ -90,7 +107,12 @@ static func valid_own(a: Array) -> bool:
 	for e: Variant in (a[6] as Array) + (a[7] as Array):
 		if not _valid_stack(e):
 			return false
-	return true
+	if typeof(a[8]) != TYPE_ARRAY or (a[8] as Array).size() != (a[6] as Array).size():
+		return false
+	for perk: Variant in a[8]:
+		if typeof(perk) != TYPE_STRING or str(perk).length() > MAX_ID_CHARS:
+			return false
+	return typeof(a[9]) == TYPE_INT and int(a[9]) >= 0 and int(a[9]) <= BUSY_MAX
 
 
 static func _valid_grid(g: Variant) -> bool:
@@ -150,10 +172,11 @@ static func mirror_own(ev: Array) -> Dictionary:
 	if bag == null or pouch == null:
 		return {}
 	var armor: Array = []
-	for e: Array in ev[6]:
-		var s := mirror_stack(e)
+	for i in (ev[6] as Array).size():
+		var s := mirror_stack(ev[6][i])
 		if s == null:
 			return {}
+		s.perk = StringName(str(ev[8][i]))
 		armor.append(s)
 	var hand: ItemStack = null
 	if not (ev[7] as Array).is_empty():
@@ -171,7 +194,8 @@ static func mirror_own(ev: Array) -> Dictionary:
 		if seen.has(s.uid):
 			return {}
 		seen[s.uid] = true
-	return {"bag_open": bool(ev[2]), "open": int(ev[3]), "bag": bag, "pouch": pouch, "armor": armor, "hand": hand}
+	return {"bag_open": bool(ev[2]), "open": int(ev[3]), "bag": bag, "pouch": pouch, "armor": armor, "hand": hand,
+		"busy": int(ev[9])}
 
 
 ## The stack uids an OWN or CONTENTS event carries (empty for any other payload).

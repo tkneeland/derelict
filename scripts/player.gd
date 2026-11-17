@@ -686,8 +686,9 @@ func step_movement(frame: NetInput, delta: float) -> void:
 ## One combat step on `frame` (#262 W1; S2 calls it for a SERVER avatar after step_movement): gun timers, the frame's
 ## weapon slot and flashlight press, melee, the med and armor-equip cancels, and the gun, all read from `frame`, never
 ## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
-## flashlight act as input events in _unhandled_input there). Not stepped here yet: the battery drain and the quick
-## keys (they still read Input through QuickSlots.sample_keys); S2/S5 bring them onto the frame or intents.
+## flashlight act as input events in _unhandled_input there). Not stepped here: the battery drain (a server avatar's
+## battery never drains yet) and the quick keys, which offline still read Input through QuickSlots.sample_keys and on a
+## networked server arrive as MED and THROW raid intents (#267 D3, RaidIntents).
 func step_combat(frame: NetInput, delta: float) -> void:
 	_tick_gun_timers(delta)
 	if frame.slot != slot:

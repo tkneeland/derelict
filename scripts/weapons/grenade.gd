@@ -6,6 +6,9 @@ extends Node2D
 ## solid tiles) so it is deterministic: tests drive step(delta) directly. It collides with world tiles only, so
 ## one-way platforms are ignored.
 
+## Emitted where it goes off, just before the blast's damage (#267 D3: a networked server announces the explosion).
+signal detonated(at: Vector2)
+
 const MASK_WORLD := Layers.WORLD
 const FUSE := 2.0
 const RESTITUTION := 0.4
@@ -18,9 +21,6 @@ const ALERT_RADIUS := 200.0
 const SHAKE := 6.0
 const SKIN := 2.0 # kept this far off a surface after a bounce
 const GROUP := &"damageable"
-
-## Emitted where it goes off, just before the blast's damage (#267 D3: a networked server announces the explosion).
-signal detonated(at: Vector2)
 
 @export var gravity := 600.0
 

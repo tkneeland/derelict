@@ -6,10 +6,11 @@ extends Node2D
 ## EXPLOSION (or a despawn when it leaves sight); the blast itself is the server's alone. Never a Grenade.
 
 var velocity := Vector2.ZERO
-var gravity := 600.0
+## The thrown grenade's gravity (px/s^2), from the server's spawn or entry event: NetClient always sets it. 0 until
+## then.
+var gravity := 0.0
 ## Seconds since the throw, as far as this client knows (the fuse lamp blinks by it).
 var age := 0.0
-var travelled := 0.0
 
 
 ## One tick of the flight in this node's world.
@@ -17,11 +18,9 @@ func advance(delta: float) -> void:
 	age += delta
 	if not is_inside_tree():
 		return
-	var from := global_position
-	var moved := Grenade.advance(get_world_2d().direct_space_state, from, velocity, gravity, delta)
+	var moved := Grenade.advance(get_world_2d().direct_space_state, global_position, velocity, gravity, delta)
 	global_position = moved[0]
 	velocity = moved[1]
-	travelled += from.distance_to(global_position)
 	queue_redraw()
 
 

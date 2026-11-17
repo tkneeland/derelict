@@ -176,7 +176,8 @@ func nearest_door() -> Door:
 
 ## Sends a door intent for the nearest door in range: the other way from where it is going (the vault door: open; the
 ## simulation checks the card). Returns true when there was a door to ask: E is taken even when the door refuses
-## (the locked vault door answers with its message, a broken door stays open).
+## (the locked vault door answers with its message, a broken door stays open). `closing_bag` (a networked client): a BAG
+## close was just sent ahead of this, so the bag still shows open here but the server applies the close first.
 func toggle_door(closing_bag := false) -> bool:
 	if _has_current() or (bag_open and not closing_bag) or player == null or player.hp <= 0.0:
 		return false

@@ -23,6 +23,9 @@ extends SceneTree
 ##   doors: E at the locked vault door sends the DOOR intent; the REFUSED reply reaches A only (A's vault door shows its
 ##     message, B's does not, though B stands beside it); A closes a normal door and both clients, in sight of it, play
 ##     its closing sound
+## The #267 review fixes (R1): F8, a drag across a new OWN mirror still sends every cell it covered (the panel names its
+## grids at send time); F2, a mob killed by A's grenade credits A's run; F4, the forged speed is a string (raid intents
+## are JSON on the wire, where 200 and 200.0 are one number).
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -60,6 +63,7 @@ func _initialize() -> void:
 			await scenario_meds()
 			await scenario_forged()
 			await scenario_grenade()
+			await scenario_grenade_kill()
 		await scenario_doors()
 	H.cleanup()
 	print("net loot ui tests: %d checks, %d failed" % [H.checks, H.failures])
@@ -265,6 +269,7 @@ func scenario_panel() -> void:
 	await H.wait(func() -> bool: return panel.visible and A.looting.bag_open, "A's bag to open")
 	check(panel.grids()[0] == A.client.bag and panel.grids()[1] == A.client.pouch and _peer(a_id).looting.bag_open,
 		"the bag view shows the bag and pouch mirrors, open on the server")
+	await _drag_across_mirror_update(panel, u2)
 	# A click in the open bag is the fire button too: the client predicts no shot, as the server fires none.
 	var local := A.client.local
 	check(local.gun != null and local.ammo > 0 and not local.reloading and local.looting,
@@ -281,6 +286,35 @@ func scenario_panel() -> void:
 	await H.wait(func() -> bool: return not panel.visible and not A.looting.bag_open, "A's bag to close")
 	check(A.looting.intents_applied == 0 and A.looting.intents_rejected == 0 and _rejections(a_id) == 0,
 		"A's client session applied no intent itself; the server applied every one and rejected none")
+
+
+## F8: A holds a bag stack and drags it over two free bag cells; a new OWN mirror (a server-side change to A's pouch)
+## replaces every grid object mid-drag. The release still sends both cells: the panel names its grids, not the objects.
+func _drag_across_mirror_update(panel: LootPanel, uid: int) -> void:
+	var st: Array = A.client.bag.with_uid(uid)
+	check(not st.is_empty(), "fixture: the placed stack is in A's bag mirror")
+	if st.is_empty():
+		return
+	sent.clear()
+	_click(panel, 0, (st[0] as ItemStack).pos, MOUSE_BUTTON_LEFT)
+	await H.wait(func() -> bool: return panel.cursor.held != null and panel.cursor.held.uid == uid, "the hand mirror (a bag stack)")
+	var c1 := _free_cell(A.client.bag, panel.cursor.held)
+	var c2 := c1 + (Vector2i(1, 0) if c1.x + 1 < A.client.bag.width else Vector2i(-1, 0))
+	check(c1.x >= 0, "fixture: a free bag cell to drag over")
+	if c1.x < 0:
+		return
+	var old_bag := A.client.bag
+	_mouse(panel, 0, c1, true)
+	_motion(panel, 0, c2)
+	_peer(a_id).pouch.auto_place(ItemStack.new(ItemRegistry.get_def(&"bandage"))) # a server change: a new OWN
+	await H.wait(func() -> bool: return not is_same(A.client.bag, old_bag), "a new own-state mirror mid-drag")
+	sent.clear()
+	_mouse(panel, 0, c2, false)
+	check(sent == [{"action": RaidIntents.PAINT, "targets": [[RaidIntents.GRID_BAG, c1], [RaidIntents.GRID_BAG, c2]],
+		"one_each": false, "held": uid}], "F8: a drag across a mirror update keeps both its cells (%s)" % [sent])
+	await H.ticks(6)
+	A.looting.release_hold()
+	await H.wait(func() -> bool: return panel.cursor.held == null and _peer(a_id).looting.hold.held == null, "A's hand empty")
 
 
 # --- meds ---------------------------------------------------------------------------------------------------------------
@@ -340,7 +374,8 @@ func scenario_forged() -> void:
 	av.reloading = true
 	await _forge(a_id, {"action": RaidIntents.MED, "item": 0}, RaidIntents.STATE, "a MED while reloading")
 	av.reloading = false
-	await _forge(a_id, {"action": RaidIntents.THROW, "item": frag, "speed": 200}, RaidIntents.MALFORMED, "a THROW with an int speed")
+	await _forge(a_id, {"action": RaidIntents.THROW, "item": frag, "speed": "200"}, RaidIntents.MALFORMED,
+		"a THROW with a string speed")
 	av.hp = av.max_hp
 	await _forge(a_id, {"action": RaidIntents.MED, "item": 0}, RaidIntents.STATE, "a MED at full HP")
 	await _forge(b_id, {"action": RaidIntents.THROW, "item": bandage, "speed": 200.0}, RaidIntents.NOT_USABLE,
@@ -446,6 +481,37 @@ func scenario_grenade() -> void:
 		return int(e[0]) >= t0 and e[2] is Array and int(e[2][0]) == NetEvent.SOUND and e[2].size() == 4 and int(e[2][2]) == NetEvent.BLAST)
 	check(a_booms.is_empty() and (a_cues.size() == 1 or far_away),
 		"A, out of sight of the blast, gets no EXPLOSION, only a BLAST cue within hearing (%d)" % a_cues.size())
+
+
+## F2: a mob killed by A's grenade credits A's run (Mob.killer() names only a player; the server resolves the thrower).
+func scenario_grenade_kill() -> void:
+	print("-- F2: a grenade kill is its thrower's")
+	for id: int in [a_id, b_id, c_id]:
+		H.avatar(id).hp = H.avatar(id).max_hp
+	await _place(a_id, far.global_position + Vector2(-8, 0)) # A by B and C, away from the mob
+	var m := MobSpawner.MOB_SCENE.instantiate() as Mob
+	S.avatars_node.add_child(m)
+	m.global_position = near.global_position
+	m.process_mode = Node.PROCESS_MODE_DISABLED # a target only: no AI, no shots
+	S.server.add_mob(m)
+	m.hp = 1.0
+	var run := _peer(a_id).run
+	var kills0 := run.stats.total_kills()
+	var xp0 := run.kill_xp
+	var by_grenade := [false]
+	m.died.connect(func(_at: Vector2) -> void: by_grenade[0] = is_instance_valid(m.last_damage_source) and m.last_damage_source is Grenade)
+	check(A.client.use_quick(ItemDef.QUICK_THROW), "A's client sends a THROW intent (its last frag)")
+	await H.wait(func() -> bool: return not _grenades().is_empty(), "A's grenade on the server")
+	if _grenades().is_empty():
+		return
+	var g: Grenade = _grenades()[0]
+	g.global_position = m.global_position + Vector2(0, -6) # a fixture move, beside the mob
+	g.velocity = Vector2.ZERO
+	g = null
+	await H.wait(func() -> bool: return m.state == Mob.State.DEAD, "the mob to die in the blast")
+	check(m.state == Mob.State.DEAD and bool(by_grenade[0]), "fixture: A's grenade killed the mob")
+	check(run.stats.total_kills() == kills0 + 1 and run.kill_xp == xp0 + m.xp_reward(),
+		"F2: the grenade kill credits A's run (kills +%d, kill XP +%d)" % [run.stats.total_kills() - kills0, run.kill_xp - xp0])
 
 
 # --- doors ----------------------------------------------------------------------------------------------------------------
@@ -560,14 +626,29 @@ func _uids(inv: Inventory) -> Array:
 
 ## A mouse press and release on `cell` of the panel's grid `grid_i` (0: the container or bag, 1: the bag or pouch).
 func _click(panel: LootPanel, grid_i: int, cell: Vector2i, button: int, shift := false) -> void:
-	var pos := panel.grid_origin(grid_i) + (Vector2(cell) + Vector2(0.5, 0.5)) * LootPanel.CELL
 	for pressed: bool in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.button_index = button
-		e.pressed = pressed
-		e.position = pos
-		e.shift_pressed = shift
-		panel._gui_input(e)
+		_mouse(panel, grid_i, cell, pressed, button, shift)
+
+
+## One mouse press (or release) on `cell` of the panel's grid `grid_i`.
+func _mouse(panel: LootPanel, grid_i: int, cell: Vector2i, pressed: bool, button := MOUSE_BUTTON_LEFT, shift := false) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = pressed
+	e.position = _cell_pos(panel, grid_i, cell)
+	e.shift_pressed = shift
+	panel._gui_input(e)
+
+
+## The mouse moving onto `cell` of the panel's grid `grid_i`.
+func _motion(panel: LootPanel, grid_i: int, cell: Vector2i) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = _cell_pos(panel, grid_i, cell)
+	panel._gui_input(e)
+
+
+func _cell_pos(panel: LootPanel, grid_i: int, cell: Vector2i) -> Vector2:
+	return panel.grid_origin(grid_i) + (Vector2(cell) + Vector2(0.5, 0.5)) * LootPanel.CELL
 
 
 ## The first cell of `inv` where `stack` fits as it is turned, or (-1, -1).

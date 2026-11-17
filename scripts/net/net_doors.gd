@@ -12,14 +12,18 @@ extends RefCounted
 ## a door it cannot see keeps that state, and when it is wrong the server's movement result corrects the client
 ## through the normal N4 reconciliation.
 
-## A door's state on the wire. CLOSED and OPENING collide (a door's collision changes only when its slide ends), CLOSING,
-## OPEN and BROKEN do not; OPENING and OPEN slide (or stand) open.
+## A door's state on the wire: BIT_OPEN | BIT_TARGET, or BROKEN. CLOSED and OPENING collide (a door's collision changes
+## only when its slide ends), CLOSING, OPEN and BROKEN do not; OPENING and OPEN slide (or stand) open.
 const CLOSED := 0
 const CLOSING := 1
 const OPENING := 2
 const OPEN := 3
 const BROKEN := 4
 const STATE_MAX := BROKEN
+## The two bits of an unbroken state: the slide has finished open (Door.is_open: no collision), and it is going open
+## (Door.target_open).
+const BIT_OPEN := 1
+const BIT_TARGET := 2
 const ENTRY_FIELDS := 3
 ## A door's sight points stand this far outside each face (and one at its centre): a closed door's own body blocks a ray
 ## to its centre, so it is seen by a face, from either side, as the fog sees its corners.
@@ -30,7 +34,7 @@ const FACE_MARGIN := 2.0
 static func state_of(d: Door) -> int:
 	if d.broken:
 		return BROKEN
-	return (1 if d.is_open else 0) | (2 if d.target_open else 0)
+	return (BIT_OPEN if d.is_open else 0) | (BIT_TARGET if d.target_open else 0)
 
 
 ## `d`'s snapshot entry now.
@@ -55,7 +59,16 @@ static func sight_points(d: Door) -> PackedVector2Array:
 	return PackedVector2Array([c, c + Vector2(-dx, 0.0), c + Vector2(dx, 0.0)])
 
 
+## True when `state` has finished sliding open (BROKEN counts: it is open for good).
+static func is_open(state: int) -> bool:
+	return state == BROKEN or state & BIT_OPEN != 0
+
+
+## True when `state` is going (or stands) open (BROKEN counts).
+static func targets_open(state: int) -> bool:
+	return state == BROKEN or state & BIT_TARGET != 0
+
+
 ## A client's door node `d` takes server state `state` (Door.apply_net_state): its collision is the server's, at once.
 static func apply(d: Door, state: int) -> void:
-	var broken := state == BROKEN
-	d.apply_net_state(broken or state & 1 != 0, broken or state & 2 != 0, broken)
+	d.apply_net_state(is_open(state), targets_open(state), state == BROKEN)

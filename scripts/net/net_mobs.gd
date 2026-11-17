@@ -6,7 +6,7 @@ extends RefCounted
 ## namespace (NetEvent.NS_BODY); neither is ever an ENet peer id. It also encodes the compact snapshot entries:
 ##   mob entry   [mob id, bits, position: Vector2]  bits = kind | anim << 4 | facing left << 7 | HP byte << 8
 ##               (kind: Kind; anim: the mob's Mob.State, live states only; HP byte: ceil(hp / max_hp * 255), 1-255)
-##   body entry  [body id, kind, position: Vector2]  (no contents: those come with looting, S5)
+##   body entry  [body id, kind, position: Vector2]  (the drawn corpse only: its loot is a container entity, NetLoot)
 ## and keeps the positions the sight rules need: each registered mob's position this tick and last (the F1 muzzle rule
 ## for its bullets) and, in debug builds with the N7a capture on, a per-tick history (the tests' ground truth).
 

@@ -5,7 +5,8 @@ extends RefCounted
 ## id, a grid of the actor's own, a cell): never a position, a count result or an outcome. apply() validates it for the
 ## actor (well-formed, reach from the actor's position, ownership of every named stack, current state) and then applies
 ## it, or rejects it with nothing changed and counts the rejection on the actor. Offline the Looting session sends its
-## own intents straight here; a server will run the same apply() on the intents it receives (S5).
+## own intents straight here; a networked server (#267) runs the same apply() on each intent a client sends, on that
+## avatar's own server session, and adds a line-of-sight check for OPEN and DOOR first (NetServer, BLOCKED).
 ##
 ## The actor is a Looting session: one player's body, bag, secure pouch, the container it has open and the stack on its
 ## cursor (`hold`). Grids are named relative to the actor (BAG, POUCH, CONTAINER), so an intent can never name another
@@ -27,10 +28,9 @@ const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int
 const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
 const RELEASE := &"release" ## The held stack goes back (origin, bag, pouch), else to the floor. Always allowed.
 const DOOR := &"door" ## door: int, open: bool. Open or close a door in reach (the vault door: open only).
-## #267 D3, quick-use. MED: item: int. Start using that med from the bag (0: the best one, Player.best_med: the Heal
-## key's Auto). THROW: item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed
-## (the offline cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
-const MED := &"med"
+const MED := &"med" ## item: int. Start using that med from the bag (0: the best one, Player.best_med: Heal on Auto).
+## item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed (the offline
+## cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
 const THROW := &"throw"
 
 # Grids, named relative to the actor.
@@ -68,6 +68,9 @@ const REACH := &"reach" ## the container, door or grid is out of the actor's rea
 const NOT_OWNED := &"not_owned" ## the stack or grid is not one the actor may touch, or the id is not where it says
 const NOT_WEARABLE := &"not_wearable" ## a WEAR naming a stack that is not armor (ammo, a med): Player.start_equip would refuse it
 const DUPLICATE := &"duplicate" ## more than one stack carries that instance id: refuse rather than move a copy
+## A networked server only (#267 R1, never offline): an OPEN or DOOR whose target is in reach but behind a wall or a
+## closed door (no clear line from the actor's shoulder eye). NetServer checks it before apply(); this never returns it.
+const BLOCKED := &"blocked"
 const NOT_USABLE := &"not_usable" ## a MED naming no med, a THROW naming no throwable: Player would refuse it
 
 
