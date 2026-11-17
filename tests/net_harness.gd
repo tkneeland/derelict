@@ -16,6 +16,10 @@ extends RefCounted
 ## S2.7: before the server starts, Profile.current is set to a read-only sentinel profile; profile_untouched() says
 ## whether it is still that same, unchanged object. Shared static state: Level.W/H, RoomLibrary, Sfx, CombatFeedback,
 ## MouseCapture, the autoloads and Profile.current are shared by every branch; every branch uses the same seed.
+## Server profiles (#267: an avatar is armed from its server profile's loadout): start() points the server's
+## ProfileStore at PROFILE_DIR (emptied first) and gives A and B fresh in-memory profiles, so an empty loadout (the N15
+## pistol kit) unless `loadouts` names a fixture for "a" or "b" (a Callable(Profile) that fills it before the client
+## joins). Any other branch's profile is a fresh file in PROFILE_DIR.
 
 const SEED := 4242
 const WATCHDOG_SEC := 60.0
@@ -30,6 +34,8 @@ const CLUSTER_GAP := 24.0
 const CLUSTER_EXTRA := 12
 const CLUSTER_BODIES := 4
 const CLUSTER_AIM := -1.2
+## #267: where the harness server keeps the profiles of branches other than A and B (emptied by start and cleanup).
+const PROFILE_DIR := "user://test_net_harness_profiles"
 
 var tree: SceneTree
 var checks := 0
@@ -46,6 +52,8 @@ var sentinel: Profile
 var _sentinel_text := ""
 ## The server's mobs as start() found them right after the server started (#266): [Mob, spawn position], spawn order.
 var mob_spawns: Array = []
+## #267: branch name ("a", "b") -> Callable(Profile) filling that player's server profile before it joins.
+var loadouts := {}
 
 
 func _init(t: SceneTree) -> void:
@@ -136,6 +144,12 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	if port == 0:
 		return false
 	check((S.multiplayer as SceneMultiplayer).server_relay == false, "server_relay is off on the server")
+	_wipe_profiles()
+	S.profiles.dir = PROFILE_DIR
+	for who in ["a", "b"]:
+		var prof := S.profiles.open(NetAuth.dev_player_id("t_" + who), false) # in memory only; the join finds it cached
+		if loadouts.has(who):
+			(loadouts[who] as Callable).call(prof)
 	A = branch("A")
 	B = branch("B")
 	check(A.start_client("127.0.0.1", port) == OK and B.start_client("127.0.0.1", port) == OK, "clients start")
@@ -345,6 +359,31 @@ func body_truth(id: int) -> Callable:
 		return {"pos": at, "hitbox": Rect2(at + cs.position - size / 2.0, size)}
 
 
+## N7a ground truth for container `c` (#267: a crate, body or pile lies still): a Callable(tick) -> {"pos": where it
+## lies, "hitbox": its drawn box over that spot}.
+static func container_truth(c: LootContainer) -> Callable:
+	var at := c.global_position
+	var size := Vector2(28, 7) # a body lying down
+	if c.kind == LootContainer.Kind.CRATE:
+		size = LootContainer.CRATE_SIZE
+	elif c.kind == LootContainer.Kind.PILE:
+		size = LootContainer.PILE_SIZE
+	var box := Rect2(at.x - size.x / 2.0, at.y - size.y, size.x, size.y)
+	return func(_t: int) -> Dictionary: return {"pos": at, "hitbox": box}
+
+
+## #267: every stack uid in the loot payloads (OWN and CONTENTS events, NetLoot.payload_uids) of N7a `entries` with
+## t0 <= tick <= t1, as uid -> true.
+static func loot_uids(entries: Array, t0: int, t1: int) -> Dictionary:
+	var out := {}
+	for e: Array in entries:
+		if int(e[0]) < t0 or int(e[0]) > t1:
+			continue
+		for u: int in NetLoot.payload_uids(e[2]):
+			out[u] = true
+	return out
+
+
 ## A client's received record as N7a entries [server tick, kind, payload]: every snapshot it applied (debug log) and
 ## every event it accepted, each stamped with the payload's own server tick.
 static func received_record(c: NetClient) -> Array:
@@ -370,7 +409,11 @@ static func received_record(c: NetClient) -> Array:
 ## Leaves (_leaves) are read through Arrays, Dictionaries (keys too) and every packed array: ints and packed ints are
 ## ids; Vector2, Vector2i, Rect2 / Rect2i (corners and centre), packed vectors, and consecutive floats (in an Array or a
 ## packed float array) are positions.
-## The container and door clauses have nothing to check until S5: no container or door payload exists yet.
+## Containers (#267): with `ns` NetEvent.NS_CONTAINER, X is a container uid and the id clause reads only container keys:
+## a container entry (snapshot index 7: the state clause, its stack count) with X's uid, a GONE naming X in that
+## namespace, a CONTENTS event naming X (the contents clause: these checks are for a V that has not opened X), and an
+## OWN event naming X as V's open container. The position clause is the same, with container_truth. The door clause
+## has nothing to check until doors are networked (#267 D2).
 ## `ns` (#266) is X's namespace. NetEvent.NS_AVATAR (the default) is the check above. For a mob (NS_MOB) or a mob body
 ## (NS_BODY), whose ids are small per-raid counters, the id clause reads only the keys of that namespace: a mob entry
 ## (snapshot index 5) or a body entry (index 6) with X's id, a GONE naming X in that namespace, and a mob's BULLET_SPAWN
@@ -393,14 +436,18 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int, 
 		var kind: StringName = e[1]
 		var pl: Variant = e[2]
 		var what := "%s at tick %d" % [kind, t]
-		var list_at: int = {NetEvent.NS_AVATAR: 3, NetEvent.NS_MOB: 5, NetEvent.NS_BODY: 6}[ns]
+		var list_at: int = {NetEvent.NS_AVATAR: 3, NetEvent.NS_MOB: 5, NetEvent.NS_BODY: 6, NetEvent.NS_CONTAINER: 7}[ns]
 		if kind == &"snapshot" and pl is Array and (pl as Array).size() > list_at:
 			for entry: Variant in pl[list_at]:
 				if entry is Array and int(entry[0]) == x_id:
-					out.append("id: %s lists X as a %s entry" % [what, ["puppet", "mob", "body"][ns]])
+					out.append("id: %s lists X as a %s entry" % [what, ["puppet", "mob", "body", "container"][ns]])
 		var ev_kind := -1
-		if kind == &"event" and pl is Array and not (pl as Array).is_empty():
+		if kind in [&"event", &"contents", &"own"] and pl is Array and not (pl as Array).is_empty():
 			ev_kind = int(pl[0])
+			if ns == NetEvent.NS_CONTAINER and ev_kind == NetEvent.CONTENTS and int(pl[2]) == x_id:
+				out.append("contents: %s carries X's contents or their end" % what)
+			elif ns == NetEvent.NS_CONTAINER and ev_kind == NetEvent.OWN and int(pl[3]) == x_id:
+				out.append("id: %s names X as the open container" % what)
 			if ev_kind == NetEvent.BULLET_SPAWN and _names(pl, 3, x_id, ns, NetEvent.shooter_ns(pl)):
 				out.append("id: %s is a bullet spawn naming X as shooter" % what)
 			elif ev_kind == NetEvent.GONE and _names(pl, 2, x_id, ns, NetEvent.gone_ns(pl)):
@@ -469,6 +516,15 @@ static func _leaves(v: Variant, ints: Array, vecs: Array, sound := false) -> voi
 		ints.append_array(Array(v))
 
 
+## #267: empty PROFILE_DIR (the harness server's profile files).
+static func _wipe_profiles() -> void:
+	var d := DirAccess.open(PROFILE_DIR)
+	if d == null:
+		return
+	for f in d.get_files():
+		d.remove(f)
+
+
 ## Stop every raid ticking, close every peer and free every branch. Safe to call more than once.
 func cleanup() -> void:
 	for raid: NetRaid in raids:
@@ -483,3 +539,4 @@ func cleanup() -> void:
 			tree.set_multiplayer(null, vp.get_path())
 			vp.queue_free()
 	branches.clear()
+	_wipe_profiles()

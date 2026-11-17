@@ -23,6 +23,13 @@ extends RefCounted
 ##   GONE           [kind, tick, entity id, namespace]  (NS_MOB or NS_BODY; an avatar's GONE keeps the 3-field form)
 ##   BULLET_ENTER   [kind, tick, bullet id, position, velocity, PROJ_ACID, gravity: float]  (acid; a plain bullet keeps
 ##                  the 5-field form whoever fired it, so an entry never tells a mob's shot from a player's)
+## Protocol 8 (#267, #36 S5) adds the container namespace (NS_CONTAINER: every crate, body and pile, named by its
+## LootContainer uid) and two loot payloads, shaped and checked by NetLoot:
+##   GONE           [kind, tick, container uid, NS_CONTAINER]
+##   CONTENTS       [kind, tick, container uid, true, grid] / [kind, tick, container uid, false]  (only to the peer that
+##                  opened it, N7a; the server's _send kind is &"contents")
+##   OWN            [kind, tick, bag open, open container uid, bag grid, pouch grid, worn armor, hand]  (only to its own
+##                  peer; the _send kind is &"own")
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -32,6 +39,8 @@ const DEATH := 5
 const GONE := 6
 const BULLET_ENTER := 7
 const SOUND := 8
+const CONTENTS := 9
+const OWN := 10
 
 ## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob. BOSS_ROAR (#266 D3):
 ## the captain's roar at a phase change and at its death, heard map-wide offline; on the wire a map-wide cue, so it never
@@ -48,6 +57,8 @@ const MAP_WIDE_CUES := [BOSS_ROAR]
 const NS_AVATAR := 0
 const NS_MOB := 1
 const NS_BODY := 2
+## Containers (#267): crates, vault crates, mob and player bodies and piles, by LootContainer uid.
+const NS_CONTAINER := 3
 ## Projectile kinds (#266): what the client draws (acid arcs under gravity).
 const PROJ_BULLET := 0
 const PROJ_ACID := 1
@@ -98,7 +109,8 @@ static func death(tick: int) -> Array:
 
 
 ## An entity left the viewer's sight. An avatar (a peer id, the 3-field form): sight lost, KIA or disconnect. A mob or a
-## mob body (#266: a small id in NS_MOB / NS_BODY, the namespaced form): sight lost, or the mob died (its body begins).
+## mob body (#266: a small id in NS_MOB / NS_BODY, the namespaced form): sight lost, or the mob died (its body begins). A
+## container (#267, NS_CONTAINER): sight lost, or it left the world.
 static func gone(tick: int, entity: int, ns := NS_AVATAR) -> Array:
 	return [GONE, tick, entity] if ns == NS_AVATAR else [GONE, tick, entity, ns]
 
@@ -180,7 +192,7 @@ static func valid(ev: Variant) -> bool:
 			if a.size() == 3:
 				return typeof(a[2]) == TYPE_INT
 			return a.size() == 4 and typeof(a[2]) == TYPE_INT and typeof(a[3]) == TYPE_INT \
-				and (int(a[3]) == NS_MOB or int(a[3]) == NS_BODY)
+				and (int(a[3]) == NS_MOB or int(a[3]) == NS_BODY or int(a[3]) == NS_CONTAINER)
 		BULLET_ENTER:
 			if a.size() != 5 and a.size() != 7:
 				return false
@@ -190,6 +202,10 @@ static func valid(ev: Variant) -> bool:
 			if a.size() == 3:
 				return typeof(a[2]) == TYPE_INT and MAP_WIDE_CUES.has(int(a[2]))
 			return a.size() == 4 and typeof(a[2]) == TYPE_INT and POSITIONAL_CUES.has(int(a[2])) and _is_vec(a[3])
+		CONTENTS:
+			return NetLoot.valid_contents(a)
+		OWN:
+			return NetLoot.valid_own(a)
 	return false
 
 

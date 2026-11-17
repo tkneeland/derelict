@@ -4,7 +4,10 @@ extends RefCounted
 ## avatar and reconciles it against the newest snapshot (N4), and draws the other players as puppets interpolated
 ## INTERP_DELAY_TICKS in the past (N5). It also applies the N11 events: cosmetic bullets (spawned or entering view), the
 ## own combat state (HP, ammo), GONE (the puppet goes at once; the N11 ordering rule) and SOUND cues (#265). NetRaid owns
-## the nodes and the RPCs and calls tick() once per physics tick.
+## the nodes and the RPCs and calls tick() once per physics tick. Networked loot (#267): it keeps the containers in sight
+## (their entries: kind, position, stack count) and two read-only mirrors built from the server's events, its own bag,
+## pouch, worn armor and hand (OWN) and the contents of the container it has open (CONTENTS), each stack carrying the
+## server's uid so an intent can name it. The panel that draws them and sends intents is #267 D3.
 
 ## Frames per input packet: the last few unacked ones, so a lost packet costs nothing.
 const SEND_FRAMES := 4
@@ -40,6 +43,8 @@ const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit", Net
 ## Fields of a snapshot before protocol 7's mob payload, and with it ([..., mob entries, body entries], #266).
 const SNAPSHOT_FIELDS := 5
 const SNAPSHOT_FIELDS_MOBS := 7
+## Protocol 8 (#267): [..., container entries] (NetLoot.container_entry).
+const SNAPSHOT_FIELDS_LOOT := 8
 
 var raid: NetRaid
 var local: Player
@@ -108,7 +113,22 @@ var mobs := {}
 var bodies := {}
 ## N11 ordering rule per namespace (#266): NetEvent.NS_MOB / NS_BODY -> {id: the server tick of the last GONE for
 ## it}. Ids of different namespaces never mix (an avatar's stay in gone_tick).
-var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}}
+var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}, NetEvent.NS_CONTAINER: {}}
+## #267: the containers in sight in the newest applied snapshot (uid -> [uid, kind, position, stack count]), after the
+## N11 ordering rule in the container namespace. Nothing draws them yet (D3).
+var containers := {}
+## #267 own-state mirror (the newest OWN event; own_tick -1 until the first): the bag and pouch as Inventories, the worn
+## armor pieces and the held stack, whether the bag is open on the server and which container is open (0: none).
+var own_tick := -1
+var bag: Inventory
+var pouch: Inventory
+var armor_pieces: Array = []
+var hand: ItemStack
+var bag_open := false
+var open_container := 0
+## #267: the contents of the container this client has open on the server (contents_id; 0 and null when none).
+var contents_id := 0
+var contents: Inventory
 ## D2: the presentation-only nodes drawn for them (id -> MobPuppet): mobs interpolated like avatar puppets (N5), bodies
 ## static. Nothing here simulates: no AI, no physics, no collision.
 var mob_puppets := {}
@@ -127,7 +147,7 @@ func _init(owner: NetRaid, avatar: Player) -> void:
 ## valid_body_entry; the 5-field form carries no mob payload). Every field is type-checked and every number finite, so
 ## nothing downstream indexes or converts a bad value.
 static func valid_snapshot(s: Variant) -> bool:
-	if typeof(s) != TYPE_ARRAY or ((s as Array).size() != SNAPSHOT_FIELDS and (s as Array).size() != SNAPSHOT_FIELDS_MOBS):
+	if typeof(s) != TYPE_ARRAY or (s as Array).size() not in [SNAPSHOT_FIELDS, SNAPSHOT_FIELDS_MOBS, SNAPSHOT_FIELDS_LOOT]:
 		return false
 	var a: Array = s
 	if typeof(a[0]) != TYPE_INT or typeof(a[1]) != TYPE_INT or not _valid_move_state(a[2]) or typeof(a[3]) != TYPE_ARRAY \
@@ -145,6 +165,13 @@ static func valid_snapshot(s: Variant) -> bool:
 			return false
 	for e: Variant in a[6]:
 		if not NetMobs.valid_body_entry(e):
+			return false
+	if a.size() == SNAPSHOT_FIELDS_MOBS:
+		return true
+	if typeof(a[7]) != TYPE_ARRAY:
+		return false
+	for e: Variant in a[7]:
+		if not NetLoot.valid_container_entry(e):
 			return false
 	return true
 
@@ -222,8 +249,9 @@ func store_snapshot(s: Variant) -> bool:
 	_snaps.append([t, entries])
 	if _snaps.size() > MAX_SNAPSHOTS:
 		_snaps.pop_front()
-	mobs = _ns_entries(s[5] if s.size() == SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_MOB, t)
-	bodies = _ns_entries(s[6] if s.size() == SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_BODY, t)
+	mobs = _ns_entries(s[5] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_MOB, t)
+	bodies = _ns_entries(s[6] if s.size() >= SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_BODY, t)
+	containers = _ns_entries(s[7] if s.size() == SNAPSHOT_FIELDS_LOOT else [], NetEvent.NS_CONTAINER, t)
 	_mob_snaps.append([t, mobs])
 	for id: int in mobs:
 		_mob_last_seen[id] = t
@@ -250,6 +278,9 @@ func _ns_entries(list: Array, ns: int, t: int) -> Dictionary:
 func store_event(ev: Variant) -> bool:
 	if not NetEvent.valid(ev):
 		return false
+	var k := int(ev[0])
+	if (k == NetEvent.OWN and not _apply_own(ev)) or (k == NetEvent.CONTENTS and not _apply_contents(ev)):
+		return false # well-shaped but not mirrorable (an unknown item, an overlap, one uid twice): malformed
 	if OS.is_debug_build():
 		events.append(ev)
 		if events.size() > MAX_EVENTS:
@@ -314,6 +345,9 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 	if t <= int(gones.get(id, -1)):
 		return
 	gones[id] = t
+	if ns == NetEvent.NS_CONTAINER:
+		containers.erase(id)
+		return
 	(mobs if ns == NetEvent.NS_MOB else bodies).erase(id)
 	if ns == NetEvent.NS_MOB:
 		for s: Array in _mob_snaps:
@@ -323,6 +357,43 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 		_free_puppet(mob_puppets, id)
 	else:
 		_free_puppet(body_puppets, id)
+
+
+# --- loot mirrors (#267) -----------------------------------------------------------------------------------------------
+
+## An OWN event: the server's view of this player's bag, pouch, armor, hand, bag open and open container, mirrored with
+## the server's uids. The local avatar's guns follow the carried ones (Main.carried_guns, as the server's), so a predicted
+## shot uses the gun the server fires. False when it cannot be mirrored.
+func _apply_own(ev: Array) -> bool:
+	var m := NetLoot.mirror_own(ev)
+	if m.is_empty():
+		return false
+	own_tick = int(ev[1])
+	bag = m.bag
+	pouch = m.pouch
+	armor_pieces = m.armor
+	hand = m.hand
+	bag_open = m.bag_open
+	open_container = m.open
+	if local != null:
+		local.sync_guns(Main.carried_guns(bag))
+	return true
+
+
+## A CONTENTS event: the open container's contents (the server sends them only to the peer that opened it), or the end
+## of them. False when they cannot be mirrored.
+func _apply_contents(ev: Array) -> bool:
+	if not bool(ev[3]):
+		if contents_id == int(ev[2]):
+			contents_id = 0
+			contents = null
+		return true
+	var inv := NetLoot.mirror_grid(ev[4])
+	if inv == null:
+		return false
+	contents_id = int(ev[2])
+	contents = inv
+	return true
 
 
 func _free_puppet(from: Dictionary, id: int) -> void:

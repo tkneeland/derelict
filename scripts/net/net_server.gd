@@ -3,8 +3,8 @@ extends RefCounted
 ## The dedicated server's side of a networked raid (#154, design.md "Networking"). NetRaid owns the nodes and the RPCs;
 ## this holds the per-peer input buffers (N3), steps every avatar once per physics tick (movement, then combat from the
 ## same frame: #264), builds each peer's snapshot through relevant() (N7), turns shots, hits, damage and deaths into N11
-## events (sent through NetRaid._send, N7a), rolls the salted spread (N12) and arms every avatar with the fixed kit
-## (N15). It never reads the global Input or the local profile. Interest management (#265 S3, N7/N13): relevant() is the
+## events (sent through NetRaid._send, N7a), rolls the salted spread (N12) and arms every avatar from its server profile
+## (#267: the real loadout; the N15 pistol kit for an empty one). It never reads the global Input or the local profile. Interest management (#265 S3, N7/N13): relevant() is the
 ## fog's own rule cast as one segment per point (point_in_sight: inside the N13 rect around the shoulder eye, and the
 ## segment from the eye clear of LineOfSight.MASK in this world, which is being inside the fog's sight polygon), each
 ## viewer's eye read once per snapshot tick; a GONE goes when an entity leaves a viewer's sight, a bullet whose
@@ -16,6 +16,14 @@ extends RefCounted
 ## avatar's, and a mob killed by an avatar credits that avatar's run (register_kill). R4 (the #36 plan's bandwidth
 ## budget): a snapshot over SNAPSHOT_BUDGET bytes drops its mob and body entries farthest from the viewer first until it
 ## fits (_cut_to_budget); avatars are never dropped.
+## Networked loot (#267, #36 S5): each SERVER avatar has its own Looting session (Peer.looting), the RaidIntents actor.
+## Raid intents arrive as packets (receive_raid_intent), are budgeted (MAX_RAID_INTENTS_PER_SECOND) and queued, and are
+## applied at the start of the next tick, before any avatar steps, in ascending peer id then arrival order, each through
+## RaidIntents.apply (reach from that avatar's position at that tick, ownership, state); rejections are counted per peer
+## by reason. Every crate, body and pile in the raid is an entity in the container namespace (container_relevant: the
+## same sight rule on its fog points), listed in a snapshot with its visible state only while in sight. A peer gets the
+## contents of the container it opened, and only that peer, while it stays open and in reach, and its own bag, pouch,
+## armor and hand on every change (_flush_loot, NetLoot payloads).
 
 ## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
 const U32_RANGE := 4294967296.0
@@ -66,10 +74,14 @@ const OUTBOX_TICKS := 600
 const OUTBOX_MAX := 8192
 ## N12: bytes of the per-raid spread salt, drawn from a crypto RNG when the server starts and never sent or logged.
 const SALT_BYTES := 16
-## N15 kit (until #155 drives the loadout): a pistol, KIT_MAGS of its magazines as one `ammo` stack, one bandage, an
-## empty pouch, and ExtractZone.SMUGGLER_FEE credits (Peer.credits).
+## N15 kit: a pistol, KIT_MAGS of its magazines as one `ammo` stack, one bandage, an empty pouch, and
+## ExtractZone.SMUGGLER_FEE credits (Peer.credits). Since #267 only the fallback for an empty loadout (and the bag of a
+## test avatar with no profile).
 const KIT_GUN := &"pistol"
 const KIT_MAGS := 3
+## Raid intents (#267, N3a) per peer per INTENT_WINDOW_TICKS window; the excess is counted (Peer.raid_throttled) and
+## dropped unapplied.
+const MAX_RAID_INTENTS_PER_SECOND := 20
 
 
 ## Per-peer input state.
@@ -113,7 +125,7 @@ class Peer:
 	var current_seq := 0
 	## N15: the credit balance the server holds for this avatar (one smuggler exit). Nothing reads it until S6.
 	var credits := ExtractZone.SMUGGLER_FEE
-	## N15: the secure pouch, empty; it never goes into the body (Q18).
+	## The secure pouch: the server profile's (#267), or an empty one for a test avatar; it never goes into the body (Q18).
 	var pouch := Inventory.secure_pouch(Profile.POUCH_SIZE.x, Profile.POUCH_SIZE.y)
 	## Killed in action: out of play (not stepped, in no snapshot), still connected, no respawn. The server tick it died.
 	var kia := false
@@ -121,7 +133,7 @@ class Peer:
 	## The shoulder eye it saw from when it died (its snapshot-tick eye): a bullet that ends on the tick it was killed is
 	## judged from here (_on_bullet_ended). Vector2.INF while alive.
 	var dead_eye := Vector2.INF
-	## The body left where it died (a LootContainer holding its kit minus the pouch; looting it is S5).
+	## The body left where it died (a LootContainer holding what it carried and wore, minus the pouch: Q18).
 	var body: LootContainer
 	## N7a test record: [server tick, kind, deep copy of payload] for every payload sent to this peer (debug builds with
 	## NetRaid.capture_outbox only), the last OUTBOX_TICKS ticks.
@@ -138,6 +150,28 @@ class Peer:
 	## S4 (W3): this avatar's run: its kills and kill XP so far (RaidRun.register_kill). Raid results are S6: nothing
 	## ends it yet.
 	var run := RaidRun.new()
+	## #267 (N3a): this SERVER avatar's Looting session, the RaidIntents actor (its body, bag, pouch, open container and
+	## hand); null for any other avatar.
+	var looting: Looting
+	## Raid intents received and not yet applied: the next tick applies them (N3a's queue).
+	var raid_queue: Array = []
+	var raid_window := -1
+	var raid_count := 0
+	## Raid intents applied, dropped over the budget, and rejected by reason (RaidIntents codes; MALFORMED also counts a
+	## packet that does not decode).
+	var raid_applied := 0
+	var raid_throttled := 0
+	var raid_rejected := {}
+	## The own state (NetLoot.own) may have changed: a bag, pouch or armor change, the session opening or closing
+	## something, or an applied intent. The last one sent (without its tick) is kept, so only a real change is sent.
+	var own_dirty := true
+	var own_last: Array = []
+	## The container whose contents this peer was last sent (0: none open).
+	var contents_open := 0
+	## The container uids listed in this peer's last snapshot; one leaving gets this peer a GONE (NS_CONTAINER).
+	var known_containers := {}
+	## [Signal, Callable] pairs this server connected for the peer, disconnected when it leaves.
+	var watches: Array = []
 
 
 ## The raid this server runs (null in unit tests).
@@ -192,6 +226,13 @@ var snapshot_max := 0
 var snapshot_uncut_max := 0
 var snapshots_cut := 0
 var snapshot_drops := 0
+## #267: container uids whose contents changed this tick (an open container's inventory signals it), and the containers
+## already watched.
+var _container_dirty := {}
+var _watched := {}
+## The raid's containers, gathered once per tick (_level_containers).
+var _boxes: Array = []
+var _boxes_tick := -1
 
 
 func _init(owner: NetRaid) -> void:
@@ -200,12 +241,18 @@ func _init(owner: NetRaid) -> void:
 
 
 ## A peer joined: give it an avatar at the spawn. A SERVER avatar's spread, shots, damage and death are wired to this
-## server (N11, N12).
-func add_peer(id: int, avatar: Player, remote := true) -> void:
+## server (N11, N12), and it gets its Looting session (#267). `profile` (#155) is the server profile the avatar was armed
+## from (arm_avatar): its loadout is the raid inventory and its pouch the peer's pouch.
+func add_peer(id: int, avatar: Player, remote := true, profile: Profile = null) -> void:
 	var p := Peer.new()
 	p.id = id
 	p.avatar = avatar
 	p.remote = remote
+	if profile != null:
+		p.profile = profile
+		p.pouch = profile.pouch
+		if avatar != null:
+			p.raid_inventory = avatar.inventory
 	peers[id] = p
 	p.run.player = avatar
 	if avatar != null and avatar.net_role == Player.NetRole.SERVER:
@@ -213,6 +260,7 @@ func add_peer(id: int, avatar: Player, remote := true) -> void:
 		avatar.projectile_spawned.connect(_on_projectile.bind(id))
 		avatar.damaged.connect(_on_damaged.bind(id))
 		avatar.died.connect(_on_died.bind(id))
+		_open_session(p)
 	if avatar != null:
 		for mid in range(1, mobs.count() + 1): # S4: every live mob may notice the new avatar (#263)
 			var m := mobs.mob(mid)
@@ -280,6 +328,153 @@ func run_for(avatar: Node) -> RaidRun:
 	return null
 
 
+## #267: `p`'s server Looting session, a child of its avatar: the RaidIntents actor for the peer's intents, with its
+## pouch and its own hand (a StackCursor). It never reads this machine's input. A bag, pouch or armor change, or the
+## session opening or closing something, marks the peer's own state for sending; a bag change also re-syncs the guns
+## (a gun taken or dropped mid-raid is equipped or gone at once, as offline: #47).
+func _open_session(p: Peer) -> void:
+	var av := p.avatar
+	var lt := Looting.new()
+	lt.name = "Looting"
+	lt.setup(av)
+	lt.pouch = p.pouch
+	lt.register_hand(StackCursor.new())
+	av.add_child(lt)
+	lt.set_process_unhandled_input(false)
+	p.looting = lt
+	var mark := _mark_own.bind(p.id)
+	if av.inventory != null:
+		_watch(p, av.inventory.changed, _on_bag_changed.bind(p.id))
+	_watch(p, p.pouch.changed, mark)
+	if av.armor != null:
+		_watch(p, av.armor.changed, mark)
+	lt.bag_opened.connect(mark)
+	lt.bag_closed.connect(mark)
+	lt.opened.connect(_on_opened.bind(p.id))
+	lt.closed.connect(mark.unbind(1))
+
+
+func _watch(p: Peer, sig: Signal, c: Callable) -> void:
+	sig.connect(c)
+	p.watches.append([sig, c])
+
+
+func _mark_own(id: int) -> void:
+	var p: Peer = peers.get(id)
+	if p != null:
+		p.own_dirty = true
+
+
+func _on_bag_changed(id: int) -> void:
+	var p: Peer = peers.get(id)
+	if p == null or not is_instance_valid(p.avatar):
+		return
+	p.avatar.sync_guns(Main.carried_guns(p.avatar.inventory))
+	p.own_dirty = true
+
+
+## A session opened container `c`: its contents go to that peer (_flush_loot), and from now on any change to them marks
+## them for every peer that has it open.
+func _on_opened(c: LootContainer, id: int) -> void:
+	_mark_own(id)
+	if c != null and not _watched.has(c.uid):
+		_watched[c.uid] = true
+		c.inventory.changed.connect(_on_container_changed.bind(c.uid))
+
+
+func _on_container_changed(uid: int) -> void:
+	_container_dirty[uid] = true
+
+
+## One raid intent packet (NetIntent.RAID_MAGIC) from `sender`, already identified by the packet's peer (#267, N3a).
+## Counted against the peer's budget first (over it: dropped, raid_throttled); a packet that does not decode is rejected
+## as MALFORMED; anything else is queued for the next tick, where RaidIntents validates and applies it. True when queued.
+func receive_raid_intent(sender: int, bytes: PackedByteArray) -> bool:
+	var p: Peer = peers.get(sender)
+	if p == null or p.looting == null or not is_instance_valid(p.looting):
+		ignored += 1
+		return false
+	var window := floori(tick / float(INTENT_WINDOW_TICKS))
+	if p.raid_window != window:
+		p.raid_window = window
+		p.raid_count = 0
+	p.raid_count += 1
+	if p.raid_count > MAX_RAID_INTENTS_PER_SECOND:
+		p.raid_throttled += 1
+		return false
+	var intent: Variant = NetIntent.decode_raid(bytes)
+	if intent == null:
+		_count_rejection(p, RaidIntents.MALFORMED)
+		return false
+	p.raid_queue.append(intent)
+	return true
+
+
+func _count_rejection(p: Peer, why: StringName) -> void:
+	p.raid_rejected[why] = int(p.raid_rejected.get(why, 0)) + 1
+
+
+## N3a's queue, at the start of a tick before any avatar steps: every queued raid intent, in ascending peer id, then in
+## arrival order within a peer, through RaidIntents.apply on that peer's own session (the one validator: reach from the
+## avatar's position now, ownership, state). Rejections are counted per peer by RaidIntents' reason.
+func _apply_raid_intents() -> void:
+	var ids: Array = []
+	for id: int in peers:
+		if not (peers[id] as Peer).raid_queue.is_empty():
+			ids.append(id)
+	if ids.is_empty():
+		return
+	ids.sort()
+	for id: int in ids:
+		var p: Peer = peers[id]
+		var queue := p.raid_queue
+		p.raid_queue = []
+		if p.looting == null or not is_instance_valid(p.looting):
+			continue
+		for intent: Variant in queue:
+			var rejected0 := p.looting.intents_rejected
+			RaidIntents.apply(p.looting, intent)
+			if p.looting.intents_rejected > rejected0:
+				_count_rejection(p, p.looting.last_rejection)
+			else:
+				p.raid_applied += 1
+		p.own_dirty = true
+
+
+## At the end of a tick, for every networked peer with a session: the contents of the container it has open (on the open
+## and on every change, while it stays open and in reach; a closed notice once it is not), and its own state when it
+## changed. Only to that peer (N7a: contents to the opener only, own state to its owner only).
+func _flush_loot() -> void:
+	for p: Peer in peers.values():
+		if not p.remote or p.looting == null or not is_instance_valid(p.looting) or not is_instance_valid(p.avatar):
+			continue
+		var lt := p.looting
+		var cur: LootContainer = null
+		if is_instance_valid(lt.current) and lt.current.is_inside_tree():
+			cur = lt.current
+		var cur_id := cur.uid if cur != null else 0
+		if p.contents_open != 0 and p.contents_open != cur_id:
+			_emit_loot(p.id, &"contents", NetLoot.contents_closed(tick, p.contents_open))
+			p.contents_open = 0
+		if cur != null and (p.contents_open != cur_id or _container_dirty.has(cur_id)):
+			_emit_loot(p.id, &"contents", NetLoot.contents(tick, cur_id, cur.inventory))
+			p.contents_open = cur_id
+		if p.own_dirty:
+			p.own_dirty = false
+			var own := NetLoot.own(tick, lt.bag_open, cur_id, p.avatar.inventory, p.pouch, p.avatar.armor,
+				lt.hold.held if lt.hold != null else null)
+			var key := own.slice(2)
+			if key != p.own_last:
+				p.own_last = key
+				_emit_loot(p.id, &"own", own)
+	_container_dirty.clear()
+
+
+func _emit_loot(viewer: int, kind: StringName, payload: Array) -> void:
+	if raid != null:
+		raid._send(viewer, kind, payload)
+
+
 ## The N15 kit's bag: a pistol, KIT_MAGS pistol magazines of `ammo` in one stack, one bandage.
 static func kit_inventory() -> Inventory:
 	var inv := Inventory.new()
@@ -289,13 +484,25 @@ static func kit_inventory() -> Inventory:
 	return inv
 
 
-## Arm a SERVER avatar before it enters the tree (N15): the kit's bag, no armor worn, the pistol equipped (so
-## Player._ready's default SMG never applies), and bullets that hit players too (PvP, friendly fire on: Q14; the shooter
-## is still excluded by RID).
-static func arm_avatar(p: Player) -> void:
-	p.inventory = kit_inventory()
-	p.armor = ArmorSet.new()
-	p.equip([GunRegistry.get_def(KIT_GUN)])
+## Arm a SERVER avatar before it enters the tree from its server `profile` (#267, the owner's amendment to N15), never
+## from Profile.current or anything a client sent: the bag is the profile's loadout itself (so it is the peer's
+## raid_inventory), the armor worn is the profile's, the flashlight battery its saved charge, and the guns are the ones
+## carried (Main.carried_guns, as Main arms the offline player, without the debug all-guns fallback; Player._ready's
+## default SMG never applies to a SERVER avatar, so one that carries no gun is unarmed). An empty loadout gets the N15
+## pistol kit placed in it (the owner's fallback). With no profile (a test avatar) it carries the kit in a bag of its
+## own. Its bullets hit players too (PvP, friendly fire on: Q14; the shooter is still excluded by RID).
+static func arm_avatar(p: Player, profile: Profile = null) -> void:
+	if profile == null:
+		p.inventory = kit_inventory()
+		p.armor = ArmorSet.new()
+	else:
+		if profile.loadout.items().is_empty():
+			for s in kit_inventory().items():
+				profile.loadout.auto_place(s)
+		p.inventory = profile.loadout
+		p.armor = profile.armor
+		p.battery.charge = profile.battery_charge
+	p.equip(Main.carried_guns(p.inventory))
 	p.shot_hit_mask = Projectile.HIT_MASK | Layers.PLAYER
 
 
@@ -497,6 +704,8 @@ func _on_died(id: int) -> void:
 	av.collision_layer = 0
 	av.collision_mask = 0
 	av.visible = false
+	if p.looting != null and is_instance_valid(p.looting):
+		p.looting.release_hold() # a stack on the hand goes back to the bag (or pouch) first, so the body gets what it carried
 	var body := LootContainer.player_body(av.inventory)
 	if av.armor != null:
 		for slot in ArmorSet.SLOTS:
@@ -529,6 +738,11 @@ func remove_peer(id: int) -> Player:
 	var p: Peer = peers.get(id)
 	peers.erase(id)
 	_eyes.erase(id)
+	if p != null:
+		for w: Array in p.watches:
+			if (w[0] as Signal).is_connected(w[1]):
+				(w[0] as Signal).disconnect(w[1])
+		p.watches.clear()
 	for v: Peer in peers.values():
 		if v.known.has(id):
 			v.known.erase(id)
@@ -628,6 +842,7 @@ func next_frame(p: Peer) -> NetInput:
 ## return true when snapshots go out. A KIA peer's frames are still consumed (and acked), but its avatar never steps.
 func step(delta: float) -> bool:
 	tick += 1
+	_apply_raid_intents() # N3a: before any avatar steps, from where each stands now
 	_stepping = true
 	for p: Peer in peers.values():
 		var f := next_frame(p)
@@ -651,6 +866,7 @@ func step(delta: float) -> bool:
 		_announce(bullet_id)
 	_mob_fired.clear()
 	_check_bullets()
+	_flush_loot()
 	return snapshot_tick
 
 
@@ -716,6 +932,35 @@ func body_relevant(viewer: int, body_id: int) -> bool:
 	return false
 
 
+## #267: may `viewer` know about container `c` (a crate, a body, a pile)? While one of its fog points
+## (LootContainer.fog_sample_points: a mob body's are NetMobs.body_points) is in the viewer's sight; a KIA viewer sees
+## none (F7). Its state (the stack count) reaches a viewer only through this.
+func container_relevant(viewer: int, c: LootContainer) -> bool:
+	var v: Peer = peers.get(viewer)
+	if v == null or v.kia or c == null or not is_instance_valid(c) or not c.is_inside_tree():
+		return false
+	for pt: Vector2 in c.fog_sample_points():
+		if point_in_sight(viewer, pt):
+			return true
+	return false
+
+
+## Every container in this server's raid (the level's crates, the mobs' bodies, the avatars' bodies and piles), gathered
+## once per tick.
+func _level_containers() -> Array:
+	if _boxes_tick == tick:
+		return _boxes
+	_boxes_tick = tick
+	_boxes = []
+	if raid == null or not raid.is_inside_tree():
+		return _boxes
+	for n in raid.get_tree().get_nodes_in_group(LootContainer.GROUP):
+		var c := n as LootContainer
+		if c != null and c.is_inside_tree() and not c.is_queued_for_deletion() and raid.is_ancestor_of(c):
+			_boxes.append(c)
+	return _boxes
+
+
 ## The points the fog tests for an avatar: its shoulder eye and its body centre (Player.fog_sample_points, the client
 ## fog's own points for a puppet).
 static func sight_points(av: Player) -> PackedVector2Array:
@@ -768,7 +1013,8 @@ func _clear_from(v: Peer, eye: Vector2, point: Vector2) -> bool:
 
 
 ## The snapshot for `viewer`: [server tick, ack seq, own movement state, puppet entries, own combat state (HP, ammo,
-## reload, slot: Player.combat_state), mob entries, body entries]. Only relevant avatars, mobs and bodies are listed (a
+## reload, slot: Player.combat_state), mob entries, body entries, container entries (#267: NetLoot.container_entry, each
+## container in sight with its state)]. Only relevant avatars, mobs and bodies are listed (a
 ## KIA avatar and a dead mob never are; a dead mob's body entry begins where its mob entry ends); an entity listed in
 ## this viewer's last snapshot that is not listed now gets it a GONE first, in its own namespace (S3, S4). R4: a
 ## snapshot over SNAPSHOT_BUDGET bytes is cut to fit (_cut_to_budget); a mob or body dropped by the cut is not listed,
@@ -798,7 +1044,11 @@ func snapshot_for(viewer: int) -> Array:
 		var bid := mobs.body_of(mid)
 		if bid > 0 and body_relevant(viewer, bid):
 			body_list.append(mobs.body_entry(bid))
-	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state(), mob_list, body_list]
+	var box_list := []
+	for c: LootContainer in _level_containers():
+		if container_relevant(viewer, c):
+			box_list.append(NetLoot.container_entry(c))
+	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state(), mob_list, body_list, box_list]
 	var size := var_to_bytes(s).size()
 	if OS.is_debug_build():
 		snapshot_uncut_max = maxi(snapshot_uncut_max, size)
@@ -818,25 +1068,32 @@ func snapshot_for(viewer: int) -> Array:
 			_emit(viewer, NetEvent.gone(tick, bid, NetEvent.NS_BODY))
 	me.known_mobs = now_mobs
 	me.known_bodies = now_bodies
+	var now_boxes := {}
+	for e: Array in s[7]:
+		now_boxes[int(e[0])] = true
+	for uid: int in me.known_containers:
+		if not now_boxes.has(uid):
+			_emit(viewer, NetEvent.gone(tick, uid, NetEvent.NS_CONTAINER))
+	me.known_containers = now_boxes
 	me.sent.append([tick, me.ack, s[2]])
 	if me.sent.size() > SENT_RECORD:
 		me.sent.pop_front()
 	return s
 
 
-## R4: drop snapshot `s`'s mob and body entries (s[5], s[6]) farthest from `from` (the viewer's avatar) first until
-## `over` bytes are gone; the avatars and the own state are never dropped. An Array encodes each element as itself, so
-## an entry's own var_to_bytes size is exactly what it adds. Surviving entries keep their id order. Counted in
-## snapshots_cut and snapshot_drops (debug builds). If even every mob and body entry is not enough, the snapshot stays
-## over budget (the S4.5 check reports it).
+## R4: drop snapshot `s`'s mob, body and container entries (s[5], s[6], s[7]) farthest from `from` (the viewer's avatar)
+## first until `over` bytes are gone; the avatars and the own state are never dropped. An Array encodes each element as
+## itself, so an entry's own var_to_bytes size is exactly what it adds. Surviving entries keep their id order. Counted in
+## snapshots_cut and snapshot_drops (debug builds). If even every mob, body and container entry is not enough, the
+## snapshot stays over budget (the S4.5 check reports it).
 func _cut_to_budget(s: Array, from: Vector2, over: int) -> void:
-	var order := [] # [distance squared, list index (5 or 6), index in that list]
-	for li: int in [5, 6]:
+	var order := [] # [distance squared, list index (5, 6 or 7), index in that list]
+	for li: int in [5, 6, 7]:
 		var list: Array = s[li]
 		for i in list.size():
 			order.append([from.distance_squared_to(list[i][2]), li, i])
 	order.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
-	var drop := {5: {}, 6: {}}
+	var drop := {5: {}, 6: {}, 7: {}}
 	var dropped := 0
 	for o: Array in order:
 		if over <= 0:
@@ -845,7 +1102,7 @@ func _cut_to_budget(s: Array, from: Vector2, over: int) -> void:
 		over -= var_to_bytes(s[li][o[2]]).size()
 		drop[li][o[2]] = true
 		dropped += 1
-	for li: int in [5, 6]:
+	for li: int in [5, 6, 7]:
 		var kept := []
 		var list: Array = s[li]
 		for i in list.size():

@@ -586,12 +586,17 @@ func scenario_two_clients_see_each_other() -> void:
 	check(B.client.local.global_position.distance_to(_server_pos(b_id)) <= 0.5,
 		"(f) B's prediction within 0.5 px of the server's B (%.3f)" % B.client.local.global_position.distance_to(_server_pos(b_id)))
 
-	# (g) B3: no mobs, loot, doors or projectiles on the server.
+	# (g) B3: no mobs, doors or projectiles on the server. Since #267 (S5) the server spawns the level's crates and vault
+	# crates as offline: those are its only containers here.
 	var found := []
+	var crates := 0
 	for n in S.find_children("*", "", true, false):
-		if n is Mob or n is LootContainer or n is Door or n is VaultDoor or n is Projectile:
+		if n is LootContainer and (n as LootContainer).kind == LootContainer.Kind.CRATE and n.get_parent() == S.level:
+			crates += 1
+		elif n is Mob or n is LootContainer or n is Door or n is VaultDoor or n is Projectile:
 			found.append(n.name)
-	check(found.is_empty(), "(g) the server raid has no Mob, LootContainer, Door or Projectile (%s)" % [found])
+	check(found.is_empty() and crates == S.level.crate_spawns.size() + S.level.vault_crate_spawns.size(),
+		"(g) the server raid has no Mob, Door or Projectile, and its only containers are the level's %d crates (%s)" % [crates, found])
 
 
 func scenario_forged_position_ignored() -> void:

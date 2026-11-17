@@ -4,11 +4,18 @@ extends RefCounted
 ## (SceneMultiplayer.send_bytes, never an RPC): INTENT_MAGIC then a JSON object. The server validates every field and
 ## applies it through the Profile's own methods; nothing else changes a profile, and an unknown type, a stray field or
 ## a bad value rejects the whole packet. There is deliberately no "set credits" or "add item" intent.
+## Raid intents (#267, design.md "Networking" N3a as built) ride the same reliable `send_bytes` channel as their own
+## packet type: RAID_MAGIC then one RaidIntents intent (a Dictionary of an action, ids, grid names and cells) encoded with
+## var_to_bytes, never with objects, and decoded with bytes_to_var, which never allows objects. At most MAX_RAID_BYTES (a
+## PAINT naming RaidIntents.MAX_PAINT cells fits). The server queues the decoded Dictionary; RaidIntents.validate is the
+## one check of its fields.
 
 const INTENT_MAGIC := 0x49
 const MAX_BYTES := 256
 const INVENTORIES := ["stash", "loadout", "pouch"]
 const SELL_FROM := ["stash", "pouch"]
+const RAID_MAGIC := 0x4C
+const MAX_RAID_BYTES := 8192
 
 
 static func sell(inv: String, cell: Vector2i) -> PackedByteArray:
@@ -32,6 +39,23 @@ static func _encode(d: Dictionary) -> PackedByteArray:
 	var b := PackedByteArray([INTENT_MAGIC])
 	b.append_array(JSON.stringify(d).to_utf8_buffer())
 	return b
+
+
+## A raid intent packet: RAID_MAGIC, then `intent` as var_to_bytes (no objects).
+static func encode_raid(intent: Dictionary) -> PackedByteArray:
+	var b := PackedByteArray([RAID_MAGIC])
+	b.append_array(var_to_bytes(intent))
+	return b
+
+
+## The Dictionary a raid intent packet carries, or null when the packet is malformed: wrong magic, empty, over
+## MAX_RAID_BYTES, not headed as a plain Dictionary, undecodable (bytes_to_var never decodes an object), or not a
+## Dictionary. The fields are RaidIntents.validate's to check.
+static func decode_raid(b: PackedByteArray) -> Variant:
+	if b.size() < 5 or b.size() > MAX_RAID_BYTES or b[0] != RAID_MAGIC or b.decode_u32(1) != TYPE_DICTIONARY:
+		return null
+	var v: Variant = bytes_to_var(b.slice(1))
+	return v if typeof(v) == TYPE_DICTIONARY else null
 
 
 ## The validated intent as a Dictionary with exactly its type's fields (cells as Vector2i), or {} when malformed.

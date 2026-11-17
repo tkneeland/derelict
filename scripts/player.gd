@@ -194,7 +194,7 @@ func _ready() -> void:
 	hp = max_hp
 	if net_role == NetRole.OFFLINE or net_role == NetRole.SERVER:
 		add_to_group(&"damageable")
-	if guns.is_empty():
+	if guns.is_empty() and net_role != NetRole.SERVER: # a server avatar fights only with guns it carried (#267)
 		equip([GunRegistry.get_def(&"smg")])
 	_collider = $CollisionShape2D
 	_shape = (_collider.shape as RectangleShape2D).duplicate() # the scene resource is shared by every instance

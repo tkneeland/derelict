@@ -9,12 +9,15 @@ extends Node2D
 ## kinds, the captain, the stalker) through MobSpawner (Main's own spawner) under its Mobs node and runs the raid's
 ## seeded event (the surge); a client draws them as MobPuppets. The profile is server-owned (#155): the server
 ## loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror and sends
-## validated intents (NetIntent), never a profile, credits, items or XP.
+## validated intents (NetIntent), never a profile, credits, items or XP. Networked loot (#267, #36 S5): each server
+## avatar is armed from its server profile's loadout (the N15 kit for an empty one), the server spawns the level's crates
+## and vault crates as offline, and a client changes an inventory or a container only by sending raid intents
+## (send_raid_intent); it mirrors its own bag and the contents of what it opened from the server (NetClient).
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 7 # v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 8 # v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -145,6 +148,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	server.raid_seed = level.layout_seed
+	_spawn_crates()
 	if spawn_mobs or not OS.is_debug_build():
 		_spawn_mobs()
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -177,6 +181,15 @@ func _spawn_mobs() -> void:
 	add_child(events)
 	events.setup_server(level, Raid.duration_for(level), surge_origin)
 	events.surge_spawned.connect(func(at: Array) -> void: MobSpawner.spawn_surge(mobs_node, level, at, none))
+
+
+## Server (#267): the level's crates and vault crates, spawned and filled exactly as single player's Main does (Looting's
+## spawners, the level's loot seed and indices). Doors are not spawned yet.
+func _spawn_crates() -> void:
+	var spawner := Looting.new()
+	spawner.spawn_crates(level)
+	spawner.spawn_vault_crates(level)
+	spawner.free()
 
 
 ## Server: the point the surge's spots are chosen around (single player: its one player): the first live avatar in join
@@ -214,7 +227,7 @@ func _unthrottle(id: int) -> void:
 
 
 ## A custom packet from a peer: the hello (accept the peer, or refuse it before anything spawns), or, once accepted, a
-## profile intent (#155).
+## profile intent (#155) or a raid intent (#267).
 func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	if not is_server():
 		return
@@ -267,19 +280,22 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 			return
 	print("NET: login accepted for peer %d (%s)" % [id, "debug" if int(hello[1]) == NetAuth.KIND_DEV else "steam"])
 	var opened := profiles.open(player_id, true)
-	var avatar := _spawn_avatar(id, Player.NetRole.SERVER)
-	server.add_peer(id, avatar)
+	# #267: armed from this server profile before it enters the tree; its loadout is the raid inventory (loot lands here).
+	var avatar := _spawn_avatar(id, Player.NetRole.SERVER, opened)
+	server.add_peer(id, avatar, true, opened)
 	var p: NetServer.Peer = server.peers[id]
 	p.player_id = player_id
-	p.profile = opened
-	p.raid_inventory = opened.loadout # the loadout carried in (NetServer.Peer.raid_inventory); server-placed loot lands here
 	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token])
 	push_profile(id)
 
 
-## An accepted peer's intent: validate, apply to its server-side profile, and push the profile back (also on a
-## rejection, so the client's mirror snaps back to the server's truth).
+## An accepted peer's intent. A raid intent (#267, NetIntent.RAID_MAGIC) is queued for the next server tick
+## (NetServer.receive_raid_intent). A profile intent is validated, applied to its server-side profile, and the profile
+## pushed back (also on a rejection, so the client's mirror snaps back to the server's truth).
 func _on_intent_packet(id: int, bytes: PackedByteArray) -> void:
+	if not bytes.is_empty() and bytes[0] == NetIntent.RAID_MAGIC:
+		server.receive_raid_intent(id, bytes)
+		return
 	var throttled0 := server.intents_throttled
 	server.receive_intent(id, bytes)
 	if server.intents_throttled == throttled0: # a throttled packet gets no push-back
@@ -294,8 +310,9 @@ func push_profile(id: int) -> void:
 	_send(id, &"profile", p.profile.to_dict())
 
 
-## N7a: the one way a server-to-client payload leaves, for every kind: &"snapshot", &"event" (N11), &"raid_info" and
-## &"profile". In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
+## N7a: the one way a server-to-client payload leaves, for every kind: &"snapshot", &"event" (N11), &"raid_info",
+## &"profile", and (#267) &"contents" and &"own", the loot payloads (NetLoot), which go by the N11 event RPC as CONTENTS
+## and OWN events. In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
 ## outbox; in any debug build a snapshot's size also goes into the run's size record (NetServer.note_snapshot, S4.5). A
 ## peer with no network behind it (a test avatar) gets nothing.
 func _send(id: int, kind: StringName, payload: Variant) -> void:
@@ -313,7 +330,7 @@ func _send(id: int, kind: StringName, payload: Variant) -> void:
 	match kind:
 		&"snapshot":
 			_net_snapshot.rpc_id(id, payload)
-		&"event":
+		&"event", &"contents", &"own":
 			_net_event.rpc_id(id, payload)
 		&"raid_info":
 			_net_raid_info.rpc_id(id, payload)
@@ -532,6 +549,16 @@ func send_intent(bytes: PackedByteArray) -> void:
 	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
 	_mp().send_bytes(bytes, 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
+## Client (#267): send one raid intent (a RaidIntents Dictionary: an action, ids, grid names, cells) to the server on the
+## reliable intent channel. The server validates and applies it on its own tick; the client's bag and any open container
+## change only when the server's OWN and CONTENTS events say so.
+func send_raid_intent(intent: Dictionary) -> void:
+	var peer := multiplayer.multiplayer_peer
+	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	_mp().send_bytes(NetIntent.encode_raid(intent), 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
 
 
 ## Client: keep the server's profile as a read-only mirror. A malformed one disconnects, like a malformed snapshot.
@@ -789,12 +816,12 @@ func _build_level(seed_value: int) -> void:
 	add_child(avatars_node)
 
 
-func _spawn_avatar(id: int, role: Player.NetRole) -> Player:
+func _spawn_avatar(id: int, role: Player.NetRole, profile: Profile = null) -> Player:
 	var p := PLAYER_SCENE.instantiate() as Player
 	p.name = "P%d_%d" % [id, role]
 	p.net_role = role
 	if role == Player.NetRole.SERVER:
-		NetServer.arm_avatar(p) # the N15 kit, set and equipped before _ready (no default SMG)
+		NetServer.arm_avatar(p, profile) # #267: the server profile's loadout (the N15 kit when empty), before _ready
 	else: # PREDICTED and PUPPET: drawn with the kit's gun (the cosmetic shot predicts with it, D2)
 		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)])
 	avatars_node.add_child(p)

@@ -1063,7 +1063,7 @@ management** (deciding what each peer may know).
     ENet times out. When the buffer stays above 6 frames for 10
     ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
     *(default, H6: tune in the first remote playtest)*.
-- **N3a Intents (#36 plan; the offline seam is #259, the `_net_intent` RPC comes with networked loot).** Discrete
+- **N3a Intents (#36 plan; the offline seam is #259; networked in #267, see "As built" below).** Discrete
   actions that are not per-tick controls go as intents: a Dictionary naming an action and ids only (item instance ids,
   a container or door id, a grid of the actor's own, a cell), never a position, a count result, HP or an outcome.
   `RaidIntents.apply(actor, intent) -> bool` (`scripts/loot/raid_intents.gd`) is the one place a player changes an
@@ -1088,6 +1088,27 @@ management** (deciding what each peer may know).
     (N3a lists "swap battery") are still re-checked by `Player` / `FlashlightBattery` and become intents with networked
     loot (S5, #267). Also deferred there: the equip timer's completion (`Player._update_equip`) already re-checks
     `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
+  - **As built (#267 D1, protocol 8).** *Transport, a recorded deviation from the plan's `_net_intent` RPC:* a raid
+    intent rides #155's reliable `send_bytes` intent channel as its own packet type, `NetIntent.RAID_MAGIC` (`0x4C`)
+    then one `RaidIntents` intent (the Dictionary of an action, ids, grid names and cells) encoded with `var_to_bytes`
+    (never with objects), at most `NetIntent.MAX_RAID_BYTES` (8192; a PAINT over `RaidIntents.MAX_PAINT` cells is about
+    6.5 KB). The server checks the magic, the size and that it is headed as a plain Dictionary before decoding, decodes
+    with `bytes_to_var` (which never decodes an object), and leaves every field to `RaidIntents.validate`. Why: `_net_input`
+    stays the only `any_peer` RPC (N3's invariant, which the S2.3 test checks on the RPC table); the channel already
+    exists, names its sender by the packet's own peer, and lets the server bound a packet before decoding it instead of
+    after the engine's RPC decoding. A client calls `NetRaid.send_raid_intent(intent)`. #155's sell, move and buy keep
+    their own magic and rules (rejected while `in_raid`). The engine logs an error line for a packet whose bytes do not
+    decode (it is still only counted and dropped). *Queue:* `NetServer.receive_raid_intent` counts a packet against the
+    peer's budget, rejects one that does not decode (`MALFORMED`), and queues the rest; at the start of the next server
+    tick, before any avatar steps, the queue is applied in ascending peer id, then arrival order within a peer, each
+    through `RaidIntents.apply(<that avatar's server Looting session>, intent)`: sender = the packet's peer only, reach
+    from that avatar's server position at that tick, ownership, state. So two takes of one stack in one tick go to the
+    lower peer id; the other finds the stack gone (`not_owned`). *Budget:* `NetServer.MAX_RAID_INTENTS_PER_SECOND` (20)
+    per peer per `INTENT_WINDOW_TICKS` (60) window; the excess is counted (`Peer.raid_throttled`) and dropped unapplied.
+    Applied intents (`Peer.raid_applied`) and rejections by `RaidIntents` reason (`Peer.raid_rejected`) are counted per
+    peer. *The actor:* each SERVER avatar has its own `Looting` session (`Peer.looting`, a child of the avatar, input
+    off) with its pouch and its own hand; its tick closes a container out of `CLOSE_RANGE` and the bag of a dead
+    avatar, as offline. Offline is unchanged: `Looting` applies its own intents locally.
 - **N3b Input frame v3 (#36 plan; the offline seam is #262, sent since #264 at protocol 5).** Per-tick combat controls
   go in the input frame, not intents: `[seq, move_x, move_y, buttons, aim, slot]`. The buttons add fire held, fire
   pressed, reload pressed, melee pressed and flashlight pressed; `slot` is the selected weapon slot (0-2, clamped).
@@ -1190,8 +1211,9 @@ management** (deciding what each peer may know).
     the same mask (`LineOfSight.MASK`, the world layer a closed door sits on); the client fog passes their corners to
     `compute_sight` as offline.
 - **N7a Send seam and leak capture (#36 plan, built in #264).** Every server-to-client payload leaves through one
-  function, `NetRaid._send(peer, kind, payload)`, for every kind: `snapshot`, `event` (N11), `raid_info` and `profile`
-  (and intent replies and container contents from S5). In a debug build only, with the test flag
+  function, `NetRaid._send(peer, kind, payload)`, for every kind: `snapshot`, `event` (N11), `raid_info`, `profile`,
+  and since #267 `contents` and `own` (the loot payloads, sent by the N11 event RPC as `CONTENTS` and `OWN` events; a
+  raid intent gets no reply of its own: its effect shows in the next `own` and `contents`). In a debug build only, with the test flag
   `NetRaid.capture_outbox` set, `_send` first appends `[server tick, kind, deep copy of payload]` to the peer's
   `NetServer.Peer.outbox`, a ring of the last 600 ticks (10 s). A test avatar with no network behind it gets nothing.
   Leak checks (S3 on) read the outbox, never `Peer.sent`; the checker is `leaks()` in `tests/net_harness.gd` (#265),
@@ -1238,6 +1260,8 @@ management** (deciding what each peer may know).
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
   `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
   entries]` (see "Server mobs"); the client still accepts the 5-field form as a snapshot with no mob payload.
+  Protocol 8 (#267): `[..., mob entries, body entries, container entries]` (see "Server loot"), plus the `GONE` in
+  `NS_CONTAINER` and the `CONTENTS` and `OWN` events; the client still accepts the 5- and 7-field forms.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1290,15 +1314,24 @@ management** (deciding what each peer may know).
   payload, so a client cannot pre-cancel the spread with a forged aim. A repeated (held) frame keeps its `seq`, so two
   shots on one repeated frame share a roll. The shooter's client draws its own shot with plain random spread (the
   server's air, crouch and worn-gun rules) and snaps it to the spawn event for its (shooter, `seq`) (client half, N11).
-- **N15 Server kit (until #155 drives the loadout).** `NetServer.arm_avatar` gives every avatar, on the server and
-  before it enters the tree (so `Player._ready`'s default SMG never applies): a pistol (equipped), one `ammo` stack of 3
-  pistol magazines (36 rounds), one bandage, no armor worn; and its `NetServer.Peer` an empty secure pouch and a
-  balance of `ExtractZone.SMUGGLER_FEE` (250) credits, which nothing reads until S6. Perks and level are the defaults.
-  The server never reads the local profile (`Profile.current`), and nothing from a client's profile is sent or trusted;
-  `Peer.profile` and `raid_inventory` (#155) are not touched by the kit.
+- **N15 Server kit, now the fallback (#264; amended by the owner in #267).** The kit is a pistol, one `ammo` stack of 3
+  pistol magazines (36 rounds), one bandage and an empty pouch, plus a `NetServer.Peer` balance of
+  `ExtractZone.SMUGGLER_FEE` (250) credits, which nothing reads until S6. Perks and level are the defaults.
+- **Arming from the real loadout (#267, owner decision 2026-11-17).** `NetServer.arm_avatar(avatar, profile)` arms each
+  SERVER avatar before it enters the tree from the server profile the login opened, the way `Main` arms the offline
+  player from `Profile.current` but never from it: the avatar's bag is the profile's loadout itself (so it is
+  `Peer.raid_inventory`, and loot taken mid-raid lands in it), its worn armor the profile's `armor`, its pouch
+  (`Peer.pouch`, the session's pouch) the profile's `pouch`, its flashlight battery the profile's saved charge, and its
+  guns the ones carried (`Main.carried_guns`, without the debug all-guns fallback); a gun taken or dropped mid-raid is
+  equipped or gone at once (the bag's `changed` re-syncs them, #47). `Player._ready`'s default SMG never applies to a
+  SERVER avatar, so one that carries no gun is unarmed. **Fallback:** an empty loadout gets the kit's three stacks
+  placed in it (the owner's choice over unarmed); a non-empty loadout is used as is. A test avatar with no profile
+  carries the kit in a bag of its own. The server never reads `Profile.current`, and nothing a client sends arms it.
+  Because the kit goes into the loadout, an extract banks it like any loot and a death loses it (S6 owns raid results).
 - **Death (KIA, #264).** At 0 HP a server avatar is killed in action: out of play (never stepped again, in nobody's
   snapshot, not damageable, no collision), the peer stays connected (it keeps getting its own snapshots at 0 HP) and
-  does not respawn. Its bag and worn armor stay where it fell as a `LootContainer` player body (`NetServer.Peer.body`).
+  does not respawn. Its bag and worn armor stay where it fell as a `LootContainer` player body (`NetServer.Peer.body`);
+  a stack on its hand goes back to the bag (or pouch) first (#267).
   The raid result (`resolve_raid`) is not applied yet: raid rules and results are S6.
   - A KIA viewer is relevant to itself only (#265): it keeps getting its own snapshots but no other avatar, bullet
     spawn, entry or sound cue, so a dead player cannot ghost for a live one; each avatar it knew gets it a `GONE` at its
@@ -1306,7 +1339,34 @@ management** (deciding what each peer may know).
 - **Q14 PvPvE.** Players can shoot each other (server bullets hit `Layers.PLAYER`). Friendly fire is on for everyone
   until parties exist.
 - **Q18 Body loot.** A dead player's body holds everything it carried and wore except the secure pouch, which stays
-  with the player. Looting a body over the network arrives with networked loot (S5).
+  with the player. Networked (#267): that is the real loadout it was armed from (the kit only for an empty one) and its
+  worn armor, minus the pouch; another player opens and loots it like any container (see "Server loot").
+- **Server loot (#267 D1, #36 S5; protocol 8).** *Containers as entities:* the server spawns the level's crates and
+  vault crates exactly as offline (`Looting.spawn_crates` / `spawn_vault_crates`, the level's loot seed and indices;
+  doors come with D2). Every lootable thing in the raid, a crate or vault crate, a mob's body, a player's body and a
+  pile (a DROP), is an entity in the container namespace (`NetEvent.NS_CONTAINER`), named by its `LootContainer.uid`,
+  the id a `RaidIntents` OPEN names it by. A mob's body keeps its S4 body entry (`NS_BODY`, its drawn corpse) and is
+  looted through its container entry. `NetServer.container_relevant(viewer, c)` is the sight rule on the container's
+  fog points; while it holds, the viewer's snapshot lists the container at index 7 as `NetLoot.container_entry`
+  `[uid, kind (LootContainer.Kind), position, stack count]` (its visible state: has loot, and how much); when it stops,
+  the viewer gets a `GONE` in `NS_CONTAINER`. Nothing about who has it open is sent (that would place a hidden looter).
+  Container entries are cut with the mob and body entries under R4. *Contents to the opener only:* when a peer's OPEN
+  succeeds, that peer, and only that peer, gets `CONTENTS [tick, uid, true, grid]` (every stack with its uid, item,
+  count and cell), again whenever the contents change while it stays open and in reach, and `CONTENTS [tick, uid,
+  false]` once a CLOSE or leaving reach ends them (N7a's contents clause). *Own-state mirror:* each peer gets `OWN
+  [tick, bag open, open container uid, bag, pouch, worn armor, hand]` whenever it changes (sent at the end of the tick,
+  only when it differs from the last one): the authoritative mirror its UI shows. Never another avatar's. Both are sent
+  through `_send` (kinds `contents` and `own`) by the N11 event RPC. *Client (minimal, the panel is D3):* `NetClient`
+  keeps `containers` (the entries in sight, the N11 ordering rule per namespace), the own mirror (`bag`, `pouch`,
+  `armor_pieces`, `hand`, `bag_open`, `open_container`) and the open `contents`, as `Inventory` / `ItemStack` objects
+  carrying the server's uids, so an intent can name them; its avatar's guns follow the mirrored bag. A payload that is
+  malformed, or well shaped but not mirrorable (an unknown item, two stacks on a cell, one uid twice), disconnects.
+  `NetLoot` (`scripts/net/net_loot.gd`) holds the shapes, the checks and the mirror builders. *Tests:*
+  `tests/test_net_loot.gd` (S5.1-S5.4, S5.6 for containers, bodies, piles and bags, and the fallback);
+  `tests/net_harness.gd`'s `leaks()` checks the container namespace (an entry, a `GONE`, `CONTENTS`, an `OWN` naming
+  it open) with `container_truth`, and `loot_uids` reads the stack uids of loot payloads. The harness gives A and B
+  in-memory server profiles (an empty loadout, so the kit, unless a test names a loadout fixture) and keeps any other
+  branch's profile in its own emptied directory.
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
 - **Server mobs (#266, #36 S4 D1; protocol 7).** The regular kinds as built: gunner, crawler, swarm, scavenger, spitter,
   brute, vent moth; the captain, the stalker and the raid event's surge from D3; a client draws mobs from D2.
@@ -1484,8 +1544,9 @@ single-player, dev and offline tests only.
   `resolve_raid(..., &"mia")`, saved) before its profile is closed, as an offline mid-raid quit counts as a death. A
   reconnect with the same id gets the post-MIA profile. A peer that is KIA in a raid (#264) and then disconnects
   still gets this MIA rule on its profile.
-- **Kit, not loadout (#264).** From #264 the networked avatar fights with the N15 kit, not `raid_inventory`, which stays
-  the profile's loadout until a later slice decides (owner question open).
+- **Loadout, not kit (#267; #264 used the kit).** The networked avatar carries `raid_inventory`, the profile's loadout
+  itself, with the profile's armor and pouch (see "Arming from the real loadout" under Networking); an empty loadout
+  is armed with the N15 pistol kit placed in it.
 - **Intent budget.** Each peer may send `NetServer.MAX_INTENTS_PER_SECOND` (10) intents per window of
   `INTENT_WINDOW_TICKS` (60) server ticks (fixed windows keyed on the server tick). Packets over the budget are dropped
   without being applied and without a profile push-back, counted in `intents_throttled`, so a flood cannot force a push
