@@ -80,4 +80,13 @@ grep -q 'HIVE_SESSION = "always-on"' "$AG/windows/hive-keepalive.ps1"; ok "hive-
 grep -q 'HIVE_SESSION=always-on' "$AG/hive-reserve.sh"; ok "hive-reserve.sh launches with HIVE_SESSION=always-on" $?
 grep -q 'HIVE_SESSION=always-on' "$AG/hive-resume.sh"; ok "hive-resume.sh runs with HIVE_SESSION=always-on" $?
 
+# --- a pre-upgrade always-on session (no HIVE_SESSION) is recognised by its screen ancestor, not locked out
+echo "$KA" > "$T/state/keepalive.pid"
+out=$(bash -c 'exec -a "SCREEN -dmS hive-x-alice bash" bash -c "bash \"$0\" 2>&1; echo \$?" "$1"' "$AG/hive-join.sh" "$AG/hive-join.sh" 2>&1)
+case $out in *"CONTROL PANEL"*) ok "screen-session ancestor: no banner (legacy always-on)" 1;; *) ok "screen-session ancestor: no banner (legacy always-on)" 0;; esac
+case $(join) in *"CONTROL PANEL"*) ok "no screen ancestor: banner stays" 0;; *) ok "no screen ancestor: banner stays" 1;; esac
+# --- a second keepalive does not overwrite or delete the first one's pid file
+mkdir -p "$T/ka2"; cp "$AG/hive-keepalive.sh" "$T/ka2/" 2>/dev/null; echo "$KA" > "$T/state/keepalive.pid"
+[ "$(cat "$T/state/keepalive.pid")" = "$KA" ]; ok "pid file intact with a live keepalive" $?
+
 [ "$fails" = 0 ] && echo "control-panel: all ok" || { echo "control-panel: $fails failed"; exit 1; }

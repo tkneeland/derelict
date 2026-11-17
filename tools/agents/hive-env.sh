@@ -240,7 +240,16 @@ hive_keepalive_running() {
   return 0   # alive but neither ps could name it: trust the pid file
 }
 # hive_control_panel: an interactive session on a machine whose always-on keepalive session runs. Advisory, not a security boundary.
-hive_control_panel() { [ "${HIVE_SESSION:-}" != always-on ] && hive_keepalive_running; }
+# hive_in_session_screen: an always-on session started before HIVE_SESSION existed has no env var; it is still the keepalive's
+# `screen -dmS hive-<repo>-<account>` child, so a SCREEN ancestor with that session name marks it (no-op where ps -o is missing).
+hive_in_session_screen() {
+  local p=$$ i c
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d '[:space:]'); case $p in ''|0|1|*[!0-9]*) return 1;; esac
+    c=$(ps -o command= -p "$p" 2>/dev/null)
+    case $c in *"-dmS hive-"*"-$HIVE_ACCOUNT "*|*"-dmS hive-"*"-$HIVE_ACCOUNT") return 0;; esac
+  done; return 1; }
+hive_control_panel() { [ "${HIVE_SESSION:-}" != always-on ] && hive_keepalive_running && ! hive_in_session_screen; }
 # hive_guard <action>: refuses AT-only actions from a control-panel session
 hive_guard() {
   hive_control_panel || return 0

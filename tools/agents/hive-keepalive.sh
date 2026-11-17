@@ -33,7 +33,11 @@ build_prompt() {
   printf '%s' "$p"
 }
 [ "${1:-}" = "--print-prompt" ] && { build_prompt; echo; exit 0; }
-mkdir -p "$HIVE_STATE"; echo $$ > "$HIVE_STATE/keepalive.pid"; trap 'hive_pidunlock "$HIVE_STATE/keepalive.pid"' EXIT; trap 'exit 0' INT TERM
+# keepalive.pid marks "a keepalive runs" for control-panel mode. A second copy must not overwrite it (its exit would delete the
+# file under the first): it leaves a live other keepalive's file alone and only the owner removes it.
+mkdir -p "$HIVE_STATE"; trap 'exit 0' INT TERM
+old=$(head -n 1 "$HIVE_STATE/keepalive.pid" 2>/dev/null | tr -d '\r'); old=${old%%[[:space:]]*}
+if [ -n "$old" ] && [ "$old" != "$$" ] && hive_keepalive_running; then :; else echo $$ > "$HIVE_STATE/keepalive.pid"; trap 'hive_pidunlock "$HIVE_STATE/keepalive.pid"' EXIT; fi
 
 session_up() { screen -ls 2>/dev/null | grep -q "\.$SESSION[[:space:]]"; }
 nudged=0

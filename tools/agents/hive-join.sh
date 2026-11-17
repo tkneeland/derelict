@@ -28,6 +28,12 @@ fi
 unset HIVE_JOIN_INNER   # do not leak into supervisors we spawn
 . "$AG/hive-env.sh" >/dev/null 2>&1 || { echo "hive: no account conf for this machine (set HIVE_ACCOUNT), not joined"; exit 0; }
 echo "hive: read docs/agents/team-memory.md (the hive's shared memory) before working."
+# first, before the slow steps, so the watchdog cannot cut the banner off
+if hive_control_panel; then
+  echo "hive: CONTROL PANEL session. This account's always-on keepalive session does all AT work; follow this instead of the AT prompt."
+  echo "  ALLOWED: send and read hive messages (hive-msg.sh send/inbox, hive-ask.sh); hive.sh status; file or comment on tickets; grill; run the game for playtests; pass instructions to the always-on session with a ticket or PR comment, or by typing into its screen session (an INFO/ASK to your own handle is dropped by the listener)."
+  echo "  FORBIDDEN: claim tickets, start workers, mark reviews, merge."
+fi
 
 case ${HIVE_JOIN_OS:-$(uname -s)} in MINGW*|MSYS*|CYGWIN*|windows) WIN=1;; *) WIN=0;; esac
 age() { local m; m=$(hive_mtime "$1") || { echo 999999; return; }; echo $(( $(date +%s) - m )); }
@@ -82,10 +88,5 @@ if ! { [ -f "$AG/hive.sh" ] && bash "$AG/hive.sh" status --short --cached 2>/dev
   i=$(age "$HIVE_STATE/msg-inbox.log"); [ "$i" = 999999 ] && is=none || is="$((i / 60))m ago"
   if [ "$SINGLE_ACCOUNT" = 1 ]; then echo "hive: $HIVE_ACCOUNT single-account · $(bash "$AG/hive-at-mode.sh" 2>/dev/null)"
   else echo "hive: $HIVE_ACCOUNT channel=$ms last-message=$is"; fi
-fi
-if hive_control_panel; then
-  echo "hive: CONTROL PANEL session. This account's always-on keepalive session does all AT work; follow this instead of the AT prompt."
-  echo "  ALLOWED: send and read hive messages (hive-msg.sh send/inbox, hive-ask.sh); hive.sh status; file or comment on tickets; grill; run the game for playtests; pass instructions to the always-on session with a ticket or PR comment, or by typing into its screen session (an INFO/ASK to your own handle is dropped by the listener)."
-  echo "  FORBIDDEN: claim tickets, start workers, mark reviews, merge."
 fi
 exit 0
