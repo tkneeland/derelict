@@ -80,6 +80,9 @@ while ($true) {
     # the same prompt the screen keepalive builds (placeholders filled from hive.conf and the account conf)
     $prompt = (& $bash --login $keep --print-prompt 2>$null) -join "`n"
     if ([string]::IsNullOrWhiteSpace($prompt)) { throw "hive-keepalive.sh --print-prompt gave no prompt" }
+    # This is a headless one-shot run on Windows, not an interactive session: the watcher supervisors (triage, automerge,
+    # beacon, msg) already run as background processes, and a background Bash command needs approval nobody can give.
+    $prompt += "`n`nHEADLESS RUN (Windows keepalive): you are a one-shot claude -p session; the keepalive starts the next one after you exit. Do NOT start hive-triage-watch.sh or hive-watch-peers.sh: the supervisors already run them (check with: powershell -ExecutionPolicy Bypass -File tools/agents/windows/hive-status.ps1 -Account $Account). Read its WAKE line, handle it (then run it with -Ack), run hive-pace.sh, do the AT work that is ready now with short foreground commands only, then exit with a one-line summary."
     [System.IO.File]::WriteAllText($promptFile, $prompt, (New-Object System.Text.UTF8Encoding($false)))
     $argList = @("-p") + $ClaudeArgs
     # per-machine extra args, one per line, in keepalive-args.txt in the state folder (never committed): the permission
