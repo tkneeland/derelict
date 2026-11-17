@@ -355,6 +355,8 @@ func scenario_disconnect_kill() -> void:
 	var pc := _peer(c_id)
 	var pe := _peer(e_id)
 	var av_c := pc.avatar
+	var parked_c := _park_kit(pc, &"bandage") # the loaner farm: a kit stack parked in the pouch must not survive a death
+	check(parked_c != 0 and pc.pouch.with_uid(parked_c).size() == 1, "fixture: C parked its kit bandage in the pouch")
 	var kit_c := _uids(av_c.inventory)
 	var c_prof := pc.profile
 	C.multiplayer.multiplayer_peer.close()
@@ -397,6 +399,8 @@ func scenario_disconnect_kill() -> void:
 	var stored := Profile.load_profile(S.profiles.path_for(c_pid))
 	check(stored.loadout.items().is_empty() and not _overlaps(_uids(stored.stash), kit_c),
 		"C's saved profile lost its loadout (the death rule) and banked nothing")
+	check(parked_c != 0 and stored.pouch.with_uid(parked_c).is_empty() and pc.pouch.with_uid(parked_c).is_empty(),
+		"loaner: the kit stack C parked in its pouch is gone from the saved KIA profile (and not in the body)")
 	await H.wait(func() -> bool: return not S.server.peers.has(c_id), "C's peer to close")
 	check(not S.server.peers.has(c_id) and body.is_inside_tree() and _uids(body.inventory) == kit_c,
 		"after its result C's peer closed, and its body still holds everything it carried (%s)" % _contents(body.inventory))
@@ -551,6 +555,8 @@ func scenario_clock() -> void:
 	var pd := _peer(d_id)
 	var pe := _peer(e_id)
 	print("  %.1f s left on the clock" % S.rules.time_left)
+	var parked_d := _park_kit(pd, &"bandage")
+	check(parked_d != 0 and pd.pouch.with_uid(parked_d).size() == 1, "fixture: D parked its kit bandage in the pouch")
 	check(S.rules.time_left > 0.0 and _finished == 0, "fixture: the raid is still running (%.1f s left)" % S.rules.time_left)
 	await H.wait(func() -> bool: return _finished > 0, "the raid to finish", RAID_SEC + 10.0)
 	await H.ticks(10)
@@ -560,6 +566,8 @@ func scenario_clock() -> void:
 		"S6.2: at 0 the connected D is MIA")
 	check(re.size() == 1 and (re[0][1] as RaidStats).outcome == Raid.Outcome.KIA,
 		"S6.2: the disconnected E, still standing, counts as KIA (not MIA)")
+	check(parked_d != 0 and Profile.load_profile(S.profiles.path_for(d_pid)).pouch.with_uid(parked_d).is_empty(),
+		"loaner: the kit stack D parked in its pouch is gone from the saved MIA profile")
 	check(pd.profile.loadout.items().is_empty() and not pd.in_raid and D.client.result != null
 		and D.client.result.outcome == Raid.Outcome.MIA and D.client.results_received == 1,
 		"D's MIA result: its loadout lost, and its client got its own MIA result event")
@@ -695,6 +703,15 @@ func _contents(inv: Inventory) -> Dictionary:
 	for s in inv.items():
 		out[s.def.id] = int(out.get(s.def.id, 0)) + s.count
 	return out
+
+
+## Move peer `p`'s loaner stack of item `id` from the bag into its pouch; its uid (0: none moved).
+func _park_kit(p: NetServer.Peer, id: StringName) -> int:
+	for s in p.avatar.inventory.items():
+		if s.def.id == id and p.loaner.has(s.uid):
+			p.avatar.inventory.remove(s)
+			return s.uid if p.pouch.auto_place(s) else 0
+	return 0
 
 
 func _uids(inv: Inventory) -> Array:

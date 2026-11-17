@@ -39,6 +39,9 @@ var net_send := Callable()
 var net_bag: Inventory
 var net_views := {}
 var net_doors := {}
+## A networked client (#268 D2): what E does when no container or door takes it (the raid rules' POWER / PAY intent).
+## Returns true when it sent one. Unset offline.
+var net_rules := Callable()
 
 
 func setup(p_player: Player) -> void:
@@ -154,7 +157,9 @@ func interact() -> bool:
 	close_bag()
 	if nearest() != null:
 		return try_open(closing)
-	return toggle_door(closing)
+	if toggle_door(closing):
+		return true
+	return is_networked() and net_rules.is_valid() and not _has_current() and not bag_open and net_rules.call()
 
 
 ## Nearest door within Door.INTERACT_RANGE of the player's feet, or null.

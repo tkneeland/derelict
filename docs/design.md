@@ -1649,7 +1649,7 @@ management** (deciding what each peer may know).
     the login and profile tests (`tests/test_net_auth.gd`, `tests/test_net_profile.gd`): `NetRaid.spawn_mobs`, read
     only in debug builds (a release server always spawns its mobs). `tests/test_net_processes.gd` runs a real
     `--server` process, which spawns its mobs as any server does.
-- **Raid rules and results (#268, #36 S6; protocol 11).** The server runs single player's rules, not a fork of them.
+- **Raid rules and results (#268, #36 S6; protocol 11, 12 from D2).** The server runs single player's rules, not a fork of them.
   - **One shared raid.** `NetRaid.rules` is one W3 `Raid` (`Raid.setup_server`): one clock (`Raid.duration_for`, the
     captain's lair raising it as offline), the level's extract zones, its power switch and smuggler, the vault and the
     captain's ID, and the raid's seeded events, which `RaidEvents.setup_server` started and `NetRaid` ticks. Each avatar
@@ -1686,11 +1686,12 @@ management** (deciding what each peer may know).
     (the clock reached 0 while the run was unfinished and the peer connected; resolved one tick late, as offline, so a
     lethal hit on the last tick wins as KIA). `NetRaid._settle` handles each ended run at the next server tick, in this
     order:
-    1. **The loaner (owner rule on #268), on an extract only.** The server records, per peer, the uids of the kit
+    1. **The loaner (owner rule on #268).** The server records, per peer, the uids of the kit
        stacks it placed into an empty loadout (`Peer.loaner`). On an extract the hand's stack goes back first, then
        every stack still carrying one of those uids is removed wherever it sits (the bag, the pouch, worn armor),
-       partly used stacks too; everything else banks. Nothing special on a death or MIA: the kit is in the body (or
-       lost) like anything carried. The run's item lines are then what is banked (the bag), and its XP the run's kill
+       partly used stacks too; everything else banks. On a KIA or MIA (since #268 D2) every kit stack still in the
+       pouch is stripped too, before the profile is saved, so parking the kit pistol in the pouch and dying keeps
+       nothing; the rest of the kit is in the body (or lost) like anything carried. The run's item lines are then what is banked (the bag), and its XP the run's kill
        XP plus `Profile.extract_xp` of that bag (50 plus 10% of its value).
     2. `NetRaid.resolve_raid(id, kind, xp)` applies it to the server profile and saves (`extract`: `apply_extract` and
        the XP; `death` / `mia`: `apply_death`, plus the run's kill XP), and pushes it; the levels gained and the level
@@ -1706,6 +1707,30 @@ management** (deciding what each peer may know).
        `"another player"` (`NetServer.PVP_KILLER`) for PvP, or `RaidStats.DISCONNECTED`; never a peer id, name or player
        id. No other peer ever learns another's result. The client type-checks it (15 fields, bounded text, no negative
        numbers) and disconnects on a malformed one.
+  - **The client's side of the rules (#268 D2; protocol 12).** Display and proposals only; the server decides.
+    - **Raid clock.** `raid_info` carries a seventh field, the server's remaining raid time (a float, so a late joiner
+      starts at the server's clock), and the server sends each peer a `RAID_STATE` event `[kind, tick, time left,
+      extract progress, extract time, zone name, zone kind]` (`NetEvent.raid_state`, `_send` kind `raid_state`, to its
+      own peer only) with its snapshots: every snapshot while its avatar stands in an open zone (and once as it leaves),
+      else once a second. The client keeps `NetClient.time_left` and counts it down between updates; at 0 it just reads
+      0 until the server's MIA result arrives. `NetRaidHud` draws it with the offline HUD's own widgets
+      (`Hud.draw_clock`, `Hud.draw_extract`), and hides it once the peer's result is in. The clock never ends a raid on a
+      client. The clock starts at server start, not at the first join.
+    - **Own extract progress.** The same event mirrors the avatar's own `RaidRun` progress and zone; the HUD shows the
+      offline extract bar from it.
+    - **Interact.** E with no container or door to take it (`Looting.net_rules`) sends `POWER` (no fields) near the
+      power switch, or `PAY` with `zone` = the 1-based index into the level's extracts in the level's order (the order
+      the server builds `Raid.zones` in; derived from the level on both sides, never a position) in a smuggler's zone
+      (`NetClient.rule_intent`). The client cannot tell whether the switch is on or the zone open, so it proposes and
+      the server validates (a repeat is a counted STATE rejection). The server sends no rejection reason, so the client
+      shows no refusal text for these (the locked vault door's REFUSED is the only one).
+    - **Result screen.** The `RESULT` event opens the single-player `RaidSummary` on the rebuilt `RaidStats`
+      (`NetRaid._on_result_received`, display clients only). Continue (button, Enter, Space, Esc, R) calls
+      `NetRaid.leave_to_menu`: the peer closes and the client goes back to the title route (Boot with the net flags
+      ignored, as after a failed login). The client writes no profile: the server already saved. The server's
+      disconnect after the raid ends does not close the screen.
+    - **PvP.** A kill of another player gives 0 XP (credited to the killer's run, as above).
+    - **Tests.** `tests/test_net_raid_client.gd`; the pouch strip is in `tests/test_net_raid_rules.gd`.
   - **Kill credit: one path.** Every kill an avatar makes is credited once to the killer's run through
     `NetServer.register_kill`: a mob's (`_on_mob_died`) and, since #268, another avatar's (`_on_died`: 0 XP, recorded
     as a `"Player"` kill, `Player.kill_label`), by gun, melee or grenade (the grenade's thrower). The server raid never

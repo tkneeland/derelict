@@ -109,6 +109,14 @@ var events_received := 0
 var result: RaidStats
 var results_received := 0
 signal result_received(stats: RaidStats)
+## #268 D2: the server's raid clock and this avatar's own extract progress, as the server last said (RAID_STATE, and the
+## raid_info's clock for a late joiner), counted on between updates. Display only: nothing here ends a raid or extracts.
+## `time_left` is -1 until the server has said; `zone_name` is "" while the avatar stands in no open zone.
+var time_left := -1.0
+var extract_progress := 0.0
+var extract_time := 8.0
+var zone_name := ""
+var zone_kind := ""
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
@@ -335,6 +343,9 @@ func store_event(ev: Variant) -> bool:
 	var k := int(ev[0])
 	if (k == NetEvent.OWN and not _apply_own(ev)) or (k == NetEvent.CONTENTS and not _apply_contents(ev)):
 		return false # well-shaped but not mirrorable (an unknown item, an overlap, one uid twice): malformed
+	if k == NetEvent.RAID_STATE: # periodic state, like a snapshot: applied, not recorded as an event (#268 D2)
+		_apply_event(ev)
+		return true
 	if OS.is_debug_build():
 		events.append(ev)
 		if events.size() > MAX_EVENTS:
@@ -378,6 +389,51 @@ func _apply_event(ev: Array) -> void:
 			_on_refused(int(ev[2]), int(ev[3]))
 		NetEvent.RESULT:
 			_on_result(ev)
+		NetEvent.RAID_STATE:
+			set_raid_state(float(ev[2]), float(ev[3]), float(ev[4]), ev[5], ev[6])
+
+
+## #268 D2: take the server's clock and this avatar's extract progress (RAID_STATE).
+func set_raid_state(p_time_left: float, progress: float, p_extract_time: float, zone: String, kind: String) -> void:
+	time_left = p_time_left
+	extract_progress = progress
+	extract_time = maxf(p_extract_time, 0.001)
+	zone_name = zone
+	zone_kind = kind
+
+
+## Fraction (0..1) of the extract time stood in the current zone, as last said and counted on.
+func extract_fraction() -> float:
+	return clampf(extract_progress / extract_time, 0.0, 1.0)
+
+
+## Count the server's clock down (and the extract progress up, in a zone) between its updates, on the client's own tick.
+## Never ends anything: at 0 the clock just reads 0 until the server's MIA result arrives.
+func _count_on(delta: float) -> void:
+	if result != null:
+		return # this avatar's raid is over
+	if time_left > 0.0:
+		time_left = maxf(time_left - delta, 0.0)
+	if zone_name != "":
+		extract_progress = minf(extract_progress + delta, extract_time)
+
+
+## #268 D2: the raid intent the interact key sends when no container or door took it: POWER near the power switch, else
+## PAY (the 1-based index into the level's extracts, the order the server's Raid.zones is built in) in a smuggler's
+## zone. Empty when there is nothing to ask. Only a proposal: the server checks reach, sight, state and funds.
+func rule_intent() -> Dictionary:
+	if local == null or not is_instance_valid(local) or local.hp <= 0.0 or result != null or raid == null or raid.level == null:
+		return {}
+	var body := local.global_position + Vector2(0, -8)
+	var lv: Level = raid.level
+	var sw := Rect2(lv.power_switch_pos + Vector2(-PowerSwitch.SIZE.x / 2.0, -PowerSwitch.SIZE.y), PowerSwitch.SIZE)
+	if sw.grow(4.0).has_point(body):
+		return {"action": RaidIntents.POWER}
+	for i in lv.extracts.size():
+		var e := lv.extracts[i]
+		if e.get("kind", "") == "smuggler" and (e.rect as Rect2).has_point(body):
+			return {"action": RaidIntents.PAY, "zone": i + 1}
+	return {}
 
 
 ## #268: this peer's raid result (its own RaidStats summary, NetEvent.RESULT): kept as `result`, and announced.
@@ -871,6 +927,7 @@ func _apply_own_combat(c: Array) -> void:
 ## One client physics tick, in the N4 order: reconcile, sample input, step the local avatar, send; then the puppets.
 func tick(delta: float) -> void:
 	client_tick += 1
+	_count_on(delta)
 	_reconcile()
 	var f := input_override.copy() if input_override != null else NetInput.sample_local(local)
 	seq += 1

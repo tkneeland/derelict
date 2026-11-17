@@ -46,6 +46,10 @@ extends RefCounted
 ##                  item value, item lines ([line, value] pairs), XP, levels gained, level after, kills ([label, count]
 ##                  pairs, by label), elapsed, killer (a mob kind, NetServer.PVP_KILLER, RaidStats.DISCONNECTED or ""), event
 ##                  line]: its own RaidStats summary (result / result_stats). Never a peer id, name or player id.
+## Protocol 12 (#268 D2) adds the raid's clock and the peer's own extract progress, to its own peer only (the _send kind
+## is &"raid_state"; a display figure: the clock never ends a raid on a client):
+##   RAID_STATE     [kind, tick, time left (s), extract progress (s), extract time (s), zone name, zone kind]  (the zone
+##                  fields are "" while the avatar stands in no open zone)
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -60,6 +64,7 @@ const OWN := 10
 const EXPLOSION := 11
 const REFUSED := 12
 const RESULT := 13
+const RAID_STATE := 14
 
 ## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob. BOSS_ROAR (#266 D3):
 ## the captain's roar at a phase change and at its death, heard map-wide offline; on the wire a map-wide cue, so it never
@@ -148,6 +153,12 @@ static func result(tick: int, st: RaidStats) -> Array:
 		kills.append([str(k), int(st.kills_by_type[k])])
 	return [RESULT, tick, int(st.outcome), st.exit_name, st.exit_kind, float(st.exit_time_left), int(st.item_value), items,
 		int(st.xp_gained), int(st.levels_gained), int(st.level_after), kills, float(st.elapsed), st.killer, st.event_line]
+
+
+## The server's raid clock and this peer's own extract progress (#268 D2): `time_left` seconds on the raid clock,
+## `progress` of `extract_time` seconds stood in the open zone `zone` of kind `zone_kind` (both "" when in none).
+static func raid_state(tick: int, time_left: float, progress: float, extract_time: float, zone: String, zone_kind: String) -> Array:
+	return [RAID_STATE, tick, time_left, progress, extract_time, zone, zone_kind]
 
 
 ## The RaidStats a valid RESULT event carries (a client rebuilding its result screen from the server's).
@@ -311,7 +322,19 @@ static func valid(ev: Variant) -> bool:
 				and int(a[3]) >= 1
 		RESULT:
 			return _valid_result(a)
+		RAID_STATE:
+			return _valid_raid_state(a)
 	return false
+
+
+## A RAID_STATE (#268 D2): three finite non-negative floats and two bounded texts.
+static func _valid_raid_state(a: Array) -> bool:
+	if a.size() != 7:
+		return false
+	for i in [2, 3, 4]:
+		if typeof(a[i]) != TYPE_FLOAT or not is_finite(float(a[i])) or float(a[i]) < 0.0:
+			return false
+	return _is_text(a[5]) and _is_text(a[6])
 
 
 ## A RESULT (#268): 15 fields, each of its type; text bounded, numbers finite and not negative.
