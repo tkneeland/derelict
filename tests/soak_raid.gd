@@ -19,6 +19,8 @@ var next_cycle := 120.0
 var minute_max := 0.0
 var next_minute := 60.0
 var big: Array = []
+var state := 0 # 0 raid, 1 result screen, 2 stash/space, 3 waiting for the new raid
+var n := 0
 var out_path := "user://soak.txt"
 var frames := PackedFloat32Array()
 var worst: Array = [] # [ms, t, notes]
@@ -81,7 +83,7 @@ func start_raid() -> void:
 				n.enabled = false
 	var d := Time.get_ticks_usec()
 	out("raid load: load=%.1fms instantiate=%.1fms add_child(_ready chain)=%.1fms" % [(b - a) / 1000.0, (c - b) / 1000.0, (d - c) / 1000.0])
-	last_usec = Time.get_ticks_usec()
+	# last_usec is NOT reset: the build time lands in the next frame, so a level-build stall is measured (#175)
 
 
 func _frame() -> void:
@@ -98,11 +100,7 @@ func _frame() -> void:
 	if ms > 250.0:
 		big.append([ms, t, ", ".join(HitchLog.recent())])
 		out("HITCH %.1fms at t=%.1fs events=[%s]" % [ms, t, ", ".join(HitchLog.recent())])
-	if cycle > 0.0 and t >= next_cycle and main != null:
-		next_cycle += cycle
-		var rd := main.get_node_or_null("Raid") as Raid
-		if rd != null and not rd.is_over():
-			rd._end(Raid.Outcome.EXTRACTED) # result screen; the is_over() branch below reloads the raid
+	flow(t)
 	if ms > 50.0:
 		worst.append([ms, t, ", ".join(HitchLog.recent())])
 	drive(t)
@@ -116,21 +114,47 @@ func _frame() -> void:
 	if t >= seconds:
 		finish()
 		return
-	if main == null:
-		return # mid-reload
-	var raid := main.get_node_or_null("Raid") as Raid
-	if raid != null and raid.is_over():
-		reloads += 1
-		out("raid ended at t=%.0fs, reloading" % t)
-		paused = false
-		main.queue_free()
-		main = null
-		await process_frame
-		start_raid()
+
+
+## Plays the way a player does: extract, result screen for a few real frames, Continue (stash or space), a few
+## frames there, then the stash's own scene change into a fresh raid. All of it runs inside the timed frames.
+func flow(t: float) -> void:
+	var main_ok := main != null and is_instance_valid(main) and main.is_inside_tree()
+	match state:
+		0:
+			if main_ok and cycle > 0.0 and t >= next_cycle:
+				next_cycle += cycle
+				var rd := main.get_node_or_null("Raid") as Raid
+				if rd != null and not rd.is_over():
+					rd._end(Raid.Outcome.EXTRACTED) # pauses the tree and shows the result screen
+					state = 1
+					n = 0
+					out("extract at t=%.0fs: result screen" % t)
+		1:
+			n += 1
+			if n >= 20: # ~20 rendered frames of the result screen
+				var rd := main.get_node_or_null("Raid") as Raid
+				if rd != null and rd.summary != null:
+					rd.summary.continue_now() # to_stash: the real scene change
+				state = 2
+				n = 0
+		2:
+			n += 1
+			if n >= 30: # a few frames on the stash (or space) screen
+				paused = false
+				reloads += 1
+				change_scene_to_file("res://scenes/main.tscn") # what the stash's deploy does
+				state = 3
+		3:
+			var cs := current_scene
+			if cs != null and cs.name == "Main" and cs.is_inside_tree():
+				main = cs
+				state = 0
+				out("raid re-entered at t=%.0fs" % t)
 
 
 func drive(t: float) -> void:
-	if main == null:
+	if state != 0 or main == null or not is_instance_valid(main):
 		return
 	var p := main.get_node_or_null("Player") as Player
 	if p != null:
