@@ -1,9 +1,11 @@
-# #263 W2 verification at a1f1a8d (base 55d9af1), Windows, Godot 4.6.2 headless
+# #263 W2 verification at 365a986 (base origin/main 495015e), Windows, Godot 4.6.2 headless
 ## build
 build done
-## W2.1 / D7 unchanged: git diff --exit-code 55d9af1 -- <8 mob tests>
+## W2.1 / D7 unchanged: git diff --exit-code origin/main -- <8 mob tests> (main now includes #281)
 diff exit=0
-## D6: git diff --exit-code 55d9af1 -- project.godot
+## test_vent_moth.gd (#190, merged from main) vs origin/main: one fixture line for the #263 candidate model
++	m.targets.clear() # #263: a hit from a registered avatar engages it; with no candidates the moth has no one to swoop at
+## D6: git diff --exit-code origin/main -- project.godot
 diff exit=0
 ## red check (W2.2): every candidate loop in mob.gd and stalker.gd limited to the first registered candidate (the old one-target rule); test_mob_targets must fail
 scripts/mob/mob.gd:3
@@ -25,11 +27,14 @@ FAIL: mob re-targets the visible B once A is lost for its memory time
 FAIL: mob is still fighting (state PATROL)
 FAIL: mob re-targets B once A has left and been freed (state PATROL)
 FAIL: B, alive with a clear view, still sees the stalker when A is dead
-mob target tests: 34 checks, 16 failed
+FAIL: moth wakes on B's gunshot although A is its first target (phase 0)
+FAIL: moth wakes on B in sight although A is its first target (phase 0)
+FAIL: and B becomes the avatar it swoops at
+mob target tests: 38 checks, 19 failed
 (240 identical lines collapsed by the orchestrator: "SCRIPT ERROR: Trying to assign invalid previously freed instance." They come from the sabotage itself, whose typed loop variable `for p: Player in targets.slice(0, 1)` receives the freed avatar of the "leaves" case; the restored code has none, see bad=0 below.)
 restored: clean
 ## tests/test_mob_targets.gd exit=0 bad=0
-mob target tests: 34 checks, 0 failed
+mob target tests: 38 checks, 0 failed
 ## tests/test_mob.gd exit=0 bad=0
 mob tests: 43 checks, 0 failed
 ## tests/test_crawler.gd exit=0 bad=0
@@ -46,3 +51,5 @@ boss tests: 133 checks, 0 failed
 stalker tests: 71 checks, 0 failed
 ## tests/test_swarm.gd exit=0 bad=0
 swarm tests: 50 checks, 0 failed
+## tests/test_vent_moth.gd exit=0 bad=0
+vent moth tests: 76 checks, 0 failed

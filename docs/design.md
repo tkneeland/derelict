@@ -425,8 +425,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - **Phases** (`VentMoth.Phase`): PERCH (hangs nearly still, a 0.6 px sway, never patrols) → TELEGRAPH (it let go: wings
     blur, it trembles (draw only: the body stays on its perch), a red mark over it, `crawler_skitter`; 0.4 s) → SWOOP → CLIMB → REST (2 s hanging, deaf to everything)
     → PERCH. A hit or a sound only wakes it from PERCH, so it cannot be chain-baited mid-swoop or while resting.
-  - **Waking:** a gunshot within **400 px** (the player's `shot_fired`), or any `Mob.hear` (a grenade, a door, a melee
-    swing, footsteps within the player's footstep radius), a hit, or noticing the player within its base **140 px** through
+  - **Waking:** a gunshot within **400 px** (any candidate avatar's `shot_fired`, #263), or any `Mob.hear` (a grenade, a
+    door, a melee swing, footsteps within the player's footstep radius), a hit, or noticing an avatar (the nearest one it
+    notices becomes its target, #263 N14) within its base **140 px** through
     `Mob.notice_range_for`: a **lit flashlight pointed at it (within the cone half-angle + 10 degrees) doubles that to
     280 px**, a dark flashlight cuts it to 84 px, a lit one pointed elsewhere leaves 140 px. Noticing needs a clear line to
     the player (the fog's rule: solid tiles block, platforms do not).

@@ -1,4 +1,4 @@
-# #263 full verification at a1f1a8d, Windows, Godot 4.6.2 headless
+# #263 full verification at 365a986, Windows, Godot 4.6.2 headless
 ## smoke: godot --headless --path . --quit-after 300
 exit=0 errors=0
 ## bash tests/run_all.sh
@@ -11,6 +11,8 @@ PASS tests/test_boss.gd
 PASS tests/test_brute.gd
 PASS tests/test_camera.gd
 PASS tests/test_chunks.gd
+PASS tests/test_combat_frame.gd
+PASS tests/test_combat_trace.gd
 PASS tests/test_crawler.gd
 PASS tests/test_dark.gd
 PASS tests/test_doors.gd
@@ -20,6 +22,7 @@ PASS tests/test_equip_raid.gd
 PASS tests/test_events.gd
 PASS tests/test_extracts.gd
 PASS tests/test_feedback.gd
+PASS tests/test_flight.gd
 PASS tests/test_flow.gd
 PASS tests/test_fog.gd
 PASS tests/test_fog_worlds.gd
@@ -45,7 +48,10 @@ PASS tests/test_mouse_capture.gd
 PASS tests/test_move_trace.gd
 PASS tests/test_navmap.gd
 PASS tests/test_net.gd
+PASS tests/test_net_auth.gd
+PASS tests/test_net_input_v3.gd
 PASS tests/test_net_processes.gd
+PASS tests/test_net_profile.gd
 PASS tests/test_overworld.gd
 PASS tests/test_overworld2.gd
 PASS tests/test_pad.gd
@@ -69,18 +75,20 @@ PASS tests/test_swarm.gd
 PASS tests/test_trader.gd
 PASS tests/test_tutorial.gd
 PASS tests/test_vault.gd
+PASS tests/test_vent_moth.gd
 PASS tests/test_weapon_bar.gd
 PASS tests/test_workbench.gd
 PASS tests/test_xp.gd
-ALL PASSED (69 test files)
+ALL PASSED (76 test files)
 ambience tests: 47 checks, 0 failed
 armor tests: 112 checks, 0 failed
 bag tests: 28 checks, 0 failed
 battery tests: 64 checks, 0 failed
 boss tests: 133 checks, 0 failed
-brute tests: 60 checks, 0 failed
+brute tests: 62 checks, 0 failed
 camera tests: 6 checks, 0 failed
 chunk tests: 477 checks, 0 failed
+combat frame tests: 28 checks, 0 failed
 crawler tests: 44 checks, 0 failed
 dark tests: 68 checks, 0 failed
 door tests: 35 checks, 0 failed
@@ -90,29 +98,33 @@ equip_raid tests: 49 checks, 0 failed
 events tests: 35 checks, 0 failed
 extracts tests: 30 checks, 0 failed
 feedback tests: 41 checks, 0 failed
+flight tests: 104 checks, 0 failed
 flow tests: 34 checks, 0 failed
 fog tests: 79 checks, 0 failed
 fog worlds tests: 21 checks, 0 failed
 font tests: 270 checks, 0 failed
 footstep tests: 23 checks, 0 failed
-glyph tests: 199 checks, 0 failed
+glyph tests: 221 checks, 0 failed
 grenade tests: 46 checks, 0 failed
 gun tests: 39 checks, 0 failed
 hud tests: 26 checks, 0 failed
 inventory tests: 149 checks, 0 failed
 item tests: 94 checks, 0 failed
 level tests: 12 checks, 0 failed
-loot tests: 61 checks, 0 failed
-meds tests: 164 checks, 0 failed
+loot tests: 62 checks, 0 failed
+meds tests: 170 checks, 0 failed
 melee tests: 34 checks, 0 failed
 minimap tests: 40 checks, 0 failed
 minimap bounds tests: 46 checks, 0 failed
 mob tests: 43 checks, 0 failed
-mob target tests: 34 checks, 0 failed
+mob target tests: 38 checks, 0 failed
 mouse capture tests: 17 checks, 0 failed
 navmap tests: 83 checks, 0 failed
 net tests: 121 checks, 0 failed
+net auth tests: 91 checks, 0 failed
+net input v3 tests: 26 checks, 0 failed
 net process tests: 8 checks, 0 failed
+net profile tests: 92 checks, 0 failed
 overworld tests: 26 checks, 0 failed
 overworld2 tests: 83 checks, 0 failed
 pad tests: 56 checks, 0 failed
@@ -135,6 +147,7 @@ swarm tests: 50 checks, 0 failed
 trader tests: 57 checks, 0 failed
 tutorial tests: 52 checks, 0 failed
 vault tests: 32 checks, 0 failed
+vent moth tests: 82 checks, 0 failed
 weapon bar tests: 53 checks, 0 failed
 workbench tests: 100 checks, 0 failed
 xp tests: 80 checks, 0 failed
