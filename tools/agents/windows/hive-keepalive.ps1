@@ -43,6 +43,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $bash = Find-GitBash
 $stateDir = Get-HiveStateDir $bash $here $Account
 $env:HIVE_ACCOUNT = $Account
+$env:HIVE_SESSION = "always-on"
 $repoRoot = (Resolve-Path (Join-Path $here "..\..\..")).Path
 $log = Join-Path $stateDir "keepalive.log"
 $pidFile = Join-Path $stateDir "keepalive.pid"

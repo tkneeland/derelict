@@ -52,9 +52,6 @@ start_unix() {
 # any running `hive-msg.sh listen` (bare, launchd, keepalive or our supervisor) is alive: never start a second one
 listener_running() { LC_ALL=C pgrep -f 'hive-msg.sh listen' >/dev/null 2>&1 || ps -ax -o command 2>/dev/null | grep -q '[h]ive-msg.sh listen' \
   || ps -W 2>/dev/null | grep -q '[h]ive-msg.sh listen'; }
-# pid_alive <pid>: Git Bash-safe (ps -W lists Windows pids); unknown when neither tool works counts as alive
-pid_alive() { [ -n "$1" ] || return 1; kill -0 "$1" 2>/dev/null && return 0
-  if ps -W >/dev/null 2>&1; then ps -W 2>/dev/null | awk -v p="$1" '$1==p||$4==p{f=1} END{exit !f}'; else return 1; fi; }
 need=""
 # msg: the listener + heartbeat supervisor rewrites msg-status.json every 60 s
 if [ "$SINGLE_ACCOUNT" != 1 ] && [ -f "$HIVE_STATE/msg.conf" ] && [ "$(age "$HIVE_STATE/msg-status.json")" -gt "${HIVE_JOIN_STALE:-180}" ] && ! listener_running; then need="$need msg"; fi
@@ -62,7 +59,7 @@ if [ "$SINGLE_ACCOUNT" != 1 ] && [ -f "$HIVE_STATE/msg.conf" ] && [ "$(age "$HIV
 if [ "$WIN" = 1 ]; then
   [ -f "$HIVE_STATE/triage-status.json" ] && [ "$(age "$HIVE_STATE/.triage-watch-alive")" -gt 900 ] && need="$need triage"
   [ -f "$HIVE_STATE/automerge-status.json" ] && [ "$(age "$HIVE_STATE/automerge-status.json")" -gt 86400 ] \
-    && ! pid_alive "$(cat "$HIVE_STATE/automerge.pid" 2>/dev/null | tr -d '\r')" && need="$need automerge"
+    && ! hive_pid_alive "$(cat "$HIVE_STATE/automerge.pid" 2>/dev/null | tr -d '\r')" && need="$need automerge"
   [ -f "$HIVE_STATE/beacon-status.json" ] && [ "$(age "$HIVE_STATE/beacon-status.json")" -gt 900 ] && need="$need beacon"
 fi
 if [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
@@ -85,5 +82,10 @@ if ! { [ -f "$AG/hive.sh" ] && bash "$AG/hive.sh" status --short --cached 2>/dev
   i=$(age "$HIVE_STATE/msg-inbox.log"); [ "$i" = 999999 ] && is=none || is="$((i / 60))m ago"
   if [ "$SINGLE_ACCOUNT" = 1 ]; then echo "hive: $HIVE_ACCOUNT single-account · $(bash "$AG/hive-at-mode.sh" 2>/dev/null)"
   else echo "hive: $HIVE_ACCOUNT channel=$ms last-message=$is"; fi
+fi
+if hive_control_panel; then
+  echo "hive: CONTROL PANEL session. This account's always-on keepalive session does all AT work; follow this instead of the AT prompt."
+  echo "  ALLOWED: send and read hive messages (hive-msg.sh send/inbox, hive-ask.sh); hive.sh status; file or comment on tickets; grill; run the game for playtests; pass instructions to the always-on session via an INFO/ASK to this account's own handle or the outbox."
+  echo "  FORBIDDEN: claim tickets, start workers, mark reviews, merge."
 fi
 exit 0

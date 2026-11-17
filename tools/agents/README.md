@@ -8,7 +8,7 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 
 ## Core
 - `accounts/<handle>.conf`: per-account settings (role, reserve, timezone, night hours, thresholds, display name). `_shared.conf` holds shared thresholds; `example-*.conf` (triagemaster, dev, reserve) are templates, never accounts.
-- `hive-env.sh`: sourced by all; resolves the account, conf and `HIVE_STATE` dir (moving a claude-autotriage `~/.claude/at/...` dir once); helpers `hive_budget_ok`, `hive_worker_target`, `hive_daynight`, `hive_is_triagemaster`, `hive_beacon`, `hive_usage_backfill`, `hive_review_passed`, `hive_mark_review`, `hive_display_name`, `hive_fmt`, `hive_mtime`.
+- `hive-env.sh`: sourced by all; resolves the account, conf and `HIVE_STATE` dir (moving a claude-autotriage `~/.claude/at/...` dir once); helpers `hive_budget_ok`, `hive_worker_target`, `hive_daynight`, `hive_is_triagemaster`, `hive_beacon`, `hive_usage_backfill`, `hive_review_passed`, `hive_mark_review`, `hive_pid_alive`, `hive_keepalive_running`, `hive_control_panel`, `hive_guard`, `hive_display_name`, `hive_fmt`, `hive_mtime`.
 - `hive-at-mode.sh`: prints `AT·day`, `AT·night` or `MT`; `hive-at-mode.sh AT|MT` switches; `hive-at-mode.sh day <hours>` overrides night.
 - `hive-ticketmaker.sh [on|off]`: the ticket-maker switch (rule 11); the status line shows `·TM off`.
 - `hive.sh status [--short] [--cached]`: one screen of the whole hive: every account's online state, role, usage, agents, claims, queue and PRs, then fires, unhandled Discord reports and owner decisions. `--short` is what "status" in the dev channel replies with.
@@ -31,7 +31,7 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 - `hive-msg-leakcheck.sh [dir]`: exit 1 when the channel topic, its `HIVE_MSG_TOKEN` or the Discord token is in tracked files, the staged diff or unpushed commits; `hive-ship.sh` runs it before every push.
 - `hive-beacon.sh`: sends this account's `USAGE` beacon (the only beacon; nothing goes to GitHub) when it is due: the 5h or 7d % moved 5 points, the 5h reset moved, or `agents=` changed, else hourly; never within 10 min of the last. Everything that beacons goes through this gate.
 - `hive-usage.sh [--no-beacon]`: refreshes the usage snapshot from Anthropic's usage endpoint for machines with no status line, then runs the beacon gate.
-- `hive-pace.sh [state|target|explain|max|log|tune|lastwin|report]`: the pace governor (issue #274, zero tokens, no `claude` call): prints AHEAD / ON_PACE / BEHIND from the usage snapshot so each machine uses its 5h window in exactly 5 hours (weekly pace wins); the beacon tick logs `pace-log.csv`, closes each window into `pace-windows.csv` and self-tunes `pace-tuning.conf`; `report` shows every account's pace from the inbox. See hive.md, Pace governor.
+- `hive-pace.sh [state|start|target|explain|max|log|tune|lastwin|report]`: the pace governor (`start` = `state`, but refused in a control-panel session; run it before every worker start) (issue #274, zero tokens, no `claude` call): prints AHEAD / ON_PACE / BEHIND from the usage snapshot so each machine uses its 5h window in exactly 5 hours (weekly pace wins); the beacon tick logs `pace-log.csv`, closes each window into `pace-windows.csv` and self-tunes `pace-tuning.conf`; `report` shows every account's pace from the inbox. See hive.md, Pace governor.
 - `statusline.sh`: Claude Code statusLine command (line 1 shows `5h N% (r time) / T% pace`); saves the usage snapshot, runs the beacon gate every 5 min, and shows `msg:quota til HH:MM` while ntfy's quota blocks the channel.
 - `hive-status-refresh.sh`: background cache for status-line lines 2+; run by `statusline.sh`.
 - `hive-rate.sh`: source it to set `HIVE_RATE` / `HIVE_WEEK` for PR bodies.
@@ -58,4 +58,4 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 ## Tests
 `bash tools/agents/tests/all.sh` runs every offline test (stubbed `gh`, `curl` and Discord; no network, no real state):
 `ask`, `beacon-channel`, `dev-idle`, `discord-admin`, `discord-bugs`, `discord-mentions`, `hive-failover`, `hive-join`,
-`hive` (hive.sh), `msg-quota` (send budget, 429 backoff, token, change-only USAGE, HELLO, peer-silent, listener lock), `triage-watch-in-progress`. `tests/lib.sh` builds the fixture (accounts alice, bob, carol, reserve dave).
+`hive` (hive.sh), `msg-quota` (send budget, 429 backoff, token, change-only USAGE, HELLO, peer-silent, listener lock), `triage-watch-in-progress`, `control-panel` (control-panel mode guards and banner). `tests/lib.sh` builds the fixture (accounts alice, bob, carol, reserve dave).

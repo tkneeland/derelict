@@ -33,6 +33,7 @@ build_prompt() {
   printf '%s' "$p"
 }
 [ "${1:-}" = "--print-prompt" ] && { build_prompt; echo; exit 0; }
+mkdir -p "$HIVE_STATE"; echo $$ > "$HIVE_STATE/keepalive.pid"; trap 'hive_pidunlock "$HIVE_STATE/keepalive.pid"' EXIT; trap 'exit 0' INT TERM
 
 session_up() { screen -ls 2>/dev/null | grep -q "\.$SESSION[[:space:]]"; }
 nudged=0
@@ -40,7 +41,7 @@ while true; do
   if ! session_up; then
     echo "$(date '+%F %T %Z') starting $SESSION"
     printf -v q '%q' "$(build_prompt)"
-    screen -dmS "$SESSION" bash -lc "export HIVE_ACCOUNT=$HIVE_ACCOUNT; cd $(printf '%q' "$ROOT") && claude $q"
+    screen -dmS "$SESSION" bash -lc "export HIVE_ACCOUNT=$HIVE_ACCOUNT HIVE_SESSION=always-on; cd $(printf '%q' "$ROOT") && claude $q"
   elif hive_limit_stalled && [ $(( $(date +%s) - nudged )) -ge $(( STALL_MINUTES * 60 )) ]; then
     # session is up but parked on a usage limit: once the limit resets, a plain message makes it carry on
     echo "$(date '+%F %T %Z') $SESSION stalled on a usage limit; nudging it to continue"
