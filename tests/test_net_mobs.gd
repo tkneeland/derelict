@@ -1061,8 +1061,11 @@ func scenario_perf_report() -> void:
 	if await P.perf_start(PERF_AVATARS):
 		var r: Dictionary = await P.perf_run(PERF_TICKS)
 		var mobs: int = P.S.server.mobs.count()
-		print("INFO: S4.4 server tick p50 %.3f ms, p95 %.3f ms over %d ticks (%d avatars, %d mobs)" % [
-			NetHarness.percentile(r.ms, 0.5), NetHarness.percentile(r.ms, 0.95), r.ticks, P.S.server.peers.size(), mobs])
+		print("INFO: S4.4 server tick (whole physics frame) p50 %.3f ms, p95 %.3f ms, max %.3f ms over %d ticks (%d avatars, %d mobs)" % [
+			NetHarness.percentile(r.whole, 0.5), NetHarness.percentile(r.whole, 0.95), NetHarness.percentile(r.whole, 1.0),
+			r.whole.size(), P.S.server.peers.size(), mobs])
+		print("INFO: S4.4 net server logic only (events, step, snapshots) p50 %.3f ms, p95 %.3f ms" % [
+			NetHarness.percentile(r.ms, 0.5), NetHarness.percentile(r.ms, 0.95)])
 		print("INFO: S4.4 mean %.1f mob and body entries per snapshot (%d snapshots)" % [r.relevant, (r.bytes as PackedInt32Array).size()])
 		_sizes.append_array(r.bytes)
 		check(r.ticks == PERF_TICKS and P.S.server.peers.size() == PERF_AVATARS and mobs > 0 and mobs == P.mob_spawns.size()

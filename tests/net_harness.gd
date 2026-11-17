@@ -170,20 +170,50 @@ func perf_start(avatars := 8, seed_value := SEED) -> bool:
 	return true
 
 
-## Step the perf server `n` ticks (one physics frame each, avatars kept alive), timing each tick's events, NetServer.step
-## and (on a snapshot tick) snapshot_for of every viewer, in ms of wall time. Returns {"ms": per-tick ms, "bytes":
-## var_to_bytes size of every snapshot built, "relevant": mean mob and body entries per snapshot, "ticks": ticks run}.
+## Stamps the end of a physics frame's node processing: added last in processing order (priority above every other node),
+## so its _physics_process runs after every mob, avatar and raid node of the tick (perf_run).
+class FrameEndProbe extends Node:
+	var end_usec := 0
+
+	func _init() -> void:
+		process_physics_priority = 1000000
+
+	func _physics_process(_delta: float) -> void:
+		end_usec = Time.get_ticks_usec()
+
+
+## Step the perf server `n` real engine physics frames (avatars kept alive). Per tick it times (a) the net server logic
+## alone (events, NetServer.step and, on a snapshot tick, snapshot_for of every viewer), "ms", and (b) the whole tick,
+## "whole": from the moment the physics frame begins (the physics_frame signal, where this logic runs) to the end of the
+## last node's _physics_process, so it includes the mobs' own AI, rays and move_and_slide as well as the net logic. Both in
+## ms of wall time. "monitor" is Performance TIME_PHYSICS_PROCESS, which the engine refreshes only about once a second
+## (the worst physics frame of that second, physics server step included), so it is not per tick: one entry per distinct
+## value, an upper-bound cross-check. Returns {"ms", "whole", "monitor", "bytes": var_to_bytes size of every snapshot built,
+## "relevant": mean mob and body entries per snapshot, "ticks": ticks run}.
 func perf_run(n: int) -> Dictionary:
 	var ms := PackedFloat32Array()
+	var whole := PackedFloat32Array()
+	var monitor := PackedFloat32Array()
 	var sizes := PackedInt32Array()
 	var entries := 0
 	var snaps := 0
-	for i in n:
+	var probe := FrameEndProbe.new()
+	tree.root.add_child(probe)
+	var t0 := 0
+	for i in n + 1:
 		await tree.physics_frame
+		if i > 0:
+			whole.append(float(probe.end_usec - t0) / 1000.0)
+			var m := float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+			if monitor.is_empty() or not is_equal_approx(monitor[-1], m):
+				monitor.append(m)
+		if i == n:
+			break
+		t0 = Time.get_ticks_usec()
 		for id: int in S.server.peers:
 			var av := avatar(id)
 			av.hp = av.max_hp
-		var t0 := Time.get_ticks_usec()
+		var t1 := Time.get_ticks_usec()
 		if S.events != null:
 			S.events.tick(DT)
 		if S.server.step(DT):
@@ -192,8 +222,9 @@ func perf_run(n: int) -> Dictionary:
 				sizes.append(var_to_bytes(snap).size())
 				entries += (snap[5] as Array).size() + (snap[6] as Array).size()
 				snaps += 1
-		ms.append(float(Time.get_ticks_usec() - t0) / 1000.0)
-	return {"ms": ms, "bytes": sizes, "relevant": float(entries) / maxf(snaps, 1), "ticks": ms.size()}
+		ms.append(float(Time.get_ticks_usec() - t1) / 1000.0)
+	probe.queue_free()
+	return {"ms": ms, "whole": whole, "monitor": monitor, "bytes": sizes, "relevant": float(entries) / maxf(snaps, 1), "ticks": ms.size()}
 
 
 ## The q-quantile (0..1) of `values`: the element at index int(n * q) of the sorted copy (clamped), 0 when empty.

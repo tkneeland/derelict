@@ -1374,13 +1374,19 @@ management** (deciding what each peer may know).
     nothing on the server yet: the hull breach needs extract zones (S6), the supply drop needs networked loot (S5), and
     the blackout is presentation (S7), as are the event's announcement and the surge's screech, which are not sent.
   - **Tick time and snapshot size (D4, S4.4, S4.5).** `tests/test_net_mobs.gd` ends with a report-only scenario
-    (`INFO: S4.4 server tick p50 X ms, p95 Y ms over 600 ticks (8 avatars, N mobs)`): the seed-4242 roster (28 mobs) and 8
-    test avatars with no network (`NetServer.add_peer(.., remote = false)`, spread over the map), 600 server ticks, wall
-    time of each tick's events, `NetServer.step` and, on a snapshot tick, `snapshot_for` of all 8 viewers. It never fails
-    on the numbers (machine load varies), only on the run not happening. The by-hand check is
+    (`INFO: S4.4 server tick (whole physics frame) p50 X ms, p95 Y ms, max Z ms over 600 ticks (8 avatars, N mobs)`): the
+    seed-4242 roster (28 mobs) and 8 test avatars with no network (`NetServer.add_peer(.., remote = false)`, spread over the
+    map), 600 real engine physics frames with the mobs' own AI and physics running against the avatars. The whole tick is
+    timed from the start of the physics frame (where the events, `NetServer.step` and, on a snapshot tick, `snapshot_for`
+    of all 8 viewers run) to the end of the last node's `_physics_process` (a probe node at the highest processing
+    priority), so it includes every mob's AI, rays and `move_and_slide`; a second line reports the net server logic alone,
+    labelled as such. `Performance.TIME_PHYSICS_PROCESS` is not usable per tick (the engine refreshes it about once a
+    second, as the worst frame of that second, physics step included), so it is printed only as an upper-bound cross-check.
+    It never fails on the numbers (machine load varies), only on the run not happening. The by-hand check is
     `godot --headless --path . -s tests/perf_net_server.gd` (not a `test_*.gd`, so `run_all.sh` skips it): same setup
-    (`NetHarness.perf_start` / `perf_run`), prints p50/p95/max and exits 1 when p95 is not under 16.6 ms. Its output is
-    kept in `test-results/perf-net-server/`. Measured on the dev machine: p50 0.6 ms, p95 3.9-5.1 ms, max 6.9 ms.
+    (`NetHarness.perf_start` / `perf_run`), exits 1 when the whole-tick p95 is not under 16.6 ms. Its output is kept in
+    `test-results/perf-net-server/`. Measured on the dev machine: whole tick p50 2.0-2.6 ms, p95 6.1-7.8 ms, max 8.8-12.7 ms
+    (engine monitor max 9.3-13.3 ms); net server logic alone p50 0.6-0.7 ms, p95 4.2-5.7 ms.
     Snapshot size (R4, 1200 bytes of `var_to_bytes` payload): every snapshot of the networked scenarios (the outbox at
     `NetRaid._send`) and of the 8-avatar run is measured: max 624 bytes, p95 624 (2000 snapshots), so the budget holds
     with no cut and no delta compression. The test asserts max <= 1200 and prints `INFO: S4.5 snapshot bytes max M, p95 P
