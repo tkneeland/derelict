@@ -41,6 +41,11 @@ const SNAP_GROW := 256.0
 ## Every tile starts remembered instead of unseen. Read by setup().
 @export var start_explored := false
 
+## Optional clamp on the view: a Callable returning a Rect2 that the camera's view rect is intersected with on every
+## compute. Unset offline (the view is exactly the camera's); the networked client sets it to the server's N13 sight
+## rect for its avatar (#265), so its fog never shows terrain or entities the server would not send.
+var view_clamp: Callable
+
 ## Duration of the last physics-tick compute, in microseconds.
 var last_tick_usec := 0
 
@@ -283,6 +288,8 @@ func _compute() -> void:
 		view = LineOfSight.screen_rect(_camera, get_viewport().get_visible_rect().size).grow(VIEW_GROW)
 	else:
 		view = Rect2(eye - FALLBACK_VIEW / 2.0, FALLBACK_VIEW)
+	if view_clamp.is_valid():
+		view = view.intersection(view_clamp.call())
 	_view = sight_view(view, eye)
 	var world := get_world_2d()
 	var door_corners := PackedVector2Array()

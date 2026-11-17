@@ -2,7 +2,9 @@ extends RefCounted
 ## The in-process networked raid harness (#154 N9, extracted for #264): SubViewport branches (server S, clients A and
 ## B, and any extra client), each with its own World2D (separate physics) and its own SceneMultiplayer, joined over real
 ## ENet on 127.0.0.1 at a random port (20000-45000, one retry). Not a test itself (no test_ prefix, so run_all.sh never
-## runs it alone); tests/test_net.gd and tests/test_net_combat.gd drive it:
+## runs it alone); tests/test_net.gd, tests/test_net_combat.gd, tests/test_net_interest.gd and tests/test_net_fog.gd
+## drive it. It also holds the reusable N7a leak checker (leaks, with avatar_truth and received_record: #265 S3, for S4
+## and S5 too):
 ##   var H := NetHarness.new(self)   # self: the test's SceneTree
 ##   H.arm_watchdog()                # FAIL: after WATCHDOG_SEC, every peer cleaned up, quit(1)
 ##   if await H.start(): ...         # server + A + B joined and settled
@@ -149,6 +151,127 @@ func avatar(id: int) -> Player:
 ## S2.7: Profile.current is still the sentinel, unchanged.
 func profile_untouched() -> bool:
 	return Profile.current == sentinel and sentinel != null and var_to_str(sentinel.to_dict()) == _sentinel_text
+
+
+## N7a ground truth for avatar `id` (#265): a Callable(tick) -> {"pos": its server position at that tick, "hitbox": its
+## standing collision rect there}, or {} when the server holds no position for that tick.
+func avatar_truth(id: int) -> Callable:
+	var p: NetServer.Peer = S.server.peers[id]
+	var size: Vector2 = ((p.avatar.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size
+	return func(t: int) -> Dictionary:
+		if not p.history.has(t):
+			return {}
+		var at: Vector2 = p.history[t]
+		return {"pos": at, "hitbox": Rect2(at.x - size.x / 2.0, at.y - size.y, size.x, size.y)}
+
+
+## A client's received record as N7a entries [server tick, kind, payload]: every snapshot it applied (debug log) and
+## every event it accepted, each stamped with the payload's own server tick.
+static func received_record(c: NetClient) -> Array:
+	var out := []
+	for s: Array in c.snapshot_log:
+		out.append([int(s[0]), &"snapshot", s])
+	for e: Array in c.events:
+		out.append([int(e[1]), &"event", e])
+	return out
+
+
+## The N7a leak check (#265 S3; S4 and S5 reuse it). `entries` are [server tick, kind, payload] records sent to or
+## received by a viewer V (a NetServer.Peer.outbox, or received_record). `x_id` is an entity that the server's sight rule
+## says V cannot see at every tick in [t0, t1]; `truth` is Callable(tick) -> {"pos", "hitbox"} for X (avatar_truth). Every
+## record with t0 <= tick <= t1 is checked against each clause; returns one line per leak (empty: clean):
+##   - id: X's id as an entity key (a snapshot puppet entry, a BULLET_SPAWN shooter, a GONE subject) or anywhere in the
+##     payload as an int (peer ids are ENet's random 32-bit ids, so no counter collides);
+##   - position: any Vector2 within 2 px of X's server position at that tick, or inside its hitbox, except a SOUND cue's
+##     position (N7: cues carry a position and no id); no truth for a tick is itself reported (never a blind pass);
+##   - attacker: a BULLET_HIT/BULLET_DESPAWN of a bullet whose spawn event naming X as shooter was itself sent inside
+##     [t0, t1] (a bullet X fired while V could see it names nothing new), or a DAMAGE/DEATH event with any field past
+##     the amount and direction (it could name a source).
+## Leaves (_leaves) are read through Arrays, Dictionaries (keys too) and every packed array: ints and packed ints are
+## ids; Vector2, Vector2i, Rect2 / Rect2i (corners and centre), packed vectors, and consecutive floats (in an Array or a
+## packed float array) are positions.
+## The container and door clauses have nothing to check until S5: no container or door payload exists yet.
+static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var x_bullets := {}
+	for e: Array in entries:
+		var pl: Variant = e[2]
+		if int(e[0]) < t0 or int(e[0]) > t1:
+			continue
+		if e[1] == &"event" and pl is Array and int(pl[0]) == NetEvent.BULLET_SPAWN and int(pl[3]) == x_id:
+			x_bullets[int(pl[2])] = true
+	for e: Array in entries:
+		var t: int = e[0]
+		if t < t0 or t > t1:
+			continue
+		var kind: StringName = e[1]
+		var pl: Variant = e[2]
+		var what := "%s at tick %d" % [kind, t]
+		if kind == &"snapshot" and pl is Array and (pl as Array).size() >= 4:
+			for entry: Variant in pl[3]:
+				if entry is Array and int(entry[0]) == x_id:
+					out.append("id: %s lists X as a puppet entry" % what)
+		var ev_kind := -1
+		if kind == &"event" and pl is Array and not (pl as Array).is_empty():
+			ev_kind = int(pl[0])
+			if ev_kind == NetEvent.BULLET_SPAWN and int(pl[3]) == x_id:
+				out.append("id: %s is a bullet spawn naming X as shooter" % what)
+			elif ev_kind == NetEvent.GONE and int(pl[2]) == x_id:
+				out.append("id: %s is a GONE naming X" % what)
+			elif ev_kind in [NetEvent.BULLET_HIT, NetEvent.BULLET_DESPAWN] and x_bullets.has(int(pl[2])):
+				out.append("attacker: %s ends bullet %d, whose spawn named X" % [what, int(pl[2])])
+			elif ev_kind == NetEvent.DAMAGE and (pl as Array).size() != 4:
+				out.append("attacker: %s carries %d fields (amount and direction only)" % [what, (pl as Array).size()])
+			elif ev_kind == NetEvent.DEATH and (pl as Array).size() != 2:
+				out.append("attacker: %s carries %d fields" % [what, (pl as Array).size()])
+		var ints := []
+		var vecs := []
+		_leaves(pl, ints, vecs, ev_kind == NetEvent.SOUND)
+		if ints.has(x_id):
+			out.append("id: %s holds X's id" % what)
+		if vecs.is_empty():
+			continue
+		var tr: Dictionary = truth.call(t)
+		if tr.is_empty():
+			out.append("position: no truth for X at tick %d (%s unchecked)" % [t, kind])
+			continue
+		for v: Vector2 in vecs:
+			if v.distance_to(tr.pos) <= 2.0 or (tr.hitbox as Rect2).has_point(v):
+				out.append("position: %s holds %s, at X (%s, hitbox %s)" % [what, v, tr.pos, tr.hitbox])
+	return out
+
+
+## Every id (int) and position leaf of a payload, depth first (see leaks). `sound`: the payload is a SOUND cue, whose
+## position (index 3) is the one position allowed near X (N7).
+static func _leaves(v: Variant, ints: Array, vecs: Array, sound := false) -> void:
+	if v is Array:
+		var a: Array = v
+		for i in a.size():
+			if sound and i == 3:
+				continue
+			_leaves(a[i], ints, vecs)
+			if i > 0 and typeof(a[i - 1]) == TYPE_FLOAT and typeof(a[i]) == TYPE_FLOAT:
+				vecs.append(Vector2(a[i - 1], a[i])) # two float fields side by side may be a position
+	elif v is Dictionary:
+		for k: Variant in v:
+			_leaves(k, ints, vecs)
+			_leaves(v[k], ints, vecs)
+	elif v is int:
+		ints.append(v)
+	elif v is Vector2:
+		vecs.append(v)
+	elif v is Vector2i:
+		vecs.append(Vector2(v))
+	elif v is Rect2 or v is Rect2i:
+		var r := Rect2(v)
+		vecs.append_array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end, r.get_center()])
+	elif v is PackedVector2Array:
+		vecs.append_array(Array(v))
+	elif v is PackedFloat32Array or v is PackedFloat64Array:
+		for i in range(1, v.size()):
+			vecs.append(Vector2(v[i - 1], v[i]))
+	elif v is PackedInt32Array or v is PackedInt64Array:
+		ints.append_array(Array(v))
 
 
 ## Stop every raid ticking, close every peer and free every branch. Safe to call more than once.

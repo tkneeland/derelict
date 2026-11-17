@@ -12,7 +12,7 @@ extends Node2D
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 5 # v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 6 # v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -50,6 +50,8 @@ var my_id := 0
 var connected := false
 var avatars_node: Node2D
 var camera: GameCamera
+## Client: the line-of-sight fog on the predicted avatar (#265 D2): presentation only, the server's relevant() stays the authority.
+var fog: FogOfWar
 ## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
 var hud: CanvasLayer
 var report: FileAccess
@@ -517,8 +519,8 @@ func _on_raid_info(info: Variant) -> void:
 		add_child(camera)
 		camera.apply_limits(level.world_rect())
 		camera.make_current()
-	if standalone and DisplayServer.get_name() != "headless":
 		build_hud()
+		build_fog()
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
 		report = FileAccess.open(config.report, FileAccess.WRITE)
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
@@ -526,6 +528,19 @@ func _on_raid_info(info: Variant) -> void:
 		client.input_override = NetInput.new()
 	print("NET: joined as peer %d seed %d" % [my_id, level.layout_seed])
 	level_ready.emit()
+
+
+## Client with a display (or a test): the line-of-sight fog on the predicted avatar (W5), its view clamped to the
+## server's N13 sight rect so it never shows what the server would not send. Presentation only. Idempotent; never on the
+## server. Not built in a headless client: its per-tick sight cast would only slow the in-process harness.
+func build_fog() -> void:
+	if client == null or fog != null:
+		return
+	var avatar := client.local
+	fog = FogOfWar.new()
+	fog.view_clamp = func() -> Rect2: return NetServer.sight_rect(avatar)
+	fog.setup(level, avatar, camera)
+	add_child(fog)
 
 
 ## Client with a display (or a test): the HP bar and weapon bar bound to the local avatar, which the snapshots' own
@@ -574,7 +589,9 @@ func _on_event(ev: Variant) -> void:
 
 
 func spawn_puppet(id: int) -> Player:
-	return _spawn_avatar(id, Player.NetRole.PUPPET)
+	var p := _spawn_avatar(id, Player.NetRole.PUPPET)
+	FogOfWar.register(p) # hidden by this client's fog while out of its avatar's sight
+	return p
 
 
 func remove_puppet(p: Player) -> void:

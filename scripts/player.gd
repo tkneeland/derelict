@@ -237,6 +237,12 @@ func shoulder_local() -> Vector2:
 	return Vector2(0, -9) if crouching else Vector2(0, -20)
 
 
+## The points FogOfWar tests when this avatar is registered with a fog (a networked puppet, #265 D2): the server's own
+## relevance points (NetServer: shoulder eye and body centre). Offline players are never registered.
+func fog_sample_points() -> PackedVector2Array:
+	return PackedVector2Array([global_position + shoulder_local(), damage_center()])
+
+
 func muzzle_global() -> Vector2:
 	return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * muzzle_distance
 
