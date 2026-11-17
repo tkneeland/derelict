@@ -53,7 +53,7 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 - `hive-atlas.sh`: Atlas bookkeeping (`accept`, `closeout`).
 - `hive-dupe-check.sh "<keywords>"`: run before filing a ticket; exit 1 means something plausible already exists.
 - `launchd/hive-keepalive.plist.template`, `systemd/hive-keepalive.service.template`: run the keepalive at login.
-- `windows/`: Git Bash and PowerShell supervisors that replace `screen` (`hive-start.ps1`, `hive-status.ps1`, `hive-stop.ps1`, `hive-install-task.ps1`, `hive-supervise.sh`); see `windows/README.md`.
+- `windows/`: Git Bash and PowerShell supervisors that replace `screen` (`hive-start.ps1`, `hive-status.ps1`, `hive-stop.ps1`, `hive-install-task.ps1`, `hive-keepalive.ps1` (the always-on headless AT session, the Windows hive-keepalive.sh), `hive-supervise.sh`); see `windows/README.md`.
 
 ## Tests
 `bash tools/agents/tests/all.sh` runs every offline test (stubbed `gh`, `curl` and Discord; no network, no real state):
