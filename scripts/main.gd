@@ -3,15 +3,6 @@ extends Node2D
 ## Test level wiring: places the player and the mobs (#6) at the level's spawns,
 ## sets camera limits and hooks shot shake. Dead mobs stay down as bodies.
 
-const MOB_SCENE := preload("res://scenes/mob.tscn")
-const CRAWLER_SCENE := preload("res://scenes/crawler.tscn")
-const SCAV_SCENE := preload("res://scenes/scavenger.tscn")
-const SPITTER_SCENE := preload("res://scenes/spitter.tscn")
-const BRUTE_SCENE := preload("res://scenes/brute.tscn")
-const MOTH_SCENE := preload("res://scenes/vent_moth.tscn")
-const CAPTAIN_SCENE := preload("res://scenes/captain.tscn")
-const STALKER_SCENE := preload("res://scenes/stalker.tscn")
-
 @onready var level: Level = $Level
 @onready var player: Player = $Player
 @onready var camera: GameCamera = $GameCamera
@@ -149,88 +140,24 @@ static func raid_guns(inv: Inventory) -> Array:
 	return carried
 
 
+## The level's roster through the shared spawner (#266: the dedicated server spawns the same one), then the captain
+## (#34, every raid with a lair) and the stalker (#141, about 1 raid in 8).
 func _spawn_mobs() -> void:
 	HitchLog.note("spawn mobs %d" % (level.all_mob_spawns().size() - level.swarm_spawns.size() + level.swarm_sizes.reduce(func(a: int, b: int) -> int: return a + b, 0) + level.moth_spawns.size()))
-	for i in level.mob_spawns.size():
-		var at := level.mob_spawns[i]
-		var m: Mob = MOB_SCENE.instantiate()
-		if guided:
-			GuidedRaid.weaken(m)
-		m.loot_seed = LootTable.seed_for(level.loot_seed, 100 + i) # bodies use indices after the crates'
-		add_child(m)
-		m.global_position = at
-		_register_avatars(m)
-	for i in level.crawler_spawns.size():
-		var c: Crawler = CRAWLER_SCENE.instantiate()
-		c.loot_seed = LootTable.seed_for(level.loot_seed, 200 + i) # crawler bodies use indices after the gunners'
-		add_child(c)
-		c.global_position = level.crawler_spawns[i]
-		_register_avatars(c)
-	for i in level.scav_spawns.size(): # #106: armed human raiders
-		var s: Scavenger = SCAV_SCENE.instantiate()
-		s.loot_seed = LootTable.seed_for(level.loot_seed, 400 + i)
-		s.level = level
-		add_child(s)
-		s.global_position = level.scav_spawns[i]
-		_register_avatars(s)
-	for i in level.spitter_spawns.size(): # #187: ranged acid, keeps its distance
-		var sp: Spitter = SPITTER_SCENE.instantiate()
-		sp.loot_seed = LootTable.seed_for(level.loot_seed, 600 + i)
-		add_child(sp)
-		sp.global_position = level.spitter_spawns[i]
-		_register_avatars(sp)
-	for i in level.brute_spawns.size(): # #189: slow, armored, charges, breaks doors
-		var br: Brute = BRUTE_SCENE.instantiate()
-		br.loot_seed = LootTable.seed_for(level.loot_seed, 700 + i)
-		add_child(br)
-		br.global_position = level.brute_spawns[i]
-		_register_avatars(br)
-	for i in level.swarm_spawns.size(): # #188: a pack of small fast crawlers from one marker
-		for c in Crawler.spawn_swarm(CRAWLER_SCENE, self, level.swarm_spawns[i], level.swarm_sizes[i], player, level.loot_seed, 800 + i * RoomLayout.SWARM_MAX):
-			_register_avatars(c)
-	for i in level.moth_spawns.size(): # #190: a flyer hanging from the ceiling of a big room
-		var mo: VentMoth = MOTH_SCENE.instantiate()
-		add_child(mo)
-		mo.global_position = level.moth_spawns[i]
-		_register_avatars(mo)
-	if level.has_lair(): # #34: the captain spawns every raid for now
-		captain = CAPTAIN_SCENE.instantiate()
-		captain.loot_seed = LootTable.seed_for(level.loot_seed, 300)
-		captain.home_rect = level.lair_rect
-		captain.vents = level.vent_spawns
-		add_child(captain)
-		captain.global_position = level.boss_spawn
-		_register_avatars(captain)
-	var stalker_at: Variant = Stalker.spawn_for(level, Stalker.forced()) # #141: about 1 raid in 8, at most one
-	if stalker_at != null:
-		stalker = STALKER_SCENE.instantiate()
-		stalker.seed_value = level.layout_seed
-		stalker.spots = Stalker.roam_spots(level)
-		add_child(stalker)
-		stalker.global_position = stalker_at
-		_register_avatars(stalker)
+	MobSpawner.spawn_regular(self, level, _avatars(), guided)
+	captain = MobSpawner.spawn_captain(self, level, _avatars())
+	stalker = MobSpawner.spawn_stalker(self, level, _avatars())
 
 
-## Registers every avatar as a candidate on a mob (#263).
-func _register_avatars(m: Mob) -> void:
-	for a in _avatars():
-		m.add_target(a)
-
-
-## Every avatar mobs may notice (#263), the multiplayer seam: offline the one local player; the server will list
-## every peer's avatar.
+## Every avatar mobs may notice (#263), the multiplayer seam: offline the one local player (the server adds every
+## peer's avatar, NetServer.add_peer).
 func _avatars() -> Array[Player]:
 	return [player]
 
 
 ## Infestation surge (#107): the extra crawlers the simulation placed.
 func _spawn_surge(positions: Array) -> void:
-	for i in positions.size():
-		var c: Crawler = CRAWLER_SCENE.instantiate()
-		c.loot_seed = LootTable.seed_for(level.loot_seed, 500 + i)
-		add_child(c)
-		c.global_position = positions[i]
-		_register_avatars(c)
+	MobSpawner.spawn_surge(self, level, positions, _avatars())
 
 
 ## Persist the raid result, read from this machine's one run's RaidStats (#260): extract keeps the loot, death/MIA

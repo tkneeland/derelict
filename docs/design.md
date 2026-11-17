@@ -1214,8 +1214,8 @@ management** (deciding what each peer may know).
   `tests/test_net.gd`, `tests/test_net_combat.gd`, `tests/test_net_interest.gd` and `tests/test_net_fog.gd`; it sets
   `Profile.current` to a read-only sentinel before the server starts and checks it is unchanged after). Process level:
   three Godot processes with the real flags (`tests/test_net_processes.gd`).
-- **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs,
-  crates, doors, extracts, raid timer, fog, darkness or HUD (an HP/ammo HUD since #264). The client never reads or writes a local profile file and
+- **N10 Slice 1 raid.** The server's `Level` built from its seed plus one avatar per peer at the spawn. No mobs (until
+  #266: see "Server mobs"), crates, doors, extracts, raid timer, fog, darkness or HUD (an HP/ammo HUD since #264). The client never reads or writes a local profile file and
   never writes the profile: it holds a pushed read-only mirror (the server owns the profile: see "Server-owned profile
   (#155)"). On connect the client's first message is a hello (protocol version, login credential and debug token: see "Login (#156)"), sent
   as a reliable custom packet (`SceneMultiplayer.send_bytes`), not an RPC, so the input RPC stays the only `any_peer`
@@ -1231,7 +1231,8 @@ management** (deciding what each peer may know).
   combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot]`. The
   client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
-  `GONE`, `BULLET_ENTER` and `SOUND`.
+  `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
+  entries]` (see "Server mobs"); the client still accepts the 5-field form as a snapshot with no mob payload.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1297,6 +1298,44 @@ management** (deciding what each peer may know).
 - **Q18 Body loot.** A dead player's body holds everything it carried and wore except the secure pouch, which stays
   with the player. Looting a body over the network arrives with networked loot (S5).
 - The server caps a raid at 8 peers. That is a technical limit, not a party-size rule.
+- **Server mobs (#266, #36 S4 D1; protocol 7).** The regular kinds as built: gunner, crawler, swarm, scavenger, spitter,
+  brute, vent moth. The captain, the stalker and the surge come with D3; a client draws mobs from D2.
+  - **Shared spawn.** `MobSpawner` (`scripts/mob/mob_spawner.gd`) holds the roster code `Main` used to inline:
+    `spawn_regular`, `spawn_captain`, `spawn_stalker`, `spawn_surge`. `Main` calls it unchanged (single player is the
+    same roster, order, loot seeds and candidates). The server (`NetRaid._spawn_mobs`) calls `spawn_regular` with the
+    level it built from the raid seed, under a `Mobs` node, so it spawns exactly the single-player roster.
+  - **Candidates.** Every mob's candidates are every live avatar (#263 `add_target`): a mob spawned before anyone
+    joined gets each avatar when its peer joins (`NetServer.add_peer`), and a mob added later gets every live avatar
+    (`NetServer.add_mob`, via the `Mobs` node's `child_entered_tree`).
+  - **Ids and namespaces.** A mob gets a small per-raid id (1, 2, ... in spawn order; `NetMobs`); a mob that dies leaving
+    a body gives that body the next body id (1, 2, ... in order of death). Ids live in their own namespaces
+    (`NetEvent.NS_MOB`, `NS_BODY`), never mixed with an avatar's ENet peer id (`NS_AVATAR`).
+  - **Entries.** Mob entry `[id, bits, position]`, `bits` = kind (4 bits) | `Mob.State` (3) | facing left (1) | HP byte
+    `ceil(hp / max_hp x 255)`, 1-255 for a live mob (8): 36 bytes encoded, for the R4 budget. Body entry `[id, kind,
+    position]`, no contents (looting is S5). A dead mob's entry ends (a `GONE` in the mob namespace at the next
+    snapshot) and its body entry begins in that same snapshot; a vent moth leaves no body.
+  - **Sight.** A mob reaches a viewer only through `NetServer.mob_relevant`: one of its fog sample points in sight
+    (`point_in_sight`, the N7 rule, one ray per point); a body through `body_relevant` on three points just above where
+    it lies. Each viewer gets a namespaced `GONE` when one leaves its sight; a KIA viewer sees none (F7).
+  - **Events (protocol 7).** Avatar shapes are unchanged. A mob's shot is `BULLET_SPAWN [.., mob id, 0, origin,
+    velocity, NS_MOB, projectile kind]`; a mob's or body's `GONE` is `[GONE, tick, id, namespace]`; a `BULLET_ENTER`
+    adds the projectile kind only for acid (`PROJ_ACID`), so a plain bullet entering view never says whether a mob or a
+    player fired it. Cues: `GUNSHOT` and `ACID`.
+  - **Mob projectiles** (a gunner's or scavenger's bullet, a spitter's acid) are server `Projectile`s hitting world and
+    `PLAYER`, as offline, and go through the S3 rules: the spawn (naming the mob) only to viewers that see the mob,
+    otherwise a `BULLET_ENTER` where it enters view and never within the mob's hitbox + 2 px (F1, from the mob's
+    positions this tick and last), leave-despawn, ends only to the viewers that see them, and a `SOUND` cue for an
+    unseen shot within 900 px.
+  - **Kill credit.** `Mob.take_damage` keeps the last damage source; `Mob.killer()` is it when it is a player. A death
+    calls the raid group's `register_kill(xp, mob, killer)` (single player: the one run, as before), and on the server
+    `NetServer.register_kill` credits the killer's W3 `RaidRun` (`NetServer.Peer.run`); a kill naming no avatar (a
+    grenade until S5) is nobody's. Raid end and results stay S6.
+  - **Noticing** uses the server avatar's `flashlight_on` (toggled by the input frame's flashlight bit) and its aim:
+    the #61 rule, unchanged.
+  - **Client (D1).** Accepts and type-checks the mob and body entries and the new events (a malformed one disconnects),
+    keeps the newest snapshot's `NetClient.mobs` and `bodies`, and applies the N11 ordering rule per namespace
+    (`NetClient.ns_gone_tick`).
+  - **Tests.** `tests/test_net_mobs.gd`; the S2/S3 net tests start the harness with mobs off (`NetRaid.spawn_mobs`).
 
 ### Server-owned profile (#155)
 

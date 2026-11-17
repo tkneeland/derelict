@@ -4,7 +4,7 @@ extends RefCounted
 ## ENet on 127.0.0.1 at a random port (20000-45000, one retry). Not a test itself (no test_ prefix, so run_all.sh never
 ## runs it alone); tests/test_net.gd, tests/test_net_combat.gd, tests/test_net_interest.gd and tests/test_net_fog.gd
 ## drive it. It also holds the reusable N7a leak checker (leaks, with avatar_truth and received_record: #265 S3, for S4
-## and S5 too):
+## and S5 too; #266 adds mob and body namespaces and mob_truth; tests/test_net_mobs.gd starts the server with its mobs):
 ##   var H := NetHarness.new(self)   # self: the test's SceneTree
 ##   H.arm_watchdog()                # FAIL: after WATCHDOG_SEC, every peer cleaned up, quit(1)
 ##   if await H.start(): ...         # server + A + B joined and settled
@@ -35,6 +35,8 @@ var a_id := 0
 var b_id := 0
 var sentinel: Profile
 var _sentinel_text := ""
+## The server's mobs as start() found them right after the server started (#266): [Mob, spawn position], spawn order.
+var mob_spawns: Array = []
 
 
 func _init(t: SceneTree) -> void:
@@ -98,8 +100,9 @@ func ticks(n: int) -> void:
 
 
 ## Start the server (on a random port, one retry) and clients A and B, and wait for both to join. `capture` turns on the
-## server's N7a outbox before anything is sent. Sets the sentinel profile first (S2.7).
-func start(seed_value := SEED, capture := false) -> bool:
+## server's N7a outbox before anything is sent. `mobs` (#266) lets the server spawn the level's mob roster, as a real
+## server does; the avatar-only tests (S2, S3) leave it off. Sets the sentinel profile first (S2.7).
+func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	sentinel = Profile.new()
 	sentinel.credits = SENTINEL_CREDITS
 	sentinel.read_only = true # a save() on it would write nothing
@@ -107,6 +110,7 @@ func start(seed_value := SEED, capture := false) -> bool:
 	Profile.current = sentinel
 	S = branch("S")
 	S.capture_outbox = capture
+	S.spawn_mobs = mobs
 	var p := 0
 	for attempt in 2:
 		p = randi_range(20000, 45000)
@@ -114,6 +118,11 @@ func start(seed_value := SEED, capture := false) -> bool:
 			break
 		p = 0
 	port = p
+	mob_spawns.clear()
+	if port != 0 and S.mobs_node != null: # the roster where it spawned, before any frame moves it
+		for m in S.mobs_node.get_children():
+			if m is Mob:
+				mob_spawns.append([m, (m as Mob).global_position])
 	check(port != 0, "server binds 127.0.0.1 on a random port")
 	if port == 0:
 		return false
@@ -165,6 +174,22 @@ func avatar_truth(id: int) -> Callable:
 		return {"pos": at, "hitbox": Rect2(at.x - size.x / 2.0, at.y - size.y, size.x, size.y)}
 
 
+## N7a ground truth for server mob `id` (#266), and for the body it leaves (a body lies where its mob died): a
+## Callable(tick) -> {"pos": its server position at that tick (NetMobs.history: debug builds with the outbox capture on),
+## "hitbox": its collision rect there}, or {} when the server holds no position for that tick.
+func mob_truth(id: int) -> Callable:
+	var m := S.server.mobs.mob(id)
+	var cs := m.get_node("CollisionShape2D") as CollisionShape2D
+	var server := S.server
+	return func(t: int) -> Dictionary:
+		var h: Dictionary = server.mobs.history.get(id, {})
+		if not h.has(t):
+			return {}
+		var at: Vector2 = h[t]
+		var size: Vector2 = (cs.shape as RectangleShape2D).size
+		return {"pos": at, "hitbox": Rect2(at + cs.position - size / 2.0, size)}
+
+
 ## A client's received record as N7a entries [server tick, kind, payload]: every snapshot it applied (debug log) and
 ## every event it accepted, each stamped with the payload's own server tick.
 static func received_record(c: NetClient) -> Array:
@@ -191,14 +216,19 @@ static func received_record(c: NetClient) -> Array:
 ## ids; Vector2, Vector2i, Rect2 / Rect2i (corners and centre), packed vectors, and consecutive floats (in an Array or a
 ## packed float array) are positions.
 ## The container and door clauses have nothing to check until S5: no container or door payload exists yet.
-static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) -> PackedStringArray:
+## `ns` (#266) is X's namespace. NetEvent.NS_AVATAR (the default) is the check above. For a mob (NS_MOB) or a mob body
+## (NS_BODY), whose ids are small per-raid counters, the id clause reads only the keys of that namespace: a mob entry
+## (snapshot index 5) or a body entry (index 6) with X's id, a GONE naming X in that namespace, and a mob's BULLET_SPAWN
+## naming X as shooter; an int elsewhere (a tick, a bullet id, an avatar's id) is not X. The position and attacker
+## clauses are the same for every namespace.
+static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int, ns := NetEvent.NS_AVATAR) -> PackedStringArray:
 	var out := PackedStringArray()
 	var x_bullets := {}
 	for e: Array in entries:
 		var pl: Variant = e[2]
 		if int(e[0]) < t0 or int(e[0]) > t1:
 			continue
-		if e[1] == &"event" and pl is Array and int(pl[0]) == NetEvent.BULLET_SPAWN and int(pl[3]) == x_id:
+		if e[1] == &"event" and pl is Array and int(pl[0]) == NetEvent.BULLET_SPAWN and _names(pl, 3, x_id, ns, NetEvent.shooter_ns(pl)):
 			x_bullets[int(pl[2])] = true
 	for e: Array in entries:
 		var t: int = e[0]
@@ -207,16 +237,17 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) 
 		var kind: StringName = e[1]
 		var pl: Variant = e[2]
 		var what := "%s at tick %d" % [kind, t]
-		if kind == &"snapshot" and pl is Array and (pl as Array).size() >= 4:
-			for entry: Variant in pl[3]:
+		var list_at: int = {NetEvent.NS_AVATAR: 3, NetEvent.NS_MOB: 5, NetEvent.NS_BODY: 6}[ns]
+		if kind == &"snapshot" and pl is Array and (pl as Array).size() > list_at:
+			for entry: Variant in pl[list_at]:
 				if entry is Array and int(entry[0]) == x_id:
-					out.append("id: %s lists X as a puppet entry" % what)
+					out.append("id: %s lists X as a %s entry" % [what, ["puppet", "mob", "body"][ns]])
 		var ev_kind := -1
 		if kind == &"event" and pl is Array and not (pl as Array).is_empty():
 			ev_kind = int(pl[0])
-			if ev_kind == NetEvent.BULLET_SPAWN and int(pl[3]) == x_id:
+			if ev_kind == NetEvent.BULLET_SPAWN and _names(pl, 3, x_id, ns, NetEvent.shooter_ns(pl)):
 				out.append("id: %s is a bullet spawn naming X as shooter" % what)
-			elif ev_kind == NetEvent.GONE and int(pl[2]) == x_id:
+			elif ev_kind == NetEvent.GONE and _names(pl, 2, x_id, ns, NetEvent.gone_ns(pl)):
 				out.append("id: %s is a GONE naming X" % what)
 			elif ev_kind in [NetEvent.BULLET_HIT, NetEvent.BULLET_DESPAWN] and x_bullets.has(int(pl[2])):
 				out.append("attacker: %s ends bullet %d, whose spawn named X" % [what, int(pl[2])])
@@ -227,7 +258,7 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) 
 		var ints := []
 		var vecs := []
 		_leaves(pl, ints, vecs, ev_kind == NetEvent.SOUND)
-		if ints.has(x_id):
+		if ns == NetEvent.NS_AVATAR and ints.has(x_id):
 			out.append("id: %s holds X's id" % what)
 		if vecs.is_empty():
 			continue
@@ -239,6 +270,12 @@ static func leaks(entries: Array, x_id: int, truth: Callable, t0: int, t1: int) 
 			if v.distance_to(tr.pos) <= 2.0 or (tr.hitbox as Rect2).has_point(v):
 				out.append("position: %s holds %s, at X (%s, hitbox %s)" % [what, v, tr.pos, tr.hitbox])
 	return out
+
+
+## Does event `pl` name X at `at`? For an avatar X (peer ids never collide with a counter) any namespace's field counts;
+## for a mob or body X only a field in X's own namespace `field_ns`.
+static func _names(pl: Array, at: int, x_id: int, ns: int, field_ns: int) -> bool:
+	return pl.size() > at and int(pl[at]) == x_id and (ns == NetEvent.NS_AVATAR or field_ns == ns)
 
 
 ## Every id (int) and position leaf of a payload, depth first (see leaks). `sound`: the payload is a SOUND cue, whose

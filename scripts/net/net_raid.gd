@@ -5,14 +5,16 @@ extends Node2D
 ## server's seed, owns the avatars and drives the tick order. Server logic lives in NetServer, client logic in
 ## NetClient. Slice 2's server combat (#264): avatars shoot and take damage on the server (PvP, the N15 kit), and every
 ## server-to-client payload leaves through _send (N7a); N11 events go by _net_event. A client draws cosmetic bullets and
-## an HP/ammo HUD; mobs, loot, doors and fog come later. The profile is server-owned (#155): the server
+## an HP/ammo HUD; loot and doors come later. Server mobs (#266): the server spawns the level's regular mob roster
+## through MobSpawner (Main's own spawner) under its Mobs node; a client accepts their snapshot entries and events but
+## does not draw them yet. The profile is server-owned (#155): the server
 ## loads it per player id, pushes it on join and after every change; a client only holds a read-only mirror and sends
 ## validated intents (NetIntent), never a profile, credits, items or XP.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 6 # v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 7 # v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue; v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -85,6 +87,11 @@ var profiles_received := 0
 ## Server, tests only: keep every payload _send sends in the peer's N7a outbox (NetServer.Peer.outbox). Read only in a
 ## debug build; a release build never records.
 var capture_outbox := false
+## Server: spawn the level's mobs (#266, on in every real server). The in-process tests of the avatar-only slices (S2,
+## S3) turn it off before start_server, so their scenarios stay about avatars.
+var spawn_mobs := true
+## Server: the parent of every mob and of every projectile a mob fires (null with no mobs).
+var mobs_node: Node2D
 
 
 func _ready() -> void:
@@ -131,11 +138,32 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 		auth = web
 	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
 	server.raid_seed = level.layout_seed
+	if spawn_mobs:
+		_spawn_mobs()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	_mp().peer_packet.connect(_on_peer_packet)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	print("NET: server listening on %s:%d seed %d" % [bind, port, level.layout_seed])
 	return OK
+
+
+## Server (#266, #36 S4 D1): the level's regular mob roster, spawned by MobSpawner exactly as single player spawns it
+## (same level seeds and indices), under the Mobs node. Every mob and every projectile a mob fires is handed to the
+## server as it enters the tree (_on_mobs_child). The captain, the stalker and the surge come with D3.
+func _spawn_mobs() -> void:
+	mobs_node = Node2D.new()
+	mobs_node.name = "Mobs"
+	add_child(mobs_node)
+	mobs_node.child_entered_tree.connect(_on_mobs_child)
+	var none: Array[Player] = [] # no avatar yet: NetServer.add_peer adds each to every live mob
+	MobSpawner.spawn_regular(mobs_node, level, none)
+
+
+func _on_mobs_child(n: Node) -> void:
+	if n is Mob:
+		server.add_mob(n as Mob)
+	elif n is Projectile and (n as Projectile).shooter is Mob:
+		server.add_mob_projectile(n as Projectile)
 
 
 func _on_peer_connected(id: int) -> void:

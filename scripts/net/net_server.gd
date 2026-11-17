@@ -10,7 +10,10 @@ extends RefCounted
 ## viewer's eye read once per snapshot tick; a GONE goes when an entity leaves a viewer's sight, a bullet whose
 ## shooter a viewer cannot see reaches it only as a BULLET_ENTER where it enters its sight (N6), and an unseen gunshot
 ## within Sfx.MAX_DISTANCE as a SOUND cue (N7). A bullet that leaves a peer's sight is despawned for it there (N6), and
-## a KIA viewer is relevant to itself only (N7).
+## a KIA viewer is relevant to itself only (N7). Server mobs (#266, #36 S4): every mob the raid spawns gets an id in the
+## mob namespace (NetMobs) and every live avatar as a candidate; mobs and their bodies reach a viewer through the same
+## sight rule (mob_relevant, body_relevant, with GONEs per namespace), mob projectiles through the same N6 rules as an
+## avatar's, and a mob killed by an avatar credits that avatar's run (register_kill).
 
 ## 2^32: the divisor turning a 32-bit hash word into a roll in [0, 1).
 const U32_RANGE := 4294967296.0
@@ -119,6 +122,13 @@ class Peer:
 	## S3: the live bullets this peer knows (bullet id -> true): it got a BULLET_SPAWN or BULLET_ENTER and the bullet has
 	## not left its sight since. Only they get its end event.
 	var known_bullets := {}
+	## S4: the mob ids and body ids listed in this peer's last snapshot (each namespace on its own); one leaving gets this
+	## peer a namespaced GONE.
+	var known_mobs := {}
+	var known_bodies := {}
+	## S4 (W3): this avatar's run: its kills and kill XP so far (RaidRun.register_kill). Raid results are S6: nothing
+	## ends it yet.
+	var run := RaidRun.new()
 
 
 ## The raid this server runs (null in unit tests).
@@ -132,9 +142,12 @@ var _sight_tick := -1
 ## The sight segment cast (point_in_sight), on LineOfSight.MASK: solid tiles block, and so will S5's closed doors, which
 ## sit on the same world layer. Platforms and ladders do not.
 var _ray := PhysicsRayQueryParameters2D.new()
-## S3: live server bullets: bullet id -> {node: the Projectile, shooter: peer id, seq, born: the tick it was fired},
-## checked every tick for entering or leaving a viewer's sight (N6).
+## S3: live server bullets: bullet id -> {node: the Projectile, shooter: peer id or mob id, ns: the shooter's namespace
+## (NetEvent.NS_AVATAR or NS_MOB), kind: NetEvent.PROJ_*, seq, born: the tick it was fired}, checked every tick for
+## entering or leaving a viewer's sight (N6).
 var _live := {}
+## S4: the raid's mobs and their bodies (ids, entries, positions).
+var mobs := NetMobs.new()
 ## Bullets fired during this tick's avatar loop, announced (spawn, entry, sound) after it (F6: one sight time).
 var _fired: Array[int] = []
 ## True while step() runs the avatar loop.
@@ -170,11 +183,75 @@ func add_peer(id: int, avatar: Player, remote := true) -> void:
 	p.avatar = avatar
 	p.remote = remote
 	peers[id] = p
+	p.run.player = avatar
 	if avatar != null and avatar.net_role == Player.NetRole.SERVER:
 		avatar.spread_provider = _spread_offset.bind(id)
 		avatar.projectile_spawned.connect(_on_projectile.bind(id))
 		avatar.damaged.connect(_on_damaged.bind(id))
 		avatar.died.connect(_on_died.bind(id))
+	if avatar != null:
+		for mid in range(1, mobs.count() + 1): # S4: every live mob may notice the new avatar (#263)
+			var m := mobs.mob(mid)
+			if m != null and m.state != Mob.State.DEAD:
+				m.add_target(avatar)
+
+
+## S4: a mob joined the raid (spawned under NetRaid's Mobs node): give it an id, every live avatar as a candidate (#263),
+## and listen for its death.
+func add_mob(m: Mob) -> void:
+	if mobs.id_of(m) != 0:
+		return
+	var id := mobs.register(m)
+	for p: Peer in peers.values():
+		if not p.kia and p.avatar != null:
+			m.add_target(p.avatar)
+	m.died.connect(_on_mob_died.bind(id), CONNECT_ONE_SHOT)
+
+
+## S4: a projectile a mob fired (a gunner's or scavenger's bullet, a spitter's acid), seen as it enters the tree: it
+## gets a bullet id and goes through the same N6 rules as an avatar's shot (announced at once, or after the avatar loop
+## when fired inside it).
+func add_mob_projectile(b: Projectile) -> void:
+	var mid := mobs.id_of(b.shooter)
+	if mid == 0:
+		return
+	bullets += 1
+	var bullet_id := bullets
+	b.ended.connect(_on_bullet_ended.bind(bullet_id))
+	_live[bullet_id] = {"node": b, "shooter": mid, "ns": NetEvent.NS_MOB,
+		"kind": NetEvent.PROJ_ACID if b is AcidSpit else NetEvent.PROJ_BULLET, "seq": 0, "born": tick}
+	if _stepping:
+		_fired.append(bullet_id)
+	else:
+		_announce(bullet_id)
+
+
+## S4: mob `id` died. Its entry ends (each viewer that knew it gets a GONE at its next snapshot) and its body, if it
+## left one, gets a body id; the kill goes to the run of the avatar that dealt the killing hit.
+func _on_mob_died(_at: Vector2, id: int) -> void:
+	var m := mobs.mob(id)
+	if m == null:
+		return
+	mobs.note_death(id)
+	register_kill(m.xp_reward(), m, m.killer())
+
+
+## S4 (Raid.register_kill's rule on the server): the kill and its XP go to the run of `killer`'s avatar; a kill naming
+## no avatar (a grenade until S5, or nothing known) is nobody's.
+func register_kill(xp: int, mob: Node, killer: Node) -> void:
+	var r := run_for(killer)
+	if r != null:
+		r.register_kill(xp, mob)
+
+
+## The run of the peer whose avatar is `avatar`, or null.
+func run_for(avatar: Node) -> RaidRun:
+	if avatar == null:
+		return null
+	for p: Peer in peers.values():
+		if p.avatar == avatar:
+			return p.run
+	return null
 
 
 ## The N15 kit's bag: a pistol, KIT_MAGS pistol magazines of `ammo` in one stack, one bandage.
@@ -236,7 +313,8 @@ func _on_projectile(b: Projectile, id: int) -> void:
 	var bullet_id := bullets
 	var p: Peer = peers.get(id)
 	b.ended.connect(_on_bullet_ended.bind(bullet_id))
-	_live[bullet_id] = {"node": b, "shooter": id, "seq": p.current_seq if p != null else 0, "born": tick}
+	_live[bullet_id] = {"node": b, "shooter": id, "ns": NetEvent.NS_AVATAR, "kind": NetEvent.PROJ_BULLET,
+		"seq": p.current_seq if p != null else 0, "born": tick}
 	if _stepping:
 		_fired.append(bullet_id)
 	else:
@@ -246,23 +324,27 @@ func _on_projectile(b: Projectile, id: int) -> void:
 ## A new bullet's spawn, at the shot tick: a live peer to whom the shooter is relevant under N7's snapshot-tick sight
 ## cache gets the spawn event (shooter id and seq, N11); any other live peer gets nothing until the bullet enters its
 ## sight (_check_bullets: BULLET_ENTER, N6), and a SOUND cue at the muzzle when it is within Sfx.MAX_DISTANCE of the
-## shot (N7: no entity id). A KIA peer gets neither (F7).
+## shot (N7: no entity id). A KIA peer gets neither (F7). A mob's shot (S4) is the same with the mob's sight: its spawn
+## names the mob (NS_MOB) and the projectile kind, and its cue is the kind's (ACID for acid).
 func _announce(bullet_id: int) -> void:
 	var lb: Dictionary = _live.get(bullet_id, {})
 	if lb.is_empty() or not is_instance_valid(lb.node):
 		return
 	var b: Projectile = lb.node
 	var shooter: int = lb.shooter
-	var ev := NetEvent.bullet_spawn(int(lb.born), bullet_id, shooter, int(lb.seq), b.global_position, b.velocity)
+	var ns := int(lb.ns)
+	var ev := NetEvent.bullet_spawn(int(lb.born), bullet_id, shooter, int(lb.seq), b.global_position, b.velocity) \
+		if ns == NetEvent.NS_AVATAR else NetEvent.mob_shot(int(lb.born), bullet_id, shooter, b.global_position, b.velocity, int(lb.kind))
 	for viewer: int in peers:
 		var v: Peer = peers[viewer]
 		if v.kia:
 			continue
-		if relevant(viewer, shooter):
+		var sees_shooter := relevant(viewer, shooter) if ns == NetEvent.NS_AVATAR else mob_relevant(viewer, shooter)
+		if sees_shooter:
 			v.known_bullets[bullet_id] = true
 			_emit(viewer, ev)
 		elif v.avatar != null and v.avatar.global_position.distance_to(b.global_position) <= Sfx.MAX_DISTANCE:
-			_emit(viewer, NetEvent.sound(int(lb.born), NetEvent.GUNSHOT, b.global_position))
+			_emit(viewer, NetEvent.sound(int(lb.born), NetEvent.cue_for(int(lb.kind)), b.global_position))
 
 
 ## A bullet's end goes only to the peers that still know it (it was in their sight at this tick's check). A hit whose
@@ -325,7 +407,8 @@ func _check_bullets() -> void:
 			continue
 		var b: Projectile = lb.node
 		var at := b.global_position
-		var at_muzzle := _near_shooter(int(lb.shooter), at)
+		var at_muzzle := _near_shooter(int(lb.shooter), at) if int(lb.ns) == NetEvent.NS_AVATAR \
+			else mobs.near(int(lb.shooter), at, MUZZLE_MARGIN)
 		for viewer: int in peers:
 			var v: Peer = peers[viewer]
 			var seen := point_in_sight(viewer, at)
@@ -335,7 +418,7 @@ func _check_bullets() -> void:
 					_emit(viewer, NetEvent.bullet_end(tick - 1, bullet_id, false))
 			elif seen and not at_muzzle:
 				v.known_bullets[bullet_id] = true
-				_emit(viewer, NetEvent.bullet_enter(tick - 1, bullet_id, at, b.velocity))
+				_emit(viewer, NetEvent.bullet_enter(tick - 1, bullet_id, at, b.velocity, int(lb.kind)))
 
 
 ## F1: is `at` within `shooter`'s hitbox (read from its collision shape) grown by MUZZLE_MARGIN, where the shooter stood
@@ -519,6 +602,7 @@ func step(delta: float) -> bool:
 		p.history[tick] = p.avatar.global_position
 		p.history.erase(tick - HISTORY_TICKS)
 	_stepping = false
+	mobs.record(tick, OS.is_debug_build() and raid != null and raid.capture_outbox)
 	var snapshot_tick := tick % SNAPSHOT_EVERY == 0
 	if snapshot_tick or _sight_tick < 0:
 		_eyes.clear() # every avatar has moved: this snapshot tick's eyes are read afresh, once each
@@ -542,6 +626,32 @@ func relevant(viewer: int, entity: int) -> bool:
 	if v == null or v.kia or e == null or e.kia or e.avatar == null:
 		return false
 	for pt: Vector2 in sight_points(e.avatar):
+		if point_in_sight(viewer, pt):
+			return true
+	return false
+
+
+## S4: may `viewer` know about mob `id`? A live mob is relevant while one of its sight points (Mob.fog_sample_points, the
+## points the fog tests for it) is in the viewer's sight (point_in_sight); a dead mob never is (its body may be:
+## body_relevant), and a KIA viewer sees no mob (F7).
+func mob_relevant(viewer: int, id: int) -> bool:
+	var m := mobs.mob(id)
+	var v: Peer = peers.get(viewer)
+	if m == null or v == null or v.kia or m.state == Mob.State.DEAD or not m.is_inside_tree():
+		return false
+	for pt: Vector2 in m.fog_sample_points():
+		if point_in_sight(viewer, pt):
+			return true
+	return false
+
+
+## S4: may `viewer` know about mob body `body_id`? While one of its points (NetMobs.body_points) is in its sight.
+func body_relevant(viewer: int, body_id: int) -> bool:
+	var b := mobs.body_node(body_id)
+	var v: Peer = peers.get(viewer)
+	if b == null or v == null or v.kia or not b.is_inside_tree():
+		return false
+	for pt: Vector2 in NetMobs.body_points(b.global_position):
 		if point_in_sight(viewer, pt):
 			return true
 	return false
@@ -599,8 +709,9 @@ func _clear_from(v: Peer, eye: Vector2, point: Vector2) -> bool:
 
 
 ## The snapshot for `viewer`: [server tick, ack seq, own movement state, puppet entries, own combat state (HP, ammo,
-## reload, slot: Player.combat_state)]. Only relevant avatars are listed (a KIA avatar never is); an avatar listed in
-## this viewer's last snapshot that is not relevant now gets it a GONE first (S3).
+## reload, slot: Player.combat_state), mob entries, body entries]. Only relevant avatars, mobs and bodies are listed (a
+## KIA avatar and a dead mob never are; a dead mob's body entry begins where its mob entry ends); an entity listed in
+## this viewer's last snapshot that is not relevant now gets it a GONE first, in its own namespace (S3, S4).
 func snapshot_for(viewer: int) -> Array:
 	var me: Peer = peers[viewer]
 	var others := []
@@ -613,7 +724,32 @@ func snapshot_for(viewer: int) -> Array:
 		if not now.has(id):
 			_emit(viewer, NetEvent.gone(tick, id))
 	me.known = now
-	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state()]
+	var mob_list := []
+	var body_list := []
+	var now_mobs := {}
+	var now_bodies := {}
+	for mid in range(1, mobs.count() + 1):
+		var m := mobs.mob(mid)
+		if m == null:
+			continue
+		if m.state != Mob.State.DEAD:
+			if mob_relevant(viewer, mid):
+				mob_list.append(NetMobs.entry(mid, m))
+				now_mobs[mid] = true
+			continue
+		var bid := mobs.body_of(mid)
+		if bid > 0 and body_relevant(viewer, bid):
+			body_list.append(mobs.body_entry(bid))
+			now_bodies[bid] = true
+	for mid: int in me.known_mobs:
+		if not now_mobs.has(mid):
+			_emit(viewer, NetEvent.gone(tick, mid, NetEvent.NS_MOB))
+	for bid: int in me.known_bodies:
+		if not now_bodies.has(bid):
+			_emit(viewer, NetEvent.gone(tick, bid, NetEvent.NS_BODY))
+	me.known_mobs = now_mobs
+	me.known_bodies = now_bodies
+	var s := [tick, me.ack, me.avatar.get_move_state(), others, me.avatar.combat_state(), mob_list, body_list]
 	me.sent.append([tick, me.ack, s[2]])
 	if me.sent.size() > SENT_RECORD:
 		me.sent.pop_front()

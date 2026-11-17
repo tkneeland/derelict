@@ -36,7 +36,10 @@ const MAX_COSMETIC_RECORDS := 200
 ## Received snapshots kept in the debug test record (30 s at 20 Hz).
 const MAX_SNAPSHOT_LOG := 600
 ## The sound a SOUND cue plays, by cue: one entry per NetEvent.CUES value (NetEvent.valid admits no other cue).
-const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot"}
+const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit"}
+## Fields of a snapshot before protocol 7's mob payload, and with it ([..., mob entries, body entries], #266).
+const SNAPSHOT_FIELDS := 5
+const SNAPSHOT_FIELDS_MOBS := 7
 
 var raid: NetRaid
 var local: Player
@@ -98,6 +101,13 @@ var sound_log: Array = []
 var hold_snapshots := false
 ## The snapshots held back while hold_snapshots is set, in arrival order (the test delivers or clears them).
 var held: Array = []
+## S4 (#266): the mobs and mob bodies of the newest applied snapshot (id -> entry, NetMobs' shapes), after the N11
+## ordering rule in each namespace. Nothing draws them yet (D2); nothing on a client simulates a mob.
+var mobs := {}
+var bodies := {}
+## N11 ordering rule per namespace (#266): NetEvent.NS_MOB / NS_BODY -> {id: the server tick of the last GONE for it}. Ids
+## of different namespaces never mix (an avatar's stay in gone_tick).
+var ns_gone_tick := {NetEvent.NS_MOB: {}, NetEvent.NS_BODY: {}}
 
 
 func _init(owner: NetRaid, avatar: Player) -> void:
@@ -106,9 +116,11 @@ func _init(owner: NetRaid, avatar: Player) -> void:
 
 
 ## True when `s` is a well-formed snapshot: [tick: int, ack: int, own movement state, [puppet entry, ...], own combat
-## state]. Every field is type-checked and every number finite, so nothing downstream indexes or converts a bad value.
+## state], and from protocol 7 (#266) also [mob entry, ...] and [body entry, ...] (NetMobs.valid_entry /
+## valid_body_entry; the 5-field form carries no mob payload). Every field is type-checked and every number finite, so
+## nothing downstream indexes or converts a bad value.
 static func valid_snapshot(s: Variant) -> bool:
-	if typeof(s) != TYPE_ARRAY or (s as Array).size() != 5:
+	if typeof(s) != TYPE_ARRAY or ((s as Array).size() != SNAPSHOT_FIELDS and (s as Array).size() != SNAPSHOT_FIELDS_MOBS):
 		return false
 	var a: Array = s
 	if typeof(a[0]) != TYPE_INT or typeof(a[1]) != TYPE_INT or not _valid_move_state(a[2]) or typeof(a[3]) != TYPE_ARRAY \
@@ -116,6 +128,16 @@ static func valid_snapshot(s: Variant) -> bool:
 		return false
 	for e: Variant in a[3]:
 		if not _valid_puppet_entry(e):
+			return false
+	if a.size() == SNAPSHOT_FIELDS:
+		return true
+	if typeof(a[5]) != TYPE_ARRAY or typeof(a[6]) != TYPE_ARRAY:
+		return false
+	for e: Variant in a[5]:
+		if not NetMobs.valid_entry(e):
+			return false
+	for e: Variant in a[6]:
+		if not NetMobs.valid_body_entry(e):
 			return false
 	return true
 
@@ -193,8 +215,22 @@ func store_snapshot(s: Variant) -> bool:
 	_snaps.append([t, entries])
 	if _snaps.size() > MAX_SNAPSHOTS:
 		_snaps.pop_front()
+	mobs = _ns_entries(s[5] if s.size() == SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_MOB, t)
+	bodies = _ns_entries(s[6] if s.size() == SNAPSHOT_FIELDS_MOBS else [], NetEvent.NS_BODY, t)
 	snapshots_seen += 1
 	return true
+
+
+## A snapshot's mob or body entries (tick `t`) by id, without those built before that id's last GONE in namespace `ns`
+## (the N11 ordering rule, per namespace).
+func _ns_entries(list: Array, ns: int, t: int) -> Dictionary:
+	var out := {}
+	var gones: Dictionary = ns_gone_tick[ns]
+	for e: Array in list:
+		var id := int(e[0])
+		if t > int(gones.get(id, -1)):
+			out[id] = e
+	return out
 
 
 ## RPC handler side: apply a well-formed N11 event (the test log `events` is kept in debug builds only). Returns false
@@ -229,7 +265,11 @@ func _apply_event(ev: Array) -> void:
 		NetEvent.BULLET_ENTER:
 			_on_bullet_enter(ev)
 		NetEvent.GONE:
-			_on_gone(int(ev[2]), int(ev[1]))
+			var ns := NetEvent.gone_ns(ev)
+			if ns == NetEvent.NS_AVATAR:
+				_on_gone(int(ev[2]), int(ev[1]))
+			else:
+				_on_ns_gone(ns, int(ev[2]), int(ev[1]))
 		NetEvent.SOUND:
 			_on_sound(int(ev[2]), ev[3])
 
@@ -250,6 +290,16 @@ func _on_gone(id: int, t: int) -> void:
 		if raid != null:
 			raid.remove_puppet(puppets[id])
 		puppets.erase(id)
+
+
+## S4 GONE for a mob or a mob body (#266): forget it at once, and ignore it in any snapshot at or below the GONE's tick
+## (the N11 ordering rule, kept per namespace).
+func _on_ns_gone(ns: int, id: int, t: int) -> void:
+	var gones: Dictionary = ns_gone_tick[ns]
+	if t <= int(gones.get(id, -1)):
+		return
+	gones[id] = t
+	(mobs if ns == NetEvent.NS_MOB else bodies).erase(id)
 
 
 ## N7: a positional cue (no entity): played where it happened (nothing audible headless); debug builds keep a record.
@@ -290,10 +340,12 @@ func _on_bullet_enter(ev: Array) -> void:
 		rec.id = c.id
 		rec.late = late
 		rec.entered = true
+		rec.kind = NetEvent.projectile_kind(ev)
 
 
 ## A spawn event: the own shot's prediction snaps to it, any other spawn draws a bullet; a remote shooter's shot (seen,
-## or it would have come as an entry) is also heard at its origin, as a SOUND cue is (F9).
+## or it would have come as an entry) is also heard at its origin, as a SOUND cue is (F9). A mob's shot (#266) is never
+## the own one, whatever its small id; its cue is its projectile kind's.
 func _on_bullet_spawn(ev: Array) -> void:
 	var bullet_id: int = ev[2]
 	var shooter: int = ev[3]
@@ -302,10 +354,11 @@ func _on_bullet_spawn(ev: Array) -> void:
 	var vel: Vector2 = ev[6]
 	var late := _late_ticks(int(ev[1]))
 	var at := origin + vel * float(late) * _physics_delta() # N11: fast-forwarded by the ticks the event came late
-	if shooter != raid.my_id:
-		_play_cue(NetEvent.GUNSHOT, origin)
+	var own := NetEvent.shooter_ns(ev) == NetEvent.NS_AVATAR and shooter == raid.my_id
+	if not own:
+		_play_cue(NetEvent.cue_for(NetEvent.projectile_kind(ev)), origin)
 	var c: Dictionary = {}
-	if shooter == raid.my_id:
+	if own:
 		for p: Dictionary in cosmetics:
 			if bool(p.predicted) and not bool(p.snapped) and int(p.seq) == bseq:
 				c = p
@@ -321,6 +374,8 @@ func _on_bullet_spawn(ev: Array) -> void:
 	var rec: Dictionary = c.rec
 	if not rec.is_empty():
 		rec.id = bullet_id
+		rec.shooter_ns = NetEvent.shooter_ns(ev)
+		rec.kind = NetEvent.projectile_kind(ev)
 		rec.snapped = true
 		rec.late = late
 		rec.snap_origin = at
@@ -337,7 +392,7 @@ func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shoote
 	if OS.is_debug_build():
 		rec = {"tick": client_tick, "id": -1, "seq": bseq, "shooter": shooter, "predicted": predicted, "origin": at,
 			"dir": vel.normalized(), "snapped": false, "late": 0, "snap_origin": Vector2.ZERO, "snap_dir": Vector2.ZERO,
-			"removed": false, "removed_by": "", "entered": false}
+			"removed": false, "removed_by": "", "entered": false, "shooter_ns": NetEvent.NS_AVATAR, "kind": NetEvent.PROJ_BULLET}
 		cosmetic_log.append(rec)
 		if cosmetic_log.size() > MAX_COSMETIC_RECORDS:
 			cosmetic_log.pop_front()

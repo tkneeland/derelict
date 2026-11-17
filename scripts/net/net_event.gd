@@ -13,6 +13,14 @@ extends RefCounted
 ##   BULLET_ENTER   [kind, tick, bullet id, position: Vector2, velocity: Vector2]  (#265 N6: a bullet whose shooter this
 ##                  peer cannot see, from where it enters its sight; no shooter id and no seq)
 ##   SOUND          [kind, tick, cue, position: Vector2]  (#265 N7: a positional cue, e.g. an unseen gunshot; no entity id)
+## Protocol 7 (#266, #36 S4) adds mobs and mob bodies, whose small per-raid ids live in their own namespaces (NS_MOB,
+## NS_BODY), never confused with an avatar's ENet peer id (NS_AVATAR). The avatar shapes above are unchanged; a mob's
+## add trailing fields:
+##   BULLET_SPAWN   [kind, tick, bullet id, shooter mob id, 0, origin, velocity, NS_MOB, projectile kind]  (a mob's shot)
+##   GONE           [kind, tick, entity id, namespace]  (NS_MOB or NS_BODY; an avatar's GONE keeps the 3-field form)
+##   BULLET_ENTER   [kind, tick, bullet id, position, velocity, projectile kind]  (a projectile other than a bullet, i.e.
+##                  acid; a plain bullet keeps the 5-field form whoever fired it, so an entry never tells a mob's shot
+##                  from a player's)
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -23,15 +31,41 @@ const GONE := 6
 const BULLET_ENTER := 7
 const SOUND := 8
 
-## SOUND cues: a small int naming what was heard, never who made it.
+## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob.
 const GUNSHOT := 1
-const CUES := [GUNSHOT]
+const ACID := 2
+const CUES := [GUNSHOT, ACID]
+
+## Entity namespaces (#266): an avatar is named by its ENet peer id, a mob and a mob body each by a small per-raid id.
+const NS_AVATAR := 0
+const NS_MOB := 1
+const NS_BODY := 2
+## Projectile kinds (#266): what the client draws (acid arcs under gravity).
+const PROJ_BULLET := 0
+const PROJ_ACID := 1
+const PROJ_KINDS := [PROJ_BULLET, PROJ_ACID]
 
 
 ## A bullet left a gun: where it starts, its velocity, and the shooter's input seq (the shooter's client matches its
 ## predicted bullet by it).
 static func bullet_spawn(tick: int, bullet_id: int, shooter: int, seq: int, origin: Vector2, velocity: Vector2) -> Array:
 	return [BULLET_SPAWN, tick, bullet_id, shooter, seq, origin, velocity]
+
+
+## A mob's shot (#266): the shooter is a mob id (NS_MOB), the seq is 0 (a mob has no input), and the projectile kind
+## says what to draw.
+static func mob_shot(tick: int, bullet_id: int, mob_id: int, origin: Vector2, velocity: Vector2, kind: int) -> Array:
+	return [BULLET_SPAWN, tick, bullet_id, mob_id, 0, origin, velocity, NS_MOB, kind]
+
+
+## The namespace of a BULLET_SPAWN's shooter: NS_MOB for a mob's shot, else NS_AVATAR.
+static func shooter_ns(ev: Array) -> int:
+	return int(ev[7]) if ev.size() == 9 else NS_AVATAR
+
+
+## The SOUND cue a projectile kind makes when it is fired unseen.
+static func cue_for(kind: int) -> int:
+	return ACID if kind == PROJ_ACID else GUNSHOT
 
 
 ## A bullet's end: BULLET_HIT when it struck something, BULLET_DESPAWN when its life ran out.
@@ -49,14 +83,33 @@ static func death(tick: int) -> Array:
 	return [DEATH, tick]
 
 
-## An entity (a peer id) left the viewer's sight: sight lost, KIA or disconnect.
-static func gone(tick: int, entity: int) -> Array:
-	return [GONE, tick, entity]
+## An entity left the viewer's sight. An avatar (a peer id, the 3-field form): sight lost, KIA or disconnect. A mob or a
+## mob body (#266: a small id in NS_MOB / NS_BODY, the namespaced form): sight lost, or the mob died (its body begins).
+static func gone(tick: int, entity: int, ns := NS_AVATAR) -> Array:
+	return [GONE, tick, entity] if ns == NS_AVATAR else [GONE, tick, entity, ns]
 
 
-## A bullet entering the sight of a viewer that cannot see its shooter: where it is now and its velocity, nothing else.
-static func bullet_enter(tick: int, bullet_id: int, position: Vector2, velocity: Vector2) -> Array:
-	return [BULLET_ENTER, tick, bullet_id, position, velocity]
+## The namespace of a GONE's entity.
+static func gone_ns(ev: Array) -> int:
+	return int(ev[3]) if ev.size() == 4 else NS_AVATAR
+
+
+## A projectile entering the sight of a viewer that cannot see its shooter: where it is now and its velocity, nothing
+## else. A plain bullet keeps the 5-field form whoever fired it; another kind (acid) adds its kind (#266).
+static func bullet_enter(tick: int, bullet_id: int, position: Vector2, velocity: Vector2, kind := PROJ_BULLET) -> Array:
+	if kind == PROJ_BULLET:
+		return [BULLET_ENTER, tick, bullet_id, position, velocity]
+	return [BULLET_ENTER, tick, bullet_id, position, velocity, kind]
+
+
+## The projectile kind of a BULLET_SPAWN or BULLET_ENTER (PROJ_BULLET for the plain forms).
+static func projectile_kind(ev: Array) -> int:
+	match int(ev[0]):
+		BULLET_SPAWN:
+			return int(ev[8]) if ev.size() == 9 else PROJ_BULLET
+		BULLET_ENTER:
+			return int(ev[5]) if ev.size() == 6 else PROJ_BULLET
+	return PROJ_BULLET
 
 
 ## A positional sound cue: what was heard (a CUES constant) and where, never who.
@@ -73,8 +126,13 @@ static func valid(ev: Variant) -> bool:
 		return false
 	match int(a[0]):
 		BULLET_SPAWN:
-			return a.size() == 7 and typeof(a[2]) == TYPE_INT and typeof(a[3]) == TYPE_INT and typeof(a[4]) == TYPE_INT \
-				and _is_vec(a[5]) and _is_vec(a[6])
+			if a.size() != 7 and a.size() != 9:
+				return false
+			if not (typeof(a[2]) == TYPE_INT and typeof(a[3]) == TYPE_INT and typeof(a[4]) == TYPE_INT and _is_vec(a[5])
+					and _is_vec(a[6])):
+				return false
+			return a.size() == 7 or (typeof(a[7]) == TYPE_INT and int(a[7]) == NS_MOB and int(a[3]) >= 1
+				and typeof(a[8]) == TYPE_INT and PROJ_KINDS.has(int(a[8])))
 		BULLET_HIT, BULLET_DESPAWN:
 			return a.size() == 3 and typeof(a[2]) == TYPE_INT
 		DAMAGE:
@@ -83,9 +141,15 @@ static func valid(ev: Variant) -> bool:
 		DEATH:
 			return a.size() == 2
 		GONE:
-			return a.size() == 3 and typeof(a[2]) == TYPE_INT
+			if a.size() == 3:
+				return typeof(a[2]) == TYPE_INT
+			return a.size() == 4 and typeof(a[2]) == TYPE_INT and typeof(a[3]) == TYPE_INT \
+				and (int(a[3]) == NS_MOB or int(a[3]) == NS_BODY)
 		BULLET_ENTER:
-			return a.size() == 5 and typeof(a[2]) == TYPE_INT and _is_vec(a[3]) and _is_vec(a[4])
+			if a.size() != 5 and a.size() != 6:
+				return false
+			return typeof(a[2]) == TYPE_INT and _is_vec(a[3]) and _is_vec(a[4]) \
+				and (a.size() == 5 or (typeof(a[5]) == TYPE_INT and PROJ_KINDS.has(int(a[5]))))
 		SOUND:
 			return a.size() == 4 and typeof(a[2]) == TYPE_INT and CUES.has(int(a[2])) and _is_vec(a[3])
 	return false

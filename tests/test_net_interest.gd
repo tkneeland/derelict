@@ -114,7 +114,7 @@ func test_event_units() -> void:
 			all_bad = false
 			print("  accepted a malformed event: %s" % [e])
 	check(all_bad, "%d malformed GONE / BULLET_ENTER / SOUND events are all refused" % bad.size())
-	check(NetRaid.PROTOCOL_VERSION == 6, "protocol 6 (S3 events and sight-filtered snapshots)")
+	check(NetRaid.PROTOCOL_VERSION >= 6, "protocol 6 or later (S3 events and sight-filtered snapshots; %d)" % NetRaid.PROTOCOL_VERSION)
 
 
 ## The checker must find a leak of every clause (and pass a clean record), or a clean S3.1 would prove nothing.
