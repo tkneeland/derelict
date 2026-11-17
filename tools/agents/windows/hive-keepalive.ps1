@@ -86,6 +86,8 @@ while ($true) {
     # allowlist for the unattended session, for example --permission-mode / acceptEdits / --allowedTools / Bash(git:*)
     $argFile = Join-Path $stateDir "keepalive-args.txt"
     if (Test-Path $argFile) { $argList += @(Get-Content $argFile | Where-Object { $_.Trim() -ne "" -and -not $_.TrimStart().StartsWith("#") } | ForEach-Object { $_.Trim() }) }
+    # Start-Process joins the array with spaces and no quoting: quote an argument that contains whitespace
+    $argList = @($argList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } })
     if ($SkipPermissions) { $argList += "--dangerously-skip-permissions" }
     $started = Get-Date
     Write-Log "session starting"
