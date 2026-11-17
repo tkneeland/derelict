@@ -156,9 +156,12 @@ class Peer:
 	## #268, the owner's loaner rule: uid -> true for each N15 kit stack the server placed into this peer's empty loadout.
 	## Only a preference now (which stacks are stripped first); the loan itself is `loaned`.
 	var loaner := {}
-	## The loan, per item (split/merge-proof): item id -> units lent. An extract removes exactly these units of each item
-	## from what the avatar carries, wherever they sit; a KIA or MIA removes them from the pouch only.
+	## The loan, per item (split/merge-proof): item id -> units still lent, drawn down as kit units are used up (a reload,
+	## a med, a throw: NetRaid._on_items_used). An extract removes these units of each item from what the avatar carries,
+	## wherever they sit; a KIA or MIA only the kit-uid stacks parked in the pouch (NetRaid._strip_loaner).
 	var loaned := {}
+	## #268 F2 (T2): item id -> units the pouch held at the join (the player's own, set only with a loan): never stripped.
+	var pre_raid := {}
 	var kia_tick := -1
 	## The shoulder eye it saw from when it died (its snapshot-tick eye): a bullet that ends on the tick it was killed is
 	## judged from here (_on_bullet_ended). Vector2.INF while alive.
@@ -363,12 +366,9 @@ func _on_mob_died(_at: Vector2, id: int) -> void:
 
 
 ## S4 (Raid.register_kill's rule on the server): the kill and its XP go to the run of `killer`'s avatar; a grenade's
-## (#267 D3) to its thrower's; a kill naming no avatar (nothing known) is nobody's.
+## (#267 D3) to its thrower's (_killer_avatar); a kill naming no avatar (nothing known) is nobody's.
 func register_kill(xp: int, mob: Node, killer: Node) -> void:
-	if killer is Grenade and _thrown.has(killer):
-		var tp: Peer = peers.get(int(_thrown[killer]))
-		killer = tp.avatar if tp != null else null
-	var r := run_for(killer)
+	var r := run_for(_killer_avatar(killer))
 	if r != null:
 		r.register_kill(xp, mob)
 
@@ -444,9 +444,11 @@ func _on_container_changed(uid: int) -> void:
 ## One raid intent packet (NetIntent.RAID_MAGIC) from `sender`, already identified by the packet's peer (#267, N3a).
 ## Counted against the peer's budget first (over it: dropped, raid_throttled); a packet that does not decode is rejected
 ## as MALFORMED; anything else is queued for the next tick, where RaidIntents validates and applies it. True when queued.
+## #268 F2 (T3): a peer whose raid is over (its run ended, whatever the outcome, MIA included, or its result applied) is
+## ignored: nothing it sends can put loot into a loadout its result already settled.
 func receive_raid_intent(sender: int, bytes: PackedByteArray) -> bool:
 	var p: Peer = peers.get(sender)
-	if p == null or p.extracted or p.looting == null or not is_instance_valid(p.looting):
+	if p == null or _raid_done(p) or p.looting == null or not is_instance_valid(p.looting):
 		ignored += 1 # #268: an extracted avatar has left the raid
 		return false
 	var window := floori(tick / float(INTENT_WINDOW_TICKS))
@@ -463,6 +465,11 @@ func receive_raid_intent(sender: int, bytes: PackedByteArray) -> bool:
 		return false
 	p.raid_queue.append(intent)
 	return true
+
+
+## #268 F2 (T3): `p`'s raid is over: extracted, its run ended (EXTRACTED, KIA or MIA), or its result applied (in_raid).
+func _raid_done(p: Peer) -> bool:
+	return p.extracted or not p.in_raid or (p.run != null and p.run.is_over())
 
 
 func _count_rejection(p: Peer, why: StringName) -> void:
@@ -486,8 +493,8 @@ func _apply_raid_intents() -> void:
 		var p: Peer = peers[id]
 		var queue := p.raid_queue
 		p.raid_queue = []
-		if p.looting == null or not is_instance_valid(p.looting):
-			continue
+		if p.looting == null or not is_instance_valid(p.looting) or _raid_done(p):
+			continue # #268 F2 (T3): queued before the run ended: dropped, never applied
 		for intent: Variant in queue:
 			if intent.action in RULE_ACTIONS: # #268: POWER and PAY are the raid's rules, not the session's
 				var why := _apply_rule_intent(p, intent)

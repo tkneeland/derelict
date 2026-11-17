@@ -114,7 +114,7 @@ signal result_received(stats: RaidStats)
 ## `time_left` is -1 until the server has said; `zone_name` is "" while the avatar stands in no open zone.
 var time_left := -1.0
 var extract_progress := 0.0
-var extract_time := 8.0
+var extract_time := Raid.EXTRACT_TIME
 var zone_name := ""
 var zone_kind := ""
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.

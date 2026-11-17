@@ -150,8 +150,9 @@ func _release_gui_focus() -> void:
 
 
 ## E: closes the bag first, then opens the nearest container in range. With no container in range it toggles the
-## nearest door (#45) instead, so a door never steals E from a container. Returns true if a container opened or a
-## door toggled.
+## nearest door (#45) instead, so a door never steals E from a container. On a networked client with neither (#268
+## D2), E falls back to `net_rules` (the raid rules' POWER / PAY intent). Returns true if a container opened, a door
+## toggled or a rule intent was sent.
 func interact() -> bool:
 	var closing := bag_open and is_networked() # a client's close is only sent: its bag shows open until the server says
 	close_bag()

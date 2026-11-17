@@ -1296,7 +1296,8 @@ management** (deciding what each peer may know).
   7 (#266) mobs and bodies; 8 (#267 D1) containers, `CONTENTS`, `OWN`, raid intents; 9 (#267 D2) doors; 10 (#267 D3,
   R1) grenades, `EXPLOSION`, `BLAST`, `REFUSED`, `MED`, `THROW`, JSON intents, `OWN`'s perks and busy bits; 11 (#268)
   the `RESULT` event and the `POWER` and `PAY` raid intents (see "Raid rules and results"): new shapes a protocol-10
-  peer would refuse mid-raid, so the bump refuses it at the hello.
+  peer would refuse mid-raid, so the bump refuses it at the hello; 12 (#268 D2) the `raid_info` clock field (a seventh
+  field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules").
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1320,7 +1321,8 @@ management** (deciding what each peer may know).
     `SOUND` with the positional `BLAST` cue to the rest within 900 px; `REFUSED` (reason, door uid) to the actor alone.
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
     malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and the own
-    state joined in #267 (`CONTENTS`, `OWN`: "Server loot"); raid results join with S6. **Ordering rule** (built in
+    state joined in #267 (`CONTENTS`, `OWN`: "Server loot"); raid results joined in #268 (`RESULT` and `RAID_STATE`:
+    "Raid rules and results"). **Ordering rule** (built in
     #265): the client keeps, per entity, the server tick of the last `GONE` (`NetClient.gone_tick`); a snapshot at or
     below it has that entity's entry ignored (it was built before the entity left sight), a later one re-adds it. On a
     `GONE` the client drops the puppet and the entity's stored entries up to that tick at once. Events for one entity
@@ -1673,12 +1675,18 @@ management** (deciding what each peer may know).
     rejection changes nothing and is counted per peer by reason: `reach`, `blocked`, `unknown`, `dead`, `state` (the
     switch already on; a zone that is not a smuggler's, already open (a second payment), sealed or breached) and
     `funds` (new: too few credits). An accepted `POWER` flips the switch silently (`PowerSwitch.flip`) and the raid's
-    own handler opens the conditional zones; an accepted `PAY` is `Raid.pay_smuggler`.
+    own handler opens the conditional zones; an accepted `PAY` is `Raid.pay_smuggler`. A paid smuggler zone opens for
+    every player in the raid, not only the payer (one shared `Raid`, one zone state: #268 F2, T8).
   - **Smuggler credits: the server profile's (a recorded deviation).** The plan said "the N15 credits", but N15 was
     "until #155", and the owner moved arming to the real server profile (#267). So `PAY` takes
     `ExtractZone.SMUGGLER_FEE` (250) from the payer's server `Profile.credits` and saves at once, exactly as offline's
     `_pay_smuggler` does with the local profile, then pushes the profile; `Peer.credits` is gone. Reversible if the
     owner prefers a per-raid 250.
+  - **Crash guard (#268 F2, T5).** That save also writes the in-raid loadout. So, as offline (Main marks, Boot
+    resolves), the server uses `Profile`'s own guard: at a join it resolves a raid an earlier server left unsettled
+    (`resolve_abandoned_raid`: a death) and marks this one started (`mark_raid_started`, saved); every settled result
+    clears the mark (`apply_extract` / `apply_death`). A server crash mid-raid therefore costs the loadout (a death) at
+    the player's next join instead of banking the raid bag.
   - **Vault and the captain's ID.** As offline: the captain's ID is an item in the captain's body, looted with raid
     intents like any stack; a `DOOR` open of the vault door opens it only for an actor carrying the card in its bag or
     pouch (the check runs on the server, in `VaultDoor.interact`); otherwise its actor gets `REFUSED` (#267 D3).
@@ -1686,14 +1694,25 @@ management** (deciding what each peer may know).
     (the clock reached 0 while the run was unfinished and the peer connected; resolved one tick late, as offline, so a
     lethal hit on the last tick wins as KIA). `NetRaid._settle` handles each ended run at the next server tick, in this
     order:
-    1. **The loaner (owner rule on #268).** The server records, per peer, how many units of
-       each item it lent when it placed the kit into an empty loadout (`Peer.loaned`, counted per item, so splitting
-       or merging stacks cannot dodge it; `Peer.loaner` keeps the kit stack uids only to strip those stacks first). On
-       an extract the hand's stack goes back first, then exactly that many units of each item are removed wherever they
-       sit (the bag, the pouch, worn armor), never more than lent, so looted units of the same item bank. On a KIA or
-       MIA (since #268 D2) the lent units are stripped from the pouch only (same bound), before the profile is saved,
-       so parking the kit pistol in the pouch and dying keeps nothing; the rest of the kit is in the body (or lost) like anything carried. The run's item lines are then what is banked (the bag), and its XP the run's kill
-       XP plus `Profile.extract_xp` of that bag (50 plus 10% of its value).
+    0. **The session closes (#268 F2, T3).** The hand's stack goes back (its grid, the bag or the pouch), the open
+       container and the bag close, and queued raid intents are dropped. From the moment a run ends (any outcome, MIA
+       included) or its result is applied, the peer's raid intents are ignored (`NetServer.receive_raid_intent`, and the
+       queue skips them), so nothing can reach a loadout the death rule already wiped, nor be banked by a later profile
+       move.
+    1. **The loaner (owner rule on #268: lent kit units are taken back on an extract; everything else the player
+       carries out, looted or its own, banks as normal).** The server records, per peer, how many units of each item it
+       lent when it placed the kit into an empty loadout (`Peer.loaned`, counted per item, so splitting or merging
+       stacks cannot dodge it; `Peer.loaner` keeps the kit stack uids only to strip those stacks first), and what the
+       pouch held at the join (`Peer.pre_raid`: the player's own). Kit units used up in the raid are drawn off the loan
+       first (`Player.items_used`: a reload's ammo, a finished med, a throw; #268 F2). On an extract the units still on
+       loan are removed wherever they sit (the bag, the pouch, worn armor), kit-uid stacks first, never more than the
+       units carried beyond what the pouch held before the raid: so looted units of the same item, and the player's own
+       pouch stacks, bank. *Recorded deviation (agent default, owner sign-off pending, reversible):* the owner's text
+       says nothing special happens on a death or MIA; on a KIA or MIA (since #268 D2) the server still removes pouch
+       stacks that carry a kit uid (only those, same bound), before the profile is saved, which closes the "park the kit
+       in the pouch, die, keep it" farm. The rest of the kit is in the body (or lost) like anything carried. The run's
+       item lines are then what is banked (the bag), and its XP the run's kill XP plus `Profile.extract_xp` of that bag
+       (50 plus 10% of its value).
     2. `NetRaid.resolve_raid(id, kind, xp)` applies it to the server profile and saves (`extract`: `apply_extract` and
        the XP; `death` / `mia`: `apply_death`, plus the run's kill XP), and pushes it; the levels gained and the level
        after go into the run's `RaidStats`.
@@ -1715,7 +1734,7 @@ management** (deciding what each peer may know).
       own peer only) with its snapshots: every snapshot while its avatar stands in an open zone (and once as it leaves),
       else once a second. The client keeps `NetClient.time_left` and counts it down between updates; at 0 it just reads
       0 until the server's MIA result arrives. `NetRaidHud` draws it with the offline HUD's own widgets
-      (`Hud.draw_clock`, `Hud.draw_extract`), and hides it once the peer's result is in. The clock never ends a raid on a
+      (`hud.gd`'s static `draw_clock` / `draw_extract`), and hides it once the peer's result is in. The clock never ends a raid on a
       client. The clock starts at server start, not at the first join.
     - **Own extract progress.** The same event mirrors the avatar's own `RaidRun` progress and zone; the HUD shows the
       offline extract bar from it.
@@ -1726,7 +1745,7 @@ management** (deciding what each peer may know).
       the server validates (a repeat is a counted STATE rejection). The server sends no rejection reason, so the client
       shows no refusal text for these (the locked vault door's REFUSED is the only one).
     - **Result screen.** The `RESULT` event opens the single-player `RaidSummary` on the rebuilt `RaidStats`
-      (`NetRaid._on_result_received`, display clients only). Continue (button, Enter, Space, Esc, R) calls
+      (`NetRaid._on_result_received`, display clients only; a test's `show_summary` is read only in a debug build). Continue (button, Enter, Space, Esc, R) calls
       `NetRaid.leave_to_menu`: the peer closes and the client goes back to the title route (Boot with the net flags
       ignored, as after a failed login). The client writes no profile: the server already saved. The server's
       disconnect after the raid ends does not close the screen.
@@ -1746,6 +1765,11 @@ management** (deciding what each peer may know).
     result is KIA at its death, or KIA (`RaidRun.end_disconnected`, not MIA) when the clock reaches 0. Then the profile
     closes and the peer goes. A disconnect after the run ended, or with no raid, behaves as before (profile closed,
     peer removed). The immediate MIA on a mid-raid disconnect is gone. No reconnect (#156).
+  - **One run per player per raid (#268 F2, T1, T4).** The server keeps every player id that has had a run in this
+    raid (`NetRaid._had_run`, set at the join). A hello naming one is refused (`played`: "You already played this raid.
+    Join the next one."), even after its result closed its peer: back in, it would get a fresh kit and walk to its own
+    body. A hello once the raid is over or its clock has reached 0 is refused too (`raid_over`): it would only go MIA
+    at once. Both are per process; the next raid starts with no one played.
   - **Raid end and process exit.** When every run has ended (or the clock ran out with no run) and every result is
     settled, the server prints `NET: raid finished` and emits `NetRaid.raid_finished`, once. A real `--server`
     process (`standalone`) then waits `RESULT_GRACE_SEC` (1 s) so each `RESULT` arrives first, disconnects its peers,
@@ -1755,7 +1779,8 @@ management** (deciding what each peer may know).
     of `Raid.duration_for`; the real clock still runs and still ends the raid. A test sets the same through
     `NetRaid.test_raid_duration` (the harness's `raid_duration`), also read only in a debug build.
   - **Tests.** `tests/test_net_raid_rules.gd` (S6.1-S6.5, E5, the loaner, the power switch, the vault, N7a for
-    results). The S1-S5 tests that disconnected a peer mid-raid now expect Q23 (`test_net`, `test_net_interest`,
+    results; #268 F2: a PvP grenade kill's credit, the rejoin after a result and the late join refused, the loan drawn
+    down by use with looted ammo and the player's own pouch bandage banked, and nothing applied after a MIA). The S1-S5 tests that disconnected a peer mid-raid now expect Q23 (`test_net`, `test_net_interest`,
     `test_net_loot` F9, `test_net_profile`, `test_net_auth`), and `test_net_combat` expects B's KIA result to be
     applied and no per-avatar credits.
 
@@ -1843,7 +1868,8 @@ server derives the player id; a client never names one.
   pose as a Steam account: the ids live in different namespaces (`dev_steam_<id>` is not `steam_<id>`). All headless tests
   use it (`--allow-dev-login` on the server, `--dev-login <name>` on clients).
 - **Failure.** A refused peer is sent one reliable reject packet (magic `0x52` plus a short code: `bad_hello`, `version`,
-  `token`, `timeout`, `dev_disabled`, `bad_name`, `invalid_ticket`, `unavailable`, `in_use`) and disconnected 0.3 s later
+  `token`, `timeout`, `dev_disabled`, `bad_name`, `invalid_ticket`, `unavailable`, `in_use`; since #268 F2 `played` and
+  `raid_over`: "One run per player per raid") and disconnected 0.3 s later
   so the code arrives first. The client turns the code into a message (`NetAuth.message_for`), logs `NET: login failed:
   ...`, and a windowed client shows the `LoginFailed` screen with that message and a Back to title button (Boot, with the
   net flags ignored for the rest of the run). A client with neither a dev login nor a Steam ticket reports `no_steam`

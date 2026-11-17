@@ -23,8 +23,10 @@ const BOSS_DURATION := 1800.0
 ## Raid length in seconds. Defaults to the normal cap; a level with the captain's lair raises it to BOSS_DURATION
 ## (see duration_for) when the map is built, before the events and HUD read it.
 @export var raid_duration := NORMAL_DURATION
+## Seconds standing in an open zone to extract, by default (a networked client shows it until the server says, #268).
+const EXTRACT_TIME := 8.0
 ## Seconds standing in an open zone to extract.
-@export var extract_time := 8.0
+@export var extract_time := EXTRACT_TIME
 ## Remaining time after pressing the debug short-timer key (T).
 @export var debug_short_time := 30.0
 ## Damage dealt by the debug hurt key (K).
@@ -226,7 +228,9 @@ func _pay_smuggler(z: ExtractZone) -> bool:
 
 
 ## Pays the smuggler at `z` from `profile` (offline the local one; on the server the payer's server profile, #268) and
-## opens the zone. False when the credits do not cover the fee.
+## opens the zone. False when the credits do not cover the fee. The save writes the in-raid loadout too; both offline
+## (Main) and on the server (NetRaid's join, #268 F2) the profile is marked raid_in_progress first, so a crash after it
+## resolves as a death on the next open, never as a banked bag.
 func pay_smuggler(z: ExtractZone, profile: Profile) -> bool:
 	if profile.credits < ExtractZone.SMUGGLER_FEE:
 		return false

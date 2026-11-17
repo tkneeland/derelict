@@ -22,14 +22,22 @@ extends SceneTree
 ##   loaner: B (the kit) takes a crate item and extracts in an open zone: its profile banked the item and none of the
 ##     kit's stacks
 ##   N7a: every result payload in an outbox is that peer's own; each connected client got exactly its own result
+##   S6.3 (T1, #268 F2): once C's result is settled, C's player id is refused if it logs in to the same raid again
+##   F2 (T2, T6): F and G join with the kit and a bandage of their own in the pouch. F throws a real frag (a THROW
+##     intent); its blast kills a wounded G: the kill is F's ({"Player": 1}) and G's killer "another player". G's own
+##     pouch bandage survives the death; the kit bandage it parked beside it does not. F reloads through all its kit
+##     ammo (the loan drawn down to 0), loots 20 rounds and extracts: it banks the looted rounds and its own bandage, no
+##     kit stack
 ##   S6.2: the clock reaches 0: D (connected) is MIA, E (disconnected, alive) is KIA; every run ended exactly once, the
 ##     sink received exactly one result per avatar, raid_finished went out once, and the harness server did not quit
+##   T3: D held a pile open as the clock ran out: its result closed the session, and a TRANSFER it sends (or had queued)
+##     after its MIA is not applied, nor does a profile move bank anything; T4: a login after the clock ran out is refused
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
-const WATCHDOG_SEC := 200.0
+const WATCHDOG_SEC := 260.0
 ## The raid's length here (NetRaid.test_raid_duration): long enough for every scenario before S6.2.
-const RAID_SEC := 50.0
+const RAID_SEC := 80.0
 ## A's profile fixture: the credits it starts with (enough for one smuggler exit, with some left).
 const A_CREDITS := 400
 ## The kit's stacks (N15): what a loaner looks like.
@@ -42,16 +50,22 @@ var B: NetRaid
 var C: NetRaid
 var D: NetRaid
 var E: NetRaid
+var F: NetRaid
+var G: NetRaid
 var a_id := 0
 var b_id := 0
 var c_id := 0
 var d_id := 0
 var e_id := 0
+var f_id := 0
+var g_id := 0
 var a_pid := ""
 var b_pid := ""
 var c_pid := ""
 var d_pid := ""
 var e_pid := ""
+var f_pid := ""
+var g_pid := ""
 var sink: RecordingSink
 var _finished := 0
 var _ended := {}
@@ -86,6 +100,8 @@ func _initialize() -> void:
 		await scenario_disconnect_kill()
 		_scan_results()
 		await scenario_extracts()
+		_scan_results()
+		await scenario_f2()
 		_scan_results()
 		await scenario_clock()
 		_scan_results()
@@ -404,6 +420,16 @@ func scenario_disconnect_kill() -> void:
 	await H.wait(func() -> bool: return not S.server.peers.has(c_id), "C's peer to close")
 	check(not S.server.peers.has(c_id) and body.is_inside_tree() and _uids(body.inventory) == kit_c,
 		"after its result C's peer closed, and its body still holds everything it carried (%s)" % _contents(body.inventory))
+	# T1 (#268 F2): one run per player per raid. Back in, C would get a fresh kit and walk to its own body.
+	var refused0 := S.refused
+	var again := H.branch("C3")
+	again.config["dev_login"] = "t_c"
+	again.start_client("127.0.0.1", H.port)
+	await H.wait(func() -> bool: return again.login_error != "", "C's rejoin after its result to be refused")
+	check(again.login_error == "played" and again.client == null and S.refused == refused0 + 1
+		and not S.server.peers.values().any(func(q: NetServer.Peer) -> bool: return q.player_id == c_pid),
+		"T1: after its result C cannot log in to the same raid again (played): no avatar, no kit, its body untouched")
+	H.free_branch(again)
 	var run_a := _peer(a_id).run
 	check(run_a.stats.kills_by_type == {"Player": 1} and run_a.kill_xp == 0,
 		"the kill is credited once to A's run (%s)" % run_a.stats.kills_by_type)
@@ -571,6 +597,109 @@ func _loot(id: int, who: NetRaid, avoid: Array) -> ItemStack:
 	return null
 
 
+# --- #268 F2: a PvP grenade kill; the loan drawn down; the player's own pouch stacks --------------------------------------
+
+func scenario_f2() -> void:
+	print("-- F2: a PvP grenade kill; the loaner drawn down by use; own pouch stacks survive extract and death")
+	for who in ["f", "g"]: # each brings a bandage of its own in the pouch (cached: the join finds it)
+		S.profiles.open(NetAuth.dev_player_id("t_" + who), false).pouch.auto_place(ItemStack.new(ItemRegistry.get_def(&"bandage")))
+	F = await _join("F")
+	G = await _join("G")
+	if F == null or G == null:
+		return
+	f_id = F.my_id
+	g_id = G.my_id
+	var pf := _peer(f_id)
+	var pg := _peer(g_id)
+	f_pid = pf.player_id
+	g_pid = pg.player_id
+	var own_f := _uids(pf.pouch)
+	var own_g := _uids(pg.pouch)
+	check(own_f.size() == 1 and own_g.size() == 1 and pf.loaner.size() == 3 and pg.loaner.size() == 3
+		and int(pf.pre_raid.get(&"bandage", 0)) == 1 and int(pg.pre_raid.get(&"bandage", 0)) == 1,
+		"fixture: F and G each carry the kit (a loan) and a bandage of their own in the pouch")
+	if own_f.size() != 1 or own_g.size() != 1:
+		return
+	var parked_g := _park_kit(pg, &"ammo") # the farm the death strip closes; its kit bandage stays in the bag
+	check(parked_g != 0 and pg.pouch.items().size() == 2, "fixture: G parked its kit ammo in the pouch, beside its own bandage")
+	await H.wait(func() -> bool: return F.client.own_tick >= 0 and G.client.own_tick >= 0, "F's and G's own-state mirrors")
+	# The grenade: F throws a real frag (a THROW intent); wounded G stands where it lies when it goes off.
+	var spawn := S.level.player_spawn
+	var av_f := H.avatar(f_id)
+	var av_g := H.avatar(g_id)
+	await _place(g_id, spawn)
+	await _place(f_id, spawn)
+	var frag := ItemStack.new(ItemRegistry.get_def(&"frag"))
+	check(av_f.inventory.auto_place(frag), "fixture: F carries a frag")
+	var thrown: Array = []
+	av_f.grenade_thrown.connect(func(gr: Grenade) -> void: thrown.append(gr))
+	F.send_raid_intent({"action": RaidIntents.THROW, "item": frag.uid, "speed": Grenade.MIN_SPEED})
+	await H.wait(func() -> bool: return not thrown.is_empty(), "F's grenade")
+	if thrown.is_empty():
+		return
+	var gr: Grenade = thrown[0]
+	av_g.hp = 1.0
+	var until := Time.get_ticks_msec() + int((Grenade.FUSE + 1.0) * 1000.0)
+	while is_instance_valid(gr) and not gr.exploded and Time.get_ticks_msec() < until: # G follows the rolling grenade
+		av_g.global_position = gr.global_position
+		av_g.velocity = Vector2.ZERO
+		await physics_frame
+	await H.wait(func() -> bool: return pg.kia, "G's death by F's grenade", 5.0)
+	await H.wait(func() -> bool: return not sink.of(g_pid).is_empty(), "G's result")
+	var rg: Array = sink.of(g_pid)
+	var sg: RaidStats = rg[0][1] if not rg.is_empty() else null
+	check(pg.kia and sg != null and sg.outcome == Raid.Outcome.KIA and sg.killer == NetServer.PVP_KILLER,
+		"T6: F's grenade killed G: G's result is KIA by \"%s\"" % (sg.killer if sg != null else "?"))
+	check(pf.run.stats.kills_by_type == {"Player": 1} and not pf.kia,
+		"T6: the grenade kill is credited once to its thrower F's run (%s)" % pf.run.stats.kills_by_type)
+	check(pg.pouch.with_uid(own_g[0]).size() == 1 and pg.pouch.with_uid(parked_g).is_empty()
+		and pg.profile.pouch.with_uid(own_g[0]).size() == 1 and pg.profile.loadout.items().is_empty(),
+		"T2: G's own pouch bandage survives its death (the bandage loan is not taken from it); the kit ammo it parked there is taken back")
+	# F uses up its kit ammo (each reload takes rounds from the bag), then loots 20 rounds of its own.
+	av_f.hp = av_f.max_hp
+	var lent := int(pf.loaned.get(&"ammo", 0))
+	var reloads := 0
+	while av_f.reserve_ammo() > 0 and reloads < 32:
+		av_f.ammo = 0
+		av_f._finish_reload()
+		reloads += 1
+	check(lent > 0 and av_f.reserve_ammo() == 0 and int(pf.loaned.get(&"ammo", -1)) == 0,
+		"T2: F reloaded through all %d lent rounds: the ammo loan is drawn down to 0" % lent)
+	await _place(f_id, spawn + Vector2(40, 0))
+	var pile := LootContainer.pile()
+	var looted := ItemStack.new(ItemRegistry.get_def(&"ammo"), 20)
+	pile.inventory.auto_place(looted)
+	S.level.add_child(pile)
+	pile.global_position = av_f.global_position
+	await H.ticks(3)
+	F.send_raid_intent({"action": RaidIntents.OPEN, "container": pile.uid})
+	await H.wait(func() -> bool: return pf.looting.current == pile, "F's view of the pile")
+	F.send_raid_intent({"action": RaidIntents.TRANSFER, "item": looted.uid, "from": RaidIntents.GRID_CONTAINER})
+	await H.wait(func() -> bool: return av_f.inventory.count_of(&"ammo") == 20, "the 20 rounds in F's bag")
+	var kit_band: ItemStack = null # F leaves its kit bandage behind: the bandage loan must not take its own instead
+	for st in av_f.inventory.items():
+		if st.def.id == &"bandage" and pf.loaner.has(st.uid):
+			kit_band = st
+	check(kit_band != null, "fixture: F still carries its kit bandage")
+	if kit_band != null:
+		F.send_raid_intent({"action": RaidIntents.TRANSFER, "item": kit_band.uid, "from": RaidIntents.GRID_BAG})
+		await H.wait(func() -> bool: return pile.inventory.with_uid(kit_band.uid).size() == 1, "F's kit bandage in the pile")
+	F.send_raid_intent({"action": RaidIntents.CLOSE})
+	await H.wait(func() -> bool: return pf.looting.current == null, "F's pile view closed")
+	var stash0 := _contents(pf.profile.stash)
+	var zo: ExtractZone = S.rules.zones[_zone_index("open") - 1]
+	await _place(f_id, _feet_in(zo))
+	await H.wait(func() -> bool: return not sink.of(f_pid).is_empty(), "F's extract", 20.0)
+	var rf: Array = sink.of(f_pid)
+	var stash := _contents(pf.profile.stash)
+	check(rf.size() == 1 and (rf[0][1] as RaidStats).outcome == Raid.Outcome.EXTRACTED, "F extracted")
+	check(int(stash.get(&"ammo", 0)) - int(stash0.get(&"ammo", 0)) == 20,
+		"T2: fire the kit ammo, loot ammo, extract: F banked all 20 looted rounds (%d)" % (int(stash.get(&"ammo", 0)) - int(stash0.get(&"ammo", 0))))
+	check(pf.profile.stash.with_uid(own_f[0]).size() == 1 and int(stash.get(&"bandage", 0)) - int(stash0.get(&"bandage", 0)) == 1
+		and int(stash.get(&"pistol", 0)) == int(stash0.get(&"pistol", 0)) and not _overlaps(_uids(pf.profile.stash), pf.loaner.keys()),
+		"T2: F's own pouch bandage banked on the extract (it left the kit bandage behind); the kit pistol was taken back")
+
+
 # --- S6.2 -------------------------------------------------------------------------------------------------------------
 
 func scenario_clock() -> void:
@@ -589,6 +718,16 @@ func scenario_clock() -> void:
 		and sink.of(e_pid).is_empty(), "S6.3: a disconnected E standing in an open zone past the extract time makes no progress and is not extracted")
 	check(parked_d != 0 and pd.pouch.with_uid(parked_d).size() == 1, "fixture: D parked its kit bandage in the pouch")
 	check(S.rules.time_left > 0.0 and _finished == 0, "fixture: the raid is still running (%.1f s left)" % S.rules.time_left)
+	# T3: D holds a pile open as the clock runs out.
+	var av_d := H.avatar(d_id)
+	var pile := LootContainer.pile()
+	var prize := ItemStack.new(ItemRegistry.get_def(&"rifle"))
+	pile.inventory.auto_place(prize)
+	S.level.add_child(pile)
+	pile.global_position = av_d.global_position
+	await H.ticks(3)
+	D.send_raid_intent({"action": RaidIntents.OPEN, "container": pile.uid})
+	await H.wait(func() -> bool: return pd.looting.current == pile, "D's view of the pile")
 	await H.wait(func() -> bool: return _finished > 0, "the raid to finish", RAID_SEC + 10.0)
 	await H.ticks(10)
 	var rd: Array = sink.of(d_pid)
@@ -604,14 +743,38 @@ func scenario_clock() -> void:
 		"D's MIA result: its loadout lost, and its client got its own MIA result event")
 	check(not S.server.peers.has(e_id) and Profile.load_profile(S.profiles.path_for(e_pid)).loadout.items().is_empty(),
 		"E's KIA result was saved and its peer closed")
+	# T3: nothing D sends after its MIA reaches the raid or the profile.
+	check(pd.looting.current == null and not pd.looting.hold.is_holding() and not pd.looting.bag_open,
+		"T3: D's MIA result closed its raid session (the pile view, the hand)")
+	var ign0 := S.server.ignored
+	D.send_raid_intent({"action": RaidIntents.TRANSFER, "item": prize.uid, "from": RaidIntents.GRID_CONTAINER})
+	await H.wait(func() -> bool: return S.server.ignored > ign0, "D's post-MIA TRANSFER to be ignored")
+	pd.raid_queue.append({"action": RaidIntents.TRANSFER, "item": prize.uid, "from": RaidIntents.GRID_CONTAINER}) # as if queued before
+	await H.ticks(3)
+	check(pile.inventory.with_uid(prize.uid).size() == 1 and av_d.inventory.with_uid(prize.uid).is_empty() and pd.raid_queue.is_empty(),
+		"T3: a TRANSFER D sends (or had queued) after its MIA is not applied: the rifle stays in the pile")
+	var n0 := D.profiles_received
+	D.send_intent(NetIntent.move("loadout", Vector2i.ZERO, false))
+	await H.wait(func() -> bool: return D.profiles_received > n0, "D's post-MIA profile move to be answered")
+	check(pd.profile.loadout.items().is_empty() and pd.profile.stash.with_uid(prize.uid).is_empty()
+		and Profile.load_profile(S.profiles.path_for(d_pid)).stash.with_uid(prize.uid).is_empty(),
+		"T3: a profile move after D's MIA banks nothing from the raid")
+	# T4: a login after the clock ran out is refused (it would only go MIA at once, its loadout lost).
+	var late := H.branch("Late")
+	late.start_client("127.0.0.1", H.port)
+	await H.wait(func() -> bool: return late.login_error != "", "the late login to be refused")
+	check(late.login_error == "raid_over" and late.client == null
+		and not S.server.peers.values().any(func(q: NetServer.Peer) -> bool: return q.player_id == NetAuth.dev_player_id("t_late")),
+		"T4: a login after the clock ran out is refused (raid_over): no avatar, no run")
+	H.free_branch(late)
 	var once := true
 	for r: RaidRun in S.rules.runs:
 		once = once and r.is_over() and int(_ended.get(r, 0)) == 1
-	check(once and S.rules.runs.size() == 5, "S6.2: every run ended exactly once (%d runs)" % S.rules.runs.size())
+	check(once and S.rules.runs.size() == 7, "S6.2: every run ended exactly once (%d runs)" % S.rules.runs.size())
 	var per := {}
 	for e: Array in sink.got:
 		per[e[0]] = int(per.get(e[0], 0)) + 1
-	check(sink.got.size() == 5 and per.size() == 5 and per.values().all(func(n: int) -> bool: return n == 1),
+	check(sink.got.size() == 7 and per.size() == 7 and per.values().all(func(n: int) -> bool: return n == 1),
 		"E5: the sink received exactly one result per avatar (%d results, %s)" % [sink.got.size(), per])
 	await H.ticks(30)
 	check(_finished == 1 and S.multiplayer.multiplayer_peer != null and D.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED,
@@ -627,7 +790,7 @@ func _scan_results() -> void:
 	var by_pid := {}
 	for e: Array in sink.got:
 		by_pid[e[0]] = e[1]
-	var ids := [a_id, b_id, c_id, d_id, e_id]
+	var ids := [a_id, b_id, c_id, d_id, e_id, f_id, g_id].filter(func(i: int) -> bool: return i != 0)
 	for p: NetServer.Peer in S.server.peers.values():
 		for e: Array in p.outbox:
 			if e[1] != &"result":

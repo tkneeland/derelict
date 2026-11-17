@@ -82,7 +82,8 @@ var _state_zone := {}
 ## server's RESULT arrives, and whether the player left it (signal `left`).
 var raid_hud: NetRaidHud
 var summary: RaidSummary
-## A test (standalone false) can ask for the result screen as a display client would.
+## A test (standalone false) can ask for the result screen as a display client would. Read only in a debug build: a
+## release client opens it only with a display.
 var show_summary := false
 signal left
 var mode := NetLaunch.Mode.OFFLINE
@@ -161,6 +162,10 @@ var raid_over := false
 var _ended_runs: Array[RaidRun] = []
 ## Server (#268): extracted avatars, out of the tree (freed with this node).
 var _out_of_world: Array[Player] = []
+## Server (#268 F2, T1): every player id that has had a run in this raid (player id -> true), set at its join. One run
+## per player per raid: a hello naming one is refused ("played"), even after its peer is gone. Per process: the next
+## raid starts empty.
+var _had_run := {}
 
 
 func _ready() -> void:
@@ -389,18 +394,34 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 		if other.player_id == player_id:
 			_refuse_peer(id, "player id in use", "in_use")
 			return
+	if _had_run.has(player_id): # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body
+		_refuse_peer(id, "player already had a run in this raid", "played")
+		return
+	if raid_over or (rules != null and rules.time_left <= 0.0): # #268 F2 (T4): a late joiner would only go MIA at once
+		_refuse_peer(id, "the raid is over", "raid_over")
+		return
 	print("NET: login accepted for peer %d (%s)" % [id, "debug" if int(hello[1]) == NetAuth.KIND_DEV else "steam"])
 	var opened := profiles.open(player_id, true)
+	if opened != null:
+		# #268 F2 (T5): Profile's own crash guard, as offline (Main, Boot): a raid this server (or an earlier one) left
+		# unsettled is resolved as a death first, then this raid is marked started and saved, so a mid-raid save (the
+		# smuggler's fee) followed by a server crash cannot bank the raid bag. Every settled result clears the mark.
+		opened.resolve_abandoned_raid()
+		opened.mark_raid_started()
 	var lent := opened != null and opened.loadout.items().is_empty()
 	# #267: armed from this server profile before it enters the tree; its loadout is the raid inventory (loot lands here).
 	var avatar := _spawn_avatar(id, Player.NetRole.SERVER, opened)
 	server.add_peer(id, avatar, true, opened)
 	var p: NetServer.Peer = server.peers[id]
 	p.player_id = player_id
+	_had_run[player_id] = true
 	if lent: # #268, the owner's loaner rule: the kit placed into an empty loadout is lent, and an extract takes it back
 		for s in opened.loadout.items():
 			p.loaner[s.uid] = true
 			p.loaned[s.def.id] = int(p.loaned.get(s.def.id, 0)) + s.count
+		for s in p.pouch.items(): # #268 F2 (T2): what the pouch held before the raid is the player's own, never stripped
+			p.pre_raid[s.def.id] = int(p.pre_raid.get(s.def.id, 0)) + s.count
+		avatar.items_used.connect(_on_items_used.bind(id))
 	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token,
 		rules.time_left if rules != null else 0.0]) # the clock as it stands now: a late joiner starts right
 	push_profile(id)
@@ -716,7 +737,7 @@ func send_rule_intent() -> bool:
 ## Client (#268 D2): the server's RESULT arrived. With a display, open the single-player result screen on it (a
 ## headless client has none). The server already saved: nothing is written locally.
 func _on_result_received(stats: RaidStats) -> void:
-	if not (standalone and DisplayServer.get_name() != "headless") and not show_summary:
+	if not (standalone and DisplayServer.get_name() != "headless") and not (show_summary and OS.is_debug_build()):
 		return
 	if summary != null:
 		return
@@ -863,7 +884,7 @@ func build_loot_ui() -> void:
 	looting.net_send = send_raid_intent
 	looting.net_views = client.container_views
 	looting.net_doors = client.door_uids
-	looting.net_rules = func() -> bool: return send_rule_intent() # E with no container or door: POWER / PAY (#268 D2)
+	looting.net_rules = send_rule_intent # E with no container or door: POWER / PAY (#268 D2)
 	add_child(looting)
 	loot_layer = CanvasLayer.new()
 	loot_layer.name = "NetLoot"
@@ -1020,9 +1041,10 @@ func _tick_rules(delta: float) -> void:
 	_check_raid_over()
 
 
-## Server (#268): settle run `r`'s result, once, in order: on an extract the hand's stack goes back and the loaner kit
-## is stripped (_strip_loaner), and the run's items and XP are what is banked (the bag; Profile.extract_xp of it plus
-## the run's kill XP); resolve_raid applies it to the server profile and saves (unless a caller already resolved it);
+## Server (#268): settle run `r`'s result, once, in order: the peer's raid session closes (_close_session: the hand's
+## stack goes back, F2's T3); on an extract the loaner kit is stripped (_strip_loaner), and the run's items and XP are
+## what is banked (the bag; Profile.extract_xp of it plus the run's kill XP); resolve_raid applies it to the server
+## profile and saves (unless a caller already resolved it);
 ## the sink receives the RaidStats; the peer, and only it, gets a RESULT event. Then an extracted avatar leaves the
 ## world, and a disconnected peer's profile closes and the peer goes.
 func _settle(r: RaidRun) -> void:
@@ -1034,9 +1056,8 @@ func _settle(r: RaidRun) -> void:
 	if p == null:
 		return # its peer was removed before its run ended (a test calling resolve_raid, then disconnecting)
 	var xp := r.kill_xp
+	_close_session(p)
 	if r.outcome == Raid.Outcome.EXTRACTED:
-		if p.looting != null and is_instance_valid(p.looting):
-			p.looting.release_hold()
 		_strip_loaner(p)
 		var carried: Array[ItemStack] = []
 		carried.append_array(p.avatar.inventory.items())
@@ -1070,33 +1091,66 @@ func _settle(r: RaidRun) -> void:
 			av.queue_free()
 
 
+## Server (#268 F2, T3): a run ended, so the peer's raid session ends with it: the hand's stack goes back (its grid, the
+## bag or the pouch) before any strip or death rule reads them, the open container and the bag close, and queued raid
+## intents are dropped (NetServer.receive_raid_intent refuses any more: the run is over).
+func _close_session(p: NetServer.Peer) -> void:
+	p.raid_queue.clear()
+	var lt := p.looting
+	if lt == null or not is_instance_valid(lt):
+		return
+	lt.release_hold()
+	lt._leave_container()
+	lt._leave_bag()
+	p.own_dirty = true
+
+
+## Server (#268): the loaner kit units used up in the raid (Player.items_used: a reload's ammo, a med, a throw) are drawn
+## off the loan first (Peer.loaned), so an extract never takes back units that were spent, nor looted ones in their place.
+func _on_items_used(item_id: StringName, units: int, id: int) -> void:
+	var p: NetServer.Peer = server.peers.get(id) if server != null else null
+	if p == null or not p.loaned.has(item_id):
+		return
+	p.loaned[item_id] = maxi(0, int(p.loaned[item_id]) - units)
+
+
 ## Server (#268), the owner's loaner rule, counted per item so splitting or merging stacks cannot dodge it: on an extract,
-## exactly the units lent (Peer.loaned: item id -> units) are removed from what the avatar carries (the bag, the pouch,
-## worn armor; the hand was released into them first), wherever they sit, stacks that still carry a kit uid
-## (Peer.loaner) first, then any stack of that item; never more than was lent, so looted units of the same item bank.
-## `pouch_only` (a KIA or MIA, D2's rule) takes them only from the pouch, bounded by the same units.
+## the units still on loan (Peer.loaned: item id -> units, drawn down as kit units were used: _on_items_used) are removed
+## from what the avatar carries (the bag, the pouch, worn armor; the hand was released into them first), wherever they
+## sit, stacks that still carry a kit uid (Peer.loaner) first, then any stack of that item. Never more than the units
+## carried beyond what the pouch held before the raid (Peer.pre_raid), so the player's own pouch stacks and looted units of
+## the same item bank. `pouch_only` (a KIA or MIA; a recorded deviation, owner sign-off pending) takes only pouch stacks
+## that still carry a kit uid, bounded the same way: the kit parked in the pouch does not survive a death.
 func _strip_loaner(p: NetServer.Peer, pouch_only := false) -> void:
 	if p.loaned.is_empty():
 		return
 	var invs: Array = [p.pouch] if pouch_only else [p.avatar.inventory, p.pouch]
 	var armor := p.avatar.armor if not pouch_only else null
 	for id: StringName in p.loaned:
-		var left := int(p.loaned[id])
-		for kit_first: bool in [true, false]:
+		var carried := 0
+		for inv: Inventory in invs:
+			if inv != null:
+				carried += inv.count_of(id)
+		if armor != null:
+			for w in armor.pieces():
+				if w.def.id == id:
+					carried += w.count
+		var owed := mini(int(p.loaned[id]), carried - int(p.pre_raid.get(id, 0)))
+		for kit_first: bool in ([true] if pouch_only else [true, false]):
 			for inv: Inventory in invs:
 				if inv == null:
 					continue
 				for s in inv.items():
-					if left <= 0:
+					if owed <= 0:
 						break
 					if s.def.id == id and p.loaner.has(s.uid) == kit_first:
-						left = _take_units(inv, s, left)
+						owed = _take_units(inv, s, owed)
 			if armor != null:
 				for slot in ArmorSet.SLOTS:
 					var w := armor.piece(slot)
-					if left > 0 and w != null and w.def.id == id and p.loaner.has(w.uid) == kit_first:
+					if owed > 0 and w != null and w.def.id == id and p.loaner.has(w.uid) == kit_first:
 						armor.take_off(slot)
-						left -= w.count
+						owed -= w.count
 
 
 ## Remove up to `n` units of stack `s` from `inv`; returns how many of the `n` are still to remove.
