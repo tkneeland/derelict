@@ -4,6 +4,14 @@ extends SceneTree
 ## a node/object/memory timeline every 5 s, a per-minute max frame, and every frame over 250 ms with its HitchWatch
 ## phases (process/render/os/physics). Saves go to user:// temp files, never the real profile or hitches.log.
 ## Run: godot --path . -s tests/soak_raid.gd -- --seconds=1200 [--cycle=120] [--out=user://soak.txt]
+##   [--vsync=on|off] [--maxfps=N]   (--vsync=off with --maxfps=0, the default, runs uncapped; restored at finish)
+## Matrix (#175, 1800 s each, one at a time; add </dev/null >~/mN.txt 2>&1):
+##   V0 godot --path . -s tests/soak_raid.gd -- --seconds=1800 --out=user://m0.txt
+##   V1 godot --path . -s tests/soak_raid.gd -- --seconds=1800 --vsync=off --out=user://m1.txt
+##   V2 godot --path . --rendering-driver opengl3 -s tests/soak_raid.gd -- --seconds=1800 --out=user://m2.txt
+##   V3 as V0 with automatic graphics switching turned off in System Settings > Battery.
+## It prints the HitchLogger session line first, tags each frame over 250 ms with its class and window state, and
+## splits the summary into all frames over 250 ms and the visible ones (no-draw excluded; unknown counts as visible).
 ## Original perf_raid doc follows.
 ## Scripted raid hitch profile (#121).
 ## Loads the raid scene, drives the player with synthetic input (run, jump, fire, flashlight) and records wall
@@ -28,6 +36,12 @@ var main: Node
 var lines: Array[String] = []
 var next_sample := 5.0
 var reloads := 0
+var vsync := "" # --vsync=on|off; empty leaves the project setting alone
+var max_fps := 0 # --maxfps=N, applied with --vsync
+var old_vsync := 0
+var old_max_fps := 0
+var watch: HitchLogger
+var classes := {} # class -> count of frames over 250 ms
 var variant := "" # --variant=noshadow|nolights: isolates what the render cost is
 
 
@@ -45,18 +59,38 @@ func _initialize() -> void:
 			next_cycle = cycle
 		elif a.begins_with("--variant="):
 			variant = a.get_slice("=", 1)
+		elif a.begins_with("--vsync="):
+			vsync = a.get_slice("=", 1)
+		elif a.begins_with("--maxfps="):
+			max_fps = int(a.get_slice("=", 1))
 		elif a.begins_with("--out="):
 			out_path = a.get_slice("=", 1)
 	Profile.save_path = "user://profile_soak.json" # never the player's real save
 	DirAccess.remove_absolute(HITCH_LOG)
 	await process_frame # autoloads join the tree after _initialize starts
-	var watch := root.get_node_or_null("/root/HitchWatch") as HitchLogger
+	watch = root.get_node_or_null("/root/HitchWatch") as HitchLogger
 	if watch != null:
 		watch.log_path = HITCH_LOG
+	out(HitchLogger.session_line())
+	apply_vsync()
 	start_raid()
 	t0 = Time.get_ticks_usec()
 	last_usec = t0
 	process_frame.connect(_frame)
+
+
+## --vsync=on|off: set the mode and print what the display server reports back (it may refuse). Off also sets
+## Engine.max_fps (--maxfps, default 0 = uncapped). Both are restored in finish().
+func apply_vsync() -> void:
+	old_vsync = DisplayServer.window_get_vsync_mode()
+	old_max_fps = Engine.max_fps
+	if vsync != "":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync == "on" else DisplayServer.VSYNC_DISABLED)
+		if vsync == "off":
+			Engine.max_fps = max_fps
+	out("vsync requested=%s read back mode=%d max_fps=%d" % [vsync if vsync != "" else "(project)",
+		DisplayServer.window_get_vsync_mode(), Engine.max_fps])
+	out("window: %s" % HitchLogger.format_win(HitchLogger.window_state()))
 
 
 func start_raid() -> void:
@@ -96,8 +130,12 @@ func _frame() -> void:
 		out("minute max frame %.1fms (t=%.0fs)" % [minute_max, t])
 		minute_max = 0.0
 	if ms > 250.0:
+		var lf := watch.last_frame() if watch != null else {} # HitchWatch's closed-frame record (phase_ms() is reset by now)
+		var cls: String = lf.get("class", "unknown")
+		classes[cls] = int(classes.get(cls, 0)) + 1
 		big.append([ms, t, ", ".join(HitchLog.recent())])
-		out("HITCH %.1fms at t=%.1fs events=[%s]" % [ms, t, ", ".join(HitchLog.recent())])
+		out("HITCH %.1fms at t=%.1fs class=%s phases=%s win=[%s] events=[%s]" % [ms, t, cls, lf.get("phases", {}),
+			HitchLogger.format_win(lf.get("win", {})), ", ".join(HitchLog.recent())])
 	if cycle > 0.0 and t >= next_cycle and main != null:
 		next_cycle += cycle
 		var rd := main.get_node_or_null("Raid") as Raid
@@ -162,7 +200,14 @@ func finish() -> void:
 	for f in frames:
 		if f > 100.0:
 			over100 += 1
-	out("frames over 100ms: %d; over 50ms: %d; over 250ms: %d" % [over100, worst.size(), big.size()])
+	out("avg fps=%.1f" % (1000.0 * n / sum))
+	out("frames over 100ms: %d; over 50ms: %d; all over 250ms: %d" % [over100, worst.size(), big.size()])
+	var nodraw := int(classes.get("no-draw", 0))
+	var split: Array[String] = []
+	for c in ["render", "process", "physics", "os", "unknown"]:
+		split.append("%s %d" % [c, int(classes.get(c, 0))])
+	out("visible over 250ms: %d (%s); no-draw: %d (reported separately; E2 unconfirmed, so both totals stand)" % [
+		big.size() - nodraw, ", ".join(split), nodraw])
 	worst.sort_custom(func(a, b): return a[0] > b[0])
 	for w in worst.slice(0, 15):
 		out("  slow frame %.1fms at t=%.1fs events=[%s]" % [w[0], w[1], w[2]])
@@ -172,4 +217,6 @@ func finish() -> void:
 	f.store_string("\n".join(lines))
 	f.close()
 	Input.action_release("move_left"); Input.action_release("move_right"); Input.action_release("fire"); Input.action_release("jump")
+	DisplayServer.window_set_vsync_mode(old_vsync)
+	Engine.max_fps = old_max_fps
 	quit(0)
