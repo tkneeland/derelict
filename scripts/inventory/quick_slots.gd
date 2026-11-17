@@ -16,8 +16,8 @@ const ACTIONS := {
 const CATEGORIES: Array[StringName] = [ItemDef.QUICK_HEAL, ItemDef.QUICK_THROW, ItemDef.QUICK_USE]
 ## Seconds a key must stay down to count as a hold. A shorter press is a tap and acts on release.
 const HOLD_TIME := 0.25
-## THE H2 SWITCH (#182 vs #183, owner undecided): true = holding a quick key opens its wheel. Set false and a hold
-## is just a slow tap (the wheel never opens); #183's hold-Q-to-charge can then use the hold instead.
+## Global wheel switch: true = holding a quick key opens its wheel. Set false and a hold is just a slow tap (no wheel
+## on any key). The Throw key's hold is separately claimed by the charge, see THROW_HOLD_CHARGES (#183).
 static var HOLD_OPENS_WHEEL := true
 ## #183 (the H2 answer for the Throw key): holding Throw charges the throw instead of opening its wheel; Heal and Use
 ## keep the wheel. Set false to give the Throw key its wheel back (a hold is then a slow, minimum-power tap).

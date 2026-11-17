@@ -1217,13 +1217,14 @@ func _update_equip(delta: float, frame: NetInput = null) -> void:
 ## point distance). Always spawns a frag Grenade for now. Refused while looting, using a med, reloading or dead, or
 ## with no throwable. Returns the grenade, or null.
 func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
-	if hp <= 0.0 or looting or med_using or equipping or reloading:
+	if throw_blocked():
 		return null
 	var s := stack if stack != null else quick_stack(ItemDef.QUICK_THROW)
 	if s == null or inventory == null or not inventory.items().has(s) or s.def.quick_category != ItemDef.QUICK_THROW:
 		return null # not a throwable in the bag (#182)
 	if speed < 0.0:
 		speed = Grenade.MIN_SPEED # a tap (#183); a held key passes Grenade.throw_speed(hold time)
+	speed = clampf(speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED) # the simulation never trusts a caller's (or later a client's) strength
 	s.count -= 1
 	if s.count <= 0:
 		inventory.remove(s)
