@@ -345,6 +345,7 @@ func test_dies_in_two_pistol_hits() -> void:
 	m = spawn_moth(w, 150.0)
 	await frames(2)
 	m.target = null
+	m.targets.clear() # #263: a hit from a registered avatar engages it; with no candidates the moth has no one to swoop at
 	fire_pistol_at(w, m.global_position)
 	await frames(30)
 	fire_pistol_at(w, m.global_position)

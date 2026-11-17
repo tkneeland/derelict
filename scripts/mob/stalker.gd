@@ -63,7 +63,6 @@ var _stagger := 0.0
 var _vent_to := Vector2.ZERO
 var _heard_while_venting := false
 var _turn_left := 0.0
-var _shots_from: Player
 
 
 func _init() -> void:
@@ -193,38 +192,32 @@ func is_venting() -> bool:
 	return mode == Mode.VENT
 
 
-## Whether the player could see a point: the live fog's rule, or (no fog, as in tests) a clear ray within PLAYER_SIGHT.
+## Whether any avatar could see a point: the live fog's rule, or (no fog, as in tests) a clear ray within PLAYER_SIGHT.
 func player_sees(p: Vector2) -> bool:
-	if not _target_alive():
+	if not targets.any(_live):
 		return false
 	if FogOfWar.hiding_active(self):
 		return FogOfWar.point_in_sight(p, self)
-	var eye := target.global_position + target.shoulder_local()
-	if eye.distance_to(p) > PLAYER_SIGHT:
-		return false
-	var q := PhysicsRayQueryParameters2D.create(eye, p, MASK_WORLD)
-	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+	for c in targets:
+		if not _live(c):
+			continue
+		var eye := c.global_position + c.shoulder_local()
+		if eye.distance_to(p) > PLAYER_SIGHT:
+			continue
+		var q := PhysicsRayQueryParameters2D.create(eye, p, MASK_WORLD)
+		if get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			return true
+	return false
 
 
-func _listen() -> void:
-	if target == _shots_from:
-		return
-	if is_instance_valid(_shots_from) and _shots_from.shot_fired.is_connected(_on_shot):
-		_shots_from.shot_fired.disconnect(_on_shot)
-	_shots_from = target
-	if target != null:
-		target.shot_fired.connect(_on_shot)
-
-
-func _on_shot(_dir: Vector2) -> void:
-	if _target_alive() and target.global_position.distance_to(global_position) <= GUNFIRE_RANGE:
-		hear(target.global_position)
+func _gunfire_range() -> float:
+	return GUNFIRE_RANGE
 
 
 # --- loop -----------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	_listen()
+	_listen_gunfire()
 	_flash = maxf(_flash - delta, 0.0)
 	_shake = move_toward(_shake, 0.0, 20.0 * delta)
 	cooldown_left = maxf(cooldown_left - delta, 0.0)
@@ -248,6 +241,7 @@ func _physics_process(delta: float) -> void:
 			Mode.RETREAT:
 				_retreat_away(delta)
 		if mode in [Mode.PROWL, Mode.HUNT, Mode.SEARCH] and cooldown_left <= 0.0 and _in_reach():
+			target = _avatar_in_reach() # the strike is aimed at the avatar in reach (#263)
 			_enter(Mode.WINDUP)
 	var g := gravity * (fall_gravity_mult if velocity.y > 0.0 else 1.0)
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
@@ -321,7 +315,9 @@ func _windup(delta: float) -> void:
 	_mode_left -= delta
 	if _mode_left > 0.0:
 		return
-	if _target_alive() and _in_reach(8.0):
+	var victim := _avatar_in_reach(8.0)
+	if victim != null:
+		target = victim
 		target.take_damage(heavy_hit(target.max_hp), Vector2(facing, 0.0), centre_global(), self)
 		Sfx.play_at(&"boss_swipe", centre_global())
 		cooldown_left = hit_cooldown
@@ -407,13 +403,35 @@ func _emerge_ok(p: Vector2) -> bool:
 
 
 func _player_dist(p: Vector2) -> float:
-	return target.global_position.distance_to(p) if _target_alive() else INF
+	var best := INF
+	for c in targets:
+		if _live(c):
+			best = minf(best, c.global_position.distance_to(p))
+	return best
+
+
+## The avatar a strike would land on (#263): the current target when live and in reach, else the nearest live
+## candidate in reach, else null. Pure: it never changes `target`.
+func _avatar_in_reach(extra := 0.0) -> Player:
+	if _target_alive() and _within_reach(target, extra):
+		return target
+	var best: Player = null
+	var best_d := INF
+	for c in targets:
+		if _live(c) and _within_reach(c, extra):
+			var d := c.global_position.distance_to(global_position)
+			if d < best_d:
+				best = c
+				best_d = d
+	return best
 
 
 func _in_reach(extra := 0.0) -> bool:
-	if not _target_alive():
-		return false
-	var d := target.global_position - global_position
+	return _avatar_in_reach(extra) != null
+
+
+func _within_reach(p: Player, extra: float) -> bool:
+	var d := p.global_position - global_position
 	return absf(d.x) <= STRIKE_REACH.x + extra and absf(d.y) <= STRIKE_REACH.y
 
 

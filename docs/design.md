@@ -333,6 +333,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   there is none), then fight again. 60 HP; at 0 they emit `died(at)` and the body stays down as a marker (for looting,
   #5); bullets pass through it. All tunables are exports. A raid spawns 6 mobs, spread round-robin over every floor of
   the assembled derelict (#35), and none respawn; the old target dummy is kept only for tests and the fog captures.
+- **Mob targets** (#263, N14): a mob keeps a candidate set (`Mob.targets`, filled with `add_target`; `target` is the avatar it is engaged with). It notices every live candidate by its existing sight and flashlight rule and engages the nearest one it notices (a hit from a registered avatar engages that avatar; captain vent crawlers inherit the captain's candidates); once engaged it keeps that target and re-picks (the nearest other noticed candidate) only when the target dies, leaves, or is lost for the mob's existing memory time. Footsteps and gunfire are heard from every live candidate, and the stalker strikes the nearest avatar in reach and treats any avatar's view as "seen". With one player nothing changes.
 - **Crawler** (#43, `scripts/mob/crawler.gd`, `class_name Crawler extends Mob`): a fast melee mob. It reuses the
   gunner's patrol, notice and death from `Mob` and overrides the fight. 30 HP, patrols at 1.6x the gunner's speed
   (56 px/s), a 16x14 body (a 16x8 sickly green shell on legs) that fits 1-tile gaps like a crouched player. It notices
@@ -424,8 +425,9 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - **Phases** (`VentMoth.Phase`): PERCH (hangs nearly still, a 0.6 px sway, never patrols) → TELEGRAPH (it let go: wings
     blur, it trembles (draw only: the body stays on its perch), a red mark over it, `crawler_skitter`; 0.4 s) → SWOOP → CLIMB → REST (2 s hanging, deaf to everything)
     → PERCH. A hit or a sound only wakes it from PERCH, so it cannot be chain-baited mid-swoop or while resting.
-  - **Waking:** a gunshot within **400 px** (the player's `shot_fired`), or any `Mob.hear` (a grenade, a door, a melee
-    swing, footsteps within the player's footstep radius), a hit, or noticing the player within its base **140 px** through
+  - **Waking:** a gunshot within **400 px** (any candidate avatar's `shot_fired`, #263), or any `Mob.hear` (a grenade, a
+    door, a melee swing, footsteps within the player's footstep radius), a hit, or noticing an avatar (the nearest one it
+    notices becomes its target, #263 N14) within its base **140 px** through
     `Mob.notice_range_for`: a **lit flashlight pointed at it (within the cone half-angle + 10 degrees) doubles that to
     280 px**, a dark flashlight cuts it to 84 px, a lit one pointed elsewhere leaves 140 px. Noticing needs a clear line to
     the player (the fog's rule: solid tiles block, platforms do not).

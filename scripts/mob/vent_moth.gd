@@ -10,8 +10,8 @@ extends Mob
 ## perch, or the nearest ceiling above it when a wall blocks the way home) -> REST (`rest_time` s hanging, deaf to
 ## everything) -> PERCH again.
 ##
-## Waking (PERCH only): `hear` (a gunshot within GUNFIRE_RANGE through the player's `shot_fired`, a grenade, a door, a
-## melee swing, footsteps), a hit, or noticing the player within `notice_range` through Mob.notice_range_for, so a lit
+## Waking (PERCH only): `hear` (a gunshot within GUNFIRE_RANGE from any candidate avatar's `shot_fired`, a grenade, a
+## door, a melee swing, footsteps), a hit, or noticing an avatar within `notice_range` through Mob.notice_range_for, so a lit
 ## flashlight pointed at it wakes it from twice as far (BEAM_NOTICE_MULT) and a dark one from 0.6x.
 ##
 ## The arc is pos(u) = lerp(perch, aim, u) + (0, swoop_sag * sin(pi * u)), u = elapsed / duration, duration =
@@ -64,7 +64,6 @@ var _swoop_hit := false
 var _phase_left := 0.0
 var _climb_to := Vector2.ZERO
 var _sway := 0.0
-var _heard_shots_from: Player
 var _climb_time := 0.0
 var _sway_phase := 0.0 # deterministic sway offset hashed from the perch position
 var _perch_set := false # the perch is where the spawner puts it, read on the first physics tick
@@ -155,7 +154,7 @@ func _physics_process(delta: float) -> void:
 		_perch_set = true
 		perch = global_position
 		_sway_phase = fposmod(perch.x * 0.13 + perch.y * 0.07, TAU)
-	_track_shots()
+	_listen_gunfire()
 	if state == State.DEAD:
 		velocity.y = minf(velocity.y + DEAD_GRAVITY * delta, max_fall_speed) # the corpse drops to the floor
 		if move_and_collide(Vector2(0.0, velocity.y * delta)) != null:
@@ -176,20 +175,9 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Connects to the player's shots once (the scavenger's way): a gunshot within GUNFIRE_RANGE is a sound at the player.
-func _track_shots() -> void:
-	if target == _heard_shots_from:
-		return
-	if is_instance_valid(_heard_shots_from) and _heard_shots_from.shot_fired.is_connected(_on_shot):
-		_heard_shots_from.shot_fired.disconnect(_on_shot)
-	_heard_shots_from = target
-	if target != null:
-		target.shot_fired.connect(_on_shot)
-
-
-func _on_shot(_dir: Vector2) -> void:
-	if _target_alive() and target.global_position.distance_to(global_position) <= GUNFIRE_RANGE:
-		hear(target.global_position)
+## Gunfire hearing (#263): Mob._listen_gunfire hears every candidate's shots within this range, not just the target's.
+func _gunfire_range() -> float:
+	return GUNFIRE_RANGE
 
 
 func _perch(delta: float) -> void:
@@ -198,7 +186,7 @@ func _perch(delta: float) -> void:
 	state = State.PATROL
 	global_position = perch + Vector2(sin(_sway * 1.4 + _sway_phase) * SWAY_AMPLITUDE, 0.0)
 	_listen_footsteps()
-	if phase == Phase.PERCH and _sees_target(_notice_px()):
+	if phase == Phase.PERCH and _notice_target(): # #263: the nearest avatar it notices becomes the one it swoops at
 		wake()
 
 

@@ -68,8 +68,11 @@ const DARK_NOTICE_MULT := 0.6
 ## How far along its floor it looks for cover.
 @export var cover_search := 192.0
 
-## Who it hunts (the player); null = it only patrols.
-var target: Player
+## The avatar it is engaged with (#263), picked from `targets`; null = it only patrols.
+var target: Player: set = _set_target
+## Every avatar this mob may notice (#263): the engaged one is `target`, picked from here. Fill with add_target.
+var targets: Array[Player] = []
+var _shot_listened: Array[Player] = [] # candidates whose shot_fired is already connected (_listen_gunfire)
 ## Seed for its body's loot (#5), set by whoever spawns it (level loot seed + index).
 var loot_seed := 0
 var state := State.PATROL
@@ -123,11 +126,12 @@ func hear(at: Vector2) -> void:
 ## Footstep hearing (#131), shared by every mob: a patrolling mob within the player's current footstep radius
 ## (`Player.footstep_radius`: running 140 px, crouch-walking 40 px, perks tune it) hears it through `hear`.
 func _listen_footsteps() -> void:
-	if not _target_alive():
-		return
-	var radius := target.footstep_radius()
-	if radius > 0.0 and target.global_position.distance_to(global_position) <= radius:
-		hear(target.global_position)
+	for p in targets:
+		if not _live(p):
+			continue
+		var radius := p.footstep_radius()
+		if radius > 0.0 and p.global_position.distance_to(global_position) <= radius:
+			hear(p.global_position)
 
 
 ## Fog sample points, as the dummy: feet, centre, head, left/right at mid-height.
@@ -146,7 +150,7 @@ func centre_global() -> Vector2:
 	return global_position + Vector2(0, -body_size.y / 2.0)
 
 
-func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, _source: Node = null) -> void:
+func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
 	if state == State.DEAD:
 		return
 	hp -= amount * (1.0 - (soak if _blast_soak_now < 0.0 else _blast_soak_now))
@@ -158,9 +162,12 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, at: Vector2 = Vecto
 	_sound_at(&"hit_dummy", centre_global())
 	if dir.x != 0.0 and state != State.RETREAT:
 		facing = -signf(dir.x) # turn toward the shot
+	var unaware := state == State.PATROL or state == State.ALERT
+	if unaware and source is Player and targets.has(source) and _live(source):
+		target = source # a hit from a registered avatar is noticed as that avatar, also when it retreats (#263)
 	if hp < max_hp * retreat_hp_fraction and not _retreated:
 		_enter_retreat()
-	elif state == State.PATROL or state == State.ALERT:
+	elif unaware:
 		_enter_fight() # a hit is noticed at once
 
 
@@ -178,13 +185,13 @@ func _physics_process(delta: float) -> void:
 		State.PATROL:
 			_listen_footsteps()
 			_patrol()
-			if _sees_target(_notice_px()):
+			if _notice_target():
 				_alert = 0.0
 				state = State.ALERT
 		State.ALERT:
 			velocity.x = 0.0
 			_heard = maxf(_heard - delta, 0.0)
-			if not _sees_target(_notice_px()):
+			if not _sees_target(_notice_px()) and not _notice_target():
 				if _heard <= 0.0:
 					state = State.PATROL
 			else:
@@ -224,7 +231,7 @@ func _enter_fight() -> void:
 
 func _fight(delta: float) -> void:
 	velocity.x = 0.0
-	if not _target_alive():
+	if not _target_alive() and not _repick():
 		state = State.PATROL
 		return
 	var seen := _sees_target(fight_range)
@@ -233,7 +240,7 @@ func _fight(delta: float) -> void:
 		_face_target()
 	else:
 		_unseen += delta
-		if _unseen >= lose_sight_time:
+		if _unseen >= lose_sight_time and not _repick():
 			state = State.PATROL
 			return
 	_cooldown -= delta
@@ -308,14 +315,93 @@ func _make_body() -> LootContainer:
 
 # --- senses and helpers -------------------------------------------------------
 
+## Setter for `target` (#263): engaging an avatar also registers it as a candidate.
+func _set_target(p: Player) -> void:
+	target = p
+	if p != null and not targets.has(p):
+		targets.append(p)
+
+
+## Registers an avatar the mob may notice (#263); ignores duplicates, and engages it when the mob has no target yet.
+func add_target(p: Player) -> void:
+	if p == null or targets.has(p):
+		return
+	targets.append(p)
+	if target == null:
+		target = p
+
+
+## Gunfire hearing: a subclass that listens for shots returns its range here (0 = deaf, like the base gunner).
+func _gunfire_range() -> float:
+	return 0.0
+
+
+## Connects to every candidate's shot_fired exactly once; call each physics frame (cheap when nothing changed).
+func _listen_gunfire() -> void:
+	if _gunfire_range() <= 0.0:
+		return
+	for p in targets:
+		if is_instance_valid(p) and not _shot_listened.has(p):
+			_shot_listened.append(p)
+			p.shot_fired.connect(_on_candidate_shot.bind(p))
+
+
+## A candidate fired (#263): a mob within its gunfire range hears it, whoever its current target is.
+func _on_candidate_shot(_dir: Vector2, p: Player) -> void:
+	if _live(p) and p.global_position.distance_to(global_position) <= _gunfire_range():
+		hear(p.global_position)
+
+
+## Live = not freed, still in the tree and not dead. Freed or removed avatars have "left". Takes a Variant: a freed
+## instance passed to a typed Player parameter would script-error before is_instance_valid could run.
+func _live(p: Variant) -> bool:
+	return p != null and is_instance_valid(p) and p.is_inside_tree() and p.hp > 0.0
+
+
 func _target_alive() -> bool:
-	return target != null and is_instance_valid(target) and target.hp > 0.0
+	return _live(target)
+
+
+## The nearest live candidate (other than `skip`) the mob currently notices: sight within its flashlight-adjusted notice
+## range. null when none.
+func _nearest_noticed(skip: Player = null) -> Player:
+	var best: Player = null
+	var best_d := INF
+	for p in targets:
+		if p == skip or not _live(p):
+			continue
+		var d := p.global_position.distance_to(global_position)
+		if d < best_d and _sees_from(eye_global(), _notice_px_for(p), p):
+			best = p
+			best_d = d
+	return best
+
+
+## Noticing (PATROL, ALERT): engages the nearest noticed candidate. True when it notices one.
+func _notice_target() -> bool:
+	var p := _nearest_noticed()
+	if p == null:
+		return false
+	target = p
+	return true
+
+
+## Re-pick (FIGHT): the engaged target died, left or was lost; engages the nearest other noticed candidate. True when
+## it found one (the lose timer restarts).
+func _repick() -> bool:
+	var p := _nearest_noticed(target if _target_alive() else null)
+	if p == null:
+		return false
+	target = p
+	_unseen = 0.0
+	return true
 
 
 ## Points on the target the mob can see: its eye (shoulder) and body centre.
-func _target_points() -> Array[Vector2]:
-	var p := target.global_position
-	return [p + target.shoulder_local(), p + Vector2(0, -14)]
+func _target_points(who: Player = null) -> Array[Vector2]:
+	var t := who if who != null else target
+	var p := t.global_position
+	return [p + t.shoulder_local(), p + Vector2(0, -14)]
 
 
 ## The notice rule (#61): a lit flashlight pointed near the mob (within the cone half-angle + BEAM_MARGIN_DEG)
@@ -333,8 +419,13 @@ static func notice_range_for(base: float, light_on: bool, light_dir: Vector2, to
 func _notice_px() -> float:
 	if not _target_alive():
 		return notice_range
-	var light_at := target.global_position + target.shoulder_local()
-	return notice_range_for(notice_range, target.flashlight_on, Vector2.from_angle(target.aim_angle), eye_global() - light_at)
+	return _notice_px_for(target)
+
+
+## Notice range toward one candidate, after its flashlight.
+func _notice_px_for(p: Player) -> float:
+	var light_at := p.global_position + p.shoulder_local()
+	return notice_range_for(notice_range, p.flashlight_on, Vector2.from_angle(p.aim_angle), eye_global() - light_at)
 
 
 func _sees_target(range_px: float) -> bool:
@@ -343,9 +434,9 @@ func _sees_target(range_px: float) -> bool:
 	return _sees_from(eye_global(), range_px)
 
 
-func _sees_from(eye: Vector2, range_px: float) -> bool:
+func _sees_from(eye: Vector2, range_px: float, who: Player = null) -> bool:
 	var space := get_world_2d().direct_space_state
-	for t in _target_points():
+	for t in _target_points(who):
 		if eye.distance_to(t) > range_px:
 			continue
 		var q := PhysicsRayQueryParameters2D.create(eye, t, MASK_WORLD)

@@ -228,7 +228,7 @@ func _fight(delta: float) -> void:
 		Action.DASH:
 			_dash(delta)
 			return
-	if not _target_alive():
+	if not _target_alive() and not _repick():
 		velocity.x = 0.0
 		state = State.PATROL
 		return
@@ -238,7 +238,7 @@ func _fight(delta: float) -> void:
 		_face_target()
 	else:
 		_unseen += delta
-		if _unseen >= lose_sight_time:
+		if _unseen >= lose_sight_time and not _repick():
 			velocity.x = 0.0
 			state = State.PATROL
 			return
@@ -341,6 +341,8 @@ func _vents(delta: float) -> void:
 		_vent_spawned += 1
 		get_parent().add_child(c)
 		c.global_position = at
+		for a in targets:
+			c.add_target(a) # vent crawlers inherit the captain's candidates (#263)
 		c.target = target
 		if _target_alive():
 			c.hear(target.global_position)

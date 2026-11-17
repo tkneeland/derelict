@@ -95,7 +95,7 @@ static func spawn_swarm(scene: PackedScene, parent: Node, feet: Vector2, count: 
 		c.loot_seed = LootTable.seed_for(level_loot_seed, index_base + i)
 		parent.add_child(c)
 		c.global_position = feet + Vector2((float(i % 4) - 1.5) * 4.0, 0.0)
-		c.target = target
+		c.add_target(target)
 		members.append(c)
 		out.append(c)
 	return out
@@ -112,6 +112,8 @@ func _alert_pack() -> void:
 			continue
 		if (o.state == State.PATROL or o.state == State.ALERT) and o.global_position.distance_to(global_position) <= SWARM_ALERT_RADIUS:
 			o._pack_alerted = true
+			if _target_alive() and o.targets.has(target):
+				o.target = target # the packmate fights who the alerter does (#263)
 			o._face_target()
 			o._enter_fight()
 			o._pack_alerted = false
@@ -152,7 +154,7 @@ func _fight(delta: float) -> void:
 			_lunge_hit = true # once per lunge
 			target.take_damage(lunge_damage, Vector2(facing, 0.0), centre_global(), self)
 		return # the hop carries it
-	if not _target_alive():
+	if not _target_alive() and not _repick():
 		velocity.x = 0.0
 		state = State.PATROL
 		return
@@ -162,7 +164,7 @@ func _fight(delta: float) -> void:
 		_face_target()
 	else:
 		_unseen += delta
-		if _unseen >= lose_sight_time:
+		if _unseen >= lose_sight_time and not _repick():
 			velocity.x = 0.0
 			state = State.PATROL
 			return
