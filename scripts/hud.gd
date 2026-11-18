@@ -206,9 +206,24 @@ func _draw_raid() -> void:
 		_raid_panel.draw_string_outline(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
 		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
 	# Extract progress bar, lower centre, while standing in an open zone.
-	if _raid.current_zone != null and not _raid.is_over():
+	if extract_shown():
 		draw_extract(_raid_panel, _raid.current_zone.zone_name, _raid.current_zone.kind, _raid.extract_fraction(),
-			maxf(_raid.extract_time - _raid.extract_progress, 0.0))
+			extract_remaining())
+
+
+## Seconds the current zone takes to extract; the instant paid smuggler (#310) has no stay timer, so 0.
+func extract_seconds() -> float:
+	return 0.0 if _raid == null or _raid.current_zone == null else _raid.current_zone.extract_seconds(_raid.extract_time)
+
+
+## Seconds left on the stay timer in the current zone.
+func extract_remaining() -> float:
+	return maxf(extract_seconds() - _raid.extract_progress, 0.0)
+
+
+## True while the extract bar and countdown are on screen: standing in a zone with a timed stay (#324).
+func extract_shown() -> bool:
+	return _raid != null and _raid.current_zone != null and not _raid.is_over() and extract_seconds() > 0.0
 
 
 ## The compact raid timer, top right of `panel`; turns red in the last minute. Called from a draw callback: the offline
