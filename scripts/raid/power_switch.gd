@@ -42,9 +42,18 @@ func player_near() -> bool:
 func try_flip() -> bool:
 	if is_on or not _player_near:
 		return false
+	return flip()
+
+
+## Flips the switch on (once); true if this call did. The interact key's reach is try_flip's; the dedicated server
+## (#268) checks the asking avatar's reach and sight itself and flips it with no sound (`sound` false).
+func flip(sound := true) -> bool:
+	if is_on:
+		return false
 	is_on = true
 	_sync_prompt()
-	Sfx.play(&"power_switch")
+	if sound:
+		Sfx.play(&"power_switch")
 	flipped.emit()
 	queue_redraw()
 	return true

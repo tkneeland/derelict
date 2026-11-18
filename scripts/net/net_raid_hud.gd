@@ -1,0 +1,38 @@
+class_name NetRaidHud
+extends Control
+## The networked client's raid clock and own extract progress (#268 D2), drawn with the offline HUD's own widgets
+## (HudScript.draw_clock, HudScript.draw_extract). It shows what the server last said (NetClient.time_left and the extract progress),
+## counted on between updates; it decides nothing and ends nothing. Hidden until the server has said the time, and once
+## this avatar's result has arrived.
+
+const HudScript := preload("res://scripts/hud.gd")
+
+var client: NetClient
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## True while the clock is on screen.
+func clock_shown() -> bool:
+	return client != null and client.time_left >= 0.0 and client.result == null
+
+
+## True while the extract bar is on screen.
+func extract_shown() -> bool:
+	return clock_shown() and client.zone_name != ""
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not clock_shown():
+		return
+	HudScript.draw_clock(self, client.time_left)
+	if extract_shown():
+		HudScript.draw_extract(self, client.zone_name, client.zone_kind, client.extract_fraction(),
+			maxf(client.extract_time - client.extract_progress, 0.0))

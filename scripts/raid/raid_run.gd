@@ -30,6 +30,12 @@ var levels_gained := 0
 var level_after := 1
 ## The result value (#139): what this run was worth.
 var stats := RaidStats.new()
+## False on the dedicated server (#268): NetServer leaves the body itself (Q18: the hand released first, the pouch
+## kept), so the run only records the death.
+var drops_body := true
+## True on the server for a disconnected avatar (#268, Q23): it makes no extract progress, so it stays in the raid
+## until killed or the clock ends. Always false offline.
+var progress_frozen := false
 
 var _raid: Raid
 var _level: Level
@@ -62,6 +68,11 @@ func register_kill(xp: int, mob: Node = null) -> void:
 ## One raid tick with time still on the clock: extract progress in an open zone holding this avatar.
 func tick(delta: float) -> void:
 	if is_over() or not is_instance_valid(player): # an avatar freed mid-raid makes no progress; the clock ends it MIA
+		return
+	if progress_frozen:
+		if current_zone != null or extract_progress > 0.0:
+			_reset_progress()
+			current_zone = null
 		return
 	var zone := _zone_with_player()
 	if zone != current_zone:
@@ -130,7 +141,18 @@ func _on_died() -> void:
 	var src := player.last_damage_source
 	stats.record_death(src if is_instance_valid(src) else null)
 	stats.record_items(_lost_stacks()) # read before the body strips it
-	_drop_body()
+	if drops_body:
+		_drop_body()
+	end(Raid.Outcome.KIA)
+
+
+## Server (#268, the Q23 record): a disconnected avatar still standing in the raid when the clock runs out counts as
+## dead: KIA (not MIA), with what it carried and wore lost, and DISCONNECTED as its cause. No body: the raid is over.
+func end_disconnected() -> void:
+	if is_over():
+		return
+	stats.killer = RaidStats.DISCONNECTED
+	stats.record_items(_lost_stacks())
 	end(Raid.Outcome.KIA)
 
 

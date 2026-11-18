@@ -197,12 +197,7 @@ func _draw_raid() -> void:
 		return
 	var font := ThemeDB.fallback_font
 	var vp := _raid_panel.size
-	# Raid timer, compact, top right. Turns red in the last minute.
-	var t := RaidStats.format_time(_raid.time_left)
-	var tcol := Color(1, 0.35, 0.3) if _raid.time_left <= 60.0 else Color(0.9, 0.95, 1)
-	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_raid_panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)
-	_raid_panel.draw_string(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
+	draw_clock(_raid_panel, _raid.time_left)
 	# Raid event announcement (#107), top centre.
 	if _raid.events != null and _raid.events.announcement_left > 0.0 and not _raid.is_over():
 		var at := _raid.events.announcement
@@ -212,14 +207,34 @@ func _draw_raid() -> void:
 		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
 	# Extract progress bar, lower centre, while standing in an open zone.
 	if _raid.current_zone != null and not _raid.is_over():
-		var w := 160.0
-		var r := Rect2((vp.x - w) / 2.0, vp.y - 60.0, w, 6.0)
-		_raid_panel.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.8))
-		_raid_panel.draw_rect(Rect2(r.position, Vector2(w * _raid.extract_fraction(), r.size.y)), Color(0.3, 1.0, 0.5))
-		var msg := "EXTRACTING %s (%s)  %.1fs" % [_raid.current_zone.zone_name, _raid.current_zone.kind.to_upper(), maxf(_raid.extract_time - _raid.extract_progress, 0.0)]
-		var mw := font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		_raid_panel.draw_string_outline(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
-		_raid_panel.draw_string(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))
+		draw_extract(_raid_panel, _raid.current_zone.zone_name, _raid.current_zone.kind, _raid.extract_fraction(),
+			maxf(_raid.extract_time - _raid.extract_progress, 0.0))
+
+
+## The compact raid timer, top right of `panel`; turns red in the last minute. Called from a draw callback: the offline
+## HUD draws it from the local Raid, the networked client's from the server's clock (NetRaidHud, #268 D2).
+static func draw_clock(panel: Control, time_left: float) -> void:
+	var font := ThemeDB.fallback_font
+	var vp := panel.size
+	var t := RaidStats.format_time(time_left)
+	var tcol := Color(1, 0.35, 0.3) if time_left <= 60.0 else Color(0.9, 0.95, 1)
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	panel.draw_string_outline(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 2, Color.BLACK)
+	panel.draw_string(font, Vector2(vp.x - tw - 8, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tcol)
+
+
+## The extract progress bar and its line, lower centre of `panel`: `fraction` 0..1 of the zone's time, `remaining` seconds.
+static func draw_extract(panel: Control, zone_name: String, kind: String, fraction: float, remaining: float) -> void:
+	var font := ThemeDB.fallback_font
+	var vp := panel.size
+	var w := 160.0
+	var r := Rect2((vp.x - w) / 2.0, vp.y - 60.0, w, 6.0)
+	panel.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.8))
+	panel.draw_rect(Rect2(r.position, Vector2(w * fraction, r.size.y)), Color(0.3, 1.0, 0.5))
+	var msg := "EXTRACTING %s (%s)  %.1fs" % [zone_name, kind.to_upper(), remaining]
+	var mw := font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	panel.draw_string_outline(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
+	panel.draw_string(font, Vector2((vp.x - mw) / 2.0, r.position.y - 4), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1))
 
 
 func _draw_crosshair() -> void:

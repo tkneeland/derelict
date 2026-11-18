@@ -18,12 +18,20 @@ extends Node2D
 ## change only through a DOOR intent or the simulation; a client's are driven by the last state it saw for each
 ## (NetDoors), and its predicted avatar collides against them. The client loot UI (#267 D3, build_loot_ui): the real
 ## LootPanel over a networked Looting session that sends every gesture as a raid intent and shows only the server's
-## mirrors; quick-use meds and grenades are intents too, a grenade a server projectile.
+## mirrors; quick-use meds and grenades are intents too, a grenade a server projectile. Raid rules and results (#268,
+## #36 S6): the server runs one shared W3 Raid (`rules`: one clock, the zones, the power switch, the smuggler) with one
+## RaidRun per avatar; the switch and the smuggler are raid intents (NetServer). Each run ends once, EXTRACTED, KIA or
+## MIA (the clock), and its result is settled at the next tick (_settle): the loaner kit stripped on an extract, the
+## server profile updated (resolve_raid), the RaidResultSink handed its RaidStats, and a RESULT event sent to that peer
+## only; an extracted avatar leaves the world. A peer that disconnects mid-raid leaves its avatar standing in the raid
+## (Q23 minus reconnect). When every run has ended, raid_finished; a real server then disconnects its peers and exits.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
-const PROTOCOL_VERSION := 10 # v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+## #268 D2: a peer's RAID_STATE goes every this many snapshots outside an extract zone (20 Hz snapshots: one a second).
+const STATE_EVERY := 20
+const PROTOCOL_VERSION := 12 # v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -47,6 +55,9 @@ const CONNECT_TIMEOUT_SEC := 10.0
 const VALIDATE_TIMEOUT_SEC := 12.0
 ## SERVER and headless CLIENT processes cap their frame rate so a headless process does not spin a full core.
 const HEADLESS_MAX_FPS := 120
+## #268: once the raid has finished, a real server waits this long (so every RESULT arrives first), disconnects its
+## peers, and exits REJECT_GRACE_SEC later.
+const RESULT_GRACE_SEC := 1.0
 ## Debug autopilot: start once another avatar has been seen for this many consecutive ticks.
 const AUTOPILOT_WAIT_TICKS := 30
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
@@ -57,11 +68,24 @@ const LOOT_SEED_BYTES := 4
 const DOOR_MATCH_PX := 0.5
 
 signal level_ready
+## Server (#268): every run has ended and every result was settled (one raid per process).
+signal raid_finished
 
 ## NetLaunch.parse() result; read from the command line in _ready when empty.
 var config := {}
 ## False in the in-process test harness: never quit the SceneTree, never touch Engine settings.
 var standalone := true
+## Server (#268 D2): per peer id, the snapshots counted for RAID_STATE and whether its last one was in a zone.
+var _state_n := {}
+var _state_zone := {}
+## Client with a display (or a test): the server's clock and extract progress (#268 D2), the result screen once the
+## server's RESULT arrives, and whether the player left it (signal `left`).
+var raid_hud: NetRaidHud
+var summary: RaidSummary
+## A test (standalone false) can ask for the result screen as a display client would. Read only in a debug build: a
+## release client opens it only with a display.
+var show_summary := false
+signal left
 var mode := NetLaunch.Mode.OFFLINE
 var level: Level
 var server: NetServer
@@ -104,6 +128,7 @@ var login_error := ""
 signal login_failed(code: String)
 var _credential: Array = []
 const LOGIN_FAILED_SCENE := "res://scenes/login_failed.tscn"
+const MENU_SCENE := "res://scenes/boot.tscn"
 ## Client: the server's profile as last pushed (a read-only mirror: save() never writes). Null until the first push.
 var profile: Profile
 var profiles_received := 0
@@ -124,6 +149,23 @@ var events: RaidEvents
 ## #267 D2: the level's doors, the vault door first (single player's spawn order): the server's simulated ones, or a
 ## client's own nodes driven by the server's state.
 var doors: Array[Door] = []
+## Server (#268): the shared raid (Raid.setup_server): its clock, zones, power switch and smuggler, one run per avatar.
+var rules: Raid
+## Server (#268): receives each avatar's RaidStats once, when its result is settled. Tests set a recording sink.
+var result_sink: RaidResultSink = LogResultSink.new()
+## Server, tests only: the raid's length in seconds instead of Raid.duration_for (0 = off), like --net-raid-duration.
+## Read only in a debug build; the real clock still runs and still ends the raid.
+var test_raid_duration := 0.0
+## Server (#268): raid_finished has gone out.
+var raid_over := false
+## Server (#268): runs that ended and whose results are not settled yet (settled at the next tick).
+var _ended_runs: Array[RaidRun] = []
+## Server (#268): extracted avatars, out of the tree (freed with this node).
+var _out_of_world: Array[Player] = []
+## Server (#268 F2, T1): every player id that has had a run in this raid (player id -> true), set at its join. One run
+## per player per raid: a hello naming one is refused ("played"), even after its peer is gone. Per process: the next
+## raid starts empty.
+var _had_run := {}
 
 
 func _ready() -> void:
@@ -178,8 +220,10 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 		level.loot_seed = test_loot_seed
 	_spawn_crates()
 	_spawn_doors()
+	var duration := _raid_duration()
 	if spawn_mobs or not OS.is_debug_build():
-		_spawn_mobs()
+		_spawn_mobs(duration)
+	_start_rules(duration)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	_mp().peer_packet.connect(_on_peer_packet)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -193,7 +237,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 ## crawlers too) and every projectile a mob fires is handed to the server as it enters the tree (_on_mobs_child). The
 ## captain's map-wide roars go out as map-wide cues (NetServer.map_wide_cue). The raid's seeded event runs here too
 ## (RaidEvents.setup_server); only its surge acts in S4.
-func _spawn_mobs() -> void:
+func _spawn_mobs(duration: float) -> void:
 	mobs_node = Node2D.new()
 	mobs_node.name = "Mobs"
 	add_child(mobs_node)
@@ -208,8 +252,29 @@ func _spawn_mobs() -> void:
 	events = RaidEvents.new()
 	events.name = "RaidEvents"
 	add_child(events)
-	events.setup_server(level, Raid.duration_for(level), surge_origin)
+	events.setup_server(level, duration, surge_origin)
 	events.surge_spawned.connect(func(at: Array) -> void: MobSpawner.spawn_surge(mobs_node, level, at, none))
+
+
+## Server (#268): the raid's length: Raid.duration_for(level), unless a debug build's --net-raid-duration (or a test's
+## test_raid_duration) overrides it.
+func _raid_duration() -> float:
+	var d := Raid.duration_for(level)
+	if OS.is_debug_build():
+		var o := test_raid_duration if test_raid_duration > 0.0 else float(config.get("raid_duration", 0.0))
+		if o > 0.0:
+			d = o
+	return d
+
+
+## Server (#268): the shared raid, on the built level, with the server's events (null with no mobs). Its clock starts
+## now; every avatar that joins gets a run (NetServer.add_peer).
+func _start_rules(duration: float) -> void:
+	rules = Raid.new()
+	rules.name = "Raid"
+	rules.setup_server(level, events, duration)
+	add_child(rules)
+	rules.run_ended.connect(func(r: RaidRun) -> void: _ended_runs.append(r))
 
 
 ## Server (#267): the level's crates and vault crates, spawned and filled exactly as single player's Main does (Looting's
@@ -329,14 +394,36 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 		if other.player_id == player_id:
 			_refuse_peer(id, "player id in use", "in_use")
 			return
+	if _had_run.has(player_id): # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body
+		_refuse_peer(id, "player already had a run in this raid", "played")
+		return
+	if raid_over or (rules != null and rules.time_left <= 0.0): # #268 F2 (T4): a late joiner would only go MIA at once
+		_refuse_peer(id, "the raid is over", "raid_over")
+		return
 	print("NET: login accepted for peer %d (%s)" % [id, "debug" if int(hello[1]) == NetAuth.KIND_DEV else "steam"])
 	var opened := profiles.open(player_id, true)
+	if opened != null:
+		# #268 F2 (T5): Profile's own crash guard, as offline (Main, Boot): a raid this server (or an earlier one) left
+		# unsettled is resolved as a death first, then this raid is marked started and saved, so a mid-raid save (the
+		# smuggler's fee) followed by a server crash cannot bank the raid bag. Every settled result clears the mark.
+		opened.resolve_abandoned_raid()
+		opened.mark_raid_started()
+	var lent := opened != null and opened.loadout.items().is_empty()
 	# #267: armed from this server profile before it enters the tree; its loadout is the raid inventory (loot lands here).
 	var avatar := _spawn_avatar(id, Player.NetRole.SERVER, opened)
 	server.add_peer(id, avatar, true, opened)
 	var p: NetServer.Peer = server.peers[id]
 	p.player_id = player_id
-	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token])
+	_had_run[player_id] = true
+	if lent: # #268, the owner's loaner rule: the kit placed into an empty loadout is lent, and an extract takes it back
+		for s in opened.loadout.items():
+			p.loaner[s.uid] = true
+			p.loaned[s.def.id] = int(p.loaned.get(s.def.id, 0)) + s.count
+		for s in p.pouch.items(): # #268 F2 (T2): what the pouch held before the raid is the player's own, never stripped
+			p.pre_raid[s.def.id] = int(p.pre_raid.get(s.def.id, 0)) + s.count
+		avatar.items_used.connect(_on_items_used.bind(id))
+	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token,
+		rules.time_left if rules != null else 0.0]) # the clock as it stands now: a late joiner starts right
 	push_profile(id)
 
 
@@ -363,7 +450,7 @@ func push_profile(id: int) -> void:
 
 ## N7a: the one way a server-to-client payload leaves, for every kind: &"snapshot", &"event" (N11), &"raid_info",
 ## &"profile", and (#267) &"contents" and &"own", the loot payloads (NetLoot), which go by the N11 event RPC as CONTENTS
-## and OWN events. In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
+## and OWN events, and (#268) &"result", the peer's own raid result (a RESULT event). In a debug build with capture_outbox set, it first records [server tick, kind, deep copy] in the peer's
 ## outbox; in any debug build a snapshot's size also goes into the run's size record (NetServer.note_snapshot, S4.5). A
 ## peer with no network behind it (a test avatar) gets nothing.
 func _send(id: int, kind: StringName, payload: Variant) -> void:
@@ -381,7 +468,7 @@ func _send(id: int, kind: StringName, payload: Variant) -> void:
 	match kind:
 		&"snapshot":
 			_net_snapshot.rpc_id(id, payload)
-		&"event", &"contents", &"own":
+		&"event", &"contents", &"own", &"result", &"raid_state":
 			_net_event.rpc_id(id, payload)
 		&"raid_info":
 			_net_raid_info.rpc_id(id, payload)
@@ -395,7 +482,7 @@ func _send(id: int, kind: StringName, payload: Variant) -> void:
 ## Profile.apply_extract / apply_death with the avatar's raid inventory, awards XP from a SERVER-side amount (an extract
 ## is worth Profile.extract_xp of the bag unless `xp` >= 0 overrides it; a death or MIA awards nothing unless `xp` > 0),
 ## saves, ends the raid (the peer is no longer in_raid, so trading intents are accepted) and pushes the profile. No
-## network message reaches this: the slice-2 raid calls it when the server decides the outcome.
+## network message reaches this: the server's raid rules call it when a run ends (_settle, #268).
 func resolve_raid(id: int, kind: StringName, xp := -1) -> bool:
 	var p: NetServer.Peer = server.peers.get(id) if server != null else null
 	if p == null or p.profile == null or kind not in [&"extract", &"death", &"mia"]:
@@ -406,7 +493,9 @@ func resolve_raid(id: int, kind: StringName, xp := -1) -> bool:
 	return true
 
 
-## Apply a raid result to `p`'s profile (shared by resolve_raid and the mid-raid disconnect MIA).
+## Apply a raid result to `p`'s profile (resolve_raid). A death or MIA clears the loadout in place (apply_death), which
+## is the avatar's bag: a KIA's body was already built by moving the stacks into its own inventory (NetServer._on_died),
+## so the body keeps them.
 func _apply_result(p: NetServer.Peer, kind: StringName, xp: int) -> void:
 	if kind == &"extract":
 		var earned := Profile.extract_xp(p.raid_inventory) if xp < 0 else xp
@@ -474,15 +563,31 @@ func _on_peer_disconnected(id: int) -> void:
 	_unaccepted.erase(id)
 	_validating.erase(id)
 	var gone: NetServer.Peer = server.peers.get(id)
+	if gone != null and gone.disconnected:
+		return
 	if gone != null and gone.looting != null and is_instance_valid(gone.looting):
 		gone.looting.release_hold() # #267 R1: as at death, a held stack goes back (its grid, bag or pouch) first
+	if gone != null and gone.in_raid:
+		# Q23 minus reconnect (#268): the avatar stays in the raid, in the world and killable, standing still with no
+		# input; the peer and its open profile stay until its result (KIA at its death, or KIA when the clock ends), and
+		# nothing is sent to it. No reconnect (#156): its player id stays in use.
+		gone.disconnected = true
+		if gone.run != null:
+			gone.run.progress_frozen = true # a disconnected avatar never extracts (Q23): it stays until killed or the clock ends
+		gone.remote = false
+		gone.buffer.clear()
+		gone.raid_queue.clear()
+		gone.held = gone.held.neutral()
+		gone.empty_streak = NetServer.HELD_DECAY_TICKS
+		print("NET: peer %d left mid-raid; its avatar stays in the raid" % id)
+		return
 	if gone != null and gone.profile != null:
-		if gone.in_raid:
-			_apply_result(gone, &"mia", -1) # a mid-raid disconnect is a death (saved before the profile closes)
-			gone.in_raid = false
 		profiles.close(gone.player_id)
+	_state_n.erase(id)
+	_state_zone.erase(id)
 	var avatar := server.remove_peer(id)
 	if avatar != null:
+		_out_of_world.erase(avatar)
 		avatar.queue_free()
 
 
@@ -528,6 +633,8 @@ func _server_disconnected() -> void:
 	if not login_error.is_empty():
 		return # a login failure already handled this (message + back to the title)
 	print("NET: disconnected")
+	if summary != null:
+		return # the result screen is up: stay on it until Continue
 	_quit(0)
 
 
@@ -614,6 +721,47 @@ func send_raid_intent(intent: Dictionary) -> void:
 	_mp().send_bytes(NetIntent.encode_raid(intent), 1, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
 
 
+## Client (#268 D2): the interact key, with no container or door to take it: ask the server to flip the power switch, or
+## to pay the smuggler, when the avatar stands at one (NetClient.rule_intent). True when an intent was sent. The server
+## decides; nothing changes here until its mirrors say so.
+func send_rule_intent() -> bool:
+	if client == null:
+		return false
+	var intent := client.rule_intent()
+	if intent.is_empty():
+		return false
+	send_raid_intent(intent)
+	return true
+
+
+## Client (#268 D2): the server's RESULT arrived. With a display, open the single-player result screen on it (a
+## headless client has none). The server already saved: nothing is written locally.
+func _on_result_received(stats: RaidStats) -> void:
+	if not (standalone and DisplayServer.get_name() != "headless") and not (show_summary and OS.is_debug_build()):
+		return
+	if summary != null:
+		return
+	MouseCapture.release()
+	summary = RaidSummary.new()
+	add_child(summary)
+	summary.setup(stats)
+	summary.continued.connect(leave_to_menu)
+
+
+## Client (#268 D2): the result screen's Continue. Disconnects cleanly (no local profile write: the server saved) and goes
+## back to the title route, as the offline result returns to the hub. A test (standalone false) only gets `left`.
+func leave_to_menu() -> void:
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	left.emit()
+	if not standalone:
+		return
+	NetLaunch.net_disabled = true # Boot then ignores the net flags and starts single-player (the title route)
+	NetLaunch.login_error = ""
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
 ## Client: keep the server's profile as a read-only mirror. A malformed one disconnects, like a malformed snapshot.
 func _on_profile(data: Variant) -> void:
 	var p: Profile = null
@@ -627,9 +775,11 @@ func _on_profile(data: Variant) -> void:
 	profiles_received += 1
 
 
-## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String].
+## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String, time left: float].
 static func _valid_raid_info(info: Variant) -> bool:
-	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 6:
+	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 7:
+		return false
+	if typeof(info[6]) != TYPE_FLOAT or not is_finite(float(info[6])) or float(info[6]) < 0.0:
 		return false
 	for i in 4:
 		if typeof(info[i]) != TYPE_INT:
@@ -667,6 +817,8 @@ func _on_raid_info(info: Variant) -> void:
 	my_id = int(info[2])
 	var avatar := _spawn_avatar(my_id, Player.NetRole.PREDICTED)
 	client = NetClient.new(self, avatar)
+	client.time_left = float(info[6])
+	client.result_received.connect(_on_result_received)
 	if standalone and DisplayServer.get_name() != "headless":
 		camera = GameCamera.new()
 		camera.target_path = avatar.get_path()
@@ -713,6 +865,9 @@ func build_hud() -> void:
 	var wb := WeaponBar.new()
 	wb.player = client.local
 	hud.add_child(wb)
+	raid_hud = NetRaidHud.new() # the server's clock and this avatar's own extract progress (#268 D2)
+	raid_hud.client = client
+	hud.add_child(raid_hud)
 
 
 ## Client with a display (or a test): the loot UI (#267 D3). A Looting session in networked mode (its intents go to
@@ -729,6 +884,7 @@ func build_loot_ui() -> void:
 	looting.net_send = send_raid_intent
 	looting.net_views = client.container_views
 	looting.net_doors = client.door_uids
+	looting.net_rules = send_rule_intent # E with no container or door: POWER / PAY (#268 D2)
 	add_child(looting)
 	loot_layer = CanvasLayer.new()
 	loot_layer.name = "NetLoot"
@@ -838,8 +994,11 @@ func _physics_process(delta: float) -> void:
 			events.tick(delta) # before the step, so a surge's crawlers are recorded on the tick they appear
 		if server.step(delta):
 			for id: int in server.peers:
-				if server.peers[id].remote:
+				var p: NetServer.Peer = server.peers[id]
+				if p.remote and not p.extracted:
 					_send(id, &"snapshot", server.snapshot_for(id))
+					_send_raid_state(p)
+		_tick_rules(delta)
 	elif client != null:
 		_autopilot()
 		if client.input_override == null:
@@ -848,6 +1007,195 @@ func _physics_process(delta: float) -> void:
 			client.tick_quick_keys(delta)
 		client.tick(delta)
 		_report_tick()
+
+
+## Server (#268 D2): the raid clock and this peer's own extract progress, with a snapshot: every snapshot while its
+## avatar stands in an open zone (and once more as it leaves), else once a second to keep the client's clock right.
+func _send_raid_state(p: NetServer.Peer) -> void:
+	if rules == null or p.run == null or p.run.is_over():
+		return
+	var z := p.run.current_zone
+	var n: int = int(_state_n.get(p.id, 0)) + 1
+	_state_n[p.id] = n
+	var was: bool = _state_zone.get(p.id, false)
+	if z == null and not was and n % STATE_EVERY != 0:
+		return
+	_state_zone[p.id] = z != null
+	_send(p.id, &"raid_state", NetEvent.raid_state(server.tick, rules.time_left, p.run.extract_progress if z != null else 0.0,
+		rules.extract_time, z.zone_name if z != null else "", z.kind if z != null else ""))
+
+
+## Server (#268): one tick of the shared raid, after the server step: once the clock is out, a disconnected avatar still
+## in the raid ends KIA (Q23) before the raid's own sweep makes every other unfinished run MIA; then every run that
+## ended is settled, and the raid's end checked.
+func _tick_rules(delta: float) -> void:
+	if rules == null:
+		return
+	if rules.time_left <= 0.0:
+		for p: NetServer.Peer in server.peers.values():
+			if p.disconnected and not p.run.is_over():
+				p.run.end_disconnected()
+	rules.step(delta)
+	while not _ended_runs.is_empty():
+		_settle(_ended_runs.pop_front())
+	_check_raid_over()
+
+
+## Server (#268): settle run `r`'s result, once, in order: the peer's raid session closes (_close_session: the hand's
+## stack goes back, F2's T3); on an extract the loaner kit is stripped (_strip_loaner), and the run's items and XP are
+## what is banked (the bag; Profile.extract_xp of it plus the run's kill XP); resolve_raid applies it to the server
+## profile and saves (unless a caller already resolved it);
+## the sink receives the RaidStats; the peer, and only it, gets a RESULT event. Then an extracted avatar leaves the
+## world, and a disconnected peer's profile closes and the peer goes.
+func _settle(r: RaidRun) -> void:
+	var p: NetServer.Peer = null
+	for q: NetServer.Peer in server.peers.values():
+		if q.run == r:
+			p = q
+			break
+	if p == null:
+		return # its peer was removed before its run ended (a test calling resolve_raid, then disconnecting)
+	var xp := r.kill_xp
+	_close_session(p)
+	if r.outcome == Raid.Outcome.EXTRACTED:
+		_strip_loaner(p)
+		var carried: Array[ItemStack] = []
+		carried.append_array(p.avatar.inventory.items())
+		r.stats.record_items(carried)
+		xp += Profile.extract_xp(p.avatar.inventory)
+	else:
+		_strip_loaner(p, true) # a KIA or MIA keeps the pouch, so the kit must not ride out in it (#268 D2)
+	r.xp_earned = xp
+	r.stats.xp_gained = xp
+	if p.profile != null and p.in_raid:
+		var before := p.profile.level()
+		var kind: StringName = {Raid.Outcome.EXTRACTED: &"extract", Raid.Outcome.KIA: &"death"}.get(r.outcome, &"mia")
+		resolve_raid(p.id, kind, xp)
+		r.level_after = p.profile.level()
+		r.levels_gained = r.level_after - before
+		r.stats.level_after = r.level_after
+		r.stats.levels_gained = r.levels_gained
+	if result_sink != null:
+		result_sink.receive(p.player_id, r.stats)
+	_send(p.id, &"result", NetEvent.result(server.tick, r.stats))
+	if r.outcome == Raid.Outcome.EXTRACTED:
+		_leave_world(p)
+	if p.disconnected:
+		if p.profile != null:
+			profiles.close(p.player_id)
+		_state_n.erase(p.id)
+		_state_zone.erase(p.id)
+		var av := server.remove_peer(p.id)
+		if av != null:
+			_out_of_world.erase(av)
+			av.queue_free()
+
+
+## Server (#268 F2, T3): a run ended, so the peer's raid session ends with it: the hand's stack goes back (its grid, the
+## bag or the pouch) before any strip or death rule reads them, the open container and the bag close, and queued raid
+## intents are dropped (NetServer.receive_raid_intent refuses any more: the run is over).
+func _close_session(p: NetServer.Peer) -> void:
+	p.raid_queue.clear()
+	var lt := p.looting
+	if lt == null or not is_instance_valid(lt):
+		return
+	lt.release_hold()
+	lt._leave_container()
+	lt._leave_bag()
+	p.own_dirty = true
+
+
+## Server (#268): the loaner kit units used up in the raid (Player.items_used: a reload's ammo, a med, a throw) are drawn
+## off the loan first (Peer.loaned), so an extract never takes back units that were spent, nor looted ones in their place.
+func _on_items_used(item_id: StringName, units: int, id: int) -> void:
+	var p: NetServer.Peer = server.peers.get(id) if server != null else null
+	if p == null or not p.loaned.has(item_id):
+		return
+	p.loaned[item_id] = maxi(0, int(p.loaned[item_id]) - units)
+
+
+## Server (#268), the owner's loaner rule, counted per item so splitting or merging stacks cannot dodge it: on an extract,
+## the units still on loan (Peer.loaned: item id -> units, drawn down as kit units were used: _on_items_used) are removed
+## from what the avatar carries (the bag, the pouch, worn armor; the hand was released into them first), wherever they
+## sit, stacks that still carry a kit uid (Peer.loaner) first, then any stack of that item. Never more than the units
+## carried beyond what the pouch held before the raid (Peer.pre_raid), so the player's own pouch stacks and looted units of
+## the same item bank. `pouch_only` (a KIA or MIA; a recorded deviation, owner sign-off pending) takes only pouch stacks
+## that still carry a kit uid, bounded the same way: the kit parked in the pouch does not survive a death.
+func _strip_loaner(p: NetServer.Peer, pouch_only := false) -> void:
+	if p.loaned.is_empty():
+		return
+	var invs: Array = [p.pouch] if pouch_only else [p.avatar.inventory, p.pouch]
+	var armor := p.avatar.armor if not pouch_only else null
+	for id: StringName in p.loaned:
+		var carried := 0
+		for inv: Inventory in invs:
+			if inv != null:
+				carried += inv.count_of(id)
+		if armor != null:
+			for w in armor.pieces():
+				if w.def.id == id:
+					carried += w.count
+		var owed := mini(int(p.loaned[id]), carried - int(p.pre_raid.get(id, 0)))
+		for kit_first: bool in ([true] if pouch_only else [true, false]):
+			for inv: Inventory in invs:
+				if inv == null:
+					continue
+				for s in inv.items():
+					if owed <= 0:
+						break
+					if s.def.id == id and p.loaner.has(s.uid) == kit_first:
+						owed = _take_units(inv, s, owed)
+			if armor != null:
+				for slot in ArmorSet.SLOTS:
+					var w := armor.piece(slot)
+					if owed > 0 and w != null and w.def.id == id and p.loaner.has(w.uid) == kit_first:
+						armor.take_off(slot)
+						owed -= w.count
+
+
+## Remove up to `n` units of stack `s` from `inv`; returns how many of the `n` are still to remove.
+func _take_units(inv: Inventory, s: ItemStack, n: int) -> int:
+	if s.count <= n:
+		inv.remove(s)
+		return n - s.count
+	inv.split_stack(s, n) # the units go with the discarded piece
+	return 0
+
+
+## Server (#268): an extracted avatar leaves play as a KIA one does (never stepped, relevant to nobody, so each viewer
+## that knew it gets a normal GONE at its next snapshot; not damageable, no collision) and leaves the tree (a mob drops
+## a target that left), with no body. Its peer stays connected until the process ends.
+func _leave_world(p: NetServer.Peer) -> void:
+	p.extracted = true
+	p.kia = true
+	var av := p.avatar
+	av.remove_from_group(&"damageable")
+	av.collision_layer = 0
+	av.collision_mask = 0
+	if av.is_inside_tree():
+		av.get_parent().remove_child(av)
+	_out_of_world.append(av)
+
+
+## Server (#268): once every run has ended (or the clock ran out with no run) and every result is settled, emit
+## raid_finished, once. A real server (standalone) then disconnects its peers after RESULT_GRACE_SEC, so each RESULT
+## arrives first, and exits 0; the in-process harness (standalone false) does neither.
+func _check_raid_over() -> void:
+	if raid_over or rules == null:
+		return
+	if not (rules.is_finished() or (rules.time_left <= 0.0 and rules.runs.is_empty())):
+		return
+	raid_over = true
+	print("NET: raid finished (%d runs)" % rules.runs.size())
+	raid_finished.emit()
+	if standalone:
+		get_tree().create_timer(RESULT_GRACE_SEC, true, false, true).timeout.connect(_end_process)
+
+
+func _end_process() -> void:
+	for id: int in multiplayer.get_peers():
+		_mp().disconnect_peer(id)
+	get_tree().create_timer(REJECT_GRACE_SEC, true, false, true).timeout.connect(_quit.bind(0))
 
 
 func _autopilot() -> void:
@@ -925,3 +1273,7 @@ func _exit_tree() -> void:
 	if report != null:
 		report.close()
 		report = null
+	for av in _out_of_world:
+		if is_instance_valid(av):
+			av.free()
+	_out_of_world.clear()
