@@ -165,6 +165,34 @@ def space_pad_loop():
     return [v * 0.6 / m for v in out]
 
 
+def boss_theme_loop():
+    """16 s seamless loop for the captain fight (#331): A minor, a low pulse (one 55 Hz thump per half second) under a
+    cold A minor bed and a slow rising line of eight held notes (A C D E F A B C). Every frequency is a multiple of
+    1/16 Hz (whole cycles per loop), each thump and note starts and ends at zero amplitude, so the seam is clean.
+    No random numbers: byte-identical on every run."""
+    dur = 16
+    n = RATE * dur
+    beat = 0.5
+    line = [220.0, 261.5, 293.5, 330.0, 349.25, 440.0, 494.0, 523.25]  # 2 s each
+    bed = [(110.0, 0.5), (130.5, 0.35), (165.0, 0.3)]
+    out = []
+    for i in range(n):
+        t = i / RATE
+        bt = t % beat  # time since the last pulse
+        thump = math.sin(2.0 * math.pi * 55.0 * t) * (1.0 - math.exp(-bt / 0.008)) * math.exp(-bt / 0.16)
+        v = thump * 1.0
+        swell = 0.5 - 0.5 * math.cos(2.0 * math.pi * t / dur)  # the tension builds to mid loop and falls back
+        v += swell * 0.25 * sum(a * math.sin(2.0 * math.pi * f * t) for f, a in bed)
+        k = int(t // 2.0)
+        nt = t - k * 2.0
+        env = math.sin(math.pi * nt / 2.0) ** 2  # each held note swells and fades, zero at both ends
+        f = line[k]
+        v += 0.3 * env * (0.6 + 0.4 * swell) * (math.sin(2.0 * math.pi * f * t) + 0.3 * math.sin(2.0 * math.pi * 2.0 * f * t))
+        out.append(v)
+    m = max(abs(v) for v in out)
+    return [v * 0.6 / m for v in out]
+
+
 SOUNDS = {
     # --- player gun ---
     "shot": lambda: mix([
@@ -381,6 +409,8 @@ SOUNDS = {
     "stalker_breath": lambda: stalker_breath_loop(),
     # --- space map (#330) ---
     "space_pad": lambda: space_pad_loop(),
+    # --- captain fight (#331) ---
+    "boss_theme": lambda: boss_theme_loop(),
     # jet_thrust (#201) is not here: tools/sfx/gen_jet.gd writes it (no Python needed).
 }
 
