@@ -1052,6 +1052,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
+  The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
 
 ## Networking (#154)
