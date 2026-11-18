@@ -31,6 +31,7 @@ func _initialize() -> void:
 	await test_a_finished_profile_gets_a_normal_raid()
 	await test_prompts_show_one_at_a_time_and_once()
 	test_explainers_chain_behind_their_prompt_one_at_a_time()
+	test_follow_ups_lost_to_an_early_raid_end_show_later()
 	await test_situations_trigger_their_prompts_once()
 	await test_the_guided_raid_ends_into_normal_flow()
 	await test_debug_skip_is_gated()
@@ -242,6 +243,27 @@ func test_explainers_chain_behind_their_prompt_one_at_a_time() -> void:
 	check(all, "each explainer is saved as seen and has text")
 	check(not tp.trigger(&"enemy") and tp.pending.is_empty(), "explainers never repeat")
 	tp.free()
+
+
+func test_follow_ups_lost_to_an_early_raid_end_show_later() -> void:
+	var p := new_player_profile()
+	var tp := TutorialPrompts.new()
+	tp.setup(p)
+	root.add_child(tp)
+	_dismiss_all(tp)
+	tp.trigger(&"crate")
+	check(tp.current == &"crate", "the crate prompt shows")
+	tp.pending.clear() # the raid ends (death, extract, MIA) before its explainers show
+	_dismiss_all(tp)
+	check(p.has_seen_prompt(&"crate") and not p.has_seen_prompt(&"weight"), "the parent is seen, its explainers are not")
+	tp.free()
+	var next := TutorialPrompts.new()
+	next.setup(p) # a later raid
+	root.add_child(next)
+	check(next.trigger(&"crate") and next.current == &"weight", "the next crate delivers the lost explainer even though the crate prompt was seen")
+	_dismiss_all(next)
+	check(p.has_seen_prompt(&"loot_risk") and not next.trigger(&"crate"), "all explainers get delivered, then it stops")
+	next.free()
 
 
 func _dismiss_all(tp: TutorialPrompts) -> void:

@@ -86,18 +86,24 @@ func _ready() -> void:
 func trigger(id: StringName) -> bool:
 	if not PROMPTS.has(id) or current == id or pending.has(id):
 		return false
-	if profile != null and profile.has_seen_prompt(id):
-		return false
-	if id == &"low_hp":
-		pending.push_front(id)
-	else:
-		pending.append(id)
+	var parent_new := profile == null or not profile.has_seen_prompt(id)
+	if parent_new:
+		if id == &"low_hp":
+			pending.push_front(id)
+		else:
+			pending.append(id)
+	# Follow-ups are queued even when the parent was already seen: if an earlier raid ended before a follow-up showed
+	# (or the profile predates it), the situation coming up again still delivers it.
+	var queued_follow := false
 	for f: StringName in FOLLOW_UPS.get(id, []):
 		if not pending.has(f) and current != f and (profile == null or not profile.has_seen_prompt(f)):
 			pending.append(f)
+			queued_follow = true
+	if not parent_new and not queued_follow:
+		return false
 	if current == &"":
 		_show_next()
-	return true
+	return parent_new or queued_follow
 
 
 ## Hides the current prompt and shows the next waiting one.
