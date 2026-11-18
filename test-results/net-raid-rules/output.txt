@@ -1,0 +1,141 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+-- units
+PASS: protocol 11 or later (raid rules and results; 12)
+PASS: a result event is a valid event
+PASS: the result event rebuilds the same RaidStats (summary lines ["Raid time: 00:42", "Kills: 1 (Unknown x1)", "Exited via GROUND EAST, the smuggler (paid 250 cr), with 01:02 left. You keep everything.", "Event: Surge", "", "XP gained: +77 XP", "Level up! Now Lvl 3", "", "Items brought out: 292 cr", "Rifle  280 cr", "5.56 Ammo x30  12 cr"])
+PASS: malformed result events are refused (12 shapes)
+PASS: --net-raid-duration is read in a debug build only
+PASS: POWER (no fields) and PAY (a zone id) are raid intents that carry ids only
+PASS: a PAY or POWER carrying anything more (credits, an outcome) is malformed
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:22986 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 68469814 (debug)
+NET: joined as peer 68469814 seed 4242
+NET: login accepted for peer 1043276373 (debug)
+NET: joined as peer 1043276373 seed 4242
+PASS: the server runs one shared raid, its clock the test's short duration (80 s)
+NET: login accepted for peer 1418101522 (debug)
+NET: joined as peer 1418101522 seed 4242
+NET: login accepted for peer 55948706 (debug)
+NET: joined as peer 55948706 seed 4242
+NET: login accepted for peer 1055772917 (debug)
+NET: joined as peer 1055772917 seed 4242
+PASS: each avatar has one RaidRun in the shared raid (5 runs)
+PASS: the server records the kit stacks it lent each empty loadout (B 3, C 3), none for A's real loadout
+PASS: the per-avatar N15 credits are gone: the smuggler is paid from the server profile
+-- S6.4 forged messages
+PASS: fixture: the level has a smuggler zone (1), an open zone (2) and a power switch
+PASS: fixture: D at the spawn is neither at the switch nor in the smuggler zone
+PASS: S6.4: a forged "extract" raid intent is rejected (malformed), counted, and changes nothing
+PASS: S6.4: a forged "result" raid intent is rejected (malformed), counted, and changes nothing
+PASS: S6.4: a power intent out of reach is rejected (reach), counted, and changes nothing
+PASS: S6.4: a smuggler payment out of the zone is rejected (reach), counted, and changes nothing
+PASS: S6.4: a payment naming no zone is rejected (unknown), counted, and changes nothing
+PASS: S6.4: a payment to a zone that is no smuggler's is rejected (state), counted, and changes nothing
+PASS: S6.4: garbage bytes is rejected (malformed), counted, and changes nothing
+PASS: S6.4: a result-shaped payload on the raid intent channel is rejected (malformed), counted, and changes nothing
+PASS: a result-shaped profile intent is rejected and counted
+PASS: fixture: D stands at the power switch, overlapping it
+PASS: S6.4: a power intent out of sight (a wall between) is rejected (blocked), counted, and changes nothing
+PASS: the switch stays off
+PASS: S6.4: no run ended and no result was produced by any forged message
+PASS: S6.4: D's server profile is unchanged and no outbox holds a result
+-- power switch
+PASS: fixture: the conditional zones are closed (1)
+PASS: D's POWER intent at the switch flips it on the server
+PASS: the power opens the conditional zones
+PASS: a second flip is rejected (state) and counted
+-- vault and the captain's ID
+PASS: fixture: the level has a locked vault door and vault crates
+PASS: without the captain's ID the vault door stays locked (REFUSED to D)
+PASS: fixture: a captain's body holds the captain's ID
+PASS: carrying the looted captain's ID, D's DOOR intent opens the vault door
+-- S6.3 a disconnected avatar stays, is killed and looted
+PASS: fixture: C parked its kit bandage in the pouch
+NET: peer 1418101522 left mid-raid; its avatar stays in the raid
+NET: peer 1055772917 left mid-raid; its avatar stays in the raid
+NET: disconnected
+NET: disconnected
+PASS: S6.3: C's avatar stays in the raid after its disconnect: in the world, damageable, its run open, no result
+PASS: C's server profile stays open
+PASS: C's avatar stands still with no input
+NET: refused peer 415724603 (player id in use)
+NET: login failed: This account is already connected to the server.
+PASS: no reconnect (#156): the same player id is refused while its avatar is in the raid
+PASS: S6.3: A killed the disconnected C with server bullets
+PASS: S6.3: C's result is KIA, killed by "another player" (never a peer id or name)
+PASS: C's saved profile lost its loadout (the death rule) and banked nothing
+PASS: loaner: the kit stack C parked in its pouch is gone from the saved KIA profile (and not in the body)
+PASS: after its result C's peer closed, and its body still holds everything it carried ({ &"pistol": 1, &"ammo": 36 })
+NET: refused peer 79703620 (player already had a run in this raid)
+NET: login failed: You already played this raid. Join the next one.
+PASS: T1: after its result C cannot log in to the same raid again (played): no avatar, no kit, its body untouched
+PASS: the kill is credited once to A's run ({ "Player": 1 })
+PASS: S6.3: A took C's pistol from the body after C's result was applied
+PASS: S6.3: no item uid exists twice across the server's inventories, bodies and C's saved profile ([])
+-- S6.1 + S6.5: A pays the smuggler and extracts with loot; loaner: B extracts with the kit
+PASS: peer 68469814 took a alien_alloy from a crate
+PASS: peer 1043276373 took a scrap from a crate
+PASS: fixture: B merged 5 kit rounds into a looted ammo stack and split 3 into a new stack (36 lent)
+PASS: fixture: A holds 400 credits; the smuggler zone is closed
+PASS: S6.5: A paid the smuggler from its server profile: 400 -> 150 credits, saved at once
+PASS: S6.5: a second payment is rejected (the zone is open) and counted, credits unchanged
+  extracted 8.0 s after the payment
+PASS: S6.1: A's sink result is EXTRACTED via the smuggler zone SHUTTLE DOCK
+PASS: S6.1: A's result lists the looted Alien Alloy (["Rifle  279 cr", "Alien Alloy  240 cr", "Pistol  80 cr"])
+PASS: S6.1: A's client got its result event: EXTRACTED with the Alien Alloy
+PASS: S6.1: A's server profile banked the Alien Alloy (stash) and the raid ended for A
+PASS: A's XP is the server's extract XP (200)
+PASS: A's avatar left the world (no body); the peer stays connected for its result
+PASS: A is still connected
+PASS: loaner: B's result is EXTRACTED with the looted Scrap, no kit lines (["Scrap  12 cr", "5.56 Ammo x7  2 cr"])
+PASS: loaner: B's profile banked the Scrap and none of the 3 kit stacks it was lent
+PASS: loaner (per item): B banked only the 7 looted ammo rounds; split and merged kit ammo did not escape (7 banked)
+PASS: S6.1: D is still in the raid, stepping, with no result
+-- F2: a PvP grenade kill; the loaner drawn down by use; own pouch stacks survive extract and death
+NET: login accepted for peer 32576241 (debug)
+NET: joined as peer 32576241 seed 4242
+NET: login accepted for peer 1795105899 (debug)
+NET: joined as peer 1795105899 seed 4242
+PASS: fixture: F and G each carry the kit (a loan) and a bandage of their own in the pouch
+PASS: fixture: G parked its kit ammo in the pouch, beside its own bandage
+PASS: fixture: F carries a frag
+PASS: T6: F's grenade killed G: G's result is KIA by "another player"
+PASS: T6: the grenade kill is credited once to its thrower F's run ({ "Player": 1 })
+PASS: T2: G's own pouch bandage survives its death (the bandage loan is not taken from it); the kit ammo it parked there is taken back
+PASS: T2: F reloaded through all 36 lent rounds: the ammo loan is drawn down to 0
+PASS: fixture: F still carries its kit bandage
+PASS: F extracted
+PASS: T2: fire the kit ammo, loot ammo, extract: F banked all 20 looted rounds (20)
+PASS: T2: F's own pouch bandage banked on the extract (it left the kit bandage behind); the kit pistol was taken back
+-- S6.2 the clock reaches 0
+  54.9 s left on the clock
+PASS: fixture: the clock has time for E's wait (54.9 s left)
+PASS: S6.3: a disconnected E standing in an open zone past the extract time makes no progress and is not extracted
+PASS: fixture: D parked its kit bandage in the pouch
+PASS: fixture: the raid is still running (45.2 s left)
+NET: raid finished (7 runs)
+PASS: S6.2: at 0 the connected D is MIA
+PASS: S6.2: the disconnected E, still standing, counts as KIA (not MIA)
+PASS: loaner: the kit stack D parked in its pouch is gone from the saved MIA profile
+PASS: D's MIA result: its loadout lost, and its client got its own MIA result event
+PASS: E's KIA result was saved and its peer closed
+PASS: T3: D's MIA result closed its raid session (the pile view, the hand)
+PASS: T3: a TRANSFER D sends (or had queued) after its MIA is not applied: the rifle stays in the pile
+PASS: T3: a profile move after D's MIA banks nothing from the raid
+NET: refused peer 2052670171 (the raid is over)
+NET: login failed: This raid has already ended. Join the next one.
+PASS: T4: a login after the clock ran out is refused (raid_over): no avatar, no run
+PASS: S6.2: every run ended exactly once (7 runs)
+PASS: E5: the sink received exactly one result per avatar (7 results, { "dev_t_c": 1, "dev_t_b": 1, "dev_t_a": 1, "dev_t_g": 1, "dev_t_f": 1, "dev_t_e": 1, "dev_t_d": 1 })
+PASS: raid_finished went out once; under the harness the server neither quits nor drops its peers
+PASS: the server's raid rules never read or changed Profile.current
+-- N7a: results
+PASS: N7a: every result in an outbox is that peer's own and names no peer id ([])
+PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 68469814: 1, 1043276373: 1, 32576241: 1, 1795105899: 1, 55948706: 1 })
+PASS: each client received exactly one result, its own
+net raid rules tests: 100 checks, 0 failed
