@@ -72,6 +72,28 @@ case $(PATH="$T/winbin:$PATH" join) in *"CONTROL PANEL"*) ok "ps -W powershell p
 HIVE_TEST_WINCMD="99999998 1 99999998 99999998 ? 1000 12:00:00 /c/Windows/notepad.exe"
 case $(PATH="$T/winbin:$PATH" join) in *"CONTROL PANEL"*) ok "ps -W non-powershell pid: not control panel" 1;; *) ok "ps -W non-powershell pid: not control panel" 0;; esac
 
+# a missing /proc/<pid>/cmdline (PowerShell keepalive pid) is silent
+err=$(PATH="$T/winbin:$PATH" bash -c '. "$1/hive-env.sh"; hive_keepalive_running' _ "$AG" 2>&1 >/dev/null)
+[ -z "$err" ]; ok "missing /proc cmdline: no stderr noise" $?
+
+# --- Windows keepalive's headless claude is an ancestor (issue #307): HIVE_SESSION is not visible to the Bash tool's shell
+mkdir "$T/ancbin"
+printf '#!/bin/bash
+for p in $HIVE_TEST_ANC; do echo "$p"; done
+' > "$T/ancbin/powershell.exe"; chmod +x "$T/ancbin/powershell.exe"
+echo "$KA" > "$T/state/keepalive.pid"; echo "$RC" > "$T/state/keepalive-claude.pid"
+export HIVE_TEST_ANC="4242 $RC 1"
+: > "$T/calls.log"; out=$(PATH="$T/ancbin:$PATH" join)
+case $out in *"CONTROL PANEL"*) ok "claude pid is an ancestor: no banner" 1;; *) ok "claude pid is an ancestor: no banner" 0;; esac
+PATH="$T/ancbin:$PATH" pace >/dev/null; rc=$?; [ "$rc" = 0 ] && ! refused; ok "claude pid is an ancestor: pace start allowed" $?
+(PATH="$T/ancbin:$PATH"; . "$AG/hive-env.sh"; hive_guard x) 2>/dev/null; ok "claude pid is an ancestor: hive_guard allows" $?
+export HIVE_TEST_ANC="4242 1"   # interactive terminal on the same machine: claude pid is not an ancestor
+case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "claude pid not an ancestor: control panel" 0;; *) ok "claude pid not an ancestor: control panel" 1;; esac
+PATH="$T/ancbin:$PATH" pace >/dev/null; rc=$?; [ "$rc" != 0 ] && refused; ok "claude pid not an ancestor: pace start refused" $?
+echo 99999997 > "$T/state/keepalive-claude.pid"; export HIVE_TEST_ANC="4242 99999997"   # dead claude pid never counts
+case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "dead claude pid: control panel" 0;; *) ok "dead claude pid: control panel" 1;; esac
+rm -f "$T/state/keepalive-claude.pid"; unset HIVE_TEST_ANC
+
 # --- --print-prompt writes no pid file; the sources set HIVE_SESSION for unattended sessions
 rm -f "$T/state/keepalive.pid"; bash "$AG/hive-keepalive.sh" --print-prompt >/dev/null 2>&1
 [ ! -e "$T/state/keepalive.pid" ]; ok "--print-prompt creates no keepalive.pid" $?

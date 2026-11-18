@@ -234,7 +234,7 @@ hive_keepalive_running() {
   case $p in ''|*[!0-9]*) return 1;; esac
   hive_pid_alive "$p" || return 1
   cmd=$(ps -p "$p" -o command= 2>/dev/null | head -n 1)
-  [ -n "$cmd" ] || cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)   # Git Bash: ps has no -o, but /proc has the script's argv
+  [ -n "$cmd" ] || cmd=$({ tr '\0' ' ' < "/proc/$p/cmdline"; } 2>/dev/null)   # Git Bash: ps has no -o, but /proc has the script's argv
   if [ -n "$cmd" ]; then case $cmd in *hive-keepalive.sh*) return 0;; *) return 1;; esac; fi
   w=$(ps -W 2>/dev/null | awk -v p="$p" '$1==p||$4==p{print; exit}')
   if [ -n "$w" ]; then case $(printf '%s' "$w" | tr 'A-Z' 'a-z') in *powershell*|*pwsh*) return 0;; *) return 1;; esac; fi
@@ -250,7 +250,20 @@ hive_in_session_screen() {
     c=$(ps -o command= -p "$p" 2>/dev/null)
     case $c in *"-dmS hive-"*"-$HIVE_ACCOUNT "*|*"-dmS hive-"*"-$HIVE_ACCOUNT") return 0;; esac
   done; return 1; }
-hive_control_panel() { [ "${HIVE_SESSION:-}" != always-on ] && hive_keepalive_running && ! hive_in_session_screen; }
+# hive_in_keepalive_claude: the Windows keepalive's headless `claude -p` (pid in $HIVE_STATE/keepalive-claude.pid) is an ancestor of this
+# shell. The Bash tool's shell is initialised from the user profile and may not see the keepalive's HIVE_SESSION (issue #307), and Git
+# Bash `ps` cannot walk Windows-native parents, so ask Windows for the ancestry. No-op without powershell.exe (Linux/macOS).
+hive_in_keepalive_claude() {
+  local c start anc
+  c=$(head -n 1 "$HIVE_STATE/keepalive-claude.pid" 2>/dev/null | tr -d '\r[:space:]')
+  case $c in ''|*[!0-9]*) return 1;; esac
+  command -v powershell.exe >/dev/null 2>&1 || return 1
+  hive_pid_alive "$c" || return 1
+  start=$(tr -d '\r[:space:]' < /proc/$$/winpid 2>/dev/null); case $start in ''|*[!0-9]*) start=$$;; esac
+  anc=$(powershell.exe -NoProfile -NonInteractive -Command '$p='"$start"'; for ($i = 0; $i -lt 25 -and $p; $i++) { $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p" -ErrorAction SilentlyContinue; if (-not $o) { break }; $p = $o.ParentProcessId; $p }' 2>/dev/null | tr -d '\r')
+  printf '%s\n' "$anc" | grep -qx "$c"
+}
+hive_control_panel() { [ "${HIVE_SESSION:-}" != always-on ] && hive_keepalive_running && ! hive_in_session_screen && ! hive_in_keepalive_claude; }
 # hive_guard <action>: refuses AT-only actions from a control-panel session
 hive_guard() {
   hive_control_panel || return 0
