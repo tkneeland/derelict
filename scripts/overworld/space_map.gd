@@ -453,7 +453,7 @@ func buy_fuel() -> bool:
 
 ## #269: F7 in a debug build. Saves the ship first, then starts the dev join through the scene-change seam.
 func join_dev_server() -> void:
-	if not debug_build:
+	if not (debug_build and OS.is_debug_build()): # a release build never joins, whatever a caller set
 		return
 	persist()
 	NetLaunch.start_dev_join(get_tree(), Callable(self, "_go"), true)
