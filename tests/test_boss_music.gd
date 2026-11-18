@@ -23,6 +23,7 @@ func _initialize() -> void:
 	test_ambience_is_ducked_while_it_plays()
 	test_no_captain_no_music()
 	test_main_wiring()
+	await test_real_captain_in_a_built_raid()
 	test_loop_fade_api()
 	print("test_boss_music: %d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -164,6 +165,45 @@ func test_main_wiring() -> void:
 	_scan("res://scripts", users)
 	users.sort()
 	check(users == ["res://scripts/fx/boss_music.gd", "res://scripts/sfx.gd"], "only BossMusic and the Sfx table name the theme: %s" % str(users))
+
+
+## Integration (#331): a real Main raid builds BossMusic; its real captain entering FIGHT starts the theme (one voice,
+## the raid's own Ambience ducked), and killing the captain stops it with the 1.5 s fade.
+func test_real_captain_in_a_built_raid() -> void:
+	Sfx.sink = []
+	Sfx.stop_all()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 10:
+		await physics_frame
+	var bm := main.get_node_or_null("BossMusic") as BossMusic
+	var c := main.get("captain") as Captain
+	var amb := main.get_node_or_null("Ambience") as Ambience
+	check(bm != null and c != null and amb != null, "Main builds BossMusic for a raid with a captain")
+	if bm == null or c == null or amb == null:
+		main.queue_free()
+		await process_frame
+		return
+	check(c.state == Mob.State.PATROL and calls("loop_start") == 0, "a sleeping captain in the built raid plays nothing")
+	var base := amb.drone_db()
+	c._enter_fight() # the same transition its AI makes on noticing the player
+	for i in 3:
+		await physics_frame
+		await process_frame
+	check(c.state == Mob.State.FIGHT and calls("loop_start") == 1 and Sfx.loop_active(&"boss_theme"), "the real captain fighting starts exactly one theme")
+	check(is_equal_approx(amb.drone_db(), base + Ambience.MUSIC_DUCK_DB), "and ducks the raid's Ambience")
+	c.take_damage(100000.0)
+	await process_frame
+	var stop: Dictionary = {}
+	for e in Sfx.sink:
+		if e.name == &"boss_theme" and e.get("action", "") == "loop_stop":
+			stop = e
+	check(c.state == Mob.State.DEAD and not stop.is_empty() and is_equal_approx(stop.fade, 1.5) and not Sfx.loop_active(&"boss_theme"),
+		"killing the real captain stops the theme with the 1.5 s fade")
+	check(is_equal_approx(amb.drone_db(), base), "and the drone recovers")
+	main.queue_free()
+	await process_frame
+	Sfx.sink = null
 
 
 func test_loop_fade_api() -> void:
