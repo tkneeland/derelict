@@ -237,6 +237,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - WASD to move, mouse to aim and shoot.
 - Grounded by default (jump, crouch, ladders, ropes). Grapple, jetpack and dash come from **gear you can lose**.
 - **Weight** lowers jump height, climb speed and how well mobility gear works. Heavy hauls take the long way out.
+  At full load: jump height -51%, climb -55%, run speed -15%. The HUD states this from half load (#314).
 - Every extract must be reachable, and every area escapable, at max carry weight: no mandatory rise taller than the max-weight jump (about 2 tiles).
 - **Jump** (#58, measured by `tests/test_level.gd` running the real Player headless, jump held): empty bag rises
   76.9 px (4.8 tiles) and clears a 99.7 px gap at full run; full bag (weight 1) rises 37.0 px (2.3 tiles) and clears
@@ -702,8 +703,10 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **HUD declutter (#119)**: HP is a 10-segment bar top-left (`scripts/hud/health_bar.gd`) with a small number; damage
   flashes the bar and leaves a pale ghost over the lost HP that drains, a heal lights the regained part green (heal tick).
   There is no stamina in the game, so no stamina bar. The top-left text is trimmed to a fading objective/extract hint
-  (`scripts/hud/hint_feed.gd`: shown 6 s, fades over 1 s, reappears only when the text changes), an amber `OVERLOADED`
-  line only at the weight limit, and dev text (controls, jump/climb multipliers) only when `OS.is_debug_build()` and the
+  (`scripts/hud/hint_feed.gd`: shown 6 s, fades over 1 s, reappears only when the text changes), weight line
+  from half load (#314): pale `HEAVY` while filling, amber `OVERLOADED` at the limit, each spelling out what it costs
+  (`jump -51%, climb -55%, run -15%` at full load; jump is apex height, the velocity factor squared, all read from the
+  `Player` heavy_* factors) plus carried/capacity kg, and dev text (controls, jump/climb multipliers) only when `OS.is_debug_build()` and the
   debug gate are both on. The raid timer is compact (10 px) top-right above the minimap. Ammo (`AMMO n`, `DUR`, `JAMMED`,
   `RELOADING`, `NO GUN`) is a line centred just above the weapon bar. Tests: `tests/test_hud.gd`; captures:
   `tests/capture_hud.gd` -> `test-results/hud-*`.

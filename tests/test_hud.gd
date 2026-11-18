@@ -108,6 +108,18 @@ func test_hud_text_trim() -> void:
 	p.weight = 1.0
 	hud._process(0.0)
 	check(hud._weight_label.visible and hud._weight_label.text.begins_with("OVERLOADED"), "weight shows once over the limit")
+	var over: String = hud._weight_label.text
+	check(over.contains("jump -51%") and over.contains("climb -55%") and over.contains("run -15%"), "OVERLOADED spells out the penalty (%s)" % over)
+	p.weight = 0.45
+	hud._process(0.0)
+	check(not hud._weight_label.visible, "no penalty line under half load")
+	p.weight = 0.5
+	hud._process(0.0)
+	var heavy: String = hud._weight_label.text
+	check(hud._weight_label.visible and heavy.begins_with("HEAVY") and heavy.contains("jump -") and heavy.contains("climb -"), "the penalty shows as the bag fills (%s)" % heavy)
+	check(not heavy.begins_with("OVERLOADED"), "half load is HEAVY, not OVERLOADED")
+	p.weight = 1.0
+	hud._process(0.0)
 	check(WeaponBar.ammo_text(p).begins_with("AMMO"), "ammo reads on the weapon bar (%s)" % WeaponBar.ammo_text(p))
 	var vp := Vector2(640, 360)
 	var cells := WeaponBar.cell_rect(0, vp)
