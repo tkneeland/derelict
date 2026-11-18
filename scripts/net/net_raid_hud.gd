@@ -20,9 +20,9 @@ func clock_shown() -> bool:
 	return client != null and client.time_left >= 0.0 and client.result == null
 
 
-## True while the extract bar is on screen.
+## True while the extract bar is on screen. The instant smuggler (#310, #319) has no stay timer, so no bar or countdown.
 func extract_shown() -> bool:
-	return clock_shown() and client.zone_name != ""
+	return clock_shown() and client.zone_name != "" and client.extract_seconds() > 0.0
 
 
 func _process(_delta: float) -> void:
@@ -35,4 +35,4 @@ func _draw() -> void:
 	HudScript.draw_clock(self, client.time_left)
 	if extract_shown():
 		HudScript.draw_extract(self, client.zone_name, client.zone_kind, client.extract_fraction(),
-			maxf(client.extract_time - client.extract_progress, 0.0))
+			maxf(client.extract_seconds() - client.extract_progress, 0.0))

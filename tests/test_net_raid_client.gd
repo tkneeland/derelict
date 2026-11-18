@@ -39,6 +39,7 @@ func _initialize() -> void:
 		a_id = H.a_id
 		await scenario_clock()
 		await scenario_progress()
+		await scenario_smuggler_hud()
 		await scenario_interact()
 		await scenario_result()
 	H.cleanup()
@@ -123,6 +124,21 @@ func scenario_progress() -> void:
 	await H.wait(func() -> bool: return A.client.zone_name == "", "the client to clear its extract progress")
 	check(A.client.zone_name == "" and not A.raid_hud.extract_shown() and not pa.run.is_over() and av_a.is_inside_tree(),
 		"leaving the zone clears the bar; the raid goes on")
+
+
+# --- smuggler HUD (#319) ----------------------------------------------------------------------------------------------
+
+func scenario_smuggler_hud() -> void:
+	print("-- HUD: the instant smuggler has no timed bar (#319)")
+	var c := A.client
+	var saved := [c.time_left, c.extract_progress, c.extract_time, c.zone_name, c.zone_kind]
+	c.set_raid_state(30.0, 1.0, 8.0, "SMUGGLER EAST", "smuggler")
+	check(c.extract_seconds() == 0.0 and c.extract_fraction() == 0.0 and not A.raid_hud.extract_shown(),
+		"a paid smuggler: no extract duration, no bar, no countdown on the client (%.2f s, %.0f%%)" % [c.extract_seconds(), c.extract_fraction() * 100.0])
+	c.set_raid_state(30.0, 2.0, 8.0, "GROUND EAST", "open")
+	check(is_equal_approx(c.extract_seconds(), 8.0) and is_equal_approx(c.extract_fraction(), 0.25) and A.raid_hud.extract_shown(),
+		"a regular extract still shows the 8 s bar (%.1f s, %.0f%%)" % [c.extract_seconds(), c.extract_fraction() * 100.0])
+	c.set_raid_state(saved[0], saved[1], saved[2], saved[3], saved[4])
 
 
 # --- interact -------------------------------------------------------------------------------------------------------
