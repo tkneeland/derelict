@@ -32,6 +32,8 @@ const MED := &"med" ## item: int. Start using that med from the bag (0: the best
 ## item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed (the offline
 ## cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
 const THROW := &"throw"
+## No fields (#326). Swap a spare battery from the bag into the flashlight (B): the charge must be low, a swap not running.
+const BATTERY := &"battery"
 ## A networked server only (#268, #36 S6): raid-rule intents, applied by NetServer with the shared raid's rules (reach and
 ## sight checked there), never by a Looting session. POWER: flip the level's one power switch. PAY: zone: int, pay the
 ## smuggler at that zone (its 1-based index in the raid's extract zones, the level's extract order).
@@ -60,6 +62,7 @@ const FIELDS := {
 	DOOR: {"door": TYPE_INT, "open": TYPE_BOOL},
 	MED: {"item": TYPE_INT},
 	THROW: {"item": TYPE_INT, "speed": TYPE_FLOAT},
+	BATTERY: {},
 	POWER: {},
 	PAY: {"zone": TYPE_INT},
 }
@@ -238,6 +241,13 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return why
 			if _stack(actor, GRID_BAG, intent.item).def.quick_category != ItemDef.QUICK_THROW:
 				return NOT_USABLE
+		BATTERY: # what FlashlightBattery.start_swap re-checks
+			if not alive:
+				return DEAD
+			if p.battery.swapping or not p.battery.is_low():
+				return STATE
+			if FlashlightBattery.spare(p.inventory) == null and not (p.battery.debug_free and DebugGate.on()):
+				return NOT_USABLE
 		POWER, PAY: # the server's raid rules decide these (NetServer, #268); a Looting session never applies one
 			return STATE
 	return OK
@@ -390,6 +400,8 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 			return true
 		MED:
 			return actor.player.start_med(_stack(actor, GRID_BAG, intent.item) if intent.item != 0 else null)
+		BATTERY:
+			return actor.player.battery.start_swap(actor.player.inventory)
 		THROW:
 			var speed := clampf(intent.speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED)
 			return actor.player.throw_grenade(speed, _stack(actor, GRID_BAG, intent.item)) != null

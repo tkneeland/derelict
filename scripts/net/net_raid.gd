@@ -31,7 +31,7 @@ extends Node2D
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
 ## #268 D2: a peer's RAID_STATE goes every this many snapshots outside an extract zone (20 Hz snapshots: one a second).
 const STATE_EVERY := 20
-const PROTOCOL_VERSION := 13 # v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 14 # v14 (#326): the combat own-state carries the server's battery charge and swap progress (a seventh and eighth field) and the BATTERY raid intent: new shapes a v13 peer would refuse as malformed, so the bump refuses it at the hello; v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -512,6 +512,8 @@ func resolve_raid(id: int, kind: StringName, xp := -1) -> bool:
 ## is the avatar's bag: a KIA's body was already built by moving the stacks into its own inventory (NetServer._on_died),
 ## so the body keeps them.
 func _apply_result(p: NetServer.Peer, kind: StringName, xp: int) -> void:
+	if p.avatar != null and is_instance_valid(p.avatar):
+		p.profile.battery_charge = p.avatar.battery.charge # #326: the charge a raider leaves with, as main.gd saves it offline
 	if kind == &"extract":
 		var earned := Profile.extract_xp(p.raid_inventory) if xp < 0 else xp
 		p.profile.apply_extract(p.raid_inventory)
@@ -908,6 +910,9 @@ func build_hud() -> void:
 	var wb := WeaponBar.new()
 	wb.player = client.local
 	hud.add_child(wb)
+	var bg := BatteryGauge.new() # #326: the flashlight state and the server's charge, read from the local avatar's battery
+	bg.player = client.local
+	hud.add_child(bg)
 	raid_hud = NetRaidHud.new() # the server's clock and this avatar's own extract progress (#268 D2)
 	raid_hud.client = client
 	hud.add_child(raid_hud)
@@ -1362,6 +1367,8 @@ func _spawn_avatar(id: int, role: Player.NetRole, profile: Profile = null) -> Pl
 	p.net_role = role
 	if role == Player.NetRole.SERVER:
 		NetServer.arm_avatar(p, profile) # #267: the server profile's loadout (the N15 kit when empty), before _ready
+		p.battery.fitted = level.dark # #326: the drain runs where a client adds a Flashlight (dark raids); no node here to fit it
+		p.battery.debug_free = false # and the debug free spare never reaches a server avatar
 	else: # PREDICTED and PUPPET start with the kit's gun; a PREDICTED avatar's follow its OWN mirror's bag (#267)
 		p.equip([GunRegistry.get_def(NetServer.KIT_GUN)])
 	avatars_node.add_child(p)

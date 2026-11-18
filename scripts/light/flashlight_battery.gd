@@ -16,6 +16,8 @@ const ITEM := &"battery"
 var charge := 1.0
 ## True once a Flashlight node is attached (Flashlight._ready). Unfitted (lit raids), the battery never drains.
 var fitted := false
+## Debug builds give a free spare (see above). A networked SERVER avatar sets this false: the server never hands one out (#326).
+var debug_free := true
 var swapping := false
 ## 0..1 while swapping.
 var swap_progress := 0.0
@@ -50,7 +52,7 @@ static func spare(inv: Inventory) -> ItemStack:
 
 ## Starts a swap. Refused while swapping, above the low threshold, or with no spare in the bag (debug: allowed).
 func start_swap(inv: Inventory) -> bool:
-	if swapping or not is_low() or (spare(inv) == null and not DebugGate.on()):
+	if swapping or not is_low() or (spare(inv) == null and not (debug_free and DebugGate.on())):
 		return false
 	swapping = true
 	swap_progress = 0.0
@@ -84,7 +86,7 @@ func _finish_swap(inv: Inventory) -> void:
 			inv.remove(s)
 		else:
 			inv.changed.emit()
-	elif not DebugGate.on():
+	elif not (debug_free and DebugGate.on()):
 		return # the spare left the bag mid-swap: nothing to put in
 	charge = 1.0
 	Sfx.play(&"reload_finish")

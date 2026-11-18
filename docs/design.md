@@ -93,7 +93,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   bar (`BatteryGauge`, same cell style): "LT" / "OFF" and a charge bar (green, yellow under 50%, red under 20%), "SWP"
   with the swap's progress mid-swap; hidden in lit raids. The charge is saved in the profile (`battery`, a 0..1
   float; missing in older saves = full, no version bump) and carries over between raids whatever the outcome (the
-  flashlight is not loot). **Debug**: like reloads with an empty bag, a swap with no spare still refills, using
+  flashlight is not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug**: like reloads with an empty bag, a swap with no spare still refills, using
   nothing; the charge still drains (no infinite battery), so the low and empty states stay playable in debug.
 - **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
   full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
@@ -1128,7 +1128,7 @@ management** (deciding what each peer may know).
   - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
     container out of reach or the bag of a dead player). Quick-use meds and grenades are intents on a networked server
     since #267 D3 (`MED`, `THROW`: see "Quick-use intents"); the flashlight battery swap (N3a lists "swap battery") is
-    still re-checked by `FlashlightBattery` only. Also deferred: the equip timer's completion (`Player._update_equip`)
+    the `BATTERY` raid intent since #326 (no fields; STATE when swapping or not low, NOT_USABLE with no spare in the bag). Also deferred: the equip timer's completion (`Player._update_equip`)
     already re-checks `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
   - **As built (#267 D1, protocol 8).** *Transport, a recorded deviation from the plan's `_net_intent` RPC:* a raid
     intent rides #155's reliable `send_bytes` intent channel as its own packet type, `NetIntent.RAID_MAGIC` (`0x4C`)
@@ -1180,7 +1180,7 @@ management** (deciding what each peer may know).
     OFFLINE samples that frame from `Input` once per tick exactly as before (a direct call outside the tick, such as
     the bag UI starting an equip, samples it then); the weapon keys, wheel and flashlight stay input events offline.
     `Player.step_combat(frame, delta)` runs the same pieces (gun timers, the frame's slot and flashlight press,
-    melee, med, equip, gun) for a server avatar, not the battery drain (a server avatar's battery does not drain yet) or
+    melee, med, equip, the battery drain since #326, gun) for a server avatar, not
     the quick keys: those arrive as the `MED` and `THROW` raid intents since #267 D3 ("Quick-use intents").
     `QuickSlots.tick` reads its keys from `QuickSlots.sample_keys()` (still `Input` offline).
   - Spread (N12) comes from `Player.spread_provider` (shot spread in, angle offset out; a non-number or non-finite offset counts as 0); unset, offline keeps
@@ -1328,7 +1328,7 @@ management** (deciding what each peer may know).
   avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
   `last_rooms`.
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
-  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight on]` (the sixth from protocol 13). The
+  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight on, battery charge, battery swap progress]` (the sixth from protocol 13, the last two from protocol 14: the server's battery charge 0..1 and the swap progress 0..1, 0 when idle; the client shows them and never ticks its own battery. A puppet entry stays a binary light flag, no charge: N7a). The
   client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
   `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
@@ -1350,7 +1350,9 @@ management** (deciding what each peer may know).
   peer would refuse mid-raid, so the bump refuses it at the hello; 12 (#268 D2) the `raid_info` clock field (a seventh
   field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules"); 13 (#269 D2)
   a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
-  new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
+  new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 14 (#326) the
+  combat own-state's battery charge and swap progress (a seventh and eighth field) and the `BATTERY` raid intent: a protocol-13
+  peer would refuse the own-state, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
@@ -1458,8 +1460,9 @@ management** (deciding what each peer may know).
   rule, #268). *Notes from the #267 review, settled in #268:* the avatar's bag, armor and pouch are the profile's own
   objects (aliases, not copies). A disconnect no longer applies anything at once (the avatar stays in the raid), and a
   result is applied only when the run ends: a KIA's body is built first by moving the stacks into the body's own
-  inventory, so `apply_death` clearing the loadout in place empties nothing the body holds. The server never drains the
-  flashlight battery and never saves the avatar's charge back into the profile.
+  inventory, so `apply_death` clearing the loadout in place empties nothing the body holds. Since #326 the server drains
+  the flashlight battery (fitted in a dark raid, never with the debug free spare), swaps it on the `BATTERY` intent, and
+  saves the avatar's charge into the profile when its result is applied, as `Main` does offline.
 - **Death (KIA, #264).** At 0 HP a server avatar is killed in action: out of play (never stepped again, in nobody's
   snapshot, not damageable, no collision), the peer stays connected (it keeps getting its own snapshots at 0 HP) and
   does not respawn. Its bag and worn armor stay where it fell as a `LootContainer` player body (`NetServer.Peer.body`);
