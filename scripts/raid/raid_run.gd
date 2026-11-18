@@ -54,7 +54,8 @@ func is_over() -> bool:
 
 
 func extract_fraction() -> float:
-	return clampf(extract_progress / _raid.extract_time, 0.0, 1.0)
+	var need := _raid.extract_time if current_zone == null else current_zone.extract_seconds(_raid.extract_time)
+	return 1.0 if need <= 0.0 else clampf(extract_progress / need, 0.0, 1.0)
 
 
 ## A mob this avatar killed: tally it and its XP.
@@ -81,12 +82,13 @@ func tick(delta: float) -> void:
 	if current_zone == null:
 		return
 	var was := extract_progress
+	var need := current_zone.extract_seconds(_raid.extract_time) # 0 for the paid smuggler (#310)
 	extract_progress += delta
-	if local and floorf(extract_progress) > floorf(was) and extract_progress < _raid.extract_time:
+	if local and floorf(extract_progress) > floorf(was) and extract_progress < need:
 		Sfx.play(&"extract_tick")
 	if local:
 		current_zone.progress = extract_fraction()
-	if extract_progress >= _raid.extract_time:
+	if extract_progress >= need:
 		extracted_at = current_zone.zone_name
 		extracted_kind = current_zone.kind
 		if extracted_kind == "oneshot":

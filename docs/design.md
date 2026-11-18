@@ -211,7 +211,10 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   - `smuggler`: every map has one, in an extra extract room, always hidden. It stays closed until the player stands in
     the zone and presses interact (E) with 250 credits: the Raid deducts them from `Profile.get_current()` and saves at
     once (paid once per raid, charged on payment, not on extract). With too few credits the zone reads
-    "SMUGGLER — 250 cr (you have N)". Decided in the simulation (`Raid.try_interact`).
+    "SMUGGLER — 250 cr (you have N)". Decided in the simulation (`Raid.try_interact`). **Extraction through a paid
+    smuggler is instant** (#310): no stay timer and no damage interrupt; a player standing in the open zone leaves on
+    the next raid tick (the payment is the cost). Regular kinds keep the ~8 s stay, reset by damage
+    (`ExtractZone.extract_seconds`, used by `RaidRun.tick`, so the server's per-avatar runs behave the same).
   - `oneshot`: sometimes the second extract. It seals for good (`SEALED`) once someone has extracted through it; single
     player, so it simply works once.
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has

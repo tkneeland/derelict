@@ -515,20 +515,24 @@ func scenario_extracts() -> void:
 	var credits0 := pa.profile.credits
 	check(credits0 == A_CREDITS and not zs.is_open, "fixture: A holds %d credits; the smuggler zone is closed" % credits0)
 	var t_pay := Time.get_ticks_msec()
+	var n0 := int(pa.raid_rejected.get(RaidIntents.STATE, 0))
 	A.send_raid_intent({"action": RaidIntents.PAY, "zone": smug})
+	A.send_raid_intent({"action": RaidIntents.PAY, "zone": smug}) # right behind the first: the smuggler exit is instant (#310), so A is gone a tick later
 	await H.wait(func() -> bool: return zs.is_open, "the smuggler zone to open")
 	var saved := Profile.load_profile(S.profiles.path_for(a_pid))
 	check(zs.is_open and pa.profile.credits == credits0 - ExtractZone.SMUGGLER_FEE and saved.credits == pa.profile.credits,
 		"S6.5: A paid the smuggler from its server profile: %d -> %d credits, saved at once" % [credits0, pa.profile.credits])
-	var n0 := int(pa.raid_rejected.get(RaidIntents.STATE, 0))
-	A.send_raid_intent({"action": RaidIntents.PAY, "zone": smug})
 	await H.wait(func() -> bool: return int(pa.raid_rejected.get(RaidIntents.STATE, 0)) > n0, "the second payment's rejection")
 	check(pa.profile.credits == credits0 - ExtractZone.SMUGGLER_FEE and Profile.load_profile(S.profiles.path_for(a_pid)).credits == pa.profile.credits,
 		"S6.5: a second payment is rejected (the zone is open) and counted, credits unchanged")
 	await _place(d_id, _far_spot())
 	var d0 := H.avatar(d_id).global_position
-	await H.wait(func() -> bool: return not sink.of(a_pid).is_empty() and not sink.of(b_pid).is_empty(), "A's and B's extracts", 20.0)
-	print("  extracted %.1f s after the payment" % ((Time.get_ticks_msec() - t_pay) / 1000.0))
+	await H.wait(func() -> bool: return not sink.of(a_pid).is_empty(), "A's instant smuggler extract", 20.0)
+	var t_a := (Time.get_ticks_msec() - t_pay) / 1000.0
+	check(t_a < S.rules.extract_time and sink.of(b_pid).is_empty(),
+		"#310: the server extracted A through the paid smuggler at once (%.1f s after paying, under the %.0f s stay) while B's regular extract is still timed" % [t_a, S.rules.extract_time])
+	await H.wait(func() -> bool: return not sink.of(b_pid).is_empty(), "B's extract", 20.0)
+	print("  both extracted; %.1f s after the payment" % ((Time.get_ticks_msec() - t_pay) / 1000.0))
 	# S6.1: A's result.
 	var ra: Array = sink.of(a_pid)
 	var sa: RaidStats = ra[0][1] if not ra.is_empty() else null

@@ -149,6 +149,7 @@ func scenario_interact() -> void:
 	var intent: Dictionary = A.client.rule_intent()
 	check(intent == {"action": RaidIntents.PAY, "zone": si}, "in the smuggler's zone the interact key proposes PAY with the 1-based zone index %d (%s)" % [si, intent])
 	var credits0 := pa.profile.credits
+	A.show_summary = true # the smuggler exit is instant (#310): the result can land right after the payment, so open the screen from here
 	check(not zs.is_open and A.looting.interact(), "E sends PAY (the zone is still closed)")
 	await H.wait(func() -> bool: return zs.is_open, "the server to open the smuggler zone")
 	check(zs.is_open and pa.profile.credits == credits0 - ExtractZone.SMUGGLER_FEE,
@@ -159,7 +160,7 @@ func scenario_interact() -> void:
 
 func scenario_result() -> void:
 	print("-- result screen and continue")
-	A.show_summary = true
+	A.show_summary = true # already set at the payment (the instant smuggler exit, #310); kept so this scenario stands alone
 	var peer_stub := H.profile_untouched()
 	var t0 := Time.get_ticks_msec()
 	await H.wait(func() -> bool: return A.summary != null, "the result screen (A extracts in the smuggler zone)", 25.0)
