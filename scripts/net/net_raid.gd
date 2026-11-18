@@ -1220,7 +1220,7 @@ func start_autopilot(route_path: String, hunt: bool) -> bool:
 			print("NET: autopilot route %s is missing or not a route" % route_path)
 			return false
 	pilot = NetAutopilot.new()
-	pilot.setup(client, hunt, route)
+	pilot.setup(self, hunt, route)
 	client.input_override = NetInput.new()
 	return true
 

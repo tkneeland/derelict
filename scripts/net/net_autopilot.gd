@@ -14,6 +14,10 @@ extends RefCounted
 ## A waypoint is a standing tile (16 px tiles; the feet end at its bottom centre). Each segment steers move_x toward
 ## the next waypoint, holds the jump button (a fresh press while grounded) when `jump`, holds up (a ladder climb) when
 ## `up` and down (drop through a platform) when `down`; a segment ends when the feet are within REACH_X_PX and REACH_Y_PX.
+## A waypoint with `"door": true` is a door step: once there, the avatar stands still and sends the raid intent the E key
+## sends for a door (RaidIntents.DOOR, open: true, naming the nearest door in the server's door entries within
+## DOOR_REACH_PX), again every DOOR_RESEND_TICKS while the entry shows it closed, and moves on once the entry shows it
+## open. It is the ordinary player intent: the server checks reach, sight and state as for anyone.
 
 const GONE_TICKS := 30
 const REACH_X_PX := 5.0
@@ -23,8 +27,12 @@ const STAND_OFF_PX := 48.0
 ## Hunt: the trigger is held this many ticks, released this many, and so on (each hold is a fresh press edge).
 const FIRE_HOLD_TICKS := 2
 const FIRE_GAP_TICKS := 4
+## A door step: the intent reach (Door.INTERACT_RANGE) and how often the open intent is repeated.
+const DOOR_REACH_PX := 24.0
+const DOOR_RESEND_TICKS := 30
 
 var client: NetClient
+var raid: NetRaid
 var hunt := false
 var waypoints: Array = []
 ## "hunt", "route" or "done".
@@ -34,6 +42,7 @@ var wp := 0
 var _seen_target := false
 var _gone_ticks := 0
 var _pulse := 0
+var _door_cooldown := 0
 
 
 ## The route file at `path` (res:// or absolute) as a Dictionary, or {} when it is missing or not a route.
@@ -46,8 +55,9 @@ static func load_route(path: String) -> Dictionary:
 	return data
 
 
-func setup(p_client: NetClient, p_hunt: bool, route: Dictionary) -> void:
-	client = p_client
+func setup(p_raid: NetRaid, p_hunt: bool, route: Dictionary) -> void:
+	raid = p_raid
+	client = p_raid.client
 	hunt = p_hunt
 	waypoints = route.get("waypoints", []) as Array
 	wp = 0
@@ -117,7 +127,9 @@ func _route(f: NetInput) -> void:
 	var me := client.local
 	var d := goal - me.global_position
 	if absf(d.x) <= REACH_X_PX and absf(d.y) <= REACH_Y_PX:
-		wp += 1
+		if not bool(w.get("door", false)) or _door_step():
+			wp += 1
+			_door_cooldown = 0
 		return # stand still for this tick; the next segment starts on the next
 	if absf(d.x) > REACH_X_PX * 0.5:
 		f.move_x = signf(d.x)
@@ -131,3 +143,24 @@ func _route(f: NetInput) -> void:
 	if bool(w.get("down", false)):
 		f.move_y = 1.0
 		f.buttons |= NetInput.DOWN_HELD
+
+
+## The door step at the current waypoint: true once the server's door entry shows the nearest door open.
+func _door_step() -> bool:
+	var best: Array = []
+	var best_d := DOOR_REACH_PX
+	for e: Array in client.doors.values():
+		var dist := (e[2] as Vector2).distance_to(client.local.global_position)
+		if dist <= best_d:
+			best_d = dist
+			best = e
+	if best.is_empty():
+		return false # not in sight yet: wait
+	var state := int(best[1])
+	if state == NetDoors.OPEN or state == NetDoors.BROKEN:
+		return true
+	_door_cooldown -= 1
+	if _door_cooldown <= 0:
+		_door_cooldown = DOOR_RESEND_TICKS
+		raid.send_raid_intent({"action": RaidIntents.DOOR, "door": int(best[0]), "open": true})
+	return false
