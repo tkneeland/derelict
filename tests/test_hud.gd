@@ -13,6 +13,7 @@ func _initialize() -> void:
 	test_hint_fades_and_reappears()
 	await test_hud_text_trim()
 	await test_no_debug_text_when_off()
+	await test_extract_bar_smuggler()
 	print("hud tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -133,5 +134,28 @@ func test_no_debug_text_when_off() -> void:
 			texts += n.text + "\n"
 	check(not texts.contains("A/D run") and not texts.contains("jump x") and not texts.contains("debug:"), "no visible HUD label carries dev text with the gate off")
 	dbg.enabled = old
+	main.queue_free()
+	await frames(1)
+
+
+## #324: the offline HUD draws no extract bar or countdown for the instant smuggler; a regular zone counts down from 8 s.
+func test_extract_bar_smuggler() -> void:
+	var main := await load_main()
+	var hud: Node = main.get_node("HUD")
+	var raid: Raid = hud._raid
+	var saved_zone := raid.current_zone
+	var zone := ExtractZone.new()
+	zone.kind = "smuggler"
+	raid.current_zone = zone
+	raid.extract_progress = 0.0
+	check(hud.extract_seconds() == 0.0 and not hud.extract_shown(), "a smuggler zone: no timed stay, no bar or countdown (%.1f s)" % hud.extract_seconds())
+	zone.kind = "open"
+	check(is_equal_approx(hud.extract_seconds(), raid.extract_time) and hud.extract_shown(), "a regular zone still shows the bar")
+	check(is_equal_approx(hud.extract_remaining(), 8.0), "a regular zone counts down from 8 s (%.1f)" % hud.extract_remaining())
+	raid.extract_progress = 2.0
+	check(is_equal_approx(hud.extract_remaining(), 6.0), "and 2 s in it reads 6 s (%.1f)" % hud.extract_remaining())
+	raid.extract_progress = 0.0
+	raid.current_zone = saved_zone
+	zone.free()
 	main.queue_free()
 	await frames(1)
