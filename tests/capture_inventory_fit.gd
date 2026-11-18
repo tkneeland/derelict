@@ -19,7 +19,9 @@ func _initialize() -> void:
 	var looting: Looting = main.get_node("Looting")
 	var player: Player = main.get_node("Player")
 	var panel: LootPanel = main.find_children("*", "LootPanel", true, false)[0]
-	player.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"medkit"), 1)) if ItemRegistry.get_def(&"medkit") != null else null
+	var medkit := ItemRegistry.get_def(&"medkit")
+	if medkit != null:
+		player.inventory.auto_place(ItemStack.new(medkit, 1))
 	looting.open_bag()
 	for i in 10:
 		await process_frame
@@ -29,6 +31,7 @@ func _initialize() -> void:
 		await process_frame
 	var body := LootContainer.player_body(player.inventory)
 	main.add_child(body)
+	body.global_position = player.global_position # Looting closes a container more than CLOSE_RANGE away
 	looting.current = body
 	looting.opened.emit(body)
 	for i in 10:
@@ -44,7 +47,7 @@ func save(dir_name: String, panel: LootPanel) -> void:
 	var dir := ProjectSettings.globalize_path("res://test-results/" + dir_name)
 	DirAccess.make_dir_recursive_absolute(dir)
 	var img := root.get_texture().get_image()
-	var ok := img.save_png(dir + "/screenshot.png") == OK and Rect2(0, 0, 640, 360).encloses(box)
+	var ok := img.save_png(dir + "/screenshot.png") == OK and Rect2(0, 0, 640, 360).encloses(box) and panel.visible
 	if not ok:
 		_failures += 1
 	print("%s: box %s saved=%s view=%s" % [dir_name, box, ok, root.get_visible_rect()])
