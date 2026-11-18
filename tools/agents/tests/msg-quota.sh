@@ -5,12 +5,12 @@
 # Scratch HIVE_STATE_DIR, a curl shim (answers HIVE_TEST_CODE, default 200, with an optional Retry-After) and a gh stub
 # first on PATH; HIVE_NOW pins the clock. No network. macOS, Linux and Git Bash.   bash tools/agents/tests/msg-quota.sh
 . "$(dirname "$0")/lib.sh"
-T=$(mktemp -d "${TMPDIR:-/tmp}/hive-quota-test.XXXXXX") || exit 1; trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d "${TMPDIR:-/tmp}/hive-quota-test.XXXXXX") || exit 1; hive_test_guard
 hive_fixture "$T" || exit 1
 mkdir -p "$T/bin" "$T/state"
 cat > "$T/bin/curl" <<'STUB'
 #!/bin/bash
-cfg=$(cat | tr '\n' ' '); echo "curl $* | $cfg" >> "$HIVE_TEST_LOG"
+case " $* " in *" -K "*) cfg=$(cat | tr '\n' ' ');; *) cfg=;; esac; echo "curl $* | $cfg" >> "$HIVE_TEST_LOG"
 code=${HIVE_TEST_CODE:-200}; hdr=""; w=""
 while [ $# -gt 0 ]; do case $1 in -D) hdr=$2; shift;; -w) w=$2; shift;; esac; shift; done
 if [ -n "$hdr" ]; then
@@ -19,10 +19,10 @@ fi
 [ -n "$w" ] && printf '%s' "$code"
 exit 0
 STUB
-printf '#!/bin/bash\nexit 0\n' > "$T/bin/gh"
-chmod +x "$T/bin/curl" "$T/bin/gh"
+chmod +x "$T/bin/curl"; hive_noop_stub "$T/bin" gh; hive_stub_jq "$T/bin"
 git init -q "$T/repo"
 export PATH="$T/bin:$PATH" HIVE_STATE_DIR=$T/state REPO_PATH=$T/repo HIVE_ACCOUNT=alice HIVE_TEST_LOG=$T/calls.log WATCH_PEERS=bob
+hive_require_stub "$T/bin" curl gh
 S=$T/state; LOG=$S/beacon.log; INBOX=$S/msg-inbox.log
 echo "HIVE_MSG_TOPIC=hive-testtopic" > "$S/msg.conf"
 # 2026-11-14T13:30:00Z, a Saturday: 08:30 ET (EST)
@@ -141,10 +141,10 @@ check "silent: no HELLO under NOSEND" "$(sends)" 0
 # 8 one listener and one supervisor per HIVE_STATE: a live pid in msg-listen.pid / msg-run.pid makes a second one exit at
 # once; a stale pid (dead process) is taken over; the lock is released on exit
 quick() {  # quick <cmd...>: "rc=<n>" when it exits within 5 s, else "hung" (then killed)
-  "$@" > "$T/q.out" 2>&1 & local p=$! i=0
+  "$@" > "$T/q.out" 2>&1 </dev/null & local p=$! i=0
   while kill -0 $p 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-  if kill -0 $p 2>/dev/null; then kill $p; wait $p 2>/dev/null; echo hung; else wait $p; echo "rc=$?"; fi; }
-reset; sleep 30 & holder=$!; echo $holder > "$S/msg-listen.pid"
+  if kill -0 $p 2>/dev/null; then hive_kill_tree $p; wait $p 2>/dev/null; echo hung; else wait $p; echo "rc=$?"; fi; }
+reset; sleep 30 & holder=$!; HIVE_TEST_PIDS="$HIVE_TEST_PIDS $holder"; echo $holder > "$S/msg-listen.pid"
 check "lock: second listener exits at once" "$(quick bash "$AG/hive-msg.sh" listen)" "rc=0"
 check "lock: says it is already running" "$(grep -c 'already running' "$T/q.out")" 1
 check "lock: holder's pid kept" "$(cat "$S/msg-listen.pid")" "$holder"
@@ -152,19 +152,21 @@ echo $holder > "$S/msg-run.pid"
 check "lock: second supervisor exits at once" "$(quick bash "$AG/hive-msg.sh" run)" "rc=0"
 check "lock: windows supervisor shares the run lock" "$(quick bash "$AG/windows/hive-supervise.sh" msg)" "rc=0"
 kill $holder; wait $holder 2>/dev/null
-bash "$AG/hive-msg.sh" listen 2>/dev/null & lp=$!
+bash "$AG/hive-msg.sh" listen 2>/dev/null </dev/null & lp=$!; HIVE_TEST_PIDS="$HIVE_TEST_PIDS $lp"
 i=0; while [ "$(cat "$S/msg-listen.pid" 2>/dev/null)" != "$lp" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 check "lock: stale pid taken over" "$(cat "$S/msg-listen.pid" 2>/dev/null)" "$lp"
-kill $lp; wait $lp 2>/dev/null
+hive_kill_tree $lp; wait $lp 2>/dev/null
 check "lock: released on exit" "$([ -f "$S/msg-listen.pid" ] && echo held || echo gone)" gone
 rm -f "$S/msg-run.pid"
 
 # 9 steady-state volume: 24 h of unchanged usage, the beacon and the heartbeat every 10 min: <= 60 sends
 reset; snap 10 20 $r5
+# every iteration starts two bash scripts; a Windows process spawn is ~10x slower, so Git Bash samples every 30 min (still <= 60)
+step=10; [ "$HIVE_TEST_WIN" = 1 ] && step=30
 m=0; while [ $m -lt 1440 ]; do
   HIVE_NOW=$((base + m * 60)) bash "$AG/hive-beacon.sh"
   HIVE_NOW=$((base + m * 60)) bash "$AG/hive-msg.sh" heartbeat >/dev/null
-  m=$((m + 10))
+  m=$((m + step))
 done
 n=$(sends); check "volume: at most 60 sends a day (got $n)" "$([ "$n" -le 60 ] && echo ok)" ok
 
