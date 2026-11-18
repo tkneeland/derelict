@@ -237,6 +237,8 @@ func layout() -> Dictionary:
 
 
 func _hint() -> String:
+	if looting == null:
+		return ""
 	return hint_text(looting.bag_open, InputDevice.is_pad())
 
 
