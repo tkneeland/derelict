@@ -47,6 +47,9 @@ var _undock_hint_text: Label
 var _undock_hint_left := 0.0
 var _undock_hint_active := false
 var _flight_label: Label
+## The looping synth pad (#330), on the Ambience bus (which feeds SFX, so the SFX volume and ambience_volume scale it).
+const PAD := &"space_pad"
+const PAD_DB := -14.0 # the raid drone's own player level (Ambience.DRONE_DB), on the same bus
 var _jet_player: AudioStreamPlayer
 ## Jet loop volume in dB, computed headless too (tests read it).
 var jet_db := JET_SILENT_DB
@@ -88,7 +91,13 @@ func _ready() -> void:
 		_stars.append(Vector2(rng.randf() * Sector.SIZE.x, rng.randf() * Sector.SIZE.y))
 	_build_hud()
 	_build_jet_sound()
+	Sfx.loop_start(PAD, PAD_DB, Ambience.BUS) # the space synth pad (#330): this scene only
 	_maybe_show_undock_hint()
+
+
+## Leaving the space map (a dock into a raid, the stash screen, quit to boot) ends the pad (#330).
+func _exit_tree() -> void:
+	Sfx.loop_stop(PAD)
 
 
 ## The first-undock hint (#203): shown once after the tutorial, naming the derelicts to fly to, then saved in the profile.
