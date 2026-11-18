@@ -10,10 +10,14 @@ extends RefCounted
 ## GONE_TICKS ticks. Route (--net-autopilot-route <file>): closed-loop waypoint following on the predicted avatar's
 ## position; after the last waypoint the avatar stands still. Route file (JSON, tests/data/net_route_4242.json):
 ##   {"seed": int, "zone": the target extract's name, "tick_budget": ticks the in-process test allows,
-##    "waypoints": [{"x": tile, "y": tile, "jump": bool, "up": bool, "down": bool}, ...]}
+##    "waypoints": [{"x": tile, "y": tile, "jump": bool, "up": bool, "down": bool}, ...]} (optional per waypoint: "gap",
+##    "door")
 ## A waypoint is a standing tile (16 px tiles; the feet end at its bottom centre). Each segment steers move_x toward
-## the next waypoint, holds the jump button (a fresh press while grounded) when `jump`, holds up (a ladder climb) when
-## `up` and down (drop through a platform) when `down`; a segment ends when the feet are within REACH_X_PX and REACH_Y_PX.
+## the next waypoint, holds the jump button when `jump` (a fresh press while grounded and the waypoint is still above the
+## feet; with `"gap": true`, a same-level running jump, at every landing), holds up (a ladder climb) when
+## `up` and down (a ladder climb down) when `down`; a segment ends when the feet are within REACH_X_PX and REACH_Y_PX and
+## the avatar is off any ladder (a `jump` segment also ends standing on a floor above its waypoint at its column). Standing
+## at a waypoint's column above it (outside a `down` segment), it drops through the one-way platform there (S + jump).
 ## A waypoint with `"door": true` is a door step: once there, the avatar stands still and sends the raid intent the E key
 ## sends for a door (RaidIntents.DOOR, open: true, naming the nearest door in the server's door entries within
 ## DOOR_REACH_PX), again every DOOR_RESEND_TICKS while the entry shows it closed, and moves on once the entry shows it
@@ -126,20 +130,33 @@ func _route(f: NetInput) -> void:
 	var goal := Vector2((float(w.x) + 0.5) * Level.TILE, (float(w.y) + 1.0) * Level.TILE)
 	var me := client.local
 	var d := goal - me.global_position
-	if absf(d.x) <= REACH_X_PX and absf(d.y) <= REACH_Y_PX:
+	# A ladder segment ends only off the ladder: a climber that stops a rung above the floor hangs there, and the next
+	# walk segment's move_x alone never lets go of the ladder (Player._ladder_physics).
+	# A jump segment also ends standing ABOVE its waypoint at its column: the jump landed on a higher ledge there (the
+	# probe's standing tile is under it), and the route goes on from the higher floor.
+	var reached_y := absf(d.y) <= REACH_Y_PX or (bool(w.get("jump", false)) and d.y > 0.0 and me.is_on_floor())
+	if absf(d.x) <= REACH_X_PX and reached_y and not me.on_ladder:
 		if not bool(w.get("door", false)) or _door_step():
 			wp += 1
 			_door_cooldown = 0
 		return # stand still for this tick; the next segment starts on the next
+	if me.is_on_floor() and absf(d.x) <= REACH_X_PX and d.y > REACH_Y_PX and not bool(w.get("down", false)):
+		# The waypoint is under the floor the avatar stands on (a jump landed on a one-way platform above it): drop
+		# through as a player does, S + jump. On solid floor this does nothing and the route test reports it stale.
+		f.move_y = 1.0
+		f.buttons |= NetInput.DOWN_HELD | NetInput.JUMP_HELD | NetInput.JUMP_PRESSED
+		return
 	if absf(d.x) > REACH_X_PX * 0.5:
 		f.move_x = signf(d.x)
 	if bool(w.get("jump", false)):
 		f.buttons |= NetInput.JUMP_HELD
-		if me.is_on_floor():
+		# A fresh press only while the waypoint is still above the feet (or across a same-level gap): pressing again on
+		# the ledge reached would hop onto whatever is higher still.
+		if me.is_on_floor() and (d.y < -REACH_Y_PX * 0.5 or bool(w.get("gap", false))):
 			f.buttons |= NetInput.JUMP_PRESSED
 	if bool(w.get("up", false)):
 		f.move_y = -1.0
-		f.buttons |= NetInput.UP_HELD | NetInput.UP_PRESSED
+		f.buttons |= NetInput.UP_HELD # held only: W pressed off a ladder is a jump
 	if bool(w.get("down", false)):
 		f.move_y = 1.0
 		f.buttons |= NetInput.DOWN_HELD
