@@ -1,4 +1,6 @@
-[326-godot] free 5932748 KB, no Godot running: starting
+# commit c3b7dbb  2026-11-18T21:10:22Z
+# $ godot --headless --path . -s tests/test_net_battery.gd
+[327-godot] free 6027260 KB, no Godot running: starting
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 -- units
@@ -7,14 +9,14 @@ PASS: the combat own-state has 8 fields
 PASS: BATTERY is a raid intent with no fields
 PASS: own state [6] is the charge, [7] the swap progress (0 idle)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:27373 seed 4242
+NET: server listening on 127.0.0.1:35914 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 161809631 (debug)
-NET: joined as peer 161809631 seed 4242
-NET: login accepted for peer 180443613 (debug)
-NET: joined as peer 180443613 seed 4242
+NET: login accepted for peer 174864628 (debug)
+NET: joined as peer 174864628 seed 4242
+NET: login accepted for peer 285983526 (debug)
+NET: joined as peer 285983526 seed 4242
 -- AC1 drain
 PASS: the server avatar's battery is fitted (dark raid), without the debug spare, light on
 PASS: the server drained over 120 ticks (0.008333)
@@ -59,4 +61,4 @@ NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kil
 NET: my result KILLED IN ACTION, extract -, killer Unknown
 PASS: the drained charge is in A's server profile after a KIA (0.99375)
 net battery tests: 41 checks, 0 failed
-EXIT 0
+# exit 0
