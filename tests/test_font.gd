@@ -29,6 +29,7 @@ func _initialize() -> void:
 	await test_pause_menu_pages_fit_the_viewport()
 	test_tutorial_prompts_fit_the_viewport()
 	await test_esc_menu_hint_string_fits_the_viewport()
+	test_map_location_names_fit_the_viewport_and_panels()
 	print("font tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -430,6 +431,39 @@ func test_esc_menu_hint_string_fits_the_viewport() -> void:
 	screen.free()
 	Profile.current = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_font_tmp.json"))
+
+
+## Location names on the maps are never cut off (#311): every dock name fits the sector map's panel (list rows left of
+## the map, dot labels inside it), the flight view's world label (the waypoint form, the widest) fits the 640x360
+## viewport wherever NavMarkers leaves a dock on screen, and the raid minimap draws no text at all.
+func test_map_location_names_fit_the_viewport_and_panels() -> void:
+	var view := Rect2(Vector2.ZERO, NavInfo.VIEW)
+	var rows_ok := true
+	var dots_ok := true
+	var world_ok := true
+	var any_world := false
+	for d in Sector.docks():
+		var row_w := NavInfo.text_width(d.title + "  [WP]")
+		rows_ok = rows_ok and NavMap.LIST_X + row_w <= NavMap.MAP_RECT.position.x
+		var lr := NavMap.label_rect(d.title, NavMap.map_point(d.position))
+		dots_ok = dots_ok and NavMap.MAP_RECT.encloses(lr) and view.encloses(lr)
+		# Sweep the ship around the dock: whenever no edge marker is made for it, its world label must be fully visible.
+		for dx in range(-340, 341, 20):
+			for dy in range(-200, 201, 10):
+				var ship: Vector2 = d.position - Vector2(dx, dy)
+				var shown := true
+				for m in NavMarkers.layout(ship, 100.0):
+					if m.id == d.id:
+						shown = false
+				if shown:
+					any_world = true
+					var wl := NavMap.world_label_rect(NavMap.world_label_text(d.title, true), NavInfo.VIEW * 0.5 + Vector2(dx, dy))
+					world_ok = world_ok and view.encloses(wl)
+	check(rows_ok, "every sector map list row (with its [WP] tag) stays left of the map panel")
+	check(dots_ok, "every dock label on the sector map stays inside the map panel and the viewport")
+	check(any_world and world_ok, "a dock's world label is fully inside 640x360 whenever it is drawn there")
+	var src := FileAccess.get_file_as_string("res://scripts/hud/minimap.gd")
+	check(not src.contains("draw_string"), "the raid minimap draws no text, so no location name can clip there")
 
 
 func _find_label_text(n: Node, text: String) -> Label:
