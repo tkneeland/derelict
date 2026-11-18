@@ -169,10 +169,42 @@ static func over_weight_limit(p: Player) -> bool:
 	return p.weight >= 1.0
 
 
+## Weight at which the HUD starts showing the penalty (#314), so it is visible as the bag fills.
+const HEAVY_SHOW_WEIGHT := 0.5
+
+
+## What the current weight costs, straight from the Player tunables (#314): "jump -51%, climb -55%, run -15%".
+## Jump is the apex height (the velocity factor squared); each term is dropped when it rounds to 0%.
+static func weight_penalty_text(p: Player) -> String:
+	var jump := 1.0 - pow(lerpf(1.0, p.heavy_jump_factor, p.weight), 2.0)
+	var climb := 1.0 - lerpf(1.0, p.heavy_climb_factor, p.weight)
+	var run := 1.0 - lerpf(1.0, p.heavy_run_factor, p.weight)
+	var parts: PackedStringArray = []
+	for pair in [["jump", jump], ["climb", climb], ["run", run]]:
+		if roundi(pair[1] * 100.0) > 0:
+			parts.append("%s -%d%%" % [pair[0], roundi(pair[1] * 100.0)])
+	return ", ".join(parts)
+
+
+## "OVERLOADED  jump -51%, climb -55%, run -15%  41.0/40.0 kg" at the limit; "HEAVY  jump -20% ..." from half load; else "".
+static func weight_label_text(p: Player) -> String:
+	if p.weight < HEAVY_SHOW_WEIGHT:
+		return ""
+	var text := "OVERLOADED" if over_weight_limit(p) else "HEAVY"
+	var penalty := weight_penalty_text(p)
+	if penalty != "":
+		text += "  " + penalty
+	if p.carry_capacity() > 0.0:
+		text += "  %.1f/%.1f kg" % [p.carried_kg(), p.carry_capacity()]
+	return text
+
+
 func _update_weight_label(p: Player) -> void:
-	_weight_label.visible = over_weight_limit(p)
-	if _weight_label.visible:
-		_weight_label.text = "OVERLOADED  %.1f/%.1f kg" % [p.carried_kg(), p.carry_capacity()] if p.carry_capacity() > 0.0 else "OVERLOADED"
+	var text := weight_label_text(p)
+	_weight_label.visible = text != ""
+	_weight_label.text = text
+	# Amber at the limit, paler while merely heavy.
+	_weight_label.add_theme_color_override("font_color", Color(1, 0.75, 0.3) if over_weight_limit(p) else Color(0.85, 0.8, 0.6))
 
 
 ## Debug builds only, and only with the debug gate on.
@@ -206,9 +238,24 @@ func _draw_raid() -> void:
 		_raid_panel.draw_string_outline(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
 		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
 	# Extract progress bar, lower centre, while standing in an open zone.
-	if _raid.current_zone != null and not _raid.is_over():
+	if extract_shown():
 		draw_extract(_raid_panel, _raid.current_zone.zone_name, _raid.current_zone.kind, _raid.extract_fraction(),
-			maxf(_raid.extract_time - _raid.extract_progress, 0.0))
+			extract_remaining())
+
+
+## Seconds the current zone takes to extract; the instant paid smuggler (#310) has no stay timer, so 0.
+func extract_seconds() -> float:
+	return 0.0 if _raid == null or _raid.current_zone == null else _raid.current_zone.extract_seconds(_raid.extract_time)
+
+
+## Seconds left on the stay timer in the current zone.
+func extract_remaining() -> float:
+	return maxf(extract_seconds() - _raid.extract_progress, 0.0)
+
+
+## True while the extract bar and countdown are on screen: standing in a zone with a timed stay (#324).
+func extract_shown() -> bool:
+	return _raid != null and _raid.current_zone != null and not _raid.is_over() and extract_seconds() > 0.0
 
 
 ## The compact raid timer, top right of `panel`; turns red in the last minute. Called from a draw callback: the offline

@@ -1,0 +1,6 @@
+bash tests/run_all.sh: exit 0, no SCRIPT ERROR/Parse Error/FAIL:
+2830:PASS: a smuggler zone: no timed stay, no bar or countdown (0.0 s)
+2831:PASS: a regular zone still shows the bar
+2832:PASS: a regular zone counts down from 8 s (8.0)
+2833:PASS: and 2 s in it reads 6 s (6.0)
+2834:hud tests: 30 checks, 0 failed

@@ -20,6 +20,8 @@ func _initialize() -> void:
 	test_too_poor_shows_price_and_balance()
 	test_pay_once_then_extract()
 	test_oneshot_seals_after_use()
+	test_smuggler_instant_ignores_damage()
+	test_regular_extract_still_timed_and_interrupted()
 	await test_hidden_until_seen()
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(TMP)
@@ -170,8 +172,8 @@ func test_pay_once_then_extract() -> void:
 	check(Profile.current.credits == 350 and z.is_open, "250 credits are deducted from the profile and the zone opens")
 	check(Profile.load_profile().credits == 350, "the payment is saved at once (quitting does not refund it)")
 	check(not w.raid.try_interact() and Profile.current.credits == 350, "the fee is charged once per raid")
-	tick(w.raid, 8.0)
-	check(w.raid.outcome == Raid.Outcome.EXTRACTED and w.raid.extracted_kind == "smuggler", "a paid smuggler extracts after 8 s")
+	tick(w.raid, 0.1, 0.1)
+	check(w.raid.outcome == Raid.Outcome.EXTRACTED and w.raid.extracted_kind == "smuggler", "a paid smuggler extracts at once (one 0.1 s tick, #310)")
 	check(Profile.current.credits == 350, "extracting charges nothing more")
 	check(w.raid.stats.exit_line().contains("smuggler") and w.raid.stats.exit_line().contains(z.zone_name), "the summary says how you left (got '%s')" % w.raid.stats.exit_line())
 	teardown(w)
@@ -216,4 +218,30 @@ func test_hidden_until_seen() -> void:
 	await physics_frame
 	w.raid._physics_process(0.0)
 	check(z.revealed, "a revealed extract stays revealed")
+	teardown(w)
+
+
+func test_smuggler_instant_ignores_damage() -> void:
+	var w := make_world(2001, 600)
+	var z := zone_of_kind(w.raid, "smuggler")
+	enter(z, w.player)
+	w.raid.try_interact()
+	w.player.damaged.emit(5.0) # damage in the same moment does not stop an instant exit
+	tick(w.raid, 0.05, 0.05)
+	check(w.raid.outcome == Raid.Outcome.EXTRACTED and w.raid.extracted_kind == "smuggler", "damage does not stop the instant smuggler exit")
+	teardown(w)
+
+
+func test_regular_extract_still_timed_and_interrupted() -> void:
+	var w := make_world(2001, 0)
+	var z := zone_of_kind(w.raid, "open")
+	enter(z, w.player)
+	tick(w.raid, 7.5)
+	check(w.raid.outcome == Raid.Outcome.NONE and w.raid.extract_progress > 7.0, "a regular extract is not instant: 7.5 s in, still going")
+	w.player.damaged.emit(5.0)
+	check(w.raid.extract_progress == 0.0, "damage still resets a regular extract")
+	tick(w.raid, 7.5)
+	check(w.raid.outcome == Raid.Outcome.NONE, "the timer restarted after damage")
+	tick(w.raid, 0.5)
+	check(w.raid.outcome == Raid.Outcome.EXTRACTED and w.raid.extracted_kind == "open", "a regular extract completes after the full 8 s")
 	teardown(w)

@@ -39,6 +39,7 @@ func _initialize() -> void:
 		a_id = H.a_id
 		await scenario_clock()
 		await scenario_progress()
+		await scenario_smuggler_hud()
 		await scenario_interact()
 		await scenario_result()
 	H.cleanup()
@@ -125,6 +126,21 @@ func scenario_progress() -> void:
 		"leaving the zone clears the bar; the raid goes on")
 
 
+# --- smuggler HUD (#319) ----------------------------------------------------------------------------------------------
+
+func scenario_smuggler_hud() -> void:
+	print("-- HUD: the instant smuggler has no timed bar (#319)")
+	var c := A.client
+	var saved := [c.time_left, c.extract_progress, c.extract_time, c.zone_name, c.zone_kind]
+	c.set_raid_state(30.0, 1.0, 8.0, "SMUGGLER EAST", "smuggler")
+	check(c.extract_seconds() == 0.0 and c.extract_fraction() == 0.0 and not A.raid_hud.extract_shown(),
+		"a paid smuggler: no extract duration, no bar, no countdown on the client (%.2f s, %.0f%%)" % [c.extract_seconds(), c.extract_fraction() * 100.0])
+	c.set_raid_state(30.0, 2.0, 8.0, "GROUND EAST", "open")
+	check(is_equal_approx(c.extract_seconds(), 8.0) and is_equal_approx(c.extract_fraction(), 0.25) and A.raid_hud.extract_shown(),
+		"a regular extract still shows the 8 s bar (%.1f s, %.0f%%)" % [c.extract_seconds(), c.extract_fraction() * 100.0])
+	c.set_raid_state(saved[0], saved[1], saved[2], saved[3], saved[4])
+
+
 # --- interact -------------------------------------------------------------------------------------------------------
 
 func scenario_interact() -> void:
@@ -149,6 +165,7 @@ func scenario_interact() -> void:
 	var intent: Dictionary = A.client.rule_intent()
 	check(intent == {"action": RaidIntents.PAY, "zone": si}, "in the smuggler's zone the interact key proposes PAY with the 1-based zone index %d (%s)" % [si, intent])
 	var credits0 := pa.profile.credits
+	A.show_summary = true # the smuggler exit is instant (#310): the result can land right after the payment, so open the screen from here
 	check(not zs.is_open and A.looting.interact(), "E sends PAY (the zone is still closed)")
 	await H.wait(func() -> bool: return zs.is_open, "the server to open the smuggler zone")
 	check(zs.is_open and pa.profile.credits == credits0 - ExtractZone.SMUGGLER_FEE,
@@ -159,7 +176,7 @@ func scenario_interact() -> void:
 
 func scenario_result() -> void:
 	print("-- result screen and continue")
-	A.show_summary = true
+	A.show_summary = true # already set at the payment (the instant smuggler exit, #310); kept so this scenario stands alone
 	var peer_stub := H.profile_untouched()
 	var t0 := Time.get_ticks_msec()
 	await H.wait(func() -> bool: return A.summary != null, "the result screen (A extracts in the smuggler zone)", 25.0)

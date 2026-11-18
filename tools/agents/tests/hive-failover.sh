@@ -3,7 +3,7 @@
 # POST appends, DELETE removes) and one scratch HIVE_STATE_DIR per simulated account, fixture ranks in $T/acc.
 # No network. macOS, Linux and Git Bash.   bash tools/agents/tests/hive-failover.sh
 . "$(dirname "$0")/lib.sh"
-T=$(mktemp -d "${TMPDIR:-/tmp}/hive-failover-test.XXXXXX") || exit 1; trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d "${TMPDIR:-/tmp}/hive-failover-test.XXXXXX") || exit 1; hive_test_guard
 hive_fixture "$T" || exit 1
 mkdir -p "$T/bin" "$T/acc"
 for p in "alice 1" "bob 2" "carol 3" "dave 4"; do set -- $p; echo "SUCCESSION_RANK=$2" > "$T/acc/$1.conf"; done
@@ -14,7 +14,7 @@ echo 1 > "$T/counter"
 # notice with a lower id); DELETE removes; anything else (ntfy) is logged, 200.
 cat > "$T/bin/curl" <<EOF2
 #!/bin/bash
-cfg=\$(cat); url=\$(printf '%s\n' "\$cfg" | sed -n 's/^url = "\(.*\)"/\1/p')
+case " \$* " in *" -K "*) cfg=\$(cat);; *) cfg=;; esac; url=\$(printf '%s\n' "\$cfg" | sed -n 's/^url = "\(.*\)"/\1/p')
 printf '%s\n' "\$*" >> "$T/args.log"
 method=GET; body=""; prev=""
 for a in "\$@"; do [ "\$prev" = -X ] && method=\$a; [ "\$prev" = -d ] && body=\$a; prev=\$a; done
@@ -33,7 +33,8 @@ case \$url in
 esac
 exit 0
 EOF2
-chmod +x "$T/bin/curl"; export PATH=$T/bin:$PATH
+chmod +x "$T/bin/curl"; hive_noop_stub "$T/bin" gh; hive_stub_jq "$T/bin"; export PATH=$T/bin:$PATH
+hive_require_stub "$T/bin" curl gh
 pass=0; fail=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $1: got '$2', want '$3'"; fi; }
 mkid() { echo $(( ( ($1 * 1000 - 1420070400000) << 22 ) + $2 )); }   # id for epoch seconds $1, sequence $2

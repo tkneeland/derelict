@@ -126,7 +126,8 @@ func test_prompts_flip_on_device_change() -> void:
 	var tp := TutorialPrompts.new()
 	tp.setup(null)
 	root.add_child(tp)
-	tp.dismiss() # the move prompt
+	while tp.current != &"": # the move prompt and its #313 goal explainer
+		tp.dismiss()
 	tp.trigger(&"crate")
 	check(tp._label.text.contains("E  open the crate") and tp._label.text.contains("Tab  your bag"), "the crate prompt names the keys")
 	_pad_button(JOY_BUTTON_A)

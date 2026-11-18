@@ -211,7 +211,10 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - `smuggler`: every map has one, in an extra extract room, always hidden. It stays closed until the player stands in
     the zone and presses interact (E) with 250 credits: the Raid deducts them from `Profile.get_current()` and saves at
     once (paid once per raid, charged on payment, not on extract). With too few credits the zone reads
-    "SMUGGLER â€” 250 cr (you have N)". Decided in the simulation (`Raid.try_interact`).
+    "SMUGGLER â€” 250 cr (you have N)". Decided in the simulation (`Raid.try_interact`). **Extraction through a paid
+    smuggler is instant** (#310): no stay timer and no damage interrupt; a player standing in the open zone leaves on
+    the next raid tick (the payment is the cost). Regular kinds keep the ~8 s stay, reset by damage
+    (`ExtractZone.extract_seconds`, used by `RaidRun.tick`, so the server's per-avatar runs behave the same).
   - `oneshot`: sometimes the second extract. It seals for good (`SEALED`) once someone has extracted through it; single
     player, so it simply works once.
   - **Hidden** zones are not drawn, and are left out of `Raid.revealed_extracts()` and the minimap, until the fog has
@@ -234,6 +237,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
 - WASD to move, mouse to aim and shoot.
 - Grounded by default (jump, crouch, ladders, ropes). Grapple, jetpack and dash come from **gear you can lose**.
 - **Weight** lowers jump height, climb speed and how well mobility gear works. Heavy hauls take the long way out.
+  At full load: jump height -51%, climb -55%, run speed -15%. The HUD states this from half load (#314).
 - Every extract must be reachable, and every area escapable, at max carry weight: no mandatory rise taller than the max-weight jump (about 2 tiles).
 - **Jump** (#58, measured by `tests/test_level.gd` running the real Player headless, jump held): empty bag rises
   76.9 px (4.8 tiles) and clears a 99.7 px gap at full run; full bag (weight 1) rises 37.0 px (2.3 tiles) and clears
@@ -688,7 +692,9 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
   side by side with item icons (#115); a shift-click quick-moves an item to the other grid (`Inventory.auto_place`; if it
   doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
-  closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
+  closes it. The panel box is as wide as the wider of the grid pair and the controls hint and is centred in the view, so
+  it never leaves 640x360 (#312; `tests/test_inventory_fit.gd` measures it, and the stash screen's controls, in every layout).
+  While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
   right away (#47): the raid inventory's `changed` re-syncs the gun slots (`Player.sync_guns`), which stay in pistol,
   smg, rifle order. Guns you still hold keep their magazine, a new gun starts with a full one, and the selected gun stays
   selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
@@ -697,8 +703,10 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **HUD declutter (#119)**: HP is a 10-segment bar top-left (`scripts/hud/health_bar.gd`) with a small number; damage
   flashes the bar and leaves a pale ghost over the lost HP that drains, a heal lights the regained part green (heal tick).
   There is no stamina in the game, so no stamina bar. The top-left text is trimmed to a fading objective/extract hint
-  (`scripts/hud/hint_feed.gd`: shown 6 s, fades over 1 s, reappears only when the text changes), an amber `OVERLOADED`
-  line only at the weight limit, and dev text (controls, jump/climb multipliers) only when `OS.is_debug_build()` and the
+  (`scripts/hud/hint_feed.gd`: shown 6 s, fades over 1 s, reappears only when the text changes), weight line
+  from half load (#314): pale `HEAVY` while filling, amber `OVERLOADED` at the limit, each spelling out what it costs
+  (`jump -51%, climb -55%, run -15%` at full load; jump is apex height, the velocity factor squared, all read from the
+  `Player` heavy_* factors) plus carried/capacity kg, and dev text (controls, jump/climb multipliers) only when `OS.is_debug_build()` and the
   debug gate are both on. The raid timer is compact (10 px) top-right above the minimap. Ammo (`AMMO n`, `DUR`, `JAMMED`,
   `RELOADING`, `NO GUN`) is a line centred just above the weapon bar. Tests: `tests/test_hud.gd`; captures:
   `tests/capture_hud.gd` -> `test-results/hud-*`.
@@ -751,6 +759,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Zelda II-style top-down space map with free flight. Sector crossings take 30-60 s.
 - Planet kinds: the hub, raid planets, friendly towns, lawless GTA-style towns.
 - Towns are side-view scenes.
+- The space map plays a quiet looping synth pad (see Audio).
 
 ### Ship combat and boarding
 
@@ -887,8 +896,21 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Audio
 
 - Raids have no music: ambient drones and Minecraft-cave-style eerie sounds. Music only plays for bosses.
+- **Boss music (#331)**: `boss_theme`, a 16 s seamless loop (A minor: a low pulse under a cold bed and a slow rising line;
+  generated by `tools/sfx/gen_sfx.py`). `BossMusic` (built by `Main` for a raid with a captain, never the guided raid)
+  starts it the first time the captain is in its fight state (it has woken, the trigger of its boss sounds) and stops it
+  for good on the captain's death (1.5 s fade), the local run ending (player death, extract, MIA timeout) or the raid
+  scene being freed (a restart also calls `Sfx.stop_all`). Exactly one voice (`Sfx.loop_start` keeps one per sound).
+  It plays on the `SFX` bus at -12 dB, so the SFX volume applies, and ducks the `Ambience` drone by 10 dB while it
+  plays. Presentation only: it reads simulation state and decides nothing; nothing plays headless or on the dedicated
+  server (the networked raid scene does not build it). No music volume setting.
 - Towns get cantina tunes. The owner will write a full jazz tune for the speakeasy.
-- Space gets a synth pad.
+- Space gets a synth pad (#330): `space_pad`, an 8 s seamless loop (soft detuned sine/triangle A minor add9 chord with a
+  slow swell, generated by `tools/sfx/gen_sfx.py` like every other sound). `SpaceMap` starts it on entering and stops it
+  on leaving (docking into a raid, the stash screen, quit to boot) through `Sfx.loop_start` / `Sfx.loop_stop`, which keep
+  one voice per looping sound (re-entering never stacks) and record to the test sink; headless runs play nothing. It plays
+  on the `Ambience` bus at -14 dB, like the raid drone, so the SFX volume and `ambience_volume` scale it. Raids, the stash
+  screen and the result overlays never play it. Presentation only.
 
 ### Art
 
@@ -940,7 +962,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, spitters or brutes, no boss and no vault.
   `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
   ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
-  (meds, jumps the queue) and the extract (stay in the zone). A prompt goes when you press one of its actions or
+  (meds, jumps the queue) and the extract (stay in the zone). Short how-the-game-works prompts (#313) queue right behind the
+  prompt that introduces them, still one at a time: the goal and MIA (after move), weight and loot risk (after the crate), armor, meds
+  and durability with repairs (after the enemy). A prompt goes when you press one of its actions or
   after 8 s, and is saved in the profile (`tutorial_seen`) the moment it shows, so it never shows twice. Extracting
   or dying ends the tutorial (normal raids from then on). The stash screen's "Replay tutorial" button resets it and
   starts the guided raid again. Debug builds can skip it with F8 (the raid restarts as a normal one).
@@ -1033,7 +1057,9 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
+  The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
+  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
 
 ## Networking (#154)
 
@@ -1763,10 +1789,10 @@ management** (deciding what each peer may know).
        first (`Player.items_used`: a reload's ammo, a finished med, a throw; #268 F2). On an extract the units still on
        loan are removed wherever they sit (the bag, the pouch, worn armor), kit-uid stacks first, never more than the
        units carried beyond what the pouch held before the raid: so looted units of the same item, and the player's own
-       pouch stacks, bank. *Recorded deviation (agent default, owner sign-off pending, reversible):* the owner's text
-       says nothing special happens on a death or MIA; on a KIA or MIA (since #268 D2) the server still removes pouch
-       stacks that carry a kit uid (only those, same bound), before the profile is saved, which closes the "park the kit
-       in the pouch, die, keep it" farm. The rest of the kit is in the body (or lost) like anything carried. The run's
+       pouch stacks, bank. **On a KIA or MIA** (since #268 D2; an owner decision, 2026-11-17 on #268, extending the
+       owner's first text, which said nothing special happens on a death or MIA) the server still removes pouch stacks
+       that carry a kit uid (only those, same bound), before the profile is saved, which closes the "park the kit in the
+       pouch, die, keep it" farm. The rest of the kit is in the body (or lost) like anything carried. The run's
        item lines are then what is banked (the bag), and its XP the run's kill XP plus `Profile.extract_xp` of that bag
        (50 plus 10% of its value).
     2. `NetRaid.resolve_raid(id, kind, xp)` applies it to the server profile and saves (`extract`: `apply_extract` and

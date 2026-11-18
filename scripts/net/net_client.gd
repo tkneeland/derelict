@@ -434,7 +434,14 @@ func set_raid_state(p_time_left: float, progress: float, p_extract_time: float, 
 
 ## Fraction (0..1) of the extract time stood in the current zone, as last said and counted on.
 func extract_fraction() -> float:
-	return clampf(extract_progress / extract_time, 0.0, 1.0)
+	var need := extract_seconds()
+	return 0.0 if need <= 0.0 else clampf(extract_progress / need, 0.0, 1.0)
+
+
+## Seconds the current zone takes to extract, derived from its kind as ExtractZone.extract_seconds does (#319): the paid
+## smuggler is instant (#310), so 0 and nothing timed to show. Display only; the server decides the extract.
+func extract_seconds() -> float:
+	return 0.0 if zone_kind == "smuggler" else extract_time
 
 
 ## Count the server's clock down (and the extract progress up, in a zone) between its updates, on the client's own tick.
@@ -445,7 +452,7 @@ func _count_on(delta: float) -> void:
 	if time_left > 0.0:
 		time_left = maxf(time_left - delta, 0.0)
 	if zone_name != "":
-		extract_progress = minf(extract_progress + delta, extract_time)
+		extract_progress = minf(extract_progress + delta, maxf(extract_seconds(), 0.0))
 
 
 ## #268 D2: the raid intent the interact key sends when no container or door took it: POWER near the power switch, else

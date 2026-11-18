@@ -27,7 +27,10 @@ static func layout(ship_pos: Vector2, fuel: float, view := NavInfo.VIEW, waypoin
 	var center := view * 0.5
 	for e in NavInfo.entries(ship_pos):
 		var delta: Vector2 = e.position - ship_pos
-		if absf(delta.x) <= center.x - ON_SCREEN_MARGIN and absf(delta.y) <= center.y - ON_SCREEN_MARGIN:
+		# The dock's world label (the waypoint form is the widest) has to fit the screen too, or it is cut off (#311).
+		var wl := NavMap.world_label_rect(NavMap.world_label_text(e.title, true), center + delta)
+		if absf(delta.x) <= center.x - ON_SCREEN_MARGIN and absf(delta.y) <= center.y - ON_SCREEN_MARGIN \
+				and Rect2(Vector2.ZERO, view).grow(-2.0).encloses(wl):
 			continue
 		var dir := delta.normalized()
 		var t := INF

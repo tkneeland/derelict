@@ -36,6 +36,8 @@ var _repair_buttons := {}
 var _trader_tab: Button
 var _loadout_grid: Control
 var _stock_buttons: Array[Button] = []
+var _bench_btn: Button # Workbench toggle (#299)
+var _replay_btn: Button # Replay tutorial (#299)
 var _workbench: WorkbenchPanel
 var _level_label: Label
 var _xp_bar: ProgressBar
@@ -159,6 +161,15 @@ func _ready() -> void:
 	_trader_tab = tab
 	_loadout_grid = loadout_grid
 	_pad_nav.append(tab) # #298: the trader is pad-reachable
+	_bench_btn = bench # #299: so are the Workbench toggle and Replay tutorial
+	_replay_btn = replay
+	_pad_nav.append(bench)
+	_pad_nav.append(replay)
+	_link(tab, SIDE_RIGHT, bench)
+	bench.set_focus_neighbor(SIDE_RIGHT, bench.get_path_to(bench)) # the stash's right edge: Right and Up stay put
+	bench.set_focus_neighbor(SIDE_TOP, bench.get_path_to(bench))
+	_workbench.pad_anchor = bench
+	_workbench.relink_pad_focus()
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()
@@ -223,6 +234,7 @@ func _apply_device(_device: int, release := true) -> void:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	for b: Button in _repair_buttons.values(): # rebuilt by refresh_repairs, so not in _pad_nav (#298)
 		b.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
+	_workbench.relink_pad_focus() # recipe rows (#299)
 	if pad and get_viewport().gui_get_focus_owner() == null:
 		_pad_nav[0].grab_focus()
 	elif not pad and release:
@@ -281,7 +293,18 @@ func _relink_exit_focus() -> void:
 	for c in _pad_nav:
 		if c is ArmorSlotView:
 			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
-	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]))
+	var first_armor: Control = _pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]
+	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(first_armor))
+	# Replay tutorial (#299) hangs off the exit the way it sits on screen: left of Undock, above Start Raid. Down from
+	# the armor still lands on the exit, so a pad player never resets the tutorial by accident.
+	_replay_btn.set_focus_neighbor(SIDE_TOP, _replay_btn.get_path_to(first_armor))
+	_replay_btn.set_focus_neighbor(SIDE_LEFT, _replay_btn.get_path_to(_replay_btn))
+	if exit == _undock_btn:
+		_link(_replay_btn, SIDE_RIGHT, exit)
+		_replay_btn.set_focus_neighbor(SIDE_BOTTOM, _replay_btn.get_path_to(_replay_btn))
+	else:
+		_link(_replay_btn, SIDE_BOTTOM, exit)
+		_replay_btn.set_focus_neighbor(SIDE_RIGHT, _replay_btn.get_path_to(_replay_btn))
 	if _dev_btn != null: # #269: always visible in debug, so a pad can reach it from the exit button
 		exit.set_focus_neighbor(SIDE_RIGHT, exit.get_path_to(_dev_btn))
 		_dev_btn.set_focus_neighbor(SIDE_LEFT, _dev_btn.get_path_to(exit))
@@ -467,7 +490,10 @@ func _exit_tree() -> void:
 func set_trader_open(on: bool) -> void:
 	_trader_on = on
 	_trader_panel.visible = on
-	if not on:
+	var focused := get_viewport().gui_get_focus_owner()
+	# Only rescue focus that the closing panel strands; opening the Workbench closes the trader with focus on its
+	# toggle, which must stay there (#299).
+	if not on and (focused == null or _trader_panel.is_ancestor_of(focused)):
 		if InputDevice.is_pad() and _trader_tab != null:
 			_trader_tab.grab_focus() # #298: the pad stays on the tab, never on a hidden button
 		else:

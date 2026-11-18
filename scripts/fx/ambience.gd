@@ -16,6 +16,8 @@ const BUS := &"Ambience"
 const BUS_DB := -6.0
 const DUCK_DB := -8.0
 const BLACKOUT_DB := -12.0
+## The boss theme (#331) ducks the drone by this while it plays.
+const MUSIC_DUCK_DB := -10.0
 const DUCK_HOLD := 0.4
 const DUCK_RECOVER := 0.5
 const EERIE_MIN_DELAY := 30.0
@@ -37,6 +39,8 @@ static var volume := 1.0
 var seed_value := 0
 ## Blackout (#107): the drone drops while the emergency lights are out.
 var blackout := false
+## Boss music (#331): the drone is ducked while the captain's theme plays.
+var music_playing := false
 ## Where eerie sounds are placed around (the player). Tests set this.
 var listener: Callable = Callable()
 
@@ -95,7 +99,7 @@ func drone_db() -> float:
 		duck = DUCK_DB
 	elif _since_shot < DUCK_HOLD + DUCK_RECOVER:
 		duck = DUCK_DB * (1.0 - (_since_shot - DUCK_HOLD) / DUCK_RECOVER)
-	return DRONE_DB + duck + (BLACKOUT_DB if blackout else 0.0)
+	return DRONE_DB + duck + (BLACKOUT_DB if blackout else 0.0) + (MUSIC_DUCK_DB if music_playing else 0.0)
 
 
 ## Advances time by `delta`: duck recovery, eerie schedule, light flicker and sparks.
