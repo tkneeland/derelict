@@ -449,7 +449,9 @@ func _draw() -> void:
 		draw_circle(d.position, 20.0 if d.kind == Sector.HUB else 14.0, col)
 		draw_arc(d.position, Sector.DOCK_RADIUS, 0.0, TAU, 32, col * Color(1, 1, 1, 0.4))
 		var is_wp: bool = d.id == ship.waypoint # the waypoint (#201): a yellow ring and a WP tag on its dock
-		draw_string(ThemeDB.fallback_font, d.position + Vector2(-40, -30), ("WP " if is_wp else "") + d.title, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, NavMap.WAYPOINT_COLOR if is_wp else col)
+		var wl_text := NavMap.world_label_text(d.title, is_wp)
+		var wl := NavMap.world_label_rect(wl_text, d.position)
+		draw_string(ThemeDB.fallback_font, wl.position + Vector2(0, ThemeDB.fallback_font.get_ascent(NavInfo.FONT_SIZE)), wl_text, HORIZONTAL_ALIGNMENT_LEFT, -1, NavInfo.FONT_SIZE, NavMap.WAYPOINT_COLOR if is_wp else col)
 		if is_wp:
 			draw_arc(d.position, Sector.DOCK_RADIUS + 6.0, 0.0, TAU, 40, NavMap.WAYPOINT_COLOR, 1.0)
 	var p := ship.position
