@@ -18,6 +18,19 @@ const PROMPTS := {
 	&"enemy": ["Enemy!  {fire}  shoot      {reload}  reload", ["fire", "reload"]],
 	&"low_hp": ["Low HP!  {use_med}  use meds", ["use_med"]],
 	&"extract": ["Stay in the zone to extract", []],
+	# How-it-works follow-ups (#313): each is queued behind the prompt that introduces it (FOLLOW_UPS).
+	&"goal": ["Find an extract and leave alive.  Run out of time and you are MIA", []],
+	&"weight": ["Heavy loot slows you: weight cuts jump, climb and run speed", []],
+	&"enemy_armor": ["Armor soaks hits first; meds heal what gets through", []],
+	&"durability": ["Guns and armor wear with use: repair them at the trader", []],
+	&"loot_risk": ["Only what you carry out is kept. Die or go MIA and the loadout is lost", []],
+}
+## id -> prompts queued right behind it, so the how-it-works text still comes one at a time.
+const FOLLOW_UPS := {
+	&"move": [&"goal"],
+	&"crate": [&"weight"],
+	&"enemy": [&"enemy_armor", &"durability"],
+	&"extract": [&"loot_risk"],
 }
 const SHOW_TIME := 8.0
 const LOW_HP_FRACTION := 0.5
@@ -80,6 +93,9 @@ func trigger(id: StringName) -> bool:
 		pending.push_front(id)
 	else:
 		pending.append(id)
+	for f: StringName in FOLLOW_UPS.get(id, []):
+		if not pending.has(f) and current != f and (profile == null or not profile.has_seen_prompt(f)):
+			pending.append(f)
 	if current == &"":
 		_show_next()
 	return true

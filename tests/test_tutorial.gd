@@ -30,6 +30,7 @@ func _initialize() -> void:
 	await test_a_new_profile_gets_the_guided_raid()
 	await test_a_finished_profile_gets_a_normal_raid()
 	await test_prompts_show_one_at_a_time_and_once()
+	test_explainers_chain_behind_their_prompt_one_at_a_time()
 	await test_situations_trigger_their_prompts_once()
 	await test_the_guided_raid_ends_into_normal_flow()
 	await test_debug_skip_is_gated()
@@ -201,8 +202,12 @@ func test_prompts_show_one_at_a_time_and_once() -> void:
 	check(tp.current == &"move" and p.has_seen_prompt(&"move"), "the move and jump prompt shows at the start and is saved as seen")
 	check(tp.trigger(&"crate") and tp.current == &"move", "a second prompt waits while one shows")
 	check(not tp.handle_event(action(&"interact")) and tp.current == &"move", "another prompt's action does not dismiss it")
-	check(tp.handle_event(action(&"jump")) and tp.current == &"crate", "one of its actions dismisses it and the next one shows")
-	check(tp.handle_event(action(&"inventory")) and tp.current == &"", "the crate prompt is dismissed with Tab")
+	check(tp.handle_event(action(&"jump")) and tp.current == &"goal", "one of its actions dismisses it and its explainer shows next")
+	tp.dismiss()
+	check(tp.current == &"crate", "then the waiting prompt")
+	check(tp.handle_event(action(&"inventory")) and tp.current == &"weight", "the crate prompt is dismissed with Tab and its explainer follows")
+	tp.dismiss()
+	check(tp.current == &"", "the queue is empty")
 	check(not tp.trigger(&"move") and not tp.trigger(&"crate") and tp.current == &"", "a seen prompt never shows again")
 	tp.free()
 	var again := TutorialPrompts.new()
@@ -211,6 +216,30 @@ func test_prompts_show_one_at_a_time_and_once() -> void:
 	check(again.current == &"" and not again.trigger(&"crate"), "seen prompts stay seen across sessions")
 	check(again.trigger(&"ladder") and again.current == &"ladder", "an unseen prompt still shows")
 	again.free()
+
+
+func test_explainers_chain_behind_their_prompt_one_at_a_time() -> void:
+	var p := new_player_profile()
+	var tp := TutorialPrompts.new()
+	tp.setup(p)
+	root.add_child(tp)
+	_dismiss_all(tp)
+	var seen: Array[StringName] = []
+	tp.shown.connect(func(id: StringName) -> void: seen.append(id))
+	tp.trigger(&"enemy")
+	check(tp.current == &"enemy" and tp.pending == [&"enemy_armor", &"durability"], "enemy queues the armor and durability explainers")
+	_dismiss_all(tp)
+	tp.trigger(&"crate")
+	_dismiss_all(tp)
+	tp.trigger(&"extract")
+	_dismiss_all(tp)
+	check(seen == [&"enemy", &"enemy_armor", &"durability", &"crate", &"weight", &"extract", &"loot_risk"], "explainers show in order (%s)" % [seen])
+	var all := true
+	for id in seen:
+		all = all and p.has_seen_prompt(id) and TutorialPrompts.text_for(id, false) != ""
+	check(all, "each explainer is saved as seen and has text")
+	check(not tp.trigger(&"enemy") and tp.pending.is_empty(), "explainers never repeat")
+	tp.free()
 
 
 func _dismiss_all(tp: TutorialPrompts) -> void:
