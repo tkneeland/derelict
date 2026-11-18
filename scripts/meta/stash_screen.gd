@@ -270,6 +270,9 @@ static func raid_start_allowed(tutorial_done: bool, debug: bool) -> bool:
 
 ## Tests set this to 0 (gate off) or 1 (gate on) to pin the debug gate; -1 reads DebugGate.
 var debug_gate_override := -1
+## #269: -1 lets the build decide the dev join (OS.is_debug_build()); 0 pins it off for a test. It can only turn the feature
+## off: a release build never joins, whatever is set.
+var dev_join_override := -1
 
 
 func can_start_raid() -> bool:
@@ -319,9 +322,10 @@ func start_raid() -> void:
 	_enter_raid()
 
 
-## #269: the dev join button exists only in a debug build (`debug_gate_override` 0 pins the release branch for tests).
+## #269: the dev join button exists only in a debug build (OS.is_debug_build()), deliberately not behind DebugGate (#119), so
+## HG2 works from `godot --path .`; `dev_join_override` 0 pins the release branch for tests.
 func dev_join_available() -> bool:
-	return OS.is_debug_build() and debug_gate_override != 0
+	return OS.is_debug_build() and dev_join_override != 0
 
 
 ## #269: leave for a networked raid on the local dev server. Releases the held stack and saves like the other exits.

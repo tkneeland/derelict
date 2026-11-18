@@ -23,8 +23,7 @@ const BOOST_FLAME_COLOR := Color(0.6, 0.9, 1.0)
 const FLAME_LENGTH := 14.0
 ## The turret is aimed at the right stick only past this deflection.
 const PAD_AIM_DEADZONE := 0.25
-
-
+## #269: the debug-build hint for the F7 dev join (bottom right).
 const DEV_JOIN_HINT := "F7: join dev server (debug)"
 
 signal docked(dock_id: StringName)
@@ -33,7 +32,8 @@ var ship: ShipState
 var camera: Camera2D
 ## Scene changes go through this so tests can intercept them; the default switches the real scene.
 var scene_changer := Callable()
-## #269: the F7 dev join and its hint exist only in a debug build; tests set this before add_child to pin a branch.
+## #269: the F7 dev join and its hint exist only in a debug build (OS.is_debug_build()); a test sets this false before
+## add_child to pin the release branch. It can only turn the feature off.
 var debug_build := OS.is_debug_build()
 var rng := RandomNumberGenerator.new()
 var _fuel_bar: ProgressBar
@@ -203,7 +203,7 @@ func _build_hud() -> void:
 	_flight_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_flight_label.add_theme_font_size_override("font_size", 8)
 	layer.add_child(_flight_label)
-	if debug_build: # #269: bottom right, clear of the fuel and hint rows
+	if OS.is_debug_build() and debug_build: # #269: bottom right, below the flight label and edge markers
 		var dev_hint := Label.new()
 		dev_hint.text = DEV_JOIN_HINT
 		dev_hint.position = Vector2(432, 340)
@@ -337,7 +337,7 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if debug_build and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
+	if OS.is_debug_build() and debug_build and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
 		get_viewport().set_input_as_handled()
 		join_dev_server()
 		return
@@ -462,10 +462,10 @@ func buy_fuel() -> bool:
 
 ## #269: F7 in a debug build. Saves the ship first, then starts the dev join through the scene-change seam.
 func join_dev_server() -> void:
-	if not (debug_build and OS.is_debug_build()): # a release build never joins, whatever a caller set
+	if not (OS.is_debug_build() and debug_build): # a release build never joins, whatever a caller set
 		return
 	persist()
-	NetLaunch.start_dev_join(get_tree(), Callable(self, "_go"), true)
+	NetLaunch.start_dev_join(get_tree(), _go, true)
 
 
 func _go(path: String) -> void:

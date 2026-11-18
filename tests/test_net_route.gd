@@ -54,7 +54,10 @@ func _walk(route: Dictionary) -> void:
 	for d: Door in H.S.doors:
 		closed += 0 if d.is_open else 1
 	H.check(closed == H.S.doors.size() and closed > 0, "the server's doors start closed (%d)" % closed)
-	H.check(H.A.start_autopilot(ROUTE, false), "A starts the route autopilot")
+	var started: bool = H.A.start_autopilot(ROUTE, false)
+	H.check(started, "A starts the route autopilot")
+	if not started:
+		return
 	var budget := int(route.tick_budget)
 	var arrived := -1
 	for t in budget:
@@ -63,10 +66,8 @@ func _walk(route: Dictionary) -> void:
 			arrived = t
 			break
 	if arrived < 0:
-		print("FAIL: route stale: seed 4242 layout changed (the server's avatar is at %s after %d ticks, waypoint %d of %d, zone %s %s)"
+		H.check(false, "route stale: seed 4242 layout changed (the server's avatar is at %s after %d ticks, waypoint %d of %d, zone %s %s)"
 			% [av.global_position, budget, H.A.pilot.wp, H.A.pilot.waypoints.size(), zone, rect])
-		H.failures += 1
-		H.checks += 1
 		return
 	H.check(true, "the server's avatar for A stands in %s after %d ticks (budget %d)"
 		% [zone, arrived, budget])

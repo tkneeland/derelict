@@ -30,6 +30,7 @@ func _initialize() -> void:
 			return
 		print("FAIL: watchdog (%.0f s)" % WATCHDOG_SEC)
 		_kill_all()
+		_print_logs(_files)
 		_delete_files()
 		quit(1))
 	await process_frame
@@ -54,7 +55,8 @@ func _run() -> bool:
 	var dir := ProjectSettings.globalize_path("user://")
 	var proj := ProjectSettings.globalize_path("res://")
 	var exe := OS.get_executable_path()
-	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROUTE))
+	var started := Time.get_ticks_msec()
+	var route := NetAutopilot.load_route(ROUTE)
 	var zone := str(route.get("zone", ""))
 	var token := "t%d" % randi()
 	var stamp := "%d_%d" % [OS.get_process_id(), randi() % 100000]
@@ -93,7 +95,8 @@ func _run() -> bool:
 	check(await _wait_for_text(hlog, "NET: joined as peer", 15.0), "the hunter joined")
 	# The server ends the raid by itself (both runs over, or the 90 s clock) and exits 0.
 	var server_exited := false
-	var until := Time.get_ticks_msec() + int((RAID_SEC + 60) * 1000.0)
+	# Capped so this wait and the 5 s stop and the log reads that follow stay under the watchdog.
+	var until := mini(Time.get_ticks_msec() + int((RAID_SEC + 60) * 1000.0), started + int((WATCHDOG_SEC - 20.0) * 1000.0))
 	while Time.get_ticks_msec() < until:
 		await create_timer(0.5, true, false, true).timeout
 		if not OS.is_process_running(server_pid):

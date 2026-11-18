@@ -1,4 +1,4 @@
-{"seed": 4242, "zone": "SERVICE HATCH", "tick_budget": 6000, "waypoints": [
+{"seed": 4242, "zone": "SERVICE HATCH", "tick_budget": 4200, "waypoints": [
 	{"x": 7, "y": 25, "jump": false, "up": false, "down": false},
 	{"x": 7, "y": 34, "jump": false, "up": false, "down": true},
 	{"x": 10, "y": 34, "jump": false, "up": false, "down": false},

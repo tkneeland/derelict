@@ -63,6 +63,11 @@ const SNAPSHOT_FIELDS_MOBS := 7
 const SNAPSHOT_FIELDS_LOOT := 8
 ## Protocol 9 (#267 D2): [..., door entries] (NetDoors.entry).
 const SNAPSHOT_FIELDS_DOORS := 9
+## A strike counts as a hit marker when the cosmetic bullet's path over the ticks the BULLET_HIT came late crosses a visible
+## avatar's hitbox (grown by HIT_SLACK px) or passes within MOB_HIT_RADIUS px of a visible mob puppet's sample points: the
+## client's bullet and the server's differ by the latency. BULLET_HIT carries no point; a wall hit's path misses every body.
+const HIT_SLACK := 10.0
+const MOB_HIT_RADIUS := 16.0
 
 var raid: NetRaid
 var local: Player
@@ -187,12 +192,6 @@ var quick_keys := false
 ## #269: set by NetRaid.build_presentation. The client then turns the server's DAMAGE and this client's own bullet strikes
 ## into feedback (CombatFeedback: hurt vignette and shake, hit marker). Presentation only: nothing here decides damage.
 var presenting := false
-## A strike counts as a hit marker when the cosmetic bullet ends this close to a visible avatar's hitbox (HIT_SLACK px
-## around it) or a visible mob puppet's sample points (MOB_HIT_RADIUS px): the client's bullet and the server's differ by
-## the latency the cosmetic ran ahead or behind. BULLET_HIT carries no point; a wall hit ends away from every body.
-const HIT_SLACK := 10.0
-const MOB_HIT_RADIUS := 16.0
-
 
 func _init(owner: NetRaid, avatar: Player) -> void:
 	raid = owner
@@ -366,27 +365,58 @@ func store_event(ev: Variant) -> bool:
 
 # --- events (N11) -----------------------------------------------------------------------------------------------------
 
-## True when `at` lies in a body this client can see: a visible puppet's hitbox or a visible live mob puppet's sample points
-## (a body, a dead mob, is not struck). Presentation only.
-func _struck_body(at: Vector2) -> bool:
+## True when the segment `from`..`to` crosses a body this client can see: a visible puppet's hitbox (grown by HIT_SLACK) or
+## within MOB_HIT_RADIUS of a visible live mob puppet's sample points (a dead mob is not struck). Presentation only.
+func _struck_body(from: Vector2, to: Vector2) -> bool:
 	for id: int in puppets:
 		var p: Player = puppets[id]
-		if p.visible and Rect2(p.damage_center() - Vector2(5, 14), Vector2(10, 28)).grow(HIT_SLACK).has_point(at):
+		if p.visible and _segment_hits_rect(from, to, Rect2(p.damage_center() - Vector2(5, 14), Vector2(10, 28)).grow(HIT_SLACK)):
 			return true
 	for id: int in mob_puppets:
 		var m: MobPuppet = mob_puppets[id]
 		if not m.visible:
 			continue
 		for pt in m.fog_sample_points():
-			if at.distance_to(pt) <= MOB_HIT_RADIUS:
+			if Geometry2D.get_closest_point_to_segment(pt, from, to).distance_to(pt) <= MOB_HIT_RADIUS:
 				return true
 	return false
 
 
+## Slab test: does the segment `from`..`to` touch `rect` (its inside counts)?
+static func _segment_hits_rect(from: Vector2, to: Vector2, rect: Rect2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := to - from
+	for axis in 2:
+		var lo: float = rect.position[axis]
+		var hi: float = rect.end[axis]
+		if absf(d[axis]) < 0.00001:
+			if from[axis] < lo or from[axis] > hi:
+				return false
+			continue
+		var ta := (lo - from[axis]) / d[axis]
+		var tb := (hi - from[axis]) / d[axis]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1:
+			return false
+	return true
+
+
+## The cosmetic bullet flies on after the server's hit (the BULLET_HIT came `late` ticks after it): test the segment from
+## where it was at the hit tick (rewound by its velocity) to where it is now.
+func _hit_path_struck_body(node: Node2D, event_tick: int) -> bool:
+	var vel := Vector2.ZERO
+	if node is CosmeticBullet:
+		vel = (node as CosmeticBullet).velocity
+	var now := node.global_position
+	return _struck_body(now - vel * float(_late_ticks(event_tick)) * _physics_delta(), now)
+
+
 ## N11: apply one accepted event by kind. BULLET_SPAWN places (or snaps) a cosmetic bullet and plays a remote shot;
 ## BULLET_ENTER places one with no shooter; BULLET_HIT / BULLET_DESPAWN remove it; GONE hides the entity at once; SOUND
-## plays a positional cue. DAMAGE and DEATH change nothing here: the snapshot's own combat state carries HP (they stay
-## in the `events` record).
+## plays a positional cue. DAMAGE only raises `local.damaged` (the hurt vignette and shake; presentation): the snapshot's own
+## combat state carries HP. DEATH changes nothing here (both stay in the `events` record).
 func _apply_event(ev: Array) -> void:
 	match int(ev[0]):
 		NetEvent.BULLET_SPAWN:
@@ -394,7 +424,7 @@ func _apply_event(ev: Array) -> void:
 		NetEvent.BULLET_HIT, NetEvent.BULLET_DESPAWN:
 			for c: Dictionary in cosmetics:
 				if int(c.id) == int(ev[2]):
-					if presenting and int(ev[0]) == NetEvent.BULLET_HIT and bool(c.own) and is_instance_valid(c.node) 							and _struck_body((c.node as Node2D).global_position):
+					if presenting and int(ev[0]) == NetEvent.BULLET_HIT and bool(c.own) and is_instance_valid(c.node) 							and _hit_path_struck_body(c.node as Node2D, int(ev[1])):
 						CombatFeedback.show_hit(false) # no kill marker or damage number: the server tells the shooter no amount
 					_remove_cosmetic(c, "end")
 					break

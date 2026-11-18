@@ -75,6 +75,8 @@ signal raid_finished
 var config := {}
 ## False in the in-process test harness: never quit the SceneTree, never touch Engine settings.
 var standalone := true
+## Tests set this to spy on the scene changes (leave to menu, login or connection failure); invalid = switch the real scene.
+var scene_changer := Callable()
 ## Server (#268 D2): per peer id, the snapshots counted for RAID_STATE and whether its last one was in a zone.
 var _state_n := {}
 var _state_zone := {}
@@ -639,7 +641,7 @@ func _connection_failed() -> void:
 	if not login_error.is_empty():
 		return
 	print("NET: connection failed")
-	_quit(1)
+	_fail_to_title("Could not connect to the server.", 1)
 
 
 func _server_disconnected() -> void:
@@ -648,7 +650,7 @@ func _server_disconnected() -> void:
 	print("NET: disconnected")
 	if summary != null:
 		return # the result screen is up: stay on it until Continue
-	_quit(0)
+	_fail_to_title("The connection to the server was lost.", 0)
 
 
 func _process(delta: float) -> void:
@@ -698,6 +700,28 @@ func _on_server_packet(_id: int, bytes: PackedByteArray) -> void:
 		_login_failed(code)
 
 
+## Client: the server could not be reached or was lost. A client with a display (a dev join from the menu) says why and goes
+## back to the title route as _login_failed does, rather than quitting the game; a headless client just exits with `code`.
+func _fail_to_title(message: String, code: int) -> void:
+	if not standalone or DisplayServer.get_name() == "headless":
+		_quit(code)
+		return
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	NetLaunch.net_disabled = true
+	NetLaunch.login_error = message
+	_change_scene(LOGIN_FAILED_SCENE)
+
+
+## Scene changes go through this so a test can intercept them; the default switches the real scene.
+func _change_scene(path: String) -> void:
+	if scene_changer.is_valid():
+		scene_changer.call(path)
+	else:
+		get_tree().change_scene_to_file(path)
+
+
 ## Client: the login did not work. Say why and go back to the title (single-player) route; a headless client just exits.
 func _login_failed(code: String) -> void:
 	var message := NetAuth.message_for(code)
@@ -713,7 +737,7 @@ func _login_failed(code: String) -> void:
 		return
 	NetLaunch.net_disabled = true
 	NetLaunch.login_error = message
-	get_tree().change_scene_to_file(LOGIN_FAILED_SCENE)
+	_change_scene(LOGIN_FAILED_SCENE)
 
 
 ## Client: send a profile intent (NetIntent.sell / move / buy) to the server. Never a profile, credits, items or XP.
@@ -775,7 +799,7 @@ func leave_to_menu() -> void:
 		return
 	NetLaunch.net_disabled = true # Boot then ignores the net flags and starts single-player (the title route)
 	NetLaunch.login_error = ""
-	get_tree().change_scene_to_file(MENU_SCENE)
+	_change_scene(MENU_SCENE)
 
 
 ## Client: keep the server's profile as a read-only mirror. A malformed one disconnects, like a malformed snapshot.

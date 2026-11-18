@@ -162,23 +162,27 @@ func scenario_flashlights() -> void:
 	check(av_b.flashlight_on and puppet.flashlight_on and fl.is_lit(), "B's light starts on, on the server, in the puppet's entry and in its cone")
 	# B presses V through its input frame.
 	var n0 := Engine.get_physics_frames()
-	_press(B, NetInput.FLASHLIGHT_PRESSED)
+	await _press(B, NetInput.FLASHLIGHT_PRESSED)
 	var off: bool = await H.wait(func() -> bool: return not fl.is_lit(), "B's puppet cone to go out", 3.0)
 	var took := Engine.get_physics_frames() - n0
 	check(off and not av_b.flashlight_on and took <= FLASH_TICKS, "B's V press turned its server light off and A's puppet cone out within %d frames (%d)" % [FLASH_TICKS, took])
 	check(puppet.battery.charge == 1.0, "the puppet's battery never drained on the client")
 	n0 = Engine.get_physics_frames()
-	_press(B, NetInput.FLASHLIGHT_PRESSED)
+	await _press(B, NetInput.FLASHLIGHT_PRESSED)
 	var on: bool = await H.wait(func() -> bool: return fl.is_lit(), "B's puppet cone to come back", 3.0)
 	took = Engine.get_physics_frames() - n0
 	check(on and av_b.flashlight_on and took <= FLASH_TICKS, "a second press brought it back within %d frames (%d)" % [FLASH_TICKS, took])
 	# A's own avatar follows A's server state.
 	var own := _flashlight_of(A.client.local)
+	check(own != null, "A's own avatar has a Flashlight")
+	if own == null:
+		_abort = true
+		return
 	var av_a := H.avatar(a_id)
-	_press(A, NetInput.FLASHLIGHT_PRESSED)
+	await _press(A, NetInput.FLASHLIGHT_PRESSED)
 	var own_off: bool = await H.wait(func() -> bool: return not own.is_lit(), "A's own cone to go out", 3.0)
 	check(own_off and not av_a.flashlight_on and not A.client.local.flashlight_on, "A's own avatar's light followed the server's state off")
-	_press(A, NetInput.FLASHLIGHT_PRESSED)
+	await _press(A, NetInput.FLASHLIGHT_PRESSED)
 	var own_on: bool = await H.wait(func() -> bool: return own.is_lit(), "A's own cone to come back", 3.0)
 	check(own_on and av_a.flashlight_on and A.client.local.flashlight_on, "and back on")
 
@@ -191,6 +195,9 @@ func scenario_ambience_minimap() -> void:
 		"A has an Ambience listening at its avatar")
 	check(A.ambience != null and not A.ambience.blackout, "the blackout stays off (it does not reach clients)")
 	check(A.minimap != null and A.minimap.get_parent() == A.hud, "A has a Minimap in the net HUD layer")
+	if A.minimap == null:
+		_abort = true
+		return
 	await H.ticks(5)
 	var markers: Array = A.minimap.markers()
 	var extracts_ok := true
@@ -257,6 +264,26 @@ func scenario_feedback() -> void:
 	await H.ticks(3)
 	check(ended and _ended(floor_id) == NetEvent.BULLET_HIT and not marker_seen and not CombatFeedback.hit_marker_active(),
 		"A's bullet ending in the floor (BULLET_HIT kind %d) gave no hit marker" % _ended(floor_id))
+	# A BULLET_HIT applied LATE: the cosmetic has flown on past the body (16 px a tick), yet a body hit still marks.
+	CombatFeedback.reset()
+	var puppet_b := A.client.puppets[b_id] as Player
+	var body_at := puppet_b.damage_center()
+	var vel_x := 960.0
+	var late_ticks := 4
+	var overshoot := 60.0 # past the body: the hit tick's position is 4 ticks (64 px) back, at the body
+	var hit_tick := int(floor(A.client.est_tick)) - late_ticks
+	var late_body := A.client._new_cosmetic(body_at + Vector2(overshoot, 0), Vector2(vel_x, 0), true, -1, a_id)
+	late_body.id = 987001
+	A.client._apply_event(NetEvent.bullet_end(hit_tick, 987001, true))
+	check(CombatFeedback.hit_marker_active(), "a body hit applied %d ticks late, the cosmetic %.0f px past B, still gave a marker" % [late_ticks, overshoot])
+	CombatFeedback.reset()
+	# The same late hit in empty space (a wall): no marker.
+	var far := Vector2(-5000.0, -5000.0)
+	var late_wall := A.client._new_cosmetic(far, Vector2(vel_x, 0), true, -1, a_id)
+	late_wall.id = 987002
+	A.client._apply_event(NetEvent.bullet_end(hit_tick, 987002, true))
+	check(not CombatFeedback.hit_marker_active(), "a wall hit applied %d ticks late gave no marker" % late_ticks)
+	CombatFeedback.reset()
 	# B's bullet into A: the DAMAGE event raises the vignette.
 	CombatFeedback.reset()
 	await H.ticks(20)

@@ -89,7 +89,8 @@ func make_stash(gate: int) -> StashScreen:
 	Profile.current = Profile.new()
 	Profile.current.tutorial_done = true
 	var s: StashScreen = STASH.instantiate()
-	s.debug_gate_override = gate
+	s.debug_gate_override = gate # the Start Raid gate, pinned as before
+	s.dev_join_override = -1 if gate != 0 else 0
 	s.dev_join_changer = func(path: String) -> void: _went = path
 	root.add_child(s)
 	return s
@@ -201,7 +202,14 @@ func test_leave_to_menu_stays_offline() -> void:
 	NetLaunch.net_disabled = false
 	NetLaunch.pending = NetLaunch.dev_join("127.0.0.1", 24600, true)
 	NetLaunch.current() # the NetRaid that starts consumes it
-	NetLaunch.net_disabled = true # what leave_to_menu sets
-	check(NetLaunch.pending.is_empty() and NetLaunch.current().mode == NetLaunch.Mode.OFFLINE,
-		"after a dev join and Continue, the flags are offline and nothing is pending")
+	var raid := NetRaid.new() # standalone: Continue sets the flags and changes scene
+	raid.config = NetLaunch.current() # offline now (the dev join was consumed): _ready starts nothing
+	root.add_child(raid)
+	var changed: Array[String] = []
+	raid.scene_changer = func(path: String) -> void: changed.append(path)
+	raid.leave_to_menu()
+	raid.free()
+	check(changed == [NetRaid.MENU_SCENE], "Continue goes to the menu scene")
+	check(NetLaunch.net_disabled and NetLaunch.pending.is_empty() and NetLaunch.current().mode == NetLaunch.Mode.OFFLINE,
+		"after a dev join and Continue, net_disabled is set, nothing is pending and the mode is offline")
 	NetLaunch.net_disabled = false

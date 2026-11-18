@@ -1297,12 +1297,15 @@ management** (deciding what each peer may know).
   value) are read only when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
   `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
   with `--server` it still exits non-zero, so a misconfigured server is loud.
-  **Dev launch path (#269).** Debug builds only: the stash screen's "Join dev server" button (beside Start Raid) and the
+  **Dev launch path (#269).** Debug builds only: the stash screen's "Join dev server" button (beside Undock) and the
   space map's F7 key (with an "F7: join dev server (debug)" hint) join `127.0.0.1:24600` as a client without
   `--connect`. `NetLaunch.dev_join` builds the same config as `--connect 127.0.0.1 --port 24600 --dev-login p<pid>`
   (the name is unique per process, so two windows are two players); `NetLaunch.pending` hands it to the NetRaid once
-  (`current()` returns and clears it). A release build has no button, key, hint or hand-off. Continue on the result
-  screen still returns to the title route offline. HG2 playtest: `godot --headless --path . -- --server --bind
+  (`current()` returns and clears it). A release build has no button, key, hint or hand-off. The button, F7 and the hint
+  are gated by build flavour (`OS.is_debug_build()`), deliberately not by DebugGate (#119), so HG2 works from
+  `godot --path .` without `--dev`. Each dev join's `p<pid>` login creates a new `server_profiles/dev_p<pid>.json` on
+  the dev server. Continue on the result screen still returns to the title route offline; a dev join that cannot reach
+  the server, or loses it, shows the reason and returns to the title route the same way (a headless client exits). HG2 playtest: `godot --headless --path . -- --server --bind
   127.0.0.1 --seed 4242 --allow-dev-login`, then two `godot --path .` windows that join from the stash or the space
   map, or start with `-- --connect 127.0.0.1 --dev-login <name>`.
 - **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
@@ -1873,7 +1876,8 @@ management** (deciding what each peer may know).
     does). No hook sets a position, velocity, HP, inventory, outcome or result, calls server code or sends a new message
     kind: the server's damage, KIA and 8 s extract rules judge everything. *Hunt:* once a puppet exists (in sight), aim
     at the nearest one's body centre, keep a 48 px stand-off, pulse the semi-auto pistol's trigger and reload on an empty
-    magazine; it ends 30 ticks after the last puppet went, then the route starts. *Route:* closed-loop on the predicted
+    magazine; it waits for a first sighting and ends 30 ticks after the last puppet went, then the route starts; a victim never seen
+    means no route (the hunter is MIA at the clock). *Route:* closed-loop on the predicted
     avatar, segment by segment, then stand still in the zone.
   - **Fixture** `tests/data/net_route_4242.json`: `{seed, zone, tick_budget, waypoints: [{x, y, jump, up, down}]}` in
     16 px standing tiles, with optional `gap` (a same-level running jump) and `door` per waypoint. A segment ends with
@@ -1887,7 +1891,8 @@ management** (deciding what each peer may know).
     player. The seed stays 4242.
   - **Tests.** `tests/test_net_route.gd` (in process, the harness's doors closed, mobs ignoring peers): the server's
     avatar must stand in the zone within the tick budget and then extract by the 8 s rule; otherwise it prints
-    `FAIL: route stale: seed 4242 layout changed (...)`, meaning the level or the movement changed under the fixture.
+    `FAIL: route stale: seed 4242 layout changed (...)`, meaning the level or the movement changed under the fixture. `run_all.sh` runs the process test before the route
+    test (sorted names), so read a process-test failure together with the route test.
     `tests/test_net_full_raid_processes.gd` (S7.1): a real server (`--seed 4242 --net-raid-duration 90
     --net-mob-ignore-peers`, no `--net-quit-after`), a victim client standing at the spawn, then a hunter client with
     hunt and route. The victim ends KIA killed by `another player`, the hunter EXTRACTED at the fixture's zone, the server
