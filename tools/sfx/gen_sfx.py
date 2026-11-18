@@ -142,6 +142,29 @@ def stalker_breath_loop():
     return [v * 0.7 / m for v in out]
 
 
+def space_pad_loop():
+    """8 s seamless loop for the space map (#330): a soft A minor add9 pad of detuned sine and triangle voices.
+    Every partial has a whole number of cycles per loop (frequencies are multiples of 1/8 Hz) and the 0.125 Hz swell is
+    one cycle per loop, so the first and last samples meet with no click. Fully deterministic (no random numbers)."""
+    dur = 8
+    n = RATE * dur
+    # (frequency Hz, amplitude, triangle share): a root, fifth, octave, minor third and ninth, each with a detuned twin
+    voices = [(110.0, 1.0, 0.0), (110.25, 0.7, 0.3), (165.0, 0.55, 0.0), (164.75, 0.4, 0.3),
+              (220.0, 0.5, 0.5), (220.375, 0.35, 0.5), (262.0, 0.3, 0.6), (261.75, 0.2, 0.6), (330.0, 0.25, 0.4),
+              (494.0, 0.12, 0.0)]
+    out = []
+    for i in range(n):
+        t = i / RATE
+        v = 0.0
+        for f, a, tri in voices:
+            ph = 2.0 * math.pi * f * t
+            v += a * ((1.0 - tri) * math.sin(ph) + tri * (2.0 / math.pi) * math.asin(math.sin(ph)))
+        v *= 0.7 + 0.3 * (0.5 - 0.5 * math.cos(2.0 * math.pi * t / dur))  # slow swell, equal at 0 and 8 s
+        out.append(v)
+    m = max(abs(v) for v in out)
+    return [v * 0.6 / m for v in out]
+
+
 SOUNDS = {
     # --- player gun ---
     "shot": lambda: mix([
@@ -356,6 +379,8 @@ SOUNDS = {
     # --- stalker (#141) ---
     # Breath: a 4 s loop, a low drone and slow breathing; StalkerDread raises it as the stalker gets near.
     "stalker_breath": lambda: stalker_breath_loop(),
+    # --- space map (#330) ---
+    "space_pad": lambda: space_pad_loop(),
     # jet_thrust (#201) is not here: tools/sfx/gen_jet.gd writes it (no Python needed).
 }
 

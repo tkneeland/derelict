@@ -157,7 +157,7 @@ func test_every_sound_has_a_stream() -> void:
 	for s: StringName in Sfx.SOUNDS:
 		if Sfx.stream(s) == null:
 			missing.append(s)
-	check(Sfx.SOUNDS.size() == 47 and missing.is_empty(), "all 47 sounds load a stream (missing %s)" % [missing])
+	check(Sfx.SOUNDS.size() == 48 and missing.is_empty(), "all 48 sounds load a stream (missing %s)" % [missing])
 
 
 ## Fog rule: sound from something you can't see still plays, quieter and muffled.
