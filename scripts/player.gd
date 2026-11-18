@@ -10,6 +10,9 @@ signal projectile_spawned(bullet: Projectile)
 signal grenade_thrown(grenade: Grenade)
 signal damaged(amount: float)
 signal died
+## Units of an item this player used up from its bag: a reload's ammo, a finished med, a throw (#268 F2: a server draws
+## the loaner kit's loan down by them).
+signal items_used(item_id: StringName, units: int)
 
 const STAND_SIZE := Vector2(10, 28)
 const CROUCH_SIZE := Vector2(10, 14)
@@ -299,8 +302,15 @@ func _sync_weight() -> void:
 
 ## Whatever dealt the last hit (a mob, a grenade...), kept for the raid summary's killer (#139). Null = unknown.
 var last_damage_source: Node = null
+## What a kill of this avatar is called on the killer's raid summary (#268, PvP): never its name or id.
+const KILL_LABEL := "Player"
 ## The direction of the last hit (#264: the server's damage event tells the victim this and the amount, nothing else).
 var last_damage_dir := Vector2.ZERO
+
+
+## Name on the raid summary (#139): another player's avatar killed in a networked raid (#268).
+func kill_label() -> String:
+	return KILL_LABEL
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vector2.ZERO, source: Node = null) -> void:
@@ -919,6 +929,7 @@ func _take_reserve(n: int) -> void:
 			inventory.remove(s)
 		else:
 			inventory.changed.emit() # weight changed
+		items_used.emit(&"ammo", took)
 	
 
 func _can_reload() -> bool:
@@ -1120,6 +1131,7 @@ func _update_med(delta: float, frame: NetInput = null) -> void:
 		inventory.remove(m)
 	else:
 		inventory.changed.emit()
+	items_used.emit(m.def.id, 1)
 	Sfx.play(&"med_done")
 
 
@@ -1233,6 +1245,7 @@ func throw_grenade(speed := -1.0, stack: ItemStack = null) -> Grenade:
 		inventory.remove(s)
 	else:
 		inventory.changed.emit()
+	items_used.emit(s.def.id, 1)
 	var dir := Vector2.from_angle(aim_angle)
 	var g := Grenade.new()
 	get_parent().add_child(g)

@@ -70,6 +70,8 @@ const SOUNDS := {
 	&"boss_charge": [1, 0.0],
 	&"boss_spit": [2, 0.06],
 	&"stalker_breath": [1, 0.0], # looped by StalkerDread on its own player (#141)
+	&"boss_theme": [1, 0.0], # looped by BossMusic through Sfx.loop_start (#331)
+	&"space_pad": [1, 0.0], # looped by SpaceMap through Sfx.loop_start (#330)
 	&"jet_thrust": [1, 0.0], # looped by SpaceMap on its own player (#201); written by tools/sfx/gen_jet.gd
 }
 
@@ -88,6 +90,8 @@ static var _rng := RandomNumberGenerator.new()
 ## Positional range in px (#14: the ears perk raises it). Set per raid by Main.
 static var audible_range := MAX_DISTANCE
 static var _started := 0
+## Looping sounds (#330): name -> the one player looping it. Headless runs keep a null placeholder so the state is testable.
+static var _loops := {}
 
 var _pools := {} # "name:2d" / "name" -> {players: Array, next: int}
 
@@ -181,6 +185,62 @@ static func load_settings() -> void:
 		set_volume_db(db)
 
 
+## Starts a looping sound on `bus` (#330). One voice per sound: starting a sound that already loops does nothing, so
+## re-entering a scene never stacks voices. Recorded in the sink as {name, action: "loop_start", bus, volume_db}; headless
+## runs record and track it but play nothing.
+static func loop_start(sound: StringName, volume_db := 0.0, bus: StringName = BUS) -> void:
+	if sink is Array:
+		(sink as Array).append({"name": sound, "action": "loop_start", "bus": bus, "volume_db": volume_db})
+	if _loops.has(sound) or not SOUNDS.has(sound):
+		return
+	_loops[sound] = null
+	if DisplayServer.get_name() == "headless" and not play_headless:
+		return
+	var s := stream(sound)
+	if not (s is AudioStreamWAV):
+		return
+	var loop := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_begin = 0
+	loop.loop_end = roundi(loop.get_length() * loop.mix_rate) # samples (the import may compress the data)
+	var p := AudioStreamPlayer.new()
+	p.stream = loop
+	p.bus = bus
+	p.volume_db = volume_db
+	var n := _instance()
+	if n == null:
+		_loops.erase(sound)
+		return
+	p.autoplay = true # the Sfx node may not be in the tree yet; it starts on entering
+	n.add_child(p)
+	_loops[sound] = p
+
+
+## Stops a looping sound (#330). Recorded in the sink as {name, action: "loop_stop", fade}; stopping one that is not
+## looping plays nothing. `fade` (#331) fades the voice out over that many seconds instead of cutting it; the sound
+## counts as stopped at once either way.
+static func loop_stop(sound: StringName, fade := 0.0) -> void:
+	if sink is Array:
+		(sink as Array).append({"name": sound, "action": "loop_stop", "fade": fade})
+	var p: Variant = _loops.get(sound)
+	_loops.erase(sound)
+	if not is_instance_valid(p):
+		return
+	var player := p as AudioStreamPlayer
+	if fade > 0.0 and player.is_inside_tree():
+		var tw := player.create_tween()
+		tw.tween_property(player, "volume_db", MUTE_DB, fade)
+		tw.tween_callback(player.queue_free)
+	else:
+		player.stop()
+		player.queue_free()
+
+
+## Whether a sound is looping (a probe for tests).
+static func loop_active(sound: StringName) -> bool:
+	return _loops.has(sound)
+
+
 ## Voices currently playing (a probe for tests).
 static func voices_playing() -> int:
 	var n := 0
@@ -198,6 +258,11 @@ static func voices_started() -> int:
 
 ## Stops every voice (e.g. before quitting, so no playback outlives the tree).
 static func stop_all() -> void:
+	for sound in _loops.keys():
+		var p: Variant = _loops[sound]
+		if is_instance_valid(p):
+			(p as AudioStreamPlayer).queue_free()
+	_loops.clear()
 	if is_instance_valid(_node):
 		for p in _node.get_children():
 			p.call("stop")

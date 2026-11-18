@@ -32,6 +32,11 @@ const MED := &"med" ## item: int. Start using that med from the bag (0: the best
 ## item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed (the offline
 ## cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
 const THROW := &"throw"
+## A networked server only (#268, #36 S6): raid-rule intents, applied by NetServer with the shared raid's rules (reach and
+## sight checked there), never by a Looting session. POWER: flip the level's one power switch. PAY: zone: int, pay the
+## smuggler at that zone (its 1-based index in the raid's extract zones, the level's extract order).
+const POWER := &"power"
+const PAY := &"pay"
 
 # Grids, named relative to the actor.
 const GRID_BAG := &"bag"
@@ -55,6 +60,8 @@ const FIELDS := {
 	DOOR: {"door": TYPE_INT, "open": TYPE_BOOL},
 	MED: {"item": TYPE_INT},
 	THROW: {"item": TYPE_INT, "speed": TYPE_FLOAT},
+	POWER: {},
+	PAY: {"zone": TYPE_INT},
 }
 
 # Rejection reasons (Looting.last_rejection).
@@ -72,6 +79,8 @@ const DUPLICATE := &"duplicate" ## more than one stack carries that instance id:
 ## closed door (no clear line from the actor's shoulder eye). NetServer checks it before apply(); this never returns it.
 const BLOCKED := &"blocked"
 const NOT_USABLE := &"not_usable" ## a MED naming no med, a THROW naming no throwable: Player would refuse it
+## A networked server only (#268): a smuggler payment the payer's server profile cannot cover.
+const FUNDS := &"funds"
 
 
 ## Validates `intent` for `actor` and applies it. False (and counted on the actor) when it is rejected; then nothing
@@ -229,6 +238,8 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return why
 			if _stack(actor, GRID_BAG, intent.item).def.quick_category != ItemDef.QUICK_THROW:
 				return NOT_USABLE
+		POWER, PAY: # the server's raid rules decide these (NetServer, #268); a Looting session never applies one
+			return STATE
 	return OK
 
 

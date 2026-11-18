@@ -265,8 +265,20 @@ func scenario_steam() -> void:
 	sp.credits = 4321
 	sp.save()
 	check(_stored(s, pid).credits == 4321, "the server stored the profile under the Steam id")
+	# #268 (Q23): a peer that leaves mid-raid keeps its id in use; its run ends first (killed: KIA), so it leaves as today.
+	var av1: Player = s.server.peers[a1.my_id].avatar
+	av1.take_damage(1.0e6, Vector2.LEFT, av1.global_position, null)
+	await _wait(func() -> bool: return not s.server.peers[a1.my_id].in_raid, "the first session's raid result")
 	a1.multiplayer.multiplayer_peer.close()
 	await _wait(func() -> bool: return s.server.peers.is_empty(), "the server to drop the first session")
+	# #268 F2 (T1): one run per player per raid: the same account (another ticket) cannot come back into this raid.
+	var again := _client("Ca1b", s, {}, TICKET_A2)
+	again.start_client("127.0.0.1", port)
+	await _wait(func() -> bool: return again.login_error != "", "the same account's rejoin to this raid to be refused")
+	check(again.login_error == "played" and s.server.peers.is_empty(), "the same account cannot rejoin the raid it already played (played)")
+	# The next raid (a new server process, the same profile store): the same account is welcome there.
+	s = _server("Sc2", {}, _stub)
+	port = s.get_meta(&"port")
 	# Stable: the same account, even with a different ticket, gets the same id and profile.
 	var a2 := _client("Ca2", s, {}, TICKET_A2)
 	a2.start_client("127.0.0.1", port)

@@ -33,7 +33,8 @@ extends SceneTree
 ##     crate behind the closed vault door, are rejected (blocked) and counted
 ##   F3: B's predicted avatar mirrors its armor (spring boots) and its med use: a jump with spring boots needs no
 ##     correction, and walking while healing at most PARITY_BOUND
-##   F9: B disconnects holding its pouch's bandage on the cursor: the stack goes back to the pouch before MIA
+##   F9: B disconnects holding its pouch's bandage on the cursor: the stack goes back to the pouch at once (its avatar
+##     stays in the raid, #268)
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -795,9 +796,9 @@ func scenario_disconnect() -> void:
 	await H.wait(holding, "B holding the bandage")
 	check(holding.call() and pb.pouch.with_uid(s.uid).is_empty(), "B holds its pouch's bandage on the cursor, in no grid")
 	B.multiplayer.multiplayer_peer.close()
-	await H.wait(func() -> bool: return not S.server.peers.has(b_id), "B's disconnect on the server")
-	check(prof.pouch.with_uid(s.uid).size() == 1,
-		"F9: on the disconnect the held bandage went back to the pouch before MIA, so the profile keeps it")
+	await H.wait(func() -> bool: return pb.disconnected, "B's disconnect on the server")
+	check(prof.pouch.with_uid(s.uid).size() == 1 and pb.looting.hold.held == null and pb.in_raid,
+		"F9: on the disconnect the held bandage went back to the pouch (B's avatar stays in the raid, #268), so the profile keeps it")
 
 
 # --- F1: the loot seed
