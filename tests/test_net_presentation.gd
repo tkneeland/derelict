@@ -315,12 +315,12 @@ func scenario_pause_menu() -> void:
 func scenario_refused() -> void:
 	print("-- refused")
 	var peers0 := S.server.peers.size()
-	var avatars0 := S.avatars_node.get_child_count()
+	var avatars0 := S.avatars_node.get_children().filter(func(n: Node) -> bool: return n is Player).size()
 	var c := H.branch("C")
 	c.hello_version = 12 # the protocol before the flashlight bit
 	check(c.start_client("127.0.0.1", H.port) == OK, "the protocol-12 client starts")
 	await H.wait(func() -> bool: return c.connected, "the protocol-12 client to connect", 5.0)
 	await H.ticks(45)
-	check(S.server.peers.size() == peers0 and S.avatars_node.get_child_count() == avatars0 and c.client == null,
+	check(S.server.peers.size() == peers0 and S.avatars_node.get_children().filter(func(n: Node) -> bool: return n is Player).size() == avatars0 and c.client == null,
 		"the server refused the protocol-12 hello: no peer, no avatar, no raid_info")
 	check(S.server.peers.has(a_id) and S.server.peers.has(b_id) and A.client != null and B.client != null, "the matching clients are unaffected")

@@ -929,7 +929,7 @@ func build_presentation() -> void:
 		return
 	presentation_built = true
 	build_hud()
-	var avatar := client.local
+	var avatar: Player = client.local
 	CombatFeedback.load_settings()
 	Ambience.load_settings()
 	tint = Darkness.apply(self, level) # null on a lit level

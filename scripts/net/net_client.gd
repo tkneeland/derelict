@@ -282,7 +282,8 @@ static func _valid_puppet_entry(e: Variant) -> bool:
 		return false
 	var a: Array = e
 	return typeof(a[0]) == TYPE_INT and _is_vec(a[1]) and typeof(a[2]) == TYPE_BOOL and typeof(a[3]) == TYPE_BOOL \
-		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL \n		and typeof(a[8]) == TYPE_BOOL
+		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL \
+		and typeof(a[8]) == TYPE_BOOL
 
 
 
