@@ -154,10 +154,13 @@ var spawn_mobs := true
 var test_loot_seed := -1
 ## Server: the parent of every mob and of every projectile a mob fires (null with no mobs).
 var mobs_node: Node2D
-## Server: the raid's seeded event (#107; #266 D3: only the surge acts), ticked with the server; null with no mobs.
+## Server: the raid's seeded event (#107; #266 D3, #327: the surge, hull breach and supply drop act), ticked with the
+## server.
 var events: RaidEvents
 ## Client (#327): the level's extract zones as this client builds them (display only; _build_client_zones).
 var client_zones: Array[ExtractZone] = []
+## Client (#327): the index into client_zones (and level.extracts) the hull breach closes, or -1.
+var client_breach := -1
 ## #267 D2: the level's doors, the vault door first (single player's spawn order): the server's simulated ones, or a
 ## client's own nodes driven by the server's state.
 var doors: Array[Door] = []
@@ -254,8 +257,8 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 ## level seeds, indices and order): the regular kinds (D1), then the captain when the level has a lair and the stalker
 ## on the same raid-chance roll (D3), all under the Mobs node. Every mob (the captain's vent crawlers and the surge's
 ## crawlers too) and every projectile a mob fires is handed to the server as it enters the tree (_on_mobs_child). The
-## captain's map-wide roars go out as map-wide cues (NetServer.map_wide_cue). The raid's seeded event runs here too
-## (RaidEvents.setup_server, _spawn_events).
+## captain's map-wide roars go out as map-wide cues (NetServer.map_wide_cue). The raid's seeded event runs beside it
+## (_spawn_events); its surge spawns under this Mobs node.
 func _spawn_mobs(duration: float) -> void:
 	mobs_node = Node2D.new()
 	mobs_node.name = "Mobs"
@@ -329,17 +332,28 @@ func _spawn_doors() -> void:
 ## Client (#327): the level's extract zones, built from the same level as the server's, with the hull breach's zone marked
 ## BREACHED. Display only: the index is derived from the seed (RaidEvents.breach_zone_index) as the server's is, and the
 ## server alone decides extraction.
+## Only the breached zone, when not hidden, stays visible: the client cannot know power, payment, seal or reveal
+## state of the others, so they are not drawn. Idempotent.
 func _build_client_zones() -> void:
+	for old in client_zones:
+		if is_instance_valid(old):
+			old.get_parent().remove_child(old)
+			old.queue_free()
 	client_zones.clear()
 	for e in level.extracts:
 		var z := ExtractZone.new()
 		z.setup(e.name, e.rect, e.conditional, e.get("kind", ""), e.get("hidden", false))
 		z.set_process(false)
+		z.visible = false
 		level.add_child(z)
 		client_zones.append(z)
-	var i := RaidEvents.breach_zone_index(level.layout_seed, client_zones)
-	if i >= 0:
-		client_zones[i].breach()
+	client_breach = RaidEvents.breach_zone_index(level.layout_seed, client_zones)
+	if client_breach >= 0:
+		var b := client_zones[client_breach]
+		b.breach()
+		if not b.concealed:
+			b.visible = true
+			b.set_process(true)
 
 
 ## Client (#267 D2): this client's own door node standing at `at` (a door entry's position), or null.
@@ -1004,6 +1018,8 @@ func build_presentation() -> void:
 		add_child(ambience)
 	minimap = Minimap.new()
 	minimap.setup(level, avatar, fog, null)
+	if client_breach >= 0:
+		minimap.set_breached([client_breach] as Array[int])
 	hud.add_child(minimap)
 	CombatFeedback.watch_player(avatar, camera) # the hurt vignette and shake, from the DAMAGE event's damaged signal
 	avatar.shot_fired.connect(func(dir: Vector2) -> void:

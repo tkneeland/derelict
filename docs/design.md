@@ -1377,8 +1377,11 @@ management** (deciding what each peer may know).
     (`RaidEvents.blackout_changed` does not reach clients, so the lights never go out together), `LairLights` and
     `StalkerDread` (a client has no captain or stalker node).
   - **Minimap.** `Minimap.setup(level, local avatar, fog, null)` in the net HUD layer. With no client `Raid`, an extract
-    shows open when it is not conditional (the client cannot know the power switch's state or which zones are open); the
-    power switch shows off.
+    shows open when it is not conditional, except the breached zone, which shows shut (`Minimap.set_breached`); the
+    client cannot know the power switch's state or which other zones are open. The power switch shows off.
+  - **Extract zones.** The client builds the level's zones from the seed for the hull breach only (#327). It draws just
+    a breached, non-hidden zone (BREACHED); the others are not drawn, because the client cannot know power, payment,
+    seal or reveal state.
   - **Combat feedback** from what the client legitimately has. A locally predicted shot shakes the camera and ejects a
     casing (`NetClient._predict_shot` emits the avatar's `shot_fired`; nothing else listens on a predicted avatar). The
     `DAMAGE` event (to the victim only: amount and direction, no attacker) emits the local avatar's `damaged`, which
@@ -1696,7 +1699,8 @@ management** (deciding what each peer may know).
     full, and it never leaves a body.
   - **Raid events (D3).** The server runs the raid's seeded event as offline (`RaidEvents.setup_server`: the same
     layout seed, table, chance and trigger time, the raid length from `Raid.duration_for`), ticked by `NetRaid` before
-    each server step, with no `Raid` on the server (raid rules are S6). Only the infestation surge acts: its crawlers
+    each server step. The server's shared `Raid` (S6, #268) holds the zones the breach closes, and of the mob events
+    only the infestation surge spawns crawlers (a mobless debug server's surge spawns nothing): its crawlers
     spawn through `MobSpawner.spawn_surge` under the `Mobs` node, at the spots offline picks around its player, here
     around the first live avatar in join order (`NetRaid.surge_origin`; the player spawn with none live), with the
     same loot seed indices, as server mobs with every live avatar as a candidate. The spots are out of sight of that
@@ -1705,8 +1709,9 @@ management** (deciding what each peer may know).
     crawler appear (seed 4242, origin at the spawn: 2 of the 3 spots are in the spawn room). The hull breach and the
     supply drop act on the server (#327), mobs or not: the breach closes the zone `RaidEvents.breach_index` picks from
     tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
-    it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at offline's spot (chosen around
-    `surge_origin`) as an ordinary server container (#267: server-rolled contents, intents, N7a sight filtering). The
+    it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at a far crate spot chosen by
+    offline's rule (`RaidEvents.supply_spot`, around `surge_origin`) as an ordinary server container (#267:
+    server-rolled contents, intents, N7a sight filtering). The
     drop is announced map-wide and marked by a beacon light and sound, a new event shape that comes with the
     presentation slice (S7) along with the blackout, the event's announcement and the surge's screech, none of which
     are sent.

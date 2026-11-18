@@ -32,6 +32,7 @@ var _level: Level
 var _player: Player
 var _fog: FogOfWar
 var _raid: Raid
+var _breached: Array[int] = [] # indices into level.extracts drawn shut with no Raid (a net client's breach, #327)
 var _terrain := PackedByteArray() # RGBA8 per tile, every tile revealed
 var _bytes := PackedByteArray() # RGBA8 per tile, as uploaded
 var _known := PackedByteArray() # seen memory the image was last built from
@@ -182,7 +183,16 @@ func _any_seen(cells: Rect2i) -> bool:
 	return false
 
 
+## A client (no Raid) that knows which extracts are breached (#327) draws them shut: indices into level.extracts.
+func set_breached(indices: Array[int]) -> void:
+	_breached = indices
+
+
 func _extract_open(e: Dictionary) -> bool:
+	if _raid == null and _level != null:
+		for i in _breached:
+			if i >= 0 and i < _level.extracts.size() and _level.extracts[i].name == e.name:
+				return false
 	if _raid != null:
 		for z in _raid.zones:
 			if z.zone_name == e.name:

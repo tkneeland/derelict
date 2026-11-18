@@ -135,7 +135,7 @@ static func duration_for(level: Level) -> float:
 
 
 ## Server (#268): make this the dedicated server's shared raid on `level`, before it enters the tree. `p_events` is the
-## server's own RaidEvents (RaidEvents.setup_server, ticked by NetRaid; null with no mobs); `duration` is the clock's
+## server's own RaidEvents (RaidEvents.setup_server, ticked by NetRaid); `duration` is the clock's
 ## length (Raid.duration_for, or the debug-only override).
 func setup_server(level: Level, p_events: RaidEvents, duration: float) -> void:
 	server = true
@@ -373,7 +373,7 @@ func _on_power_flipped() -> void:
 	for z in zones:
 		if z.conditional:
 			z.open()
-	if events != null: # a server with no mobs has no events
+	if events != null: # null only offline before setup; a server always has them
 		events.restore_power()
 
 

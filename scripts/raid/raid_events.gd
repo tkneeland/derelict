@@ -41,6 +41,7 @@ var beacon: PointLight2D
 var lights: Array = []
 
 var _raid: Raid
+var _zones: Array[ExtractZone] = [] # the server's zones (begin_server); it has no _raid
 var _level: Level
 var _player: Player
 var _seed := 0
@@ -93,8 +94,8 @@ static func breach_index(seed: int, conditional: Array) -> int:
 
 
 ## The per-extract flags breach_index reads: only a visible, ordinary open exit counts as the raid's guaranteed way out
-## (#98); every other kind may go.
-static func zone_flags(zones: Array) -> Array:
+## (#98, #327); every other kind may go.
+static func zone_flags(zones: Array[ExtractZone]) -> Array:
 	var flags: Array = []
 	for z: ExtractZone in zones:
 		flags.append(z.conditional or z.concealed or not (z.kind in ["open", ""]))
@@ -103,14 +104,15 @@ static func zone_flags(zones: Array) -> Array:
 
 ## The index into `zones` this seed's hull breach closes, or -1 when the seed rolls no breach. A pure function of the
 ## seed and the level's zones, so a client that builds the same level derives the server's choice (#327).
-static func breach_zone_index(seed: int, zones: Array) -> int:
+static func breach_zone_index(seed: int, zones: Array[ExtractZone]) -> int:
 	if roll(seed) != Kind.BREACH:
 		return -1
 	return breach_index(seed, zone_flags(zones))
 
 
 ## Where a supply drop's crate lands: a crate spawn at least SUPPLY_MIN_DIST from `from` (any crate spawn when none is
-## that far), chosen by the seed; Vector2.INF when the level has none. Shared by single player and the server.
+## that far), chosen by the seed; Vector2.INF when the level has none (#107, #327). Shared by single player and the
+## server.
 static func supply_spot(level: Level, seed: int, from: Vector2) -> Vector2:
 	var far: Array[Vector2] = []
 	for c in level.crate_spawns:
@@ -175,7 +177,8 @@ func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 
 ## Server (#327): once the raid's zones exist, a hull breach closes its zone from tick 0, as single player's does on its
 ## first tick, before any avatar can extract.
-func begin_server(zones: Array) -> void:
+func begin_server(zones: Array[ExtractZone]) -> void:
+	_zones = zones
 	if kind == Kind.BREACH and not triggered:
 		triggered = true
 		_breach(zones)
@@ -235,7 +238,7 @@ func _trigger() -> void:
 				Sfx.play_at(&"crawler_screech", _player.global_position, 0.0, true)
 			_announce("INFESTATION SURGE: something is coming.")
 		Kind.BREACH:
-			_breach(_raid.zones)
+			_breach(_raid.zones if _raid != null else _zones) # a server has no _raid: its zones come from begin_server
 		Kind.SUPPLY:
 			_drop_supply()
 
@@ -247,7 +250,7 @@ func _set_lights(on: bool) -> void:
 	blackout_changed.emit(not on)
 
 
-func _breach(zones: Array) -> void:
+func _breach(zones: Array[ExtractZone]) -> void:
 	if breached_zone != null:
 		return
 	var i := breach_index(_seed, zone_flags(zones))
