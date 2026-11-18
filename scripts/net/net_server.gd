@@ -214,6 +214,8 @@ class Peer:
 
 ## The raid this server runs (null in unit tests).
 var raid: NetRaid
+## #269, debug builds only (--net-mob-ignore-peers, set by NetRaid): mobs never get an avatar as a candidate target.
+var mobs_ignore_peers := false
 var tick := 0
 var peers := {} # peer id -> Peer
 ## S3: each viewer's shoulder eye (peer id -> Vector2; Vector2.INF: it sees nothing) for the snapshot tick `_sight_tick`;
@@ -314,11 +316,16 @@ func add_peer(id: int, avatar: Player, remote := true, profile: Profile = null) 
 		avatar.damaged.connect(_on_damaged.bind(id))
 		avatar.died.connect(_on_died.bind(id))
 		_open_session(p)
-	if avatar != null:
+	if avatar != null and not _mobs_ignore():
 		for mid in range(1, mobs.count() + 1): # S4: every live mob may notice the new avatar (#263)
 			var m := mobs.mob(mid)
 			if m != null and m.state != Mob.State.DEAD:
 				m.add_target(avatar)
+
+
+## #269: the debug hook is honoured only in a debug build.
+func _mobs_ignore() -> bool:
+	return OS.is_debug_build() and mobs_ignore_peers
 
 
 ## S4: a mob joined the raid (spawned under NetRaid's Mobs node): give it an id, every live avatar as a candidate (#263),
@@ -328,7 +335,7 @@ func add_mob(m: Mob) -> void:
 		return
 	var id := mobs.register(m)
 	for p: Peer in peers.values():
-		if not p.kia and p.avatar != null:
+		if not p.kia and p.avatar != null and not _mobs_ignore():
 			m.add_target(p.avatar)
 	m.died.connect(_on_mob_died.bind(id), CONNECT_ONE_SHOT)
 

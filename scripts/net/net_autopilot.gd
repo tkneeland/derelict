@@ -1,0 +1,133 @@
+class_name NetAutopilot
+extends RefCounted
+## Debug autopilot (#269, #36 S7; design.md "Full networked raid test"): a client that plays itself, in debug builds only.
+## It drives its own avatar ONLY by writing the ordinary input frame the client sends (`client.input_override`: axes,
+## buttons, aim). It never sets a position, velocity, HP, inventory, outcome or result, calls no server code and sends
+## no message of its own, so the server's rules (damage, KIA, the 8 s extract) are the only judges of what it did.
+## Hunt (--net-autopilot-hunt): once a puppet exists (the server only sends an avatar in this peer's sight), aim at the
+## nearest puppet's body centre, hold a stand-off distance, fire (the pistol is semi-auto: the trigger is pulsed so each
+## press is a fresh edge) and reload on an empty magazine. It ends once a target was seen and no puppet has existed for
+## GONE_TICKS ticks. Route (--net-autopilot-route <file>): closed-loop waypoint following on the predicted avatar's
+## position; after the last waypoint the avatar stands still. Route file (JSON, tests/data/net_route_4242.json):
+##   {"seed": int, "zone": the target extract's name, "tick_budget": ticks the in-process test allows,
+##    "waypoints": [{"x": tile, "y": tile, "jump": bool, "up": bool, "down": bool}, ...]}
+## A waypoint is a standing tile (16 px tiles; the feet end at its bottom centre). Each segment steers move_x toward
+## the next waypoint, holds the jump button (a fresh press while grounded) when `jump`, holds up (a ladder climb) when
+## `up` and down (drop through a platform) when `down`; a segment ends when the feet are within REACH_X_PX and REACH_Y_PX.
+
+const GONE_TICKS := 30
+const REACH_X_PX := 5.0
+const REACH_Y_PX := 12.0
+## Hunt: keep at least this far (px) from the target horizontally so a shot starts clear of its body.
+const STAND_OFF_PX := 48.0
+## Hunt: the trigger is held this many ticks, released this many, and so on (each hold is a fresh press edge).
+const FIRE_HOLD_TICKS := 2
+const FIRE_GAP_TICKS := 4
+
+var client: NetClient
+var hunt := false
+var waypoints: Array = []
+## "hunt", "route" or "done".
+var phase := "done"
+## Index of the waypoint the route is heading for.
+var wp := 0
+var _seen_target := false
+var _gone_ticks := 0
+var _pulse := 0
+
+
+## The route file at `path` (res:// or absolute) as a Dictionary, or {} when it is missing or not a route.
+static func load_route(path: String) -> Dictionary:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return {}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary or not (data as Dictionary).get("waypoints") is Array:
+		return {}
+	return data
+
+
+func setup(p_client: NetClient, p_hunt: bool, route: Dictionary) -> void:
+	client = p_client
+	hunt = p_hunt
+	waypoints = route.get("waypoints", []) as Array
+	wp = 0
+	phase = "hunt" if hunt else ("route" if not waypoints.is_empty() else "done")
+
+
+## One physics tick: write this tick's input frame.
+func tick() -> void:
+	var f := client.input_override
+	f.move_x = 0.0
+	f.move_y = 0.0
+	f.buttons = 0
+	match phase:
+		"hunt":
+			_hunt(f)
+		"route":
+			_route(f)
+
+
+func _nearest_puppet() -> Player:
+	var best: Player = null
+	var best_d := INF
+	for p: Player in client.puppets.values():
+		if not is_instance_valid(p):
+			continue
+		var d := p.global_position.distance_squared_to(client.local.global_position)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+func _hunt(f: NetInput) -> void:
+	var t := _nearest_puppet()
+	if t == null:
+		_pulse = 0
+		if _seen_target:
+			_gone_ticks += 1
+			if _gone_ticks >= GONE_TICKS:
+				phase = "route" if not waypoints.is_empty() else "done"
+		return
+	_seen_target = true
+	_gone_ticks = 0
+	var me := client.local
+	f.aim = NetInput.aim_toward(t.damage_center(), me.global_position + me.shoulder_local(), f.aim)
+	var dx := me.global_position.x - t.global_position.x
+	if absf(dx) < STAND_OFF_PX:
+		f.move_x = 1.0 if dx >= 0.0 else -1.0
+	if me.ammo <= 0:
+		if not me.reloading:
+			f.buttons |= NetInput.RELOAD_PRESSED
+		return
+	var phase_tick := _pulse % (FIRE_HOLD_TICKS + FIRE_GAP_TICKS)
+	if phase_tick < FIRE_HOLD_TICKS:
+		f.buttons |= NetInput.FIRE_HELD
+		if phase_tick == 0:
+			f.buttons |= NetInput.FIRE_PRESSED
+	_pulse += 1
+
+
+func _route(f: NetInput) -> void:
+	if wp >= waypoints.size():
+		phase = "done"
+		return
+	var w: Dictionary = waypoints[wp]
+	var goal := Vector2((float(w.x) + 0.5) * Level.TILE, (float(w.y) + 1.0) * Level.TILE)
+	var me := client.local
+	var d := goal - me.global_position
+	if absf(d.x) <= REACH_X_PX and absf(d.y) <= REACH_Y_PX:
+		wp += 1
+		return # stand still for this tick; the next segment starts on the next
+	if absf(d.x) > REACH_X_PX * 0.5:
+		f.move_x = signf(d.x)
+	if bool(w.get("jump", false)):
+		f.buttons |= NetInput.JUMP_HELD
+		if me.is_on_floor():
+			f.buttons |= NetInput.JUMP_PRESSED
+	if bool(w.get("up", false)):
+		f.move_y = -1.0
+		f.buttons |= NetInput.UP_HELD | NetInput.UP_PRESSED
+	if bool(w.get("down", false)):
+		f.move_y = 1.0
+		f.buttons |= NetInput.DOWN_HELD

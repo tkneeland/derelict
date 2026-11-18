@@ -156,6 +156,10 @@ var result_sink: RaidResultSink = LogResultSink.new()
 ## Server, tests only: the raid's length in seconds instead of Raid.duration_for (0 = off), like --net-raid-duration.
 ## Read only in a debug build; the real clock still runs and still ends the raid.
 var test_raid_duration := 0.0
+## Server, tests only (#269): mobs never target an avatar, like --net-mob-ignore-peers. Read only in a debug build.
+var test_mob_ignore_peers := false
+## Client, debug builds only (#269): the autopilot that plays this client (hunt and route), null when off.
+var pilot: NetAutopilot
 ## Server (#268): raid_finished has gone out.
 var raid_over := false
 ## Server (#268): runs that ended and whose results are not settled yet (settled at the next tick).
@@ -204,6 +208,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 	_mp().server_relay = false
 	multiplayer.multiplayer_peer = peer
 	server = NetServer.new(self)
+	server.mobs_ignore_peers = OS.is_debug_build() and (test_mob_ignore_peers or bool(config.get("mob_ignore_peers", false)))
 	if auth == null:
 		var web := SteamWebValidator.from_env(self)
 		if not web.is_configured():
@@ -737,6 +742,9 @@ func send_rule_intent() -> bool:
 ## Client (#268 D2): the server's RESULT arrived. With a display, open the single-player result screen on it (a
 ## headless client has none). The server already saved: nothing is written locally.
 func _on_result_received(stats: RaidStats) -> void:
+	if OS.is_debug_build(): # #269: the process test reads each client's own outcome from its log
+		print("NET: my result %s, extract %s, killer %s" % [stats.title(),
+			stats.exit_name if not stats.exit_name.is_empty() else "-", stats.killer if not stats.killer.is_empty() else "-"])
 	if not (standalone and DisplayServer.get_name() != "headless") and not (show_summary and OS.is_debug_build()):
 		return
 	if summary != null:
@@ -834,6 +842,8 @@ func _on_raid_info(info: Variant) -> void:
 	if OS.is_debug_build() and int(config.get("autopilot_ticks", 0)) > 0:
 		_autopilot_left = config.autopilot_ticks
 		client.input_override = NetInput.new()
+	if OS.is_debug_build() and (bool(config.get("hunt", false)) or not str(config.get("route", "")).is_empty()):
+		start_autopilot(str(config.get("route", "")), bool(config.get("hunt", false)))
 	print("NET: joined as peer %d seed %d" % [my_id, level.layout_seed])
 	level_ready.emit()
 
@@ -1198,7 +1208,27 @@ func _end_process() -> void:
 	get_tree().create_timer(REJECT_GRACE_SEC, true, false, true).timeout.connect(_quit.bind(0))
 
 
+## Client, debug builds only (#269): play this client with the autopilot (hunt, then the route file at `route_path`, or
+## either alone). It writes only the input frame (NetAutopilot). False when the route file cannot be read.
+func start_autopilot(route_path: String, hunt: bool) -> bool:
+	if not OS.is_debug_build() or client == null:
+		return false
+	var route := {}
+	if not route_path.is_empty():
+		route = NetAutopilot.load_route(route_path)
+		if route.is_empty():
+			print("NET: autopilot route %s is missing or not a route" % route_path)
+			return false
+	pilot = NetAutopilot.new()
+	pilot.setup(client, hunt, route)
+	client.input_override = NetInput.new()
+	return true
+
+
 func _autopilot() -> void:
+	if pilot != null:
+		pilot.tick()
+		return
 	if not OS.is_debug_build() or int(config.get("autopilot_ticks", 0)) <= 0:
 		return
 	match autopilot_phase:

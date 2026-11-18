@@ -68,6 +68,8 @@ var open_doors := true
 var loot_seed := 0
 ## #268: the raid length start() sets on the server (NetRaid.test_raid_duration, a debug-only hook); 0 keeps the level's.
 var raid_duration := 0.0
+## #269: the server's mobs never target an avatar (NetRaid.test_mob_ignore_peers, a debug-only hook), like --net-mob-ignore-peers.
+var mob_ignore_peers := false
 
 
 func _init(t: SceneTree) -> void:
@@ -144,6 +146,7 @@ func start(seed_value := SEED, capture := false, mobs := false) -> bool:
 	S.spawn_mobs = mobs
 	S.test_loot_seed = loot_seed
 	S.test_raid_duration = raid_duration
+	S.test_mob_ignore_peers = mob_ignore_peers
 	var p := 0
 	for attempt in 2:
 		p = randi_range(20000, 45000)
