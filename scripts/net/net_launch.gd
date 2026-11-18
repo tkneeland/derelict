@@ -25,6 +25,9 @@ const DEBUG_SWITCHES := ["--net-autopilot-hunt", "--net-mob-ignore-peers"]
 static var net_disabled := false
 ## The message the login-failed screen shows (#156).
 static var login_error := ""
+## One-shot hand-off (#269): the CLIENT config a debug build's "join dev server" action set; the NetRaid that starts takes it
+## through current(), which clears it.
+static var pending := {}
 
 
 ## Parse `args`. Returns {mode, host, port, bind, seed (-1 = roll one), error ("" when fine), and the debug hooks
@@ -144,8 +147,35 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 				r.raid_duration = float(value)
 
 
-## The flags this process was started with, from both arg lists (before and after `--`).
+## A client config exactly as parse() gives for `--connect <host> --port <port> --dev-login p<pid>` (#269): the name is
+## unique per process, so two windows on one machine are two players. Empty when `debug` is false (a release build).
+static func dev_join(host := "127.0.0.1", port := DEFAULT_PORT, debug := OS.is_debug_build()) -> Dictionary:
+	if not debug:
+		return {}
+	return parse(PackedStringArray(["--connect", host, "--port", str(port), "--dev-login", "p%d" % OS.get_process_id()]), true)
+
+
+## Sets `pending` and hands the scene change to `changer` (called with Boot.NET_SCENE; the default switches the real scene
+## on `tree`). False, and nothing happens, when `debug` is false.
+static func start_dev_join(tree: SceneTree, changer := Callable(), debug := OS.is_debug_build()) -> bool:
+	var config := dev_join("127.0.0.1", DEFAULT_PORT, debug)
+	if config.is_empty():
+		return false
+	pending = config
+	if changer.is_valid():
+		changer.call(Boot.NET_SCENE)
+	else:
+		tree.change_scene_to_file.call_deferred(Boot.NET_SCENE)
+	return true
+
+
+## The flags this process was started with, from both arg lists (before and after `--`). A pending dev join (#269) is
+## returned once, then cleared.
 static func current() -> Dictionary:
+	if not pending.is_empty():
+		var p := pending
+		pending = {}
+		return p
 	if net_disabled:
 		return parse(PackedStringArray())
 	var args := OS.get_cmdline_args()

@@ -1271,6 +1271,14 @@ management** (deciding what each peer may know).
   value) are read only when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
   `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
   with `--server` it still exits non-zero, so a misconfigured server is loud.
+  **Dev launch path (#269).** Debug builds only: the stash screen's "Join dev server" button (beside Start Raid) and the
+  space map's F7 key (with an "F7: join dev server (debug)" hint) join `127.0.0.1:24600` as a client without
+  `--connect`. `NetLaunch.dev_join` builds the same config as `--connect 127.0.0.1 --port 24600 --dev-login p<pid>`
+  (the name is unique per process, so two windows are two players); `NetLaunch.pending` hands it to the NetRaid once
+  (`current()` returns and clears it). A release build has no button, key, hint or hand-off. Continue on the result
+  screen still returns to the title route offline. HG2 playtest: `godot --headless --path . -- --server --bind
+  127.0.0.1 --seed 4242 --allow-dev-login`, then two `godot --path .` windows that join from the stash or the space
+  map, or start with `-- --connect 127.0.0.1 --dev-login <name>`.
 - **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
   `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/net_harness.gd`, used by
   `tests/test_net.gd`, `tests/test_net_combat.gd`, `tests/test_net_interest.gd` and `tests/test_net_fog.gd`; it sets
