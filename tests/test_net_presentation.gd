@@ -4,7 +4,7 @@ extends SceneTree
 ## In process on tests/net_harness.gd (server S and clients A and B over real ENet on 127.0.0.1), seed 4242, mobs off.
 ## A's headless client is given the presentation by calling build_hud(), build_fog() and build_presentation() (a display
 ## client does it in _on_raid_info); B's is left bare.
-##   wire: the puppet entry has 9 fields and the combat own-state 6, both ending in the flashlight bit; protocol 13
+##   wire: the puppet entry has 9 fields and the combat own-state 8 (the flashlight bit sixth, then the battery charge and swap progress); protocol 14
 ##   darkness: the level is dark; A has the tint, the emergency lights, the shadow budget and a Flashlight on its avatar;
 ##     the server has none of it and build_presentation() does nothing there; calling it again builds nothing twice
 ##   flashlights: A's puppet of B has a Flashlight that goes out and comes back within a few snapshots of B's V press
@@ -82,12 +82,12 @@ func _press(r: NetRaid, bit: int) -> void:
 func test_units() -> void:
 	print("-- units")
 	check(NetRaid.PROTOCOL_VERSION >= 13, "protocol 13 or later (the flashlight bit; %d)" % NetRaid.PROTOCOL_VERSION)
-	check(Player.PUPPET_FIELDS == 9 and Player.COMBAT_STATE_FIELDS == 6, "a puppet entry has 9 fields and the combat own-state 6")
+	check(Player.PUPPET_FIELDS == 9 and Player.COMBAT_STATE_FIELDS == 8, "a puppet entry has 9 fields and the combat own-state 8")
 	var p := (preload("res://scenes/player.tscn").instantiate() as Player)
 	p.flashlight_on = false
 	var e := p.puppet_entry(7)
 	var c := p.combat_state()
-	check(e.size() == 9 and e[8] == false and c.size() == 6 and c[5] == false, "both end in the avatar's flashlight state (off)")
+	check(e.size() == 9 and e[8] == false and c.size() == 8 and c[5] == false, "the puppet entry ends in the avatar's flashlight state, the own-state carries it sixth (off)")
 	p.flashlight_on = true
 	check(p.puppet_entry(7)[8] == true and p.combat_state()[5] == true, "and carry it when on")
 	var good_move := [Vector2.ZERO, Vector2.ZERO, true, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, true, 0.25]

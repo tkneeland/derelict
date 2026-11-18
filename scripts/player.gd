@@ -174,8 +174,9 @@ enum NetRole { OFFLINE, SERVER, PREDICTED, PUPPET }
 const PUPPET_FIELDS := 9
 ## Fields of a movement state (get_move_state).
 const MOVE_STATE_FIELDS := 13
-## Fields of the combat own-state (combat_state): [hp, ammo in the magazine, reloading, reload progress, slot, flashlight on].
-const COMBAT_STATE_FIELDS := 6
+## Fields of the combat own-state (combat_state): [hp, ammo in the magazine, reloading, reload progress, slot, flashlight on,
+## battery charge 0..1 (#326), battery swap progress 0..1 (0 when not swapping)].
+const COMBAT_STATE_FIELDS := 8
 
 var net_role := NetRole.OFFLINE
 ## This tick's movement input. Movement reads it instead of the global Input (OFFLINE samples it each tick).
@@ -420,9 +421,7 @@ func _physics_process(delta: float) -> void:
 	_update_melee(delta, input)
 	_update_med(delta, input)
 	_update_equip(delta, input)
-	if battery.tick(delta, flashlight_on, inventory):
-		flashlight_on = false # ran dry (#143)
-		Sfx.play(&"empty_click")
+	_tick_battery(delta)
 	_update_quick_keys(delta)
 	if on_ladder:
 		_ladder_physics(delta)
@@ -693,12 +692,20 @@ func step_movement(frame: NetInput, delta: float) -> void:
 	queue_redraw()
 
 
+## Drains the flashlight battery and advances a swap; the light goes off when it runs dry (#143). The one code path
+## for offline (_physics_process) and a server avatar (step_combat), so both drain alike (#326).
+func _tick_battery(delta: float) -> void:
+	if battery.tick(delta, flashlight_on, inventory):
+		flashlight_on = false
+		Sfx.play(&"empty_click")
+
+
 ## One combat step on `frame` (#262 W1; S2 calls it for a SERVER avatar after step_movement): gun timers, the frame's
 ## weapon slot and flashlight press, melee, the med and armor-equip cancels, and the gun, all read from `frame`, never
 ## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
-## flashlight act as input events in _unhandled_input there). Not stepped here: the battery drain (a server avatar's
-## battery never drains yet) and the quick keys, which offline still read Input through QuickSlots.sample_keys and on a
-## networked server arrive as MED and THROW raid intents (#267 D3, RaidIntents).
+## flashlight act as input events in _unhandled_input there). The battery drains here too (#326), as offline. Not
+## stepped here: the quick keys, which offline still read Input through QuickSlots.sample_keys and on a networked server
+## arrive as MED and THROW raid intents (#267 D3, RaidIntents); the battery swap is the BATTERY raid intent.
 func step_combat(frame: NetInput, delta: float) -> void:
 	_tick_gun_timers(delta)
 	if frame.slot != slot:
@@ -708,6 +715,7 @@ func step_combat(frame: NetInput, delta: float) -> void:
 	_update_melee(delta, frame)
 	_update_med(delta, frame)
 	_update_equip(delta, frame)
+	_tick_battery(delta)
 	_update_gun(delta, frame)
 
 
@@ -778,9 +786,11 @@ static func same_move_state(a: Array, b: Array, eps: float) -> bool:
 
 
 ## The combat part of this avatar's own state (#264, the snapshot's own-state): [hp, ammo (current magazine), reloading,
-## reload progress 0..1, slot, flashlight on (#269: the server owns the V toggle; the client only shows it)].
+## reload progress 0..1, slot, flashlight on (#269: the server owns the V toggle; the client only shows it), battery
+## charge 0..1 and swap progress 0..1 (#326: the server owns the battery; the client's HUD only shows it)].
 func combat_state() -> Array:
-	return [hp, ammo, reloading, reload_progress, slot, flashlight_on]
+	return [hp, ammo, reloading, reload_progress, slot, flashlight_on, battery.charge,
+		battery.swap_progress if battery.swapping else 0.0]
 
 
 ## This avatar as another client draws it: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving,

@@ -1,5 +1,4 @@
-# commit 55e76310fb04cc7df14c5679832846b9c6bd5f7e, 2026-11-18T18:43:58Z, Windows 11, Godot 4.6.2 debug, ENet 127.0.0.1
-# command: godot --headless --path . --quit-after 300
+[326-godot] free 5877472 KB, no Godot running: starting
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-# exit 0
+EXIT 0

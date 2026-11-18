@@ -266,13 +266,14 @@ static func _valid_move_state(m: Variant) -> bool:
 	return true
 
 
-## Player.combat_state(): [hp: number, ammo: int, reloading: bool, reload progress: number, slot: int, flashlight on: bool].
+## Player.combat_state(): [hp: number, ammo: int, reloading: bool, reload progress: number, slot: int, flashlight on: bool,
+## battery charge: number, battery swap progress: number].
 static func _valid_combat_state(c: Variant) -> bool:
 	if typeof(c) != TYPE_ARRAY or (c as Array).size() != Player.COMBAT_STATE_FIELDS:
 		return false
 	var a: Array = c
 	return _is_number(a[0]) and typeof(a[1]) == TYPE_INT and typeof(a[2]) == TYPE_BOOL and _is_number(a[3]) \
-		and typeof(a[4]) == TYPE_INT and typeof(a[5]) == TYPE_BOOL
+		and typeof(a[4]) == TYPE_INT and typeof(a[5]) == TYPE_BOOL and _is_number(a[6]) and _is_number(a[7])
 
 
 ## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving, flashlight on].
@@ -739,12 +740,14 @@ func use_quick(cat: StringName) -> bool:
 
 
 ## A client with a display, once per tick: the quick keys (QuickSlots: taps, and the wheel over the mirrored bag) send
-## their intents.
+## their intents, and B (`swap_battery`) sends the BATTERY intent (#326).
 func tick_quick_keys(delta: float) -> void:
 	if bag == null or local == null:
 		return
 	for cat in local.quick.tick(delta, local, QuickSlots.sample_keys(), bag):
 		use_quick(cat)
+	if Input.is_action_just_pressed("swap_battery") and raid != null:
+		raid.send_raid_intent({"action": RaidIntents.BATTERY}) # #326: B; the server decides, nothing is predicted
 
 
 func _free_puppet(from: Dictionary, id: int) -> void:
@@ -992,6 +995,9 @@ func _apply_own_combat(c: Array) -> void:
 	local.reloading = bool(c[2])
 	local.reload_progress = float(c[3])
 	local.flashlight_on = bool(c[5]) # the server's V handling is the truth: no local prediction of the toggle (#269)
+	local.battery.charge = clampf(float(c[6]), 0.0, 1.0) # #326: the server owns the battery (this avatar's never ticks); its swap too
+	local.battery.swap_progress = clampf(float(c[7]), 0.0, 1.0)
+	local.battery.swapping = local.battery.swap_progress > 0.0
 
 
 ## One client physics tick, in the N4 order: reconcile, sample input, step the local avatar, send; then the puppets.
