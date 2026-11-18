@@ -1725,10 +1725,10 @@ management** (deciding what each peer may know).
        first (`Player.items_used`: a reload's ammo, a finished med, a throw; #268 F2). On an extract the units still on
        loan are removed wherever they sit (the bag, the pouch, worn armor), kit-uid stacks first, never more than the
        units carried beyond what the pouch held before the raid: so looted units of the same item, and the player's own
-       pouch stacks, bank. *Recorded deviation (agent default, owner sign-off pending, reversible):* the owner's text
-       says nothing special happens on a death or MIA; on a KIA or MIA (since #268 D2) the server still removes pouch
-       stacks that carry a kit uid (only those, same bound), before the profile is saved, which closes the "park the kit
-       in the pouch, die, keep it" farm. The rest of the kit is in the body (or lost) like anything carried. The run's
+       pouch stacks, bank. **On a KIA or MIA** (since #268 D2; an owner decision, 2026-11-17 on #268, extending the
+       owner's first text, which said nothing special happens on a death or MIA) the server still removes pouch stacks
+       that carry a kit uid (only those, same bound), before the profile is saved, which closes the "park the kit in the
+       pouch, die, keep it" farm. The rest of the kit is in the body (or lost) like anything carried. The run's
        item lines are then what is banked (the bag), and its XP the run's kill XP plus `Profile.extract_xp` of that bag
        (50 plus 10% of its value).
     2. `NetRaid.resolve_raid(id, kind, xp)` applies it to the server profile and saves (`extract`: `apply_extract` and
