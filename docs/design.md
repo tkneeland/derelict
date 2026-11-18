@@ -688,7 +688,9 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Looting**: E within 24 px opens the nearest container (crate or body). The **loot panel** shows its grid and yours
   side by side with item icons (#115); a shift-click quick-moves an item to the other grid (`Inventory.auto_place`; if it
   doesn't fit it stays). E or Esc closes it, and that Esc never releases the mouse; walking more than 40 px away also
-  closes it. While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
+  closes it. The panel box is as wide as the wider of the grid pair and the controls hint and is centred in the view, so
+  it never leaves 640x360 (#312; `tests/test_inventory_fit.gd` measures it, and the stash screen's controls, in every layout).
+  While it is open you can't fire, but you can move. A gun picked up mid-raid is equipped
   right away (#47): the raid inventory's `changed` re-syncs the gun slots (`Player.sync_guns`), which stay in pistol,
   smg, rifle order. Guns you still hold keep their magazine, a new gun starts with a full one, and the selected gun stays
   selected while carried. Dropping or moving out the gun in hand switches to slot 0 (cancelling a reload; otherwise a
