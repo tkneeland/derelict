@@ -63,6 +63,11 @@ const SNAPSHOT_FIELDS_MOBS := 7
 const SNAPSHOT_FIELDS_LOOT := 8
 ## Protocol 9 (#267 D2): [..., door entries] (NetDoors.entry).
 const SNAPSHOT_FIELDS_DOORS := 9
+## A strike counts as a hit marker when the cosmetic bullet's path over the ticks the BULLET_HIT came late crosses a visible
+## avatar's hitbox (grown by HIT_SLACK px) or passes within MOB_HIT_RADIUS px of a visible mob puppet's sample points: the
+## client's bullet and the server's differ by the latency. BULLET_HIT carries no point; a wall hit's path misses every body.
+const HIT_SLACK := 10.0
+const MOB_HIT_RADIUS := 16.0
 
 var raid: NetRaid
 var local: Player
@@ -184,7 +189,9 @@ var door_sound_log: Array = []
 var explosion_log: Array = []
 ## Read the quick keys each tick (a client with a display; NetRaid sets it): taps send MED / THROW intents.
 var quick_keys := false
-
+## #269: set by NetRaid.build_presentation. The client then turns the server's DAMAGE and this client's own bullet strikes
+## into feedback (CombatFeedback: hurt vignette and shake, hit marker). Presentation only: nothing here decides damage.
+var presenting := false
 
 func _init(owner: NetRaid, avatar: Player) -> void:
 	raid = owner
@@ -259,22 +266,23 @@ static func _valid_move_state(m: Variant) -> bool:
 	return true
 
 
-## Player.combat_state(): [hp: number, ammo: int, reloading: bool, reload progress: number, slot: int].
+## Player.combat_state(): [hp: number, ammo: int, reloading: bool, reload progress: number, slot: int, flashlight on: bool].
 static func _valid_combat_state(c: Variant) -> bool:
 	if typeof(c) != TYPE_ARRAY or (c as Array).size() != Player.COMBAT_STATE_FIELDS:
 		return false
 	var a: Array = c
 	return _is_number(a[0]) and typeof(a[1]) == TYPE_INT and typeof(a[2]) == TYPE_BOOL and _is_number(a[3]) \
-		and typeof(a[4]) == TYPE_INT
+		and typeof(a[4]) == TYPE_INT and typeof(a[5]) == TYPE_BOOL
 
 
-## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
+## Player.puppet_entry(): [peer id, position, crouching, on_ladder, facing, aim, grounded, moving, flashlight on].
 static func _valid_puppet_entry(e: Variant) -> bool:
 	if typeof(e) != TYPE_ARRAY or (e as Array).size() != Player.PUPPET_FIELDS:
 		return false
 	var a: Array = e
 	return typeof(a[0]) == TYPE_INT and _is_vec(a[1]) and typeof(a[2]) == TYPE_BOOL and typeof(a[3]) == TYPE_BOOL \
-		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL
+		and _is_number(a[4]) and _is_number(a[5]) and typeof(a[6]) == TYPE_BOOL and typeof(a[7]) == TYPE_BOOL \
+		and typeof(a[8]) == TYPE_BOOL
 
 
 
@@ -357,10 +365,58 @@ func store_event(ev: Variant) -> bool:
 
 # --- events (N11) -----------------------------------------------------------------------------------------------------
 
+## True when the segment `from`..`to` crosses a body this client can see: a visible puppet's hitbox (grown by HIT_SLACK) or
+## within MOB_HIT_RADIUS of a visible live mob puppet's sample points (a dead mob is not struck). Presentation only.
+func _struck_body(from: Vector2, to: Vector2) -> bool:
+	for id: int in puppets:
+		var p: Player = puppets[id]
+		if p.visible and _segment_hits_rect(from, to, Rect2(p.damage_center() - Vector2(5, 14), Vector2(10, 28)).grow(HIT_SLACK)):
+			return true
+	for id: int in mob_puppets:
+		var m: MobPuppet = mob_puppets[id]
+		if not m.visible:
+			continue
+		for pt in m.fog_sample_points():
+			if Geometry2D.get_closest_point_to_segment(pt, from, to).distance_to(pt) <= MOB_HIT_RADIUS:
+				return true
+	return false
+
+
+## Slab test: does the segment `from`..`to` touch `rect` (its inside counts)?
+static func _segment_hits_rect(from: Vector2, to: Vector2, rect: Rect2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := to - from
+	for axis in 2:
+		var lo: float = rect.position[axis]
+		var hi: float = rect.end[axis]
+		if absf(d[axis]) < 0.00001:
+			if from[axis] < lo or from[axis] > hi:
+				return false
+			continue
+		var ta := (lo - from[axis]) / d[axis]
+		var tb := (hi - from[axis]) / d[axis]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1:
+			return false
+	return true
+
+
+## The cosmetic bullet flies on after the server's hit (the BULLET_HIT came `late` ticks after it): test the segment from
+## where it was at the hit tick (rewound by its velocity) to where it is now.
+func _hit_path_struck_body(node: Node2D, event_tick: int) -> bool:
+	var vel := Vector2.ZERO
+	if node is CosmeticBullet:
+		vel = (node as CosmeticBullet).velocity
+	var now := node.global_position
+	return _struck_body(now - vel * float(_late_ticks(event_tick)) * _physics_delta(), now)
+
+
 ## N11: apply one accepted event by kind. BULLET_SPAWN places (or snaps) a cosmetic bullet and plays a remote shot;
 ## BULLET_ENTER places one with no shooter; BULLET_HIT / BULLET_DESPAWN remove it; GONE hides the entity at once; SOUND
-## plays a positional cue. DAMAGE and DEATH change nothing here: the snapshot's own combat state carries HP (they stay
-## in the `events` record).
+## plays a positional cue. DAMAGE only raises `local.damaged` (the hurt vignette and shake; presentation): the snapshot's own
+## combat state carries HP. DEATH changes nothing here (both stay in the `events` record).
 func _apply_event(ev: Array) -> void:
 	match int(ev[0]):
 		NetEvent.BULLET_SPAWN:
@@ -368,8 +424,12 @@ func _apply_event(ev: Array) -> void:
 		NetEvent.BULLET_HIT, NetEvent.BULLET_DESPAWN:
 			for c: Dictionary in cosmetics:
 				if int(c.id) == int(ev[2]):
+					if presenting and int(ev[0]) == NetEvent.BULLET_HIT and bool(c.own) and is_instance_valid(c.node) 							and _hit_path_struck_body(c.node as Node2D, int(ev[1])):
+						CombatFeedback.show_hit(false) # no kill marker or damage number: the server tells the shooter no amount
 					_remove_cosmetic(c, "end")
 					break
+		NetEvent.DAMAGE:
+			local.damaged.emit(float(ev[2])) # the hurt vignette and shake (CombatFeedback.watch_player); HP is the snapshot's
 		NetEvent.BULLET_ENTER:
 			_on_bullet_enter(ev)
 		NetEvent.GONE:
@@ -784,6 +844,7 @@ func _on_bullet_spawn(ev: Array) -> void:
 	(c.node as CosmeticBullet).acid = NetEvent.projectile_kind(ev) == NetEvent.PROJ_ACID
 	(c.node as CosmeticBullet).gravity = NetEvent.gravity_of(ev)
 	c.id = bullet_id
+	c.own = own # this client's own avatar's bullet: the hit marker's (#269)
 	c.snapped = true
 	c.age = float(late) * _physics_delta()
 	var rec: Dictionary = c.rec
@@ -861,7 +922,7 @@ func _new_cosmetic(at: Vector2, vel: Vector2, predicted: bool, bseq: int, shoote
 		cosmetic_log.append(rec)
 		if cosmetic_log.size() > MAX_COSMETIC_RECORDS:
 			cosmetic_log.pop_front()
-	var c := {"node": node, "id": -1, "seq": bseq, "predicted": predicted, "snapped": not predicted, "age": 0.0, "rec": rec,
+	var c := {"node": node, "id": -1, "seq": bseq, "predicted": predicted, "own": predicted, "snapped": not predicted, "age": 0.0, "rec": rec,
 		"life": GRENADE_LIFE_SEC if grenade else COSMETIC_LIFE_SEC}
 	cosmetics.append(c)
 	return c
@@ -917,6 +978,7 @@ func _predict_shot(f: NetInput, delta: float) -> void:
 	if worn != null:
 		spread *= worn.spread_mult()
 	var dir := Vector2.from_angle(local.aim_angle + deg_to_rad(randf_range(-spread, spread)))
+	local.shot_fired.emit(dir) # presentation listeners (muzzle light, ambience ducking, shot shake, casing); no simulation hangs on it
 	_new_cosmetic(local.muzzle_global(), dir * g.bullet_speed, true, f.seq, raid.my_id)
 
 
@@ -929,6 +991,7 @@ func _apply_own_combat(c: Array) -> void:
 	local.ammo = int(c[1])
 	local.reloading = bool(c[2])
 	local.reload_progress = float(c[3])
+	local.flashlight_on = bool(c[5]) # the server's V handling is the truth: no local prediction of the toggle (#269)
 
 
 ## One client physics tick, in the N4 order: reconcile, sample input, step the local avatar, send; then the puppets.

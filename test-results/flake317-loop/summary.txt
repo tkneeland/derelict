@@ -1,2 +1,0 @@
-200 runs of tests/test_durability.gd, FAIL: lines total = 0
-full suite (bash tests/run_all.sh): ALL PASSED (87 test files); SCRIPT ERROR|Parse Error|FAIL: matches = 0

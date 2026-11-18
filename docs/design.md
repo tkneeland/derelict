@@ -1292,10 +1292,22 @@ management** (deciding what each peer may know).
   single-player as before (dev and offline tests). `--server` and `--connect` are the real launch path and work in
   release builds *(default, H5)*. Dev runs and tests bind 127.0.0.1; a real server binds `*`. A client that cannot
   connect in 10 s prints `NET: connection failed`; on a lost server a headless client prints `NET: disconnected` and
-  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`) are read only
-  when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
+  quits. Debug-only test hooks (`--net-quit-after`, `--net-token`, `--net-autopilot`, `--net-report`, `--net-raid-duration`,
+  and #269's `--net-autopilot-route <file>`, `--net-autopilot-hunt`, `--net-mob-ignore-peers`; the last two take no
+  value) are read only when `OS.is_debug_build()`. A bad net flag (an unusable `--port`, `--seed`, `--bind` or `--connect`) logs
   `NET: bad launch flags: ...` and starts single-player instead, so a release player is never locked out of the game;
   with `--server` it still exits non-zero, so a misconfigured server is loud.
+  **Dev launch path (#269).** Debug builds only: the stash screen's "Join dev server" button (beside Undock) and the
+  space map's F7 key (with an "F7: join dev server (debug)" hint) join `127.0.0.1:24600` as a client without
+  `--connect`. `NetLaunch.dev_join` builds the same config as `--connect 127.0.0.1 --port 24600 --dev-login p<pid>`
+  (the name is unique per process, so two windows are two players); `NetLaunch.pending` hands it to the NetRaid once
+  (`current()` returns and clears it). A release build has no button, key, hint or hand-off. The button, F7 and the hint
+  are gated by build flavour (`OS.is_debug_build()`), deliberately not by DebugGate (#119), so HG2 works from
+  `godot --path .` without `--dev`. Each dev join's `p<pid>` login creates a new `server_profiles/dev_p<pid>.json` on
+  the dev server. Continue on the result screen still returns to the title route offline; a dev join that cannot reach
+  the server, or loses it, shows the reason and returns to the title route the same way (a headless client exits). HG2 playtest: `godot --headless --path . -- --server --bind
+  127.0.0.1 --seed 4242 --allow-dev-login`, then two `godot --path .` windows that join from the stash or the space
+  map, or start with `-- --connect 127.0.0.1 --dev-login <name>`.
 - **N9 Test harness.** In-process: three `SubViewport` branches (server, client A, client B), each with its own
   `World2D` and `SceneMultiplayer`, joined over real ENet on 127.0.0.1 (`tests/net_harness.gd`, used by
   `tests/test_net.gd`, `tests/test_net_combat.gd`, `tests/test_net_interest.gd` and `tests/test_net_fog.gd`; it sets
@@ -1316,7 +1328,7 @@ management** (deciding what each peer may know).
   avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
   `last_rooms`.
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
-  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot]`. The
+  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight on]` (the sixth from protocol 13). The
   client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
   `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
@@ -1336,7 +1348,41 @@ management** (deciding what each peer may know).
   R1) grenades, `EXPLOSION`, `BLAST`, `REFUSED`, `MED`, `THROW`, JSON intents, `OWN`'s perks and busy bits; 11 (#268)
   the `RESULT` event and the `POWER` and `PAY` raid intents (see "Raid rules and results"): new shapes a protocol-10
   peer would refuse mid-raid, so the bump refuses it at the hello; 12 (#268 D2) the `raid_info` clock field (a seventh
-  field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules").
+  field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules"); 13 (#269 D2)
+  a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
+  new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
+- **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
+  look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
+  and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
+  here decides damage, loot or extraction.
+  - **Darkness and lights.** `Darkness.apply` on the client (the tint and the emergency lights; none on a lit level),
+    `ShadowBudget` on those lights, and a `Flashlight` on the local predicted avatar.
+  - **Other players' flashlights.** Each puppet carries a `Flashlight` whose cone follows the entry's ninth field,
+    `flashlight on` (`Player.puppet_entry`, `PUPPET_FIELDS` 9). The local avatar's follows the combat own-state's sixth
+    field (`COMBAT_STATE_FIELDS` 6; `NetClient._apply_own_combat`). There is no local prediction of the toggle: the
+    server handles the frame's flashlight bit (V) and its state is the truth, so the cone changes a round trip after the
+    press. A puppet's battery never ticks on a client, so it neither drains nor flickers. Only avatars in sight are
+    puppets, so the new field shows nothing the player could not already see.
+  - **Ambience.** `Ambience` (drone, eerie one-shots, flickering emergency lights, ducking on the local shots) on the
+    local avatar and the client's lights, after `Ambience.load_settings()`. **Not built:** the blackout
+    (`RaidEvents.blackout_changed` does not reach clients, so the lights never go out together), `LairLights` and
+    `StalkerDread` (a client has no captain or stalker node).
+  - **Minimap.** `Minimap.setup(level, local avatar, fog, null)` in the net HUD layer. With no client `Raid`, an extract
+    shows open when it is not conditional (the client cannot know the power switch's state or which zones are open); the
+    power switch shows off.
+  - **Combat feedback** from what the client legitimately has. A locally predicted shot shakes the camera and ejects a
+    casing (`NetClient._predict_shot` emits the avatar's `shot_fired`; nothing else listens on a predicted avatar). The
+    `DAMAGE` event (to the victim only: amount and direction, no attacker) emits the local avatar's `damaged`, which
+    `CombatFeedback.watch_player` turns into the hurt vignette and shake. A hit marker shows when one of this client's own
+    bullets (a cosmetic whose spawn named this peer in the avatar namespace) ends with `BULLET_HIT` within a few pixels
+    of a visible puppet's hitbox or a visible live mob puppet's sample points (`NetClient._struck_body`: the event
+    carries no point, and `BULLET_HIT` also fires on walls, which are not marked). **No damage numbers and no kill
+    marker:** the server sends the shooter no amount and no kill. `NetRaidHud` ticks `CombatFeedback` and draws the
+    vignette and the markers with `hud.gd`'s static `draw_vignette` and `draw_hit_markers`, which the offline HUD uses too.
+  - **Pause menu.** `PauseMenu` in a networked mode (`PauseMenu.net`): the status says the raid continues, `can_true_pause`
+    is false (no freeze), the controls page drops the "Restart (result)" row, and Esc does nothing while the result
+    screen (`NetRaid.summary`) is up. Offline is unchanged.
+  - **Tests.** `tests/test_net_presentation.gd`; the protocol-12 hello refusal is checked there too.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the
@@ -1822,6 +1868,37 @@ management** (deciding what each peer may know).
     down by use with looted ammo and the player's own pouch bandage banked, and nothing applied after a MIA). The S1-S5 tests that disconnected a peer mid-raid now expect Q23 (`test_net`, `test_net_interest`,
     `test_net_loot` F9, `test_net_profile`, `test_net_auth`), and `test_net_combat` expects B's KIA result to be
     applied and no per-avatar credits.
+- **Full networked raid test (#269, #36 S7).** Three debug hooks play a raid end to end with no human.
+  - **Hooks' rules.** All three are read only when `OS.is_debug_build()` (N8). `--net-mob-ignore-peers` (server, no
+    value; harness `mob_ignore_peers`, `NetRaid.test_mob_ignore_peers`): `NetServer.add_peer` and `add_mob` give no mob
+    an avatar as a target; mobs still spawn and run. `--net-autopilot-hunt` and `--net-autopilot-route <file>` (client;
+    `NetAutopilot`) write only the input frame the client sends (axes, buttons, aim, as the older `--net-autopilot`
+    does). No hook sets a position, velocity, HP, inventory, outcome or result, calls server code or sends a new message
+    kind: the server's damage, KIA and 8 s extract rules judge everything. *Hunt:* once a puppet exists (in sight), aim
+    at the nearest one's body centre, keep a 48 px stand-off, pulse the semi-auto pistol's trigger and reload on an empty
+    magazine; it waits for a first sighting and ends 30 ticks after the last puppet went, then the route starts; a victim never seen
+    means no route (the hunter is MIA at the clock). *Route:* closed-loop on the predicted
+    avatar, segment by segment, then stand still in the zone.
+  - **Fixture** `tests/data/net_route_4242.json`: `{seed, zone, tick_budget, waypoints: [{x, y, jump, up, down}]}` in
+    16 px standing tiles, with optional `gap` (a same-level running jump) and `door` per waypoint. A segment ends with
+    the feet at the waypoint and off any ladder; a jump segment may also end on a higher floor at its column, and a
+    waypoint under a one-way platform is reached by dropping through it (S + jump). Seed 4242 targets SERVICE HATCH.
+    It was generated by a reachability probe of the real level (`tests/level_reach.gd`), then hand-tuned against the
+    route test.
+  - **Door step (deviation from S7's door-free route).** Seed 4242 has no door-free route from the spawn to an extract
+    open from the start, so the fixture names one door step (tile (62,34), door (63,34)). There the autopilot stands
+    still and sends the same `RaidIntents.DOOR` intent a player's E sends; the server checks reach and state as for any
+    player. The seed stays 4242.
+  - **Tests.** `tests/test_net_route.gd` (in process, the harness's doors closed, mobs ignoring peers): the server's
+    avatar must stand in the zone within the tick budget and then extract by the 8 s rule; otherwise it prints
+    `FAIL: route stale: seed 4242 layout changed (...)`, meaning the level or the movement changed under the fixture. `run_all.sh` runs the process test before the route
+    test (sorted names), so read a process-test failure together with the route test.
+    `tests/test_net_full_raid_processes.gd` (S7.1): a real server (`--seed 4242 --net-raid-duration 90
+    --net-mob-ignore-peers`, no `--net-quit-after`), a victim client standing at the spawn, then a hunter client with
+    hunt and route. The victim ends KIA killed by `another player`, the hunter EXTRACTED at the fixture's zone, the server
+    logs both results and `NET: raid finished` and exits 0 by itself (`OS.get_process_exit_code`), and no child log has
+    `SCRIPT ERROR` or `Parse Error`. Watchdog 180 s; every child is killed on every exit path; the logs and the two dev
+    profiles are deleted. A debug client prints `NET: my result ...` on its own `RESULT` so the test reads it.
 
 ### Server-owned profile (#155)
 

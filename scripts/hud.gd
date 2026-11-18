@@ -292,13 +292,7 @@ func _draw_crosshair() -> void:
 	var c := Color(1, 1, 1, 0.9)
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		_crosshair.draw_line(m + d * 3.0, m + d * 6.0, c, 1.0)
-	if CombatFeedback.hit_marker_active():
-		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			_crosshair.draw_line(m + d * 3.0, m + d * 5.0, c, 1.0)
-	if CombatFeedback.kill_marker_active():
-		var red := Color(1, 0.15, 0.1)
-		_crosshair.draw_line(m + Vector2(-5, -5), m + Vector2(5, 5), red, 1.0)
-		_crosshair.draw_line(m + Vector2(-5, 5), m + Vector2(5, -5), red, 1.0)
+	draw_hit_markers(_crosshair, m)
 	if _player and _player.reloading:
 		_crosshair.draw_arc(m, 9.0, -PI / 2.0, -PI / 2.0 + TAU * _player.reload_progress, 16, Color(1, 0.8, 0.3), 1.0)
 	if _player and _player.med_using:
@@ -311,18 +305,34 @@ func _draw_crosshair() -> void:
 		_crosshair.draw_arc(m, 12.0, -PI / 2.0, -PI / 2.0 + TAU * _player.equip_progress, 16, Color(0.4, 0.8, 1.0), 1.0)
 
 
-## Red edge vignette: bands that fade toward the centre, scaled by the hurt alpha.
+## The hit and kill markers around the crosshair at `m` (CombatFeedback's timers), drawn on `canvas`. Shared with the
+## networked client's HUD (NetRaidHud, #269), which shows hit markers only (no kill marker: the server sends none).
+static func draw_hit_markers(canvas: Control, m: Vector2) -> void:
+	var c := Color(1, 1, 1, 0.9)
+	if CombatFeedback.hit_marker_active():
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			canvas.draw_line(m + d * 3.0, m + d * 5.0, c, 1.0)
+	if CombatFeedback.kill_marker_active():
+		var red := Color(1, 0.15, 0.1)
+		canvas.draw_line(m + Vector2(-5, -5), m + Vector2(5, 5), red, 1.0)
+		canvas.draw_line(m + Vector2(-5, 5), m + Vector2(5, -5), red, 1.0)
+
+
 func _draw_vignette() -> void:
-	var a := CombatFeedback.vignette_alpha()
+	draw_vignette(_vignette, CombatFeedback.vignette_alpha())
+
+
+## Red edge vignette: bands that fade toward the centre of `panel`, scaled by the hurt alpha. Shared with NetRaidHud.
+static func draw_vignette(panel: Control, a: float) -> void:
 	if a <= 0.0:
 		return
-	var sz := _vignette.size
+	var sz := panel.size
 	var bands := 8
 	var w := 6.0
 	for i in bands:
 		var col := Color(0.9, 0.05, 0.05, a * (1.0 - float(i) / bands))
 		var o := w * i
-		_vignette.draw_rect(Rect2(0, o, sz.x, w), col)
-		_vignette.draw_rect(Rect2(0, sz.y - o - w, sz.x, w), col)
-		_vignette.draw_rect(Rect2(o, 0, w, sz.y), col)
-		_vignette.draw_rect(Rect2(sz.x - o - w, 0, w, sz.y), col)
+		panel.draw_rect(Rect2(0, o, sz.x, w), col)
+		panel.draw_rect(Rect2(0, sz.y - o - w, sz.x, w), col)
+		panel.draw_rect(Rect2(o, 0, w, sz.y), col)
+		panel.draw_rect(Rect2(sz.x - o - w, 0, w, sz.y), col)

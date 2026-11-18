@@ -19,6 +19,9 @@ const PAD_HELP_DOCKED := "{ui_accept}: move stash/loadout, wear armor   {ui_sele
 var profile: Profile
 var _start_btn: Button # #199: shown only while a raid may start from here
 var _undock_btn: Button
+var _dev_btn: Button # #269: "Join dev server", debug builds only (null otherwise)
+## Tests set this to spy on the dev-join scene change (#269); invalid = switch the real scene.
+var dev_join_changer := Callable()
 var _notice: Label
 var _hint: Label
 var _esc_hint: Label
@@ -85,6 +88,16 @@ func _ready() -> void:
 	btn.visible = can_start_raid() # #199: past the tutorial raids start by docking at a derelict
 	add_child(btn)
 	btn.size = Vector2(100, 24) # after add_child: the minimum size reflects the 8 px override, not the 16 px default
+	if dev_join_available(): # #269: debug builds only; absent (not just hidden) in a release build
+		_dev_btn = Button.new()
+		_dev_btn.text = "Join dev server"
+		_dev_btn.add_theme_font_size_override("font_size", 8)
+		_dev_btn.position = Vector2(224, 296) # beside Undock (x 124..206), clear of Start Raid and the hint
+		_dev_btn.pressed.connect(join_dev_server)
+		add_child(_dev_btn)
+		_dev_btn.size = Vector2(100, 24)
+		_dev_btn.focus_mode = Control.FOCUS_NONE
+		_pad_nav.append(_dev_btn)
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
@@ -257,6 +270,9 @@ static func raid_start_allowed(tutorial_done: bool, debug: bool) -> bool:
 
 ## Tests set this to 0 (gate off) or 1 (gate on) to pin the debug gate; -1 reads DebugGate.
 var debug_gate_override := -1
+## #269: -1 lets the build decide the dev join (OS.is_debug_build()); 0 pins it off for a test. It can only turn the feature
+## off: a release build never joins, whatever is set.
+var dev_join_override := -1
 
 
 func can_start_raid() -> bool:
@@ -292,6 +308,10 @@ func _relink_exit_focus() -> void:
 	else:
 		_link(_replay_btn, SIDE_BOTTOM, exit)
 		_replay_btn.set_focus_neighbor(SIDE_RIGHT, _replay_btn.get_path_to(_replay_btn))
+	if _dev_btn != null: # #269: always visible in debug, so a pad can reach it from the exit button
+		exit.set_focus_neighbor(SIDE_RIGHT, exit.get_path_to(_dev_btn))
+		_dev_btn.set_focus_neighbor(SIDE_LEFT, _dev_btn.get_path_to(exit))
+		_dev_btn.set_focus_neighbor(SIDE_TOP, _dev_btn.get_path_to(exit))
 
 
 func start_raid() -> void:
@@ -300,6 +320,21 @@ func start_raid() -> void:
 	if not can_start_raid():
 		return
 	_enter_raid()
+
+
+## #269: the dev join button exists only in a debug build (OS.is_debug_build()), deliberately not behind DebugGate (#119), so
+## HG2 works from `godot --path .`; `dev_join_override` 0 pins the release branch for tests.
+func dev_join_available() -> bool:
+	return OS.is_debug_build() and dev_join_override != 0
+
+
+## #269: leave for a networked raid on the local dev server. Releases the held stack and saves like the other exits.
+func join_dev_server() -> void:
+	if not dev_join_available() or not release_held():
+		return
+	profile.save()
+	HitchLog.note("scene change: dev join")
+	NetLaunch.start_dev_join(get_tree(), dev_join_changer, true)
 
 
 ## The raid hand-off; a seam so tests can spy on it without changing scene.

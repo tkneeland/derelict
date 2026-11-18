@@ -18,7 +18,7 @@ const SEED := NetHarness.SEED
 const DT := NetHarness.DT
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 ## A well-formed combat own-state (Player.combat_state) for hand-built snapshots.
-const OWN_COMBAT := [100.0, 12, false, 0.0, 0]
+const OWN_COMBAT := [100.0, 12, false, 0.0, 0, true]
 
 var H: NetHarness
 ## Unit worlds (not harness branches).
@@ -143,6 +143,18 @@ func test_launch_units() -> void:
 	check(r.token == "K" and r.autopilot_ticks == 40 and r.report == "r.txt" and r.quit_after == 3.0,
 		"debug hooks are read in a debug parse")
 	check(NetLaunch.parse(PackedStringArray(["--net-autopilot", "left:4"]), true).error != "", "a bad autopilot is an error")
+	# #269: the route flag has a value; the hunt and mob-ignore flags have none and never eat the next flag.
+	var s7 := PackedStringArray(["--server", "--net-mob-ignore-peers", "--net-autopilot-hunt", "--net-autopilot-route",
+		"res://r.json", "--port", "5000"])
+	r = NetLaunch.parse(s7, true)
+	check(r.mob_ignore_peers and r.hunt and r.route == "res://r.json" and r.port == 5000 and r.error == ""
+		and r.mode == NetLaunch.Mode.SERVER, "debug parse reads route, hunt and mob-ignore-peers; the next flag survives")
+	r = NetLaunch.parse(s7, false)
+	check(not r.mob_ignore_peers and not r.hunt and r.route == "" and r.port == 5000 and r.error == ""
+		and r.mode == NetLaunch.Mode.SERVER, "a non-debug parse ignores them and does not eat the next flag")
+	r = NetLaunch.parse(PackedStringArray(["--net-mob-ignore-peers", "--seed", "4242"]), true)
+	check(r.mob_ignore_peers and r.seed == 4242, "a valueless flag followed by --seed leaves --seed intact")
+	check(NetLaunch.parse(PackedStringArray(["--net-autopilot-route"]), true).error != "", "a route flag with no file is an error")
 
 
 func test_server_buffer_units() -> void:
@@ -748,12 +760,12 @@ func scenario_hardening() -> void:
 	var tick_bad := A.client.newest_tick + 1
 	var bad_snaps := [
 		[tick_bad, 0, good_state, [[1, "x"]], OWN_COMBAT], [tick_bad, 0, [], [], OWN_COMBAT],
-		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true]], OWN_COMBAT],
+		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true, true]], OWN_COMBAT],
 		[tick_bad, 0, [Vector2(NAN, 0), Vector2.ZERO, false, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, false, 0.0], [], OWN_COMBAT],
 		[tick_bad, 0, good_state, []], # protocol 5: the combat own-state is required
-		[tick_bad, 0, good_state, [], [100.0, 12.0, false, 0.0, 0]], # ammo must be an int
-		[tick_bad, 0, good_state, [], [NAN, 12, false, 0.0, 0]], # HP must be finite
-		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0]], # four fields
+		[tick_bad, 0, good_state, [], [100.0, 12.0, false, 0.0, 0, true]], # ammo must be an int
+		[tick_bad, 0, good_state, [], [NAN, 12, false, 0.0, 0, true]], # HP must be finite
+		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0, 0]], # five fields (the protocol-12 shape)
 	]
 	var all_rejected := true
 	for s in bad_snaps:

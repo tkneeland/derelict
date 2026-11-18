@@ -5,6 +5,9 @@ extends CanvasLayer
 ## the mouse (the Esc that opens it is the same one MouseCapture reacts to). In a debug build a "freeze" toggle
 ## truly pauses. On the stash screen there is no raid and nothing to pause.
 ## Esc while a loot panel or bag is open is consumed there first and never reaches this node.
+## Networked client (#269): `net` is the NetRaid it sits in. There is no local raid to restart or freeze (the server owns
+## the clock and the result), so the status says the raid continues, true pause is off, the controls page drops the
+## "Restart (result)" row, and Esc does nothing while the result screen is up.
 
 const FONT := 8
 ## Controls page rows: [label, action]. Read-only; bindings come from the InputMap.
@@ -20,6 +23,8 @@ const CONTROL_ACTIONS := [
 
 ## The raid this menu sits in, or null on the stash screen.
 var raid: Raid
+## The networked client's NetRaid (#269), or null offline.
+var net: NetRaid
 var settings: Node
 var is_open := false
 
@@ -32,9 +37,11 @@ var _first_focus: Control
 
 
 ## [label, binding text] rows for the controls page, for the device used last (#152); Esc / Menu is listed too (fixed, not rebindable).
-static func controls(pad := InputDevice.is_pad()) -> Array:
+static func controls(pad := InputDevice.is_pad(), networked := false) -> Array:
 	var rows := [["Menu / release mouse", InputGlyphs.label_for(&"menu", pad)]]
 	for r in CONTROL_ACTIONS:
+		if networked and r[1] == &"restart":
+			continue # the server owns the raid's end: nothing to restart on a client
 		var parts := InputGlyphs.labels_for(r[1], pad)
 		rows.append([r[0], " / ".join(parts) if not parts.is_empty() else "unbound"])
 	return rows
@@ -87,6 +94,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if raid != null and raid.is_over():
 		return # the result screen owns the keyboard
+	if net != null and net.summary != null:
+		return # the networked result screen owns it
 	get_viewport().set_input_as_handled()
 	if is_open and _page != "main":
 		_show("main")
@@ -111,16 +120,16 @@ func close() -> void:
 	is_open = false
 	_panel.visible = false
 	set_true_pause(false)
-	if raid != null:
+	if raid != null or net != null:
 		MouseCapture.recapture()
 
 
 func status_text() -> String:
-	return "Paused" if _true_pause else ("Game is not paused: raid continues" if raid != null else "Menu")
+	return "Paused" if _true_pause else ("Game is not paused: raid continues" if raid != null or net != null else "Menu")
 
 
 func can_true_pause() -> bool:
-	return raid != null and DebugGate.on()
+	return raid != null and net == null and DebugGate.on()
 
 
 func set_true_pause(on: bool) -> void:
@@ -224,7 +233,7 @@ func _build_settings() -> void:
 
 
 func _build_controls() -> void:
-	for r in controls():
+	for r in controls(InputDevice.is_pad(), net != null):
 		var row := HBoxContainer.new()
 		var a := _label(String(r[0]))
 		a.custom_minimum_size.x = 110

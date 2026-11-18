@@ -6,7 +6,10 @@ extends RefCounted
 ## No flag: single-player exactly as before. Flags work before or after `--` (both arg lists are read).
 ## Debug-only test hooks, honoured only when OS.is_debug_build(): --net-quit-after <seconds>, --net-token <t>,
 ## --net-autopilot right:<ticks>, --net-report <path>, --net-raid-duration <seconds> (#268: the server's raid clock
-## runs that long instead of Raid.duration_for; the real clock still runs and still ends the raid).
+## runs that long instead of Raid.duration_for; the real clock still runs and still ends the raid). #269 (#36 S7):
+## --net-autopilot-route <file> (a client follows that waypoint file by its input frames), --net-autopilot-hunt (no
+## value: a client aims at and shoots the nearest visible avatar, then starts its route) and --net-mob-ignore-peers (no
+## value, server: mobs never target an avatar).
 ## Debug login (#156), DEBUG builds only (a release build reports an error instead of honouring them):
 ##   --dev-login <name>   a client logs in as `dev_<name>` instead of with Steam
 ##   --allow-dev-login    a server accepts dev logins (without it, it refuses them)
@@ -14,21 +17,28 @@ extends RefCounted
 enum Mode { OFFLINE, SERVER, CLIENT }
 
 const DEFAULT_PORT := 24600
-const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report", "--net-raid-duration"]
+const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report", "--net-raid-duration",
+	"--net-autopilot-route"]
+## Debug-only flags with NO value (#269): read like DEBUG_FLAGS, but they never swallow the argument after them.
+const DEBUG_SWITCHES := ["--net-autopilot-hunt", "--net-mob-ignore-peers"]
 ## Set when a client login failed: Boot then ignores the net flags and starts single-player (the title route).
 static var net_disabled := false
 ## The message the login-failed screen shows (#156).
 static var login_error := ""
+## One-shot hand-off (#269): the CLIENT config a debug build's "join dev server" action set; the NetRaid that starts takes it
+## through current(), which clears it.
+static var pending := {}
 
 
 ## Parse `args`. Returns {mode, host, port, bind, seed (-1 = roll one), error ("" when fine), and the debug hooks
-## quit_after (0 = off), token, autopilot_ticks (0 = off), report ("" = off), raid_duration (0 = off)}. The debug hooks are read only when
+## quit_after (0 = off), token, autopilot_ticks (0 = off), report ("" = off), raid_duration (0 = off), route ("" = off),
+## hunt, mob_ignore_peers}. The debug hooks are read only when
 ## `debug` is true; otherwise they are skipped with their value.
 static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dictionary:
 	var r := {
 		"mode": Mode.OFFLINE, "host": "", "port": DEFAULT_PORT, "bind": "*", "seed": -1, "error": "",
 		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "", "dev_login": "", "allow_dev_login": false,
-		"raid_duration": 0.0,
+		"raid_duration": 0.0, "route": "", "hunt": false, "mob_ignore_peers": false,
 	}
 	var i := 0
 	while i < args.size():
@@ -82,12 +92,23 @@ static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dict
 				else:
 					r.allow_dev_login = true
 			_:
-				if a in DEBUG_FLAGS:
+				if a in DEBUG_SWITCHES:
+					if debug:
+						_parse_debug_switch(r, a)
+				elif a in DEBUG_FLAGS:
 					if debug:
 						_parse_debug(r, a, value, has_value)
 					i += 1 if has_value else 0
 		i += 1
 	return r
+
+
+static func _parse_debug_switch(r: Dictionary, flag: String) -> void:
+	match flag:
+		"--net-autopilot-hunt":
+			r.hunt = true
+		"--net-mob-ignore-peers":
+			r.mob_ignore_peers = true
 
 
 static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: bool) -> void:
@@ -114,6 +135,11 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 				r.error = "--net-report needs a path"
 			else:
 				r.report = value
+		"--net-autopilot-route":
+			if not has_value or value.is_empty() or value.begins_with("--"):
+				r.error = "--net-autopilot-route needs a file"
+				return
+			r.route = value
 		"--net-raid-duration":
 			if not has_value or not value.is_valid_float() or float(value) <= 0.0:
 				r.error = "--net-raid-duration needs seconds"
@@ -121,8 +147,35 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 				r.raid_duration = float(value)
 
 
-## The flags this process was started with, from both arg lists (before and after `--`).
+## A client config exactly as parse() gives for `--connect <host> --port <port> --dev-login p<pid>` (#269): the name is
+## unique per process, so two windows on one machine are two players. Empty when `debug` is false (a release build).
+static func dev_join(host := "127.0.0.1", port := DEFAULT_PORT, debug := OS.is_debug_build()) -> Dictionary:
+	if not debug:
+		return {}
+	return parse(PackedStringArray(["--connect", host, "--port", str(port), "--dev-login", "p%d" % OS.get_process_id()]), true)
+
+
+## Sets `pending` and hands the scene change to `changer` (called with Boot.NET_SCENE; the default switches the real scene
+## on `tree`). False, and nothing happens, when `debug` is false.
+static func start_dev_join(tree: SceneTree, changer := Callable(), debug := OS.is_debug_build()) -> bool:
+	var config := dev_join("127.0.0.1", DEFAULT_PORT, debug)
+	if config.is_empty():
+		return false
+	pending = config
+	if changer.is_valid():
+		changer.call(Boot.NET_SCENE)
+	else:
+		tree.change_scene_to_file.call_deferred(Boot.NET_SCENE)
+	return true
+
+
+## The flags this process was started with, from both arg lists (before and after `--`). A pending dev join (#269) is
+## returned once, then cleared.
 static func current() -> Dictionary:
+	if not pending.is_empty():
+		var p := pending
+		pending = {}
+		return p
 	if net_disabled:
 		return parse(PackedStringArray())
 	var args := OS.get_cmdline_args()

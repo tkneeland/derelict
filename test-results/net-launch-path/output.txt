@@ -1,0 +1,38 @@
+# commit 55e76310fb04cc7df14c5679832846b9c6bd5f7e, 2026-11-18T18:45:44Z, Windows 11, Godot 4.6.2 debug, ENet 127.0.0.1
+# command: godot --headless --path . -s tests/test_net_launch_path.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: dev_join is what parse gives for --connect/--port/--dev-login p<pid>
+PASS: dev_join is a clean client config for the host and port
+PASS: the dev-login name is valid for a player id
+PASS: the name carries this process id, so another process differs
+PASS: the defaults are 127.0.0.1:24600
+PASS: dev_join is empty in a release build
+PASS: start_dev_join in release does nothing
+PASS: current() returns the pending join
+PASS: pending is cleared by the first current()
+PASS: the next current() is the process flags (offline here)
+PASS: start_dev_join changes to the net scene
+PASS: and leaves the client config pending
+PASS: this run is a debug build
+PASS: the stash screen shows Join dev server in a debug build
+PASS: the button fits the viewport
+PASS: pressing it changes to the net scene through the seam
+PASS: with the dev-join config pending
+PASS: and the profile is saved first
+PASS: a release build has no Join dev server button
+PASS: and calling the action does nothing
+PASS: Start Raid is still available in the pinned debug screen
+PASS: and nothing is pending or changed until a join is pressed
+PASS: the space map shows the F7 hint in debug
+PASS: F7 changes to the net scene through scene_changer
+PASS: and sets pending
+PASS: after persist()
+PASS: no F7 hint in a release build
+PASS: F7 does nothing in a release build
+PASS: docking at the hub still works
+PASS: and goes to the stash, not the net scene
+PASS: Continue goes to the menu scene
+PASS: after a dev join and Continue, net_disabled is set, nothing is pending and the mode is offline
+net launch path tests: 32 checks, 0 failed
+# exit 0

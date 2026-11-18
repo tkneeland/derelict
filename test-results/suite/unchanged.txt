@@ -1,0 +1,5 @@
+# commit 55e76310fb04cc7df14c5679832846b9c6bd5f7e
+## D6: git diff --exit-code origin/main -- project.godot
+exit 0
+## D7/S7.3: single-player tests vs origin/main
+exit 0
