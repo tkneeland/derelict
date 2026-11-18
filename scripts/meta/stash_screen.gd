@@ -90,7 +90,7 @@ func _ready() -> void:
 		_dev_btn = Button.new()
 		_dev_btn.text = "Join dev server"
 		_dev_btn.add_theme_font_size_override("font_size", 8)
-		_dev_btn.position = Vector2(124, 320)
+		_dev_btn.position = Vector2(224, 296) # beside Undock (x 124..206), clear of Start Raid and the hint
 		_dev_btn.pressed.connect(join_dev_server)
 		add_child(_dev_btn)
 		_dev_btn.size = Vector2(100, 24)
