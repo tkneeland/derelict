@@ -25,12 +25,16 @@ const FLAME_LENGTH := 14.0
 const PAD_AIM_DEADZONE := 0.25
 
 
+const DEV_JOIN_HINT := "F7: join dev server (debug)"
+
 signal docked(dock_id: StringName)
 
 var ship: ShipState
 var camera: Camera2D
 ## Scene changes go through this so tests can intercept them; the default switches the real scene.
 var scene_changer := Callable()
+## #269: the F7 dev join and its hint exist only in a debug build; tests set this before add_child to pin a branch.
+var debug_build := OS.is_debug_build()
 var rng := RandomNumberGenerator.new()
 var _fuel_bar: ProgressBar
 var _fuel_fill := StyleBoxFlat.new()
@@ -190,6 +194,16 @@ func _build_hud() -> void:
 	_flight_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_flight_label.add_theme_font_size_override("font_size", 8)
 	layer.add_child(_flight_label)
+	if debug_build: # #269: bottom right, clear of the fuel and hint rows
+		var dev_hint := Label.new()
+		dev_hint.text = DEV_JOIN_HINT
+		dev_hint.position = Vector2(432, 340)
+		dev_hint.size = Vector2(200, 12)
+		dev_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		dev_hint.add_theme_font_size_override("font_size", 8)
+		dev_hint.modulate = Color(1, 1, 1, 0.6)
+		dev_hint.name = "DevJoinHint"
+		layer.add_child(dev_hint)
 	_nav_map = NavMap.new() # last: it covers the HUD
 	layer.add_child(_nav_map)
 	_nav_map.waypoint_toggled.connect(_on_waypoint_toggled)
@@ -314,6 +328,10 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if debug_build and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F7:
+		get_viewport().set_input_as_handled()
+		join_dev_server()
+		return
 	if _nav_map.visible: # the sector map (#203) owns the keys: M or Esc closes it, E and B do nothing under it
 		if event.is_action_pressed("sector_map") or event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
@@ -431,6 +449,14 @@ func buy_fuel() -> bool:
 	_notice.text = msg
 	ShipState.last_notice = msg
 	return ship.fuel >= ShipState.MAX_FUEL
+
+
+## #269: F7 in a debug build. Saves the ship first, then starts the dev join through the scene-change seam.
+func join_dev_server() -> void:
+	if not debug_build:
+		return
+	persist()
+	NetLaunch.start_dev_join(get_tree(), Callable(self, "_go"), true)
 
 
 func _go(path: String) -> void:
