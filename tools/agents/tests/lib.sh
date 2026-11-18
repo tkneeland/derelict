@@ -85,7 +85,8 @@ hive_test_guard() {  # hive_test_guard [seconds]: arm the watchdog and the traps
   local parent=$$ max=${1:-${HIVE_TEST_MAX:-240}}
   trap 'hive_test_cleanup' EXIT; trap 'exit 143' INT TERM
   ( i=0; while [ "$i" -lt "$max" ] && kill -0 "$parent" 2>/dev/null; do sleep 1; i=$((i+1)); done
-    if kill -0 "$parent" 2>/dev/null; then echo "FAIL watchdog: ${0##*/} still running after ${max}s, killed" >&2; kill -TERM "$parent" 2>/dev/null; sleep 3; kill -KILL "$parent" 2>/dev/null; fi
+    if kill -0 "$parent" 2>/dev/null; then echo "FAIL watchdog: ${0##*/} still running after ${max}s, killed" >&2; for k in $(hive_kids "$parent"); do [ "$k" = "$BASHPID" ] || hive_kill_tree "$k"; done   # a trap does not run under a foreground child: kill the children first
+      kill -TERM "$parent" 2>/dev/null; sleep 3; kill -KILL "$parent" 2>/dev/null; [ -n "${T:-}" ] && rm -rf "$T"; fi
   ) </dev/null &
   HIVE_WD=$!; disown "$HIVE_WD" 2>/dev/null; }   # disowned: no "Terminated" job notice when the cleanup kills it
 # hive_stub_jq <bin dir>: Windows jq.exe ends lines with CRLF, which survives $(...) and breaks comparisons in the tests' own jq
