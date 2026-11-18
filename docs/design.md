@@ -959,7 +959,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   (`Level.dark = false`), with 2 weak gunners (30 HP, 4 damage, slower bursts), no crawlers, spitters or brutes, no boss and no vault.
   `TutorialPrompts` shows contextual prompts one at a time, never a wall of text: move and jump (at the start),
   ladder (next to one), first crate (E, Tab bag), first enemy in sight (shoot, reload), low HP at half or less
-  (meds, jumps the queue) and the extract (stay in the zone). A prompt goes when you press one of its actions or
+  (meds, jumps the queue) and the extract (stay in the zone). Short how-the-game-works prompts (#313) queue right behind the
+  prompt that introduces them, still one at a time: the goal and MIA (after move), weight and loot risk (after the crate), armor, meds
+  and durability with repairs (after the enemy). A prompt goes when you press one of its actions or
   after 8 s, and is saved in the profile (`tutorial_seen`) the moment it shows, so it never shows twice. Extracting
   or dying ends the tutorial (normal raids from then on). The stash screen's "Replay tutorial" button resets it and
   starts the guided raid again. Debug builds can skip it with F8 (the raid restarts as a normal one).

@@ -18,6 +18,18 @@ const PROMPTS := {
 	&"enemy": ["Enemy!  {fire}  shoot      {reload}  reload", ["fire", "reload"]],
 	&"low_hp": ["Low HP!  {use_med}  use meds", ["use_med"]],
 	&"extract": ["Stay in the zone to extract", []],
+	# How-it-works follow-ups (#313): each is queued behind the prompt that introduces it (FOLLOW_UPS).
+	&"goal": ["Find an extract and leave alive.  Run out of time and you are MIA", []],
+	&"weight": ["Heavy loot slows you: weight cuts jump, climb and run speed", []],
+	&"enemy_armor": ["Armor soaks hits first; meds heal what gets through", []],
+	&"durability": ["Guns and armor wear with use: repair them at the trader", []],
+	&"loot_risk": ["Only what you carry out is kept. Die or go MIA and the loadout is lost", []],
+}
+## id -> prompts queued right behind it, so the how-it-works text still comes one at a time.
+const FOLLOW_UPS := {
+	&"move": [&"goal"],
+	&"crate": [&"weight", &"loot_risk"], # loot risk while looting: behind the extract it would never show (an 8 s extraction ends the raid)
+	&"enemy": [&"enemy_armor", &"durability"],
 }
 const SHOW_TIME := 8.0
 const LOW_HP_FRACTION := 0.5
@@ -74,15 +86,24 @@ func _ready() -> void:
 func trigger(id: StringName) -> bool:
 	if not PROMPTS.has(id) or current == id or pending.has(id):
 		return false
-	if profile != null and profile.has_seen_prompt(id):
+	var parent_new := profile == null or not profile.has_seen_prompt(id)
+	if parent_new:
+		if id == &"low_hp":
+			pending.push_front(id)
+		else:
+			pending.append(id)
+	# Follow-ups are queued even when the parent was already seen: if an earlier raid ended before a follow-up showed
+	# (or the profile predates it), the situation coming up again still delivers it.
+	var queued_follow := false
+	for f: StringName in FOLLOW_UPS.get(id, []):
+		if not pending.has(f) and current != f and (profile == null or not profile.has_seen_prompt(f)):
+			pending.append(f)
+			queued_follow = true
+	if not parent_new and not queued_follow:
 		return false
-	if id == &"low_hp":
-		pending.push_front(id)
-	else:
-		pending.append(id)
 	if current == &"":
 		_show_next()
-	return true
+	return parent_new or queued_follow
 
 
 ## Hides the current prompt and shows the next waiting one.
