@@ -70,6 +70,7 @@ const SOUNDS := {
 	&"boss_charge": [1, 0.0],
 	&"boss_spit": [2, 0.06],
 	&"stalker_breath": [1, 0.0], # looped by StalkerDread on its own player (#141)
+	&"boss_theme": [1, 0.0], # looped by BossMusic through Sfx.loop_start (#331)
 	&"space_pad": [1, 0.0], # looped by SpaceMap through Sfx.loop_start (#330)
 	&"jet_thrust": [1, 0.0], # looped by SpaceMap on its own player (#201); written by tools/sfx/gen_jet.gd
 }
@@ -215,15 +216,24 @@ static func loop_start(sound: StringName, volume_db := 0.0, bus: StringName = BU
 	_loops[sound] = p
 
 
-## Stops a looping sound (#330). Recorded in the sink as {name, action: "loop_stop"}; stopping one that is not looping is a no-op.
-static func loop_stop(sound: StringName) -> void:
+## Stops a looping sound (#330). Recorded in the sink as {name, action: "loop_stop", fade}; stopping one that is not
+## looping plays nothing. `fade` (#331) fades the voice out over that many seconds instead of cutting it; the sound
+## counts as stopped at once either way.
+static func loop_stop(sound: StringName, fade := 0.0) -> void:
 	if sink is Array:
-		(sink as Array).append({"name": sound, "action": "loop_stop"})
+		(sink as Array).append({"name": sound, "action": "loop_stop", "fade": fade})
 	var p: Variant = _loops.get(sound)
 	_loops.erase(sound)
-	if is_instance_valid(p):
-		(p as AudioStreamPlayer).stop()
-		(p as AudioStreamPlayer).queue_free()
+	if not is_instance_valid(p):
+		return
+	var player := p as AudioStreamPlayer
+	if fade > 0.0 and player.is_inside_tree():
+		var tw := player.create_tween()
+		tw.tween_property(player, "volume_db", MUTE_DB, fade)
+		tw.tween_callback(player.queue_free)
+	else:
+		player.stop()
+		player.queue_free()
 
 
 ## Whether a sound is looping (a probe for tests).

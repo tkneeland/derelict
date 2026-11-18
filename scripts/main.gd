@@ -95,6 +95,11 @@ func _ready() -> void:
 			var lair_lights := LairLights.new()
 			lair_lights.setup(captain, tint.get_meta("lights"), level.lair_rect)
 			add_child(lair_lights)
+			if not guided: # #331: the captain fight's theme (the guided raid never plays it)
+				var boss_music := BossMusic.new()
+				boss_music.name = "BossMusic"
+				boss_music.setup(captain, $Raid as Raid, ambience)
+				add_child(boss_music)
 	if stalker != null: # #141: its drone grows as it nears, and lights near it flicker
 		var dread := StalkerDread.new()
 		dread.name = "StalkerDread"
