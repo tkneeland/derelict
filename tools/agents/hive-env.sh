@@ -259,7 +259,14 @@ hive_in_keepalive_claude() {
   case $c in ''|*[!0-9]*) return 1;; esac
   command -v powershell.exe >/dev/null 2>&1 || return 1
   hive_pid_alive "$c" || return 1
-  start=$(tr -d '\r[:space:]' < /proc/$$/winpid 2>/dev/null); case $start in ''|*[!0-9]*) start=$$;; esac
+  # Cygwin exec replaces the Windows process, so a child script's Windows parent is a dead fork stub: climb the Cygwin
+  # ppid chain to the topmost Cygwin ancestor (started by a native process, e.g. claude.exe) and walk Windows parents from it.
+  local cp=$$ pp i
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+    pp=$({ tr -d '\r[:space:]' < "/proc/$cp/ppid"; } 2>/dev/null); case $pp in ''|0|1|*[!0-9]*) break;; esac
+    [ -r "/proc/$pp/winpid" ] || break; cp=$pp
+  done
+  start=$({ tr -d '\r[:space:]' < "/proc/$cp/winpid"; } 2>/dev/null); case $start in ''|*[!0-9]*) start=$$;; esac
   anc=$(powershell.exe -NoProfile -NonInteractive -Command '$p='"$start"'; for ($i = 0; $i -lt 25 -and $p; $i++) { $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p" -ErrorAction SilentlyContinue; if (-not $o) { break }; $p = $o.ParentProcessId; $p }' 2>/dev/null | tr -d '\r')
   printf '%s\n' "$anc" | grep -qx "$c"
 }
