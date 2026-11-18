@@ -28,9 +28,8 @@ const PROMPTS := {
 ## id -> prompts queued right behind it, so the how-it-works text still comes one at a time.
 const FOLLOW_UPS := {
 	&"move": [&"goal"],
-	&"crate": [&"weight"],
+	&"crate": [&"weight", &"loot_risk"], # loot risk while looting: behind the extract it would never show (an 8 s extraction ends the raid)
 	&"enemy": [&"enemy_armor", &"durability"],
-	&"extract": [&"loot_risk"],
 }
 const SHOW_TIME := 8.0
 const LOW_HP_FRACTION := 0.5

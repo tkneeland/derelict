@@ -207,6 +207,8 @@ func test_prompts_show_one_at_a_time_and_once() -> void:
 	check(tp.current == &"crate", "then the waiting prompt")
 	check(tp.handle_event(action(&"inventory")) and tp.current == &"weight", "the crate prompt is dismissed with Tab and its explainer follows")
 	tp.dismiss()
+	check(tp.current == &"loot_risk", "then the loot-risk explainer, also behind the crate")
+	tp.dismiss()
 	check(tp.current == &"", "the queue is empty")
 	check(not tp.trigger(&"move") and not tp.trigger(&"crate") and tp.current == &"", "a seen prompt never shows again")
 	tp.free()
@@ -233,7 +235,7 @@ func test_explainers_chain_behind_their_prompt_one_at_a_time() -> void:
 	_dismiss_all(tp)
 	tp.trigger(&"extract")
 	_dismiss_all(tp)
-	check(seen == [&"enemy", &"enemy_armor", &"durability", &"crate", &"weight", &"extract", &"loot_risk"], "explainers show in order (%s)" % [seen])
+	check(seen == [&"enemy", &"enemy_armor", &"durability", &"crate", &"weight", &"loot_risk", &"extract"], "explainers show in order (%s)" % [seen])
 	var all := true
 	for id in seen:
 		all = all and p.has_seen_prompt(id) and TutorialPrompts.text_for(id, false) != ""
