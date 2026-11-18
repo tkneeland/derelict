@@ -1702,11 +1702,14 @@ management** (deciding what each peer may know).
     same loot seed indices, as server mobs with every live avatar as a candidate. The spots are out of sight of that
     first live avatar only, and by offline's rule (`RaidEvents.sight_blocked`: a tile-stepped line from its feet, not
     the N7 sight rule), falling back to the farthest spots even in sight on a sparse map; any other avatar may see a
-    crawler appear (seed 4242, origin at the spawn: 2 of the 3 spots are in the spawn room). The other kinds trigger
-    but do nothing on the server yet: the hull breach needs extract zones (S6); the supply drop's crate could now be an
-    ordinary server container (#267), but the drop is announced map-wide and marked by a beacon light and sound, a new
-    event shape that comes with the presentation slice (S7) along with the blackout, the event's announcement and the
-    surge's screech, none of which are sent.
+    crawler appear (seed 4242, origin at the spawn: 2 of the 3 spots are in the spawn room). The hull breach and the
+    supply drop act on the server (#327), mobs or not: the breach closes the zone `RaidEvents.breach_index` picks from
+    tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
+    it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at offline's spot (chosen around
+    `surge_origin`) as an ordinary server container (#267: server-rolled contents, intents, N7a sight filtering). The
+    drop is announced map-wide and marked by a beacon light and sound, a new event shape that comes with the
+    presentation slice (S7) along with the blackout, the event's announcement and the surge's screech, none of which
+    are sent.
   - **Snapshot budget (R4, the #36 plan).** One snapshot must fit one UDP datagram without fragmentation: at most
     1200 bytes of `var_to_bytes` payload (`NetServer.SNAPSHOT_BUDGET`, under a 1400-byte path MTU less ENet and UDP/IP
     headers); never raised. `NetServer.snapshot_for` measures each snapshot it builds; over the budget it drops mob and

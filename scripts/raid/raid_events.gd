@@ -92,6 +92,37 @@ static func breach_index(seed: int, conditional: Array) -> int:
 	return ok[_rng(seed, 2).randi() % ok.size()]
 
 
+## The per-extract flags breach_index reads: only a visible, ordinary open exit counts as the raid's guaranteed way out
+## (#98); every other kind may go.
+static func zone_flags(zones: Array) -> Array:
+	var flags: Array = []
+	for z: ExtractZone in zones:
+		flags.append(z.conditional or z.concealed or not (z.kind in ["open", ""]))
+	return flags
+
+
+## The index into `zones` this seed's hull breach closes, or -1 when the seed rolls no breach. A pure function of the
+## seed and the level's zones, so a client that builds the same level derives the server's choice (#327).
+static func breach_zone_index(seed: int, zones: Array) -> int:
+	if roll(seed) != Kind.BREACH:
+		return -1
+	return breach_index(seed, zone_flags(zones))
+
+
+## Where a supply drop's crate lands: a crate spawn at least SUPPLY_MIN_DIST from `from` (any crate spawn when none is
+## that far), chosen by the seed; Vector2.INF when the level has none. Shared by single player and the server.
+static func supply_spot(level: Level, seed: int, from: Vector2) -> Vector2:
+	var far: Array[Vector2] = []
+	for c in level.crate_spawns:
+		if c.distance_to(from) >= SUPPLY_MIN_DIST:
+			far.append(c)
+	if far.is_empty():
+		far.append_array(level.crate_spawns)
+	if far.is_empty():
+		return Vector2.INF
+	return far[_rng(seed, 4).randi() % far.size()]
+
+
 static func kind_name(k: Kind) -> String:
 	match k:
 		Kind.BLACKOUT:
@@ -129,9 +160,10 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 
 
 ## The dedicated server's events (#266, #36 S4 D3): the same seeded roll and trigger time as setup, with no Raid and no
-## local player; NetRaid owns this node and ticks it. Only the infestation surge acts, its spots chosen around the point
-## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; a blackout (S7), hull breach
-## (S6) or supply drop (S7: its announcement and beacon) triggers but does nothing yet. No sound is played here.
+## local player; NetRaid owns this node and ticks it. The infestation surge acts, its spots chosen around the point
+## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; the supply drop spawns its
+## crate (an ordinary server container) at the spot chosen the same way; the hull breach acts from begin_server. A
+## blackout (S7) triggers but does nothing yet, and the drop's announcement and beacon are S7's. No sound is played here.
 func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 	_server = true
 	_level = level
@@ -139,6 +171,14 @@ func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 	_seed = level.layout_seed
 	kind = roll(_seed)
 	trigger_at = trigger_time(_seed, kind, raid_duration)
+
+
+## Server (#327): once the raid's zones exist, a hull breach closes its zone from tick 0, as single player's does on its
+## first tick, before any avatar can extract.
+func begin_server(zones: Array) -> void:
+	if kind == Kind.BREACH and not triggered:
+		triggered = true
+		_breach(zones)
 
 
 ## Debug: makes `k` the raid's event and triggers it on the next tick.
@@ -182,8 +222,8 @@ func restore_power() -> void:
 
 
 func _trigger() -> void:
-	if _server and kind != Kind.SURGE:
-		return # the server's blackout, breach and supply drop come with S7, S6 and S7
+	if _server and kind == Kind.BLACKOUT:
+		return # the server's blackout comes with S7; its breach acts from begin_server
 	match kind:
 		Kind.BLACKOUT:
 			blackout_left = BLACKOUT_TIME
@@ -195,7 +235,7 @@ func _trigger() -> void:
 				Sfx.play_at(&"crawler_screech", _player.global_position, 0.0, true)
 			_announce("INFESTATION SURGE: something is coming.")
 		Kind.BREACH:
-			_breach()
+			_breach(_raid.zones)
 		Kind.SUPPLY:
 			_drop_supply()
 
@@ -207,18 +247,16 @@ func _set_lights(on: bool) -> void:
 	blackout_changed.emit(not on)
 
 
-func _breach() -> void:
+func _breach(zones: Array) -> void:
 	if breached_zone != null:
 		return
-	var flags: Array = []
-	for z in _raid.zones:
-		# only a visible, ordinary open exit counts as the raid's guaranteed way out (#98); every other kind may go
-		flags.append(z.conditional or z.concealed or not (z.kind in ["open", ""]))
-	var i := breach_index(_seed, flags)
+	var i := breach_index(_seed, zone_flags(zones))
 	if i < 0:
 		return
-	breached_zone = _raid.zones[i]
+	breached_zone = zones[i]
 	breached_zone.breach()
+	if _server:
+		return
 	_announce("HULL BREACH: %s is sealed. Find another way out." % breached_zone.zone_name)
 
 
@@ -247,19 +285,15 @@ func _surge_positions() -> Array:
 
 ## A vault-tier crate in a far room, with a cyan beacon light and a map-wide beacon sound.
 func _drop_supply() -> void:
-	var from := _player.global_position
-	var far: Array[Vector2] = []
-	for c in _level.crate_spawns:
-		if c.distance_to(from) >= SUPPLY_MIN_DIST:
-			far.append(c)
-	if far.is_empty():
-		far.append_array(_level.crate_spawns)
-	if far.is_empty():
+	var from: Vector2 = _origin.call() if _server else _player.global_position
+	var at := supply_spot(_level, _seed, from)
+	if at == Vector2.INF:
 		return
-	var at := far[_rng(_seed, 4).randi() % far.size()]
 	supply_crate = LootContainer.vault_crate(LootTable.seed_for(_level.loot_seed, 400))
 	_level.add_child(supply_crate)
 	supply_crate.global_position = at
+	if _server:
+		return # an ordinary server container: no beacon, sound or announcement (S7)
 	beacon = PointLight2D.new()
 	beacon.texture = Darkness.radial_texture(Darkness.EMERGENCY_RADIUS * 3)
 	beacon.color = BEACON_COLOR
