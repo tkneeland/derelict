@@ -225,6 +225,12 @@ func test_spread_widens_when_worn() -> void:
 	g.durability = 40.0 # 5%: x1.44
 	var w := await make_world(g, &"smg")
 	var p: Player = w.player
+	# Deterministic (#317): the shot's spread comes through the player's spread_provider hook (N12), so record the
+	# computed spread and fire the full +/- extremes instead of sampling randf_range.
+	var spreads: Array[float] = []
+	p.spread_provider = func(spread: float) -> float:
+		spreads.append(spread)
+		return spread if spreads.size() % 2 == 1 else -spread
 	Input.action_press("fire")
 	await frames(90)
 	Input.action_release("fire")
@@ -232,6 +238,11 @@ func test_spread_widens_when_worn() -> void:
 	for d: Vector2 in w.dirs:
 		widest = maxf(widest, absf(rad_to_deg(angle_difference(p.aim_angle, d.angle()))))
 	check(w.dirs.size() >= 10, "fixture: fired a burst (%d)" % w.dirs.size())
+	var base_spread := GunRegistry.get_def(&"smg").spread_deg
+	var in_band := not spreads.is_empty()
+	for sp in spreads: # wear drifts a little per shot (x1.44 at the start), so a band rather than one value
+		in_band = in_band and sp > base_spread * 1.4 and sp <= base_spread * 1.5 + 0.001
+	check(in_band, "computed spread is the base widened by ~x1.44 and never past x1.5 (%s)" % [spreads])
 	check(widest > 1.5 and widest <= 1.5 * 1.5 + 0.01, "worn gun scatters past its base 1.5 deg but within x1.5 (got %f)" % widest)
 	teardown(w)
 	await frames(1)
