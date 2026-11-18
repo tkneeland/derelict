@@ -16,7 +16,8 @@ powershell -ExecutionPolicy Bypass -File tools\agents\windows\hive-stop.ps1   -A
 - The triage supervisor restarts `hive-triage-watch.sh` after every wake. The one wake line it printed goes to
   `triage-wake.txt` (latest, UTC-stamped) and `triage-wake.log`, and `triage-status.json` shows the state. Claude
   (or you) reads it with `hive-status.ps1`, which exits 10 while an unhandled wake line exists; `hive-status.ps1 -Ack`
-  marks it handled. After a wake the supervisor waits 5 minutes before polling again.
+  marks it handled. The headless keepalive session uses the bash twin, `bash tools/agents/hive-wake.sh` (`--ack`), since
+  it cannot start a nested PowerShell. After a wake the supervisor waits 5 minutes before polling again.
 - `hive-supervise.sh automerge` keeps `hive-automerge.sh` running and appends to `automerge.log`.
 - `hive-supervise.sh beacon` runs `hive-beacon.sh` every 5 min (refreshing the snapshot with `hive-usage.sh` when the
   status line has not written it) to keep your `USAGE` beacon on the private channel current; the beacon sends only when
@@ -51,7 +52,7 @@ nobody has to keep a terminal open; `-NoSession` skips it (use it on a machine w
 
 An unattended `claude -p` cannot answer permission prompts. By default it runs under your own Claude settings, whose allow
 rules must cover git, gh, bash and the hive scripts; `-SkipPermissions` (an opt-in on the installer or the script) runs it
-with `--dangerously-skip-permissions` instead. Extra claude flags go in `-ClaudeArgs` or, per machine and one per line, in `keepalive-args.txt` in the state folder (a scoped allowlist: `--permission-mode`, `acceptEdits`, `--allowedTools`, `Bash(git:*)`, ...). The session is stateless by design
+with `--dangerously-skip-permissions` instead. Extra claude flags go in `-ClaudeArgs` or, per machine and one per line, in `keepalive-args.txt` in the state folder (a scoped allowlist: `--permission-mode`, `acceptEdits`, `--allowedTools`, `Bash(git:*)`, ...). Nothing is ever approved in that session, so the allowlist must match every command it runs, part by part: besides `Bash(git:*)`, `Bash(gh:*)`, `Bash(bash:*)`, `Bash(godot:*)` and `Bash(jq:*)`, allow the read-only helpers it pipes into or chains with (`Bash(cd:*)`, `Bash(cat:*)`, `Bash(head:*)`, `Bash(tail:*)`, `Bash(grep:*)`, `Bash(ls:*)`, `Bash(wc:*)`) and the `Read`, `Glob`, `Grep`, `Edit`, `Write`, `Skill`, `Agent` and `ToolSearch` tools (workers are subagents). The headless prompt already tells it to run scripts bare (`HIVE_ACCOUNT` is set by the keepalive; a `VAR=value` prefix matches no rule), to use the Bash tool only (a nested PowerShell is always refused) and to keep one command per call; a session that still gets refused says which command in `keepalive-session.out`. The session is stateless by design
 (AT mode reads GitHub, the channel and the repo), so a fresh session picks up where the last one stopped.
 
 ## Talking to the hive from your own Claude
