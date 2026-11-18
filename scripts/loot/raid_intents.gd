@@ -246,7 +246,7 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return DEAD
 			if p.battery.swapping or not p.battery.is_low():
 				return STATE
-			if FlashlightBattery.spare(p.inventory) == null and not (p.battery.debug_free and DebugGate.on()):
+			if not p.battery.has_spare(p.inventory):
 				return NOT_USABLE
 		POWER, PAY: # the server's raid rules decide these (NetServer, #268); a Looting session never applies one
 			return STATE
@@ -400,11 +400,11 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 			return true
 		MED:
 			return actor.player.start_med(_stack(actor, GRID_BAG, intent.item) if intent.item != 0 else null)
-		BATTERY:
-			return actor.player.battery.start_swap(actor.player.inventory)
 		THROW:
 			var speed := clampf(intent.speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED)
 			return actor.player.throw_grenade(speed, _stack(actor, GRID_BAG, intent.item)) != null
+		BATTERY:
+			return actor.player.battery.start_swap(actor.player.inventory)
 	return false
 
 

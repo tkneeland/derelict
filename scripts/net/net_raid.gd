@@ -896,8 +896,8 @@ func build_fog() -> void:
 	add_child(fog)
 
 
-## Client with a display (or a test): the HP bar and weapon bar bound to the local avatar, which the snapshots' own
-## combat state overwrites. Idempotent; never on the server. No minimap, feedback or darkness yet (S7).
+## Client with a display (or a test): the HP bar, weapon bar and battery gauge (#326) bound to the local avatar, which
+## the snapshots' own combat state overwrites. Idempotent; never on the server. No minimap, feedback or darkness yet (S7).
 func build_hud() -> void:
 	if client == null or hud != null:
 		return

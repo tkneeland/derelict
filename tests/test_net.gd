@@ -765,7 +765,7 @@ func scenario_hardening() -> void:
 		[tick_bad, 0, good_state, []], # protocol 5: the combat own-state is required
 		[tick_bad, 0, good_state, [], [100.0, 12.0, false, 0.0, 0, true, 1.0, 0.0]], # ammo must be an int
 		[tick_bad, 0, good_state, [], [NAN, 12, false, 0.0, 0, true, 1.0, 0.0]], # HP must be finite
-		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0, 0]], # five fields (the protocol-12 shape)
+		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0, 0]], # five fields: too short (protocol 14 wants eight)
 	]
 	var all_rejected := true
 	for s in bad_snaps:

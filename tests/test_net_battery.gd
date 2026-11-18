@@ -9,7 +9,8 @@ extends SceneTree
 ##   AC2: at 0 the server light is off, the other client's puppet shows it off, and a V press is refused until a swap
 ##   AC3: the BATTERY intent with a spare restores the charge and consumes one spare
 ##   AC5: the client's local battery (and the HUD gauge over it) shows the server's charge and swap progress
-##   save: the charge a raider leaves with is in its server profile once its result is applied
+##   lit raid: a server avatar in a lit level is not fitted and its charge does not fall with the light on
+##   save: the charge a raider leaves with is in its server profile once its result is applied, on extract and on KIA
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -39,7 +40,10 @@ func _initialize() -> void:
 		await scenario_drain()
 		await scenario_forged_and_refused()
 		await scenario_empty_and_swap()
+		await scenario_swap_loses_spare()
+		await scenario_lit_raid()
 		await scenario_save_on_leave()
+		await scenario_save_on_kia()
 	H.cleanup()
 	print("net battery tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
@@ -132,15 +136,24 @@ func scenario_forged_and_refused() -> void:
 	await _forge(a_id, {"action": RaidIntents.BATTERY}, RaidIntents.STATE, "a BATTERY above the low threshold (with a spare)")
 	await _forge(a_id, {"action": RaidIntents.BATTERY, "charge": 1.0}, RaidIntents.MALFORMED, "a BATTERY with an extra \"charge\" field")
 	await _forge(a_id, {"action": RaidIntents.BATTERY, "charge": 1.0, "swapping": true}, RaidIntents.MALFORMED, "a BATTERY with two extra fields")
+	# AC4: a forged input frame (an extra field, the S2.3 style) while the battery sits mid-charge. The light is off, so
+	# the charge is static: any change would be the frame's doing.
+	var rejected0: int = S.server.rejected
+	var seq: int = _peer(a_id).highest_received + 1
+	A._net_input.rpc_id(1, [seq, 0.0, 0.0, 0, 0.0, 9999.0, 0.0, 0.0])
+	await H.ticks(6)
+	check(S.server.rejected == rejected0 + 1 and av.battery.charge == 0.9 and not av.flashlight_on and not av.battery.swapping,
+		"AC4: a forged input frame with an extra field is rejected and the server charge stays 0.9 (%.4f)" % av.battery.charge)
 	for s in av.inventory.items():
 		if s.def.id == FlashlightBattery.ITEM:
 			av.inventory.remove(s)
-	av.battery.charge = 0.002
+	av.battery.charge = 0.01
 	await H.ticks(2)
 	await _forge(a_id, {"action": RaidIntents.BATTERY}, RaidIntents.NOT_USABLE, "a BATTERY with no spare in the bag")
 	var dbg: Node = root.get_node("/root/Debug")
 	var was: bool = dbg.enabled
 	dbg.enabled = true # a debug build offline gives a free spare; a server avatar must not get it
+	check(DebugGate.on(), "the debug gate is on for the next check, so it cannot pass vacuously")
 	await _forge(a_id, {"action": RaidIntents.BATTERY}, RaidIntents.NOT_USABLE, "a BATTERY with no spare in the bag, debug on (DebugGate.on() = %s)" % str(DebugGate.on()))
 	dbg.enabled = was
 
@@ -148,12 +161,14 @@ func scenario_forged_and_refused() -> void:
 func scenario_empty_and_swap() -> void:
 	print("-- AC2 empty light, AC3 swap, AC5 HUD")
 	var av := H.avatar(a_id)
-	check(av.battery.charge == 0.002 and not av.flashlight_on, "setup: a nearly empty battery, light off")
+	check(av.battery.charge == 0.01 and not av.flashlight_on, "setup: a nearly empty battery, light off")
 	await _press_flashlight(A) # a little charge: the press turns it on
 	check(av.flashlight_on, "a press with a little charge turns the light on")
+	var b_sees: Player = B.client.puppets.get(a_id)
+	await H.wait(func() -> bool: return b_sees != null and b_sees.flashlight_on, "B's puppet of A to show the light on")
+	check(b_sees != null and b_sees.flashlight_on, "before it runs dry, B's puppet of A shows the light on")
 	await H.wait(func() -> bool: return av.battery.is_empty() and not av.flashlight_on, "the battery to run dry and the server light to go off")
 	check(av.battery.is_empty() and not av.flashlight_on, "at 0 charge the server's light is off")
-	var b_sees: Player = B.client.puppets.get(a_id)
 	await H.wait(func() -> bool: return b_sees != null and not b_sees.flashlight_on, "B's puppet of A to show the light off")
 	check(b_sees != null and not b_sees.flashlight_on, "the next snapshot's puppet entry for A has flashlight false")
 	await _press_flashlight(A)
@@ -174,6 +189,13 @@ func scenario_empty_and_swap() -> void:
 	A.send_raid_intent({"action": RaidIntents.BATTERY})
 	await H.wait(func() -> bool: return av.battery.swapping, "the server to start the swap")
 	check(_peer(a_id).raid_applied == applied0 + 1, "the BATTERY intent was applied")
+	var state0 := _rejected(a_id, RaidIntents.STATE)
+	var spares0 := _spares(av.inventory)
+	A.send_raid_intent({"action": RaidIntents.BATTERY}) # a second swap while one is running
+	await H.wait(func() -> bool: return _rejected(a_id, RaidIntents.STATE) == state0 + 1, "the second BATTERY to be refused")
+	check(_rejected(a_id, RaidIntents.STATE) == state0 + 1 and _peer(a_id).raid_applied == applied0 + 1 and av.battery.swapping
+		and av.battery.charge == 0.0 and _spares(av.inventory) == spares0,
+		"AC3: a BATTERY sent while a swap runs is STATE, counted, and changes nothing")
 	await H.ticks(int(LightTuning.BATTERY_SWAP_TIME * 60.0 * 0.5))
 	await H.wait(func() -> bool: return A.client.local.battery.swapping and A.client.local.battery.swap_progress > 0.0, "the client to show the swap")
 	var lp := A.client.local.battery.swap_progress
@@ -195,3 +217,49 @@ func scenario_save_on_leave() -> void:
 	check(charge < 1.0, "B's server charge drained (%.5f)" % charge)
 	check(S.resolve_raid(b_id, &"extract"), "the server applies B's extract")
 	check(pb.profile.battery_charge == charge, "the drained charge is in B's server profile (%.5f)" % pb.profile.battery_charge)
+
+
+func scenario_swap_loses_spare() -> void:
+	print("-- AC3 a spare removed mid-swap")
+	var av := H.avatar(a_id)
+	av.flashlight_on = false # the charge holds still
+	av.battery.charge = 0.1
+	check(_spares(av.inventory) >= 1 and not av.battery.debug_free, "setup: a spare in the bag, no debug freebie")
+	A.send_raid_intent({"action": RaidIntents.BATTERY})
+	await H.wait(func() -> bool: return av.battery.swapping, "the server to start the swap")
+	for st in av.inventory.items():
+		if st.def.id == FlashlightBattery.ITEM:
+			av.inventory.remove(st)
+	await H.wait(func() -> bool: return not av.battery.swapping, "the swap to finish", 10.0)
+	check(av.battery.charge == 0.1 and _spares(av.inventory) == 0,
+		"AC3: with the spare gone mid-swap nothing refills (charge %.3f) and no spare is used" % av.battery.charge)
+
+
+## A lit level: the server fits no battery (no Flashlight node would be added there), so the charge never falls.
+func scenario_lit_raid() -> void:
+	print("-- lit raid")
+	var was: bool = S.level.dark
+	S.level.dark = false
+	var lit: Player = S._spawn_avatar(900, Player.NetRole.SERVER)
+	S.level.dark = was
+	check(not lit.battery.fitted and not lit.battery.debug_free, "a server avatar spawned in a lit level is not fitted")
+	lit.flashlight_on = true
+	for i in DRAIN_TICKS:
+		lit.step_combat(NetInput.new(), DT)
+	check(lit.battery.charge == 1.0 and lit.flashlight_on, "with the light on in a lit raid the charge does not fall (%.4f)" % lit.battery.charge)
+	lit.queue_free()
+
+
+func scenario_save_on_kia() -> void:
+	print("-- save on KIA")
+	var pa := _peer(a_id)
+	var av := pa.avatar
+	av.battery.charge = 1.0
+	av.flashlight_on = true
+	await H.ticks(90)
+	var charge := av.battery.charge
+	check(charge < 1.0 and not pa.kia, "A's server charge drained (%.5f)" % charge)
+	av.take_damage(av.max_hp * 10.0)
+	await H.wait(func() -> bool: return pa.kia and not pa.in_raid, "A to be killed in action and its result applied")
+	check(pa.kia and pa.profile.battery_charge == charge and charge == av.battery.charge,
+		"the drained charge is in A's server profile after a KIA (%.5f)" % pa.profile.battery_charge)

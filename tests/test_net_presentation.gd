@@ -4,7 +4,7 @@ extends SceneTree
 ## In process on tests/net_harness.gd (server S and clients A and B over real ENet on 127.0.0.1), seed 4242, mobs off.
 ## A's headless client is given the presentation by calling build_hud(), build_fog() and build_presentation() (a display
 ## client does it in _on_raid_info); B's is left bare.
-##   wire: the puppet entry has 9 fields and the combat own-state 6, both ending in the flashlight bit; protocol 13
+##   wire: the puppet entry has 9 fields and the combat own-state 8 (the flashlight bit sixth, then the battery charge and swap progress); protocol 14
 ##   darkness: the level is dark; A has the tint, the emergency lights, the shadow budget and a Flashlight on its avatar;
 ##     the server has none of it and build_presentation() does nothing there; calling it again builds nothing twice
 ##   flashlights: A's puppet of B has a Flashlight that goes out and comes back within a few snapshots of B's V press

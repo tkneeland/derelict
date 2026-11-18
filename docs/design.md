@@ -91,10 +91,11 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   nothing. Firing and moving are not blocked. The `battery` item is 1x1, stacks to 4, 0.2 kg, value 50; crates roll
   it at weight 10 (1-2), and the trader sells it singly from level 1. The HUD shows a small cell left of the weapon
   bar (`BatteryGauge`, same cell style): "LT" / "OFF" and a charge bar (green, yellow under 50%, red under 20%), "SWP"
-  with the swap's progress mid-swap; hidden in lit raids. The charge is saved in the profile (`battery`, a 0..1
-  float; missing in older saves = full, no version bump) and carries over between raids whatever the outcome (the
-  flashlight is not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug**: like reloads with an empty bag, a swap with no spare still refills, using
-  nothing; the charge still drains (no infinite battery), so the low and empty states stay playable in debug.
+  with the swap's progress mid-swap; hidden in lit raids. The charge is saved in the profile (`battery`, a 0..1 float;
+  missing in older saves = full, no version bump) and carries over between raids whatever the outcome (the flashlight is
+  not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug** (offline; never on
+  a networked server): like reloads with an empty bag, a swap with no spare still refills, using nothing; the charge
+  still drains (no infinite battery), so the low and empty states stay playable in debug.
 - **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
   full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
   landed on terrain. Fix: **inset occluders on open faces.** Each solid cell gets one of 15 alternative tiles of
@@ -1115,10 +1116,12 @@ management** (deciding what each peer may know).
   a door is not already going that way) and then applies it, or rejects it with nothing changed and counts it on the
   actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
   builds each intent from what the player pointed at and applies it through the same validator, so single-player and
-  the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and
-  bag, bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so
-  a held stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
-  quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents").
+  the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
+  bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so a held
+  stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
+  quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), and since #326 `BATTERY` (no
+  fields; swap a spare battery from the bag into the flashlight, B: STATE when swapping or not low, NOT_USABLE with no
+  spare in the bag).
   - **Item instance ids.** Every `ItemStack` gets a `uid` when it is made (a split makes a new one); containers and
     doors get one too. They are unique in the process, so within a raid, and never saved: the profile save format is
     unchanged and a loaded stack gets a fresh id. An intent whose stack id is held by more than one stack the actor can
@@ -1127,9 +1130,9 @@ management** (deciding what each peer may know).
     already going that way), so applying one twice never moves anything twice.
   - Not intents: simulation-side changes (crate fills, a death's body, mobs and brutes moving doors, the tick closing a
     container out of reach or the bag of a dead player). Quick-use meds and grenades are intents on a networked server
-    since #267 D3 (`MED`, `THROW`: see "Quick-use intents"); the flashlight battery swap (N3a lists "swap battery") is
-    the `BATTERY` raid intent since #326 (no fields; STATE when swapping or not low, NOT_USABLE with no spare in the bag). Also deferred: the equip timer's completion (`Player._update_equip`)
-    already re-checks `can_equip` (the stack is still in the bag), but that check lives in `Player`, not in the intent.
+    since #267 D3 (`MED`, `THROW`: see "Quick-use intents"). Deferred: the equip timer's completion
+    (`Player._update_equip`) already re-checks `can_equip` (the stack is still in the bag), but that check lives in
+    `Player`, not in the intent.
   - **As built (#267 D1, protocol 8).** *Transport, a recorded deviation from the plan's `_net_intent` RPC:* a raid
     intent rides #155's reliable `send_bytes` intent channel as its own packet type, `NetIntent.RAID_MAGIC` (`0x4C`)
     then one `RaidIntents` intent as a JSON object, like the profile intents beside it (#267 R1; D1 sent
@@ -1179,10 +1182,10 @@ management** (deciding what each peer may know).
     med cancel (fire held, jump or up pressed) and the armor-equip cancel (a new fire press, jump or up pressed).
     OFFLINE samples that frame from `Input` once per tick exactly as before (a direct call outside the tick, such as
     the bag UI starting an equip, samples it then); the weapon keys, wheel and flashlight stay input events offline.
-    `Player.step_combat(frame, delta)` runs the same pieces (gun timers, the frame's slot and flashlight press,
-    melee, med, equip, the battery drain since #326, gun) for a server avatar, not
-    the quick keys: those arrive as the `MED` and `THROW` raid intents since #267 D3 ("Quick-use intents").
-    `QuickSlots.tick` reads its keys from `QuickSlots.sample_keys()` (still `Input` offline).
+    `Player.step_combat(frame, delta)` runs the same pieces (gun timers, the frame's slot and flashlight press, melee,
+    med, equip, the battery drain since #326, gun) for a server avatar, not the quick keys: those arrive as the `MED`
+    and `THROW` raid intents since #267 D3 ("Quick-use intents"). `QuickSlots.tick` reads its keys from
+    `QuickSlots.sample_keys()` (still `Input` offline).
   - Spread (N12) comes from `Player.spread_provider` (shot spread in, angle offset out; a non-number or non-finite offset counts as 0); unset, offline keeps
     `randf_range(-spread, spread)` exactly. Each shot's bullet takes `Player.shot_hit_mask` (default
     `Projectile.HIT_MASK`, world and enemies), so S2 (#264) adds players for PvP.
@@ -1328,8 +1331,11 @@ management** (deciding what each peer may know).
   avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
   `last_rooms`.
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
-  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight on, battery charge, battery swap progress]` (the sixth from protocol 13, the last two from protocol 14: the server's battery charge 0..1 and the swap progress 0..1, 0 when idle; the client shows them and never ticks its own battery. A puppet entry stays a binary light flag, no charge: N7a). The
-  client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
+  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight
+  on, battery charge, battery swap progress]` (the sixth from protocol 13, the last two from protocol 14: the server's
+  battery charge 0..1 and the swap progress 0..1, 0 when idle; the client shows them and never ticks its own battery. A
+  puppet entry stays a binary light flag, no charge: N7a). The client type-checks it with the rest
+  (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
   `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
   entries]` (see "Server mobs"); the client still accepts the 5-field form as a snapshot with no mob payload.
@@ -1351,8 +1357,8 @@ management** (deciding what each peer may know).
   field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules"); 13 (#269 D2)
   a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
   new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 14 (#326) the
-  combat own-state's battery charge and swap progress (a seventh and eighth field) and the `BATTERY` raid intent: a protocol-13
-  peer would refuse the own-state, so the bump refuses it at the hello.
+  combat own-state's battery charge and swap progress (a seventh and eighth field) and the `BATTERY` raid intent: a
+  protocol-13 peer would refuse the own-state, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
@@ -1361,10 +1367,11 @@ management** (deciding what each peer may know).
     `ShadowBudget` on those lights, and a `Flashlight` on the local predicted avatar.
   - **Other players' flashlights.** Each puppet carries a `Flashlight` whose cone follows the entry's ninth field,
     `flashlight on` (`Player.puppet_entry`, `PUPPET_FIELDS` 9). The local avatar's follows the combat own-state's sixth
-    field (`COMBAT_STATE_FIELDS` 6; `NetClient._apply_own_combat`). There is no local prediction of the toggle: the
-    server handles the frame's flashlight bit (V) and its state is the truth, so the cone changes a round trip after the
-    press. A puppet's battery never ticks on a client, so it neither drains nor flickers. Only avatars in sight are
-    puppets, so the new field shows nothing the player could not already see.
+    field (`COMBAT_STATE_FIELDS` 8, the last two being the battery charge and swap progress, #326;
+    `NetClient._apply_own_combat`). There is no local prediction of the toggle: the server handles the frame's
+    flashlight bit (V) and its state is the truth, so the cone changes a round trip after the press. A puppet's battery
+    never ticks on a client, so it neither drains nor flickers. Only avatars in sight are puppets, so the new field
+    shows nothing the player could not already see.
   - **Ambience.** `Ambience` (drone, eerie one-shots, flickering emergency lights, ducking on the local shots) on the
     local avatar and the client's lights, after `Ambience.load_settings()`. **Not built:** the blackout
     (`RaidEvents.blackout_changed` does not reach clients, so the lights never go out together), `LairLights` and
@@ -1433,8 +1440,8 @@ management** (deciding what each peer may know).
       snapped, fast-forward, removed and why, and `entered` (placed by a `BULLET_ENTER`).
     - HP/ammo readout: each snapshot's own combat state (HP, ammo, reloading, reload progress, slot) overwrites the
       local avatar, so the server wins over any prediction. A client with a display (`NetRaid.build_hud`) shows the
-      `HealthBar` and `WeaponBar` bound to it on a CanvasLayer; the server and a headless client build none. Minimap,
-      combat feedback and darkness are S7.
+      `HealthBar`, `WeaponBar` and `BatteryGauge` (#326) bound to it on a CanvasLayer; the server and a headless client
+      build none. Minimap, combat feedback and darkness are S7.
 - **N12 Spread.** Offline keeps `randf_range(-spread, spread)` exactly. A server avatar's `spread_provider` is
   `NetServer._spread_offset`: the roll is the first 4 bytes of SHA-256 (`HashingContext`) of the raid seed, a per-raid
   salt, the peer id and the frame's input `seq`, mapped to `-spread..spread`. The salt is 16 bytes from
@@ -1560,24 +1567,25 @@ management** (deciding what each peer may know).
   `pouch`, `container`) and resolves them to the session's grids when it sends (#267 R1): a drag across a mirror update
   keeps its cells. Offline `Looting` is unchanged: with `net_send` unset it applies its intents through
   `RaidIntents.apply` as before.
-- **Quick-use intents (#267 D3).** Two more `RaidIntents` actions, ids only plus one control: `MED {item}` (a med
-  stack's uid in the bag; 0 = the Heal key's Auto, the server's `Player.best_med`) and `THROW {item, speed: float}` (a
-  throwable's uid; the speed is the offline cursor-distance control, clamped to `Grenade.MIN_SPEED..MAX_SPEED`, the one
-  non-id field: a recorded deviation from "ids only", since a dedicated server has no cursor). They are validated like
-  the others (well-formed, ownership: the stack is the actor's and in its bag once; state, what `Player` re-checks
-  offline: alive, not already healing or equipping, not reloading, below full HP for a med, not looting for a throw; a
-  stack that is not a med or not a throwable is `not_usable`) and applied through the avatar's own `Player.start_med` /
-  `throw_grenade`, exactly as offline. The med is timed on the server and cancelled by the server's frame (fire held, a
-  jump or up press) or a hit, as offline; its heal and the item's use reach the client through the combat own-state and
-  `OWN`. A client with a display reads the quick keys each tick (`QuickSlots.tick` over the mirrored bag:
-  taps and the wheel) and sends `NetClient.use_quick(cat)`. Offline, `Player`'s own med and grenade paths are unchanged
-  (the quick keys still call `start_med` / `throw_grenade`). *Prediction (#267 R1):* the predicted avatar carries the
-  mirrored bag and wears the mirrored armor with its perks (so its weight, a spring perk's jump and a worn gun's spread
-  are the server avatar's), and takes `OWN`'s busy bits as `med_using` / `equipping`, so it walks at
-  `Player.MED_SPEED_MULT` while the server's med or armor swap runs; it never steps the use itself. The client learns a
-  use's start and its end one round trip late, so each may cost a reconciliation correction (and one more when the
-  `OWN` and the snapshot showing the change arrive out of order): `tests/test_net_loot.gd` allows at most 4 over one
-  walked bandage and none for a jump in spring boots.
+- **Quick-use intents (#267 D3).** Two `RaidIntents` actions beside the loot ones (`BATTERY`, #326, is described with
+  the Actions list above), ids only plus one control: `MED {item}` (a med stack's uid in the bag; 0 = the Heal key's
+  Auto, the server's `Player.best_med`) and `THROW {item, speed: float}` (a throwable's uid; the speed is the offline
+  cursor-distance control, clamped to `Grenade.MIN_SPEED..MAX_SPEED`, the one non-id field: a recorded deviation from
+  "ids only", since a dedicated server has no cursor). They are validated like the others (well-formed, ownership: the
+  stack is the actor's and in its bag once; state, what `Player` re-checks offline: alive, not already healing or
+  equipping, not reloading, below full HP for a med, not looting for a throw; a stack that is not a med or not a
+  throwable is `not_usable`) and applied through the avatar's own `Player.start_med` / `throw_grenade`, exactly as
+  offline. The med is timed on the server and cancelled by the server's frame (fire held, a jump or up press) or a hit,
+  as offline; its heal and the item's use reach the client through the combat own-state and `OWN`. A client with a
+  display reads the quick keys each tick (`QuickSlots.tick` over the mirrored bag: taps and the wheel) and sends
+  `NetClient.use_quick(cat)`. Offline, `Player`'s own med and grenade paths are unchanged (the quick keys still call
+  `start_med` / `throw_grenade`). *Prediction (#267 R1):* the predicted avatar carries the mirrored bag and wears the
+  mirrored armor with its perks (so its weight, a spring perk's jump and a worn gun's spread are the server avatar's),
+  and takes `OWN`'s busy bits as `med_using` / `equipping`, so it walks at `Player.MED_SPEED_MULT` while the server's
+  med or armor swap runs; it never steps the use itself. The client learns a use's start and its end one round trip
+  late, so each may cost a reconciliation correction (and one more when the `OWN` and the snapshot showing the change
+  arrive out of order): `tests/test_net_loot.gd` allows at most 4 over one walked bandage and none for a jump in spring
+  boots.
 - **Server grenades (#267 D3, N6).** A thrown grenade is a server projectile: `Player.grenade_thrown` names it
   (`NetServer._on_grenade`, kind `PROJ_GRENADE`, announced after the step's avatar loop at one sight time, F6). Its
   spawn `[BULLET_SPAWN, tick, id, thrower, 0, origin, velocity, NS_AVATAR, PROJ_GRENADE, gravity]` goes to the peers

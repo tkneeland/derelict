@@ -740,7 +740,7 @@ func use_quick(cat: StringName) -> bool:
 
 
 ## A client with a display, once per tick: the quick keys (QuickSlots: taps, and the wheel over the mirrored bag) send
-## their intents.
+## their intents, and B (`swap_battery`) sends the BATTERY intent (#326).
 func tick_quick_keys(delta: float) -> void:
 	if bag == null or local == null:
 		return

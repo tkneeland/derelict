@@ -421,9 +421,7 @@ func _physics_process(delta: float) -> void:
 	_update_melee(delta, input)
 	_update_med(delta, input)
 	_update_equip(delta, input)
-	if battery.tick(delta, flashlight_on, inventory):
-		flashlight_on = false # ran dry (#143)
-		Sfx.play(&"empty_click")
+	_tick_battery(delta)
 	_update_quick_keys(delta)
 	if on_ladder:
 		_ladder_physics(delta)
@@ -694,6 +692,14 @@ func step_movement(frame: NetInput, delta: float) -> void:
 	queue_redraw()
 
 
+## Drains the flashlight battery and advances a swap; the light goes off when it runs dry (#143). The one code path
+## for offline (_physics_process) and a server avatar (step_combat), so both drain alike (#326).
+func _tick_battery(delta: float) -> void:
+	if battery.tick(delta, flashlight_on, inventory):
+		flashlight_on = false
+		Sfx.play(&"empty_click")
+
+
 ## One combat step on `frame` (#262 W1; S2 calls it for a SERVER avatar after step_movement): gun timers, the frame's
 ## weapon slot and flashlight press, melee, the med and armor-equip cancels, and the gun, all read from `frame`, never
 ## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
@@ -709,9 +715,7 @@ func step_combat(frame: NetInput, delta: float) -> void:
 	_update_melee(delta, frame)
 	_update_med(delta, frame)
 	_update_equip(delta, frame)
-	if battery.tick(delta, flashlight_on, inventory):
-		flashlight_on = false # ran dry (#143, #326: the server owns the charge)
-		Sfx.play(&"empty_click")
+	_tick_battery(delta)
 	_update_gun(delta, frame)
 
 
