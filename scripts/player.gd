@@ -170,12 +170,12 @@ var _collider: CollisionShape2D
 ## posed from snapshots (no physics, collision, damage or input). Set before the node enters the tree.
 enum NetRole { OFFLINE, SERVER, PREDICTED, PUPPET }
 
-## Fields of a puppet entry: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
-const PUPPET_FIELDS := 8
+## Fields of a puppet entry: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving, flashlight on].
+const PUPPET_FIELDS := 9
 ## Fields of a movement state (get_move_state).
 const MOVE_STATE_FIELDS := 13
-## Fields of the combat own-state (combat_state): [hp, ammo in the magazine, reloading, reload progress, slot].
-const COMBAT_STATE_FIELDS := 5
+## Fields of the combat own-state (combat_state): [hp, ammo in the magazine, reloading, reload progress, slot, flashlight on].
+const COMBAT_STATE_FIELDS := 6
 
 var net_role := NetRole.OFFLINE
 ## This tick's movement input. Movement reads it instead of the global Input (OFFLINE samples it each tick).
@@ -778,14 +778,15 @@ static func same_move_state(a: Array, b: Array, eps: float) -> bool:
 
 
 ## The combat part of this avatar's own state (#264, the snapshot's own-state): [hp, ammo (current magazine), reloading,
-## reload progress 0..1, slot].
+## reload progress 0..1, slot, flashlight on (#269: the server owns the V toggle; the client only shows it)].
 func combat_state() -> Array:
-	return [hp, ammo, reloading, reload_progress, slot]
+	return [hp, ammo, reloading, reload_progress, slot, flashlight_on]
 
 
-## This avatar as another client draws it: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving].
+## This avatar as another client draws it: [peer id, position, crouching, on_ladder, facing, aim, grounded, moving,
+## flashlight on]. Only an avatar in sight is a puppet, so its light state tells no one what sight does not already show.
 func puppet_entry(peer_id: int) -> Array:
-	return [peer_id, global_position, crouching, on_ladder, facing, aim_angle, _floor, absf(velocity.x) > 10.0]
+	return [peer_id, global_position, crouching, on_ladder, facing, aim_angle, _floor, absf(velocity.x) > 10.0, flashlight_on]
 
 
 ## Pose a PUPPET from an entry; its drawing reads these fields, never its own physics.
@@ -800,6 +801,7 @@ func apply_puppet(e: Array) -> void:
 	aim_angle = e[5]
 	_puppet_grounded = e[6]
 	_puppet_moving = e[7]
+	flashlight_on = bool(e[8]) # the Flashlight node shows it; a puppet's battery never ticks, so it neither drains nor flickers
 	queue_redraw()
 
 

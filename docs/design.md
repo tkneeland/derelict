@@ -1291,7 +1291,7 @@ management** (deciding what each peer may know).
   avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
   `last_rooms`.
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
-  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot]`. The
+  combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight on]` (the sixth from protocol 13). The
   client type-checks it with the rest (`NetClient.valid_snapshot`) and keeps the newest in `NetClient.own_combat`.
   Protocol 6 (#265): same shape; puppet entries list only the avatars relevant to the peer (N7), and the events add
   `GONE`, `BULLET_ENTER` and `SOUND`. Protocol 7 (#266): the server sends `[..., own combat state, mob entries, body
@@ -1311,7 +1311,41 @@ management** (deciding what each peer may know).
   R1) grenades, `EXPLOSION`, `BLAST`, `REFUSED`, `MED`, `THROW`, JSON intents, `OWN`'s perks and busy bits; 11 (#268)
   the `RESULT` event and the `POWER` and `PAY` raid intents (see "Raid rules and results"): new shapes a protocol-10
   peer would refuse mid-raid, so the bump refuses it at the hello; 12 (#268 D2) the `raid_info` clock field (a seventh
-  field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules").
+  field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules"); 13 (#269 D2)
+  a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
+  new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
+- **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
+  look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
+  and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
+  here decides damage, loot or extraction.
+  - **Darkness and lights.** `Darkness.apply` on the client (the tint and the emergency lights; none on a lit level),
+    `ShadowBudget` on those lights, and a `Flashlight` on the local predicted avatar.
+  - **Other players' flashlights.** Each puppet carries a `Flashlight` whose cone follows the entry's ninth field,
+    `flashlight on` (`Player.puppet_entry`, `PUPPET_FIELDS` 9). The local avatar's follows the combat own-state's sixth
+    field (`COMBAT_STATE_FIELDS` 6; `NetClient._apply_own_combat`). There is no local prediction of the toggle: the
+    server handles the frame's flashlight bit (V) and its state is the truth, so the cone changes a round trip after the
+    press. A puppet's battery never ticks on a client, so it neither drains nor flickers. Only avatars in sight are
+    puppets, so the new field shows nothing the player could not already see.
+  - **Ambience.** `Ambience` (drone, eerie one-shots, flickering emergency lights, ducking on the local shots) on the
+    local avatar and the client's lights, after `Ambience.load_settings()`. **Not built:** the blackout
+    (`RaidEvents.blackout_changed` does not reach clients, so the lights never go out together), `LairLights` and
+    `StalkerDread` (a client has no captain or stalker node).
+  - **Minimap.** `Minimap.setup(level, local avatar, fog, null)` in the net HUD layer. With no client `Raid`, an extract
+    shows open when it is not conditional (the client cannot know the power switch's state or which zones are open); the
+    power switch shows off.
+  - **Combat feedback** from what the client legitimately has. A locally predicted shot shakes the camera and ejects a
+    casing (`NetClient._predict_shot` emits the avatar's `shot_fired`; nothing else listens on a predicted avatar). The
+    `DAMAGE` event (to the victim only: amount and direction, no attacker) emits the local avatar's `damaged`, which
+    `CombatFeedback.watch_player` turns into the hurt vignette and shake. A hit marker shows when one of this client's own
+    bullets (a cosmetic whose spawn named this peer in the avatar namespace) ends with `BULLET_HIT` within a few pixels
+    of a visible puppet's hitbox or a visible live mob puppet's sample points (`NetClient._struck_body`: the event
+    carries no point, and `BULLET_HIT` also fires on walls, which are not marked). **No damage numbers and no kill
+    marker:** the server sends the shooter no amount and no kill. `NetRaidHud` ticks `CombatFeedback` and draws the
+    vignette and the markers with `hud.gd`'s static `draw_vignette` and `draw_hit_markers`, which the offline HUD uses too.
+  - **Pause menu.** `PauseMenu` in a networked mode (`PauseMenu.net`): the status says the raid continues, `can_true_pause`
+    is false (no freeze), the controls page drops the "Restart (result)" row, and Esc does nothing while the result
+    screen (`NetRaid.summary`) is up. Offline is unchanged.
+  - **Tests.** `tests/test_net_presentation.gd`; the protocol-12 hello refusal is checked there too.
 - **N11 Events (#36 plan, built in #264).** One-shot server-to-client messages go in one `authority` reliable RPC,
   `NetRaid._net_event(Variant)`, through `_send`. Each is an Array `[kind, server tick, ...]` (`NetEvent`):
   - `BULLET_SPAWN` (bullet id, shooter peer id, shooter's input `seq`, origin, velocity), to the peers that see the

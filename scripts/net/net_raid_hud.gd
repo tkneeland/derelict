@@ -8,6 +8,8 @@ extends Control
 const HudScript := preload("res://scripts/hud.gd")
 
 var client: NetClient
+## Set by NetRaid.build_presentation: this HUD also ticks and draws the combat feedback (hurt vignette, hit markers).
+var presenting := false
 
 
 func _init() -> void:
@@ -25,11 +27,16 @@ func extract_shown() -> bool:
 	return clock_shown() and client.zone_name != ""
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if presenting:
+		CombatFeedback.tick(delta) # #269: the hurt vignette and hit marker timers run here, as the offline HUD's do
 	queue_redraw()
 
 
 func _draw() -> void:
+	if presenting:
+		HudScript.draw_vignette(self, CombatFeedback.vignette_alpha())
+		HudScript.draw_hit_markers(self, get_local_mouse_position().round())
 	if not clock_shown():
 		return
 	HudScript.draw_clock(self, client.time_left)
