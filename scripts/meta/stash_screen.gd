@@ -33,6 +33,8 @@ var _repair_buttons := {}
 var _trader_tab: Button
 var _loadout_grid: Control
 var _stock_buttons: Array[Button] = []
+var _bench_btn: Button # Workbench toggle (#299)
+var _replay_btn: Button # Replay tutorial (#299)
 var _workbench: WorkbenchPanel
 var _level_label: Label
 var _xp_bar: ProgressBar
@@ -146,6 +148,13 @@ func _ready() -> void:
 	_trader_tab = tab
 	_loadout_grid = loadout_grid
 	_pad_nav.append(tab) # #298: the trader is pad-reachable
+	_bench_btn = bench # #299: so are the Workbench toggle and Replay tutorial
+	_replay_btn = replay
+	_pad_nav.append(bench)
+	_pad_nav.append(replay)
+	_link(tab, SIDE_RIGHT, bench)
+	_workbench.pad_anchor = bench
+	_workbench.relink_pad_focus()
 	_build_trader_panel()
 	_update_credits()
 	_build_level_display()
@@ -210,6 +219,7 @@ func _apply_device(_device: int, release := true) -> void:
 		c.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 	for b: Button in _repair_buttons.values(): # rebuilt by refresh_repairs, so not in _pad_nav (#298)
 		b.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
+	_workbench.relink_pad_focus() # recipe rows (#299)
 	if pad and get_viewport().gui_get_focus_owner() == null:
 		_pad_nav[0].grab_focus()
 	elif not pad and release:
@@ -267,8 +277,11 @@ func _relink_exit_focus() -> void:
 		_undock_btn.focus_mode = Control.FOCUS_ALL if InputDevice.is_pad() else Control.FOCUS_NONE
 	for c in _pad_nav:
 		if c is ArmorSlotView:
-			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
-	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]))
+			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(_replay_btn)) # armor -> Replay tutorial -> exit (#299)
+	var first_armor: Control = _pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]
+	_replay_btn.set_focus_neighbor(SIDE_TOP, _replay_btn.get_path_to(first_armor))
+	_replay_btn.set_focus_neighbor(SIDE_BOTTOM, _replay_btn.get_path_to(exit))
+	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_replay_btn))
 
 
 func start_raid() -> void:
@@ -581,12 +594,15 @@ func refresh_repairs() -> void:
 ## Chains tab -> stock rows -> repair rows with d-pad Up/Down; every row's Left is the loadout grid (#298).
 ## Runs after each refresh_repairs, since the repair buttons are new every time.
 func _relink_trader_focus() -> void:
-	if _trader_tab == null:
+	if _trader_tab == null or _stock_buttons.is_empty():
 		return
 	var chain: Array[Control] = [_trader_tab]
 	chain.append_array(_stock_buttons)
 	for b in _repair_buttons.values():
 		chain.append(b)
+	_bench_btn.set_focus_neighbor(SIDE_LEFT, _bench_btn.get_path_to(_trader_tab)) # #299
+	_bench_btn.set_focus_neighbor(SIDE_RIGHT, _bench_btn.get_path_to(_bench_btn))
+	_bench_btn.set_focus_neighbor(SIDE_TOP, _bench_btn.get_path_to(_bench_btn))
 	for i in chain.size():
 		var c := chain[i]
 		c.set_focus_neighbor(SIDE_TOP, c.get_path_to(chain[maxi(i - 1, 0)]))
