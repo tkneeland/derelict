@@ -82,11 +82,20 @@ printf '#!/bin/bash
 for p in $HIVE_TEST_ANC; do echo "$p"; done
 ' > "$T/ancbin/powershell.exe"; chmod +x "$T/ancbin/powershell.exe"
 echo "$KA" > "$T/state/keepalive.pid"; echo "$RC" > "$T/state/keepalive-claude.pid"
+# ps -W names the claude pid (the real row for RC is "sleep"; HIVE_TEST_RCCMD picks the name)
+printf '#!/bin/bash
+if [ "$1" = -W ]; then echo "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND"; echo "  $HIVE_TEST_RC 1 $HIVE_TEST_RC $HIVE_TEST_RC ? 1000 12:00:00 $HIVE_TEST_RCCMD"; exit 0; fi
+exec /usr/bin/ps "$@"
+' > "$T/ancbin/ps"; chmod +x "$T/ancbin/ps"
+export HIVE_TEST_RC=$RC HIVE_TEST_RCCMD=/c/Users/x/.local/bin/claude.exe
 export HIVE_TEST_ANC="4242 $RC 1"
 : > "$T/calls.log"; out=$(PATH="$T/ancbin:$PATH" join)
 case $out in *"CONTROL PANEL"*) ok "claude pid is an ancestor: no banner" 1;; *) ok "claude pid is an ancestor: no banner" 0;; esac
 PATH="$T/ancbin:$PATH" pace >/dev/null; rc=$?; [ "$rc" = 0 ] && ! refused; ok "claude pid is an ancestor: pace start allowed" $?
 (PATH="$T/ancbin:$PATH"; . "$AG/hive-env.sh"; hive_guard x) 2>/dev/null; ok "claude pid is an ancestor: hive_guard allows" $?
+export HIVE_TEST_RCCMD=/c/Windows/System32/notepad.exe   # recycled pid: alive and an ancestor, but no longer claude
+case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "recycled claude pid: control panel" 0;; *) ok "recycled claude pid: control panel" 1;; esac
+export HIVE_TEST_RCCMD=/c/Users/x/.local/bin/claude.exe
 export HIVE_TEST_ANC="4242 1"   # interactive terminal on the same machine: claude pid is not an ancestor
 case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "claude pid not an ancestor: control panel" 0;; *) ok "claude pid not an ancestor: control panel" 1;; esac
 PATH="$T/ancbin:$PATH" pace >/dev/null; rc=$?; [ "$rc" != 0 ] && refused; ok "claude pid not an ancestor: pace start refused" $?

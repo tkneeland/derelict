@@ -259,6 +259,9 @@ hive_in_keepalive_claude() {
   case $c in ''|*[!0-9]*) return 1;; esac
   command -v powershell.exe >/dev/null 2>&1 || return 1
   hive_pid_alive "$c" || return 1
+  # guard against a recycled pid: the row must still name claude (unknown when ps -W cannot list it)
+  local w; w=$(ps -W 2>/dev/null | awk -v p="$c" '$1==p||$4==p{print; exit}')
+  if [ -n "$w" ]; then case $(printf "%s" "$w" | tr "A-Z" "a-z") in *claude*) ;; *) return 1;; esac; fi
   # Cygwin exec replaces the Windows process, so a child script's Windows parent is a dead fork stub: climb the Cygwin
   # ppid chain to the topmost Cygwin ancestor (started by a native process, e.g. claude.exe) and walk Windows parents from it.
   local cp=$$ pp i
