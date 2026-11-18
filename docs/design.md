@@ -1054,7 +1054,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   as before, since a key press takes the pad focus away.
   The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
-  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it, Left returns to the tab; Replay tutorial sits between the armor slots and Start Raid / Undock on the Down chain.
+  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Replay tutorial sits between the armor slots and Start Raid / Undock on the Down chain.
 
 ## Networking (#154)
 

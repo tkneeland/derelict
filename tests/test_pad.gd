@@ -403,55 +403,85 @@ func test_trader_pad_reachable() -> void:
 	await process_frame
 
 
+## Spy on the raid hand-off so pressing Replay tutorial does not change scene (same seam as test_flow's SpyStash).
+class RaidSpyStash extends StashScreen:
+	var raids := 0
+
+	func _enter_raid() -> void:
+		raids += 1
+
+
 ## #299: the Workbench toggle and Replay tutorial button are reachable and usable with the pad alone.
 func test_workbench_and_replay_pad_reachable() -> void:
 	await frames(2)
 	var profile := Profile.new()
 	Profile.current = profile
 	use_keyboard()
-	var screen := StashScreen.new()
+	var screen := RaidSpyStash.new()
 	root.add_child(screen)
 	await process_frame
 	var vp := screen.get_viewport()
 	var bench: Button = screen._bench_btn
 	var replay: Button = screen._replay_btn
+	var wb: WorkbenchPanel = screen._workbench
 	check(bench.focus_mode == Control.FOCUS_NONE and replay.focus_mode == Control.FOCUS_NONE, "keyboard/mouse: bench and replay are FOCUS_NONE")
 	use_pad()
 	await process_frame
 	check(bench.focus_mode == Control.FOCUS_ALL and replay.focus_mode == Control.FOCUS_ALL, "pad: bench and replay are FOCUS_ALL")
+	# AC 2: d-pad reaches the toggle; A opens the Workbench and closes the Trader.
 	screen._trader_tab.grab_focus()
+	pad_a()
+	check(screen._trader_panel.visible, "A on the Trader tab opens the trader first")
 	pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	check(vp.gui_get_focus_owner() == bench, "d-pad Right from the Trader tab focuses Workbench")
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	check(vp.gui_get_focus_owner() == bench, "Right and Up from Workbench stay on it")
 	pad_a()
-	check(bench.button_pressed and screen._workbench.visible, "A on Workbench opens the panel")
-	var wb: WorkbenchPanel = screen._workbench
+	await process_frame
+	check(bench.button_pressed and wb.visible, "A on Workbench opens the panel")
+	check(not screen._trader_panel.visible and not screen._trader_tab.button_pressed, "opening the Workbench closes the Trader")
+	# AC 3: a row short of inputs is skipped; with 2 scrap the ammo row crafts on A.
 	var ammo := wb.row(0)
 	check(ammo.disabled and ammo.focus_mode == Control.FOCUS_NONE, "a row short of inputs takes no focus")
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(vp.gui_get_focus_owner() == bench, "Down with no usable rows stays on the toggle")
 	for x in 2: # scrap does not stack: two 1x2 stacks
 		check(profile.stash.place(ItemStack.new(ItemRegistry.get_def(&"scrap")), Vector2i(6 + x, 0)), "scrap placed in the stash")
 	await process_frame
 	check(not ammo.disabled and ammo.focus_mode == Control.FOCUS_ALL, "a craftable row takes focus")
-	bench.grab_focus()
 	pad_tap(JOY_BUTTON_DPAD_DOWN)
 	var first: Control = vp.gui_get_focus_owner()
-	check(first is Button and first != bench and wb.is_ancestor_of(first), "Down from Workbench walks into the recipe rows")
-	first.grab_focus()
+	check(first is Button and wb.is_ancestor_of(first), "Down from Workbench walks into the recipe rows")
+	pad_tap(JOY_BUTTON_B)
+	check(vp.gui_get_focus_owner() == bench, "B from a recipe row returns to the Workbench toggle")
+	ammo.grab_focus()
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	check(vp.gui_get_focus_owner() == bench, "Left from a recipe row returns to the Workbench toggle")
+	ammo.grab_focus()
+	var ammo_before := Workbench.have(profile, &"ammo")
 	pad_a()
 	await process_frame
-	check(Workbench.have(profile, &"scrap") == 0, "A on a recipe crafts through Workbench.craft")
+	check(Workbench.have(profile, &"scrap") == 0, "A on the ammo row spends 2 scrap")
+	check(Workbench.have(profile, &"ammo") == ammo_before + 60, "A on the ammo row adds 60 ammo")
+	check(ammo.disabled and ammo.focus_mode == Control.FOCUS_NONE, "with 0 scrap the row is disabled and unfocusable")
 	check(vp.gui_get_focus_owner() == bench, "focus leaves a row that just became disabled, onto the toggle")
-	pad_tap(JOY_BUTTON_DPAD_DOWN)
-	check(vp.gui_get_focus_owner() == bench, "Down with no usable rows stays on the toggle")
 	pad_tap(JOY_BUTTON_DPAD_LEFT)
 	check(vp.gui_get_focus_owner() == screen._trader_tab, "Left from Workbench returns to the Trader tab")
+	# AC 4: Replay tutorial sits on the armor -> exit Down chain; A replays the tutorial.
 	var armor: Control = screen._pad_nav.filter(func(c: Control) -> bool: return c is StashScreen.ArmorSlotView)[0]
 	armor.grab_focus()
 	pad_tap(JOY_BUTTON_DPAD_DOWN)
 	check(vp.gui_get_focus_owner() == replay, "Down from the armor slots focuses Replay tutorial")
-	check(replay.focus_mode == Control.FOCUS_ALL and not replay.disabled, "Replay tutorial can take A (pressing it starts a raid, so not pressed here)")
+	check(profile.tutorial_done, "tutorial done before the replay")
+	pad_a()
+	await process_frame
+	check(not profile.tutorial_done and screen.raids == 1, "A on Replay tutorial resets the tutorial and starts the raid")
+	# AC 5: switching to keyboard/mouse releases pad focus.
 	use_keyboard()
 	await process_frame
 	check(bench.focus_mode == Control.FOCUS_NONE and replay.focus_mode == Control.FOCUS_NONE, "keyboard/mouse releases bench and replay focus")
+	check(ammo.focus_mode == Control.FOCUS_NONE, "keyboard/mouse releases recipe row focus")
 	screen.queue_free()
 	Profile.current = null
 	await process_frame

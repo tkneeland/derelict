@@ -153,6 +153,8 @@ func _ready() -> void:
 	_pad_nav.append(bench)
 	_pad_nav.append(replay)
 	_link(tab, SIDE_RIGHT, bench)
+	bench.set_focus_neighbor(SIDE_RIGHT, bench.get_path_to(bench)) # the stash's right edge: Right and Up stay put
+	bench.set_focus_neighbor(SIDE_TOP, bench.get_path_to(bench))
 	_workbench.pad_anchor = bench
 	_workbench.relink_pad_focus()
 	_build_trader_panel()
@@ -449,7 +451,10 @@ func _exit_tree() -> void:
 func set_trader_open(on: bool) -> void:
 	_trader_on = on
 	_trader_panel.visible = on
-	if not on:
+	var focused := get_viewport().gui_get_focus_owner()
+	# Only rescue focus that the closing panel strands; opening the Workbench closes the trader with focus on its
+	# toggle, which must stay there (#299).
+	if not on and (focused == null or _trader_panel.is_ancestor_of(focused)):
 		if InputDevice.is_pad() and _trader_tab != null:
 			_trader_tab.grab_focus() # #298: the pad stays on the tab, never on a hidden button
 		else:
@@ -594,15 +599,12 @@ func refresh_repairs() -> void:
 ## Chains tab -> stock rows -> repair rows with d-pad Up/Down; every row's Left is the loadout grid (#298).
 ## Runs after each refresh_repairs, since the repair buttons are new every time.
 func _relink_trader_focus() -> void:
-	if _trader_tab == null or _stock_buttons.is_empty():
+	if _trader_tab == null:
 		return
 	var chain: Array[Control] = [_trader_tab]
 	chain.append_array(_stock_buttons)
 	for b in _repair_buttons.values():
 		chain.append(b)
-	_bench_btn.set_focus_neighbor(SIDE_LEFT, _bench_btn.get_path_to(_trader_tab)) # #299
-	_bench_btn.set_focus_neighbor(SIDE_RIGHT, _bench_btn.get_path_to(_bench_btn))
-	_bench_btn.set_focus_neighbor(SIDE_TOP, _bench_btn.get_path_to(_bench_btn))
 	for i in chain.size():
 		var c := chain[i]
 		c.set_focus_neighbor(SIDE_TOP, c.get_path_to(chain[maxi(i - 1, 0)]))
