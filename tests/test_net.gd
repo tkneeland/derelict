@@ -18,7 +18,7 @@ const SEED := NetHarness.SEED
 const DT := NetHarness.DT
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 ## A well-formed combat own-state (Player.combat_state) for hand-built snapshots.
-const OWN_COMBAT := [100.0, 12, false, 0.0, 0]
+const OWN_COMBAT := [100.0, 12, false, 0.0, 0, true]
 
 var H: NetHarness
 ## Unit worlds (not harness branches).
@@ -760,12 +760,12 @@ func scenario_hardening() -> void:
 	var tick_bad := A.client.newest_tick + 1
 	var bad_snaps := [
 		[tick_bad, 0, good_state, [[1, "x"]], OWN_COMBAT], [tick_bad, 0, [], [], OWN_COMBAT],
-		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true]], OWN_COMBAT],
+		[tick_bad, 0, good_state, [[b_id, Vector2.ZERO, 1, 1, 1.0, 0.0, true, true, true]], OWN_COMBAT],
 		[tick_bad, 0, [Vector2(NAN, 0), Vector2.ZERO, false, false, 0.0, false, 0.0, 0.0, 0.0, false, 0.0, false, 0.0], [], OWN_COMBAT],
 		[tick_bad, 0, good_state, []], # protocol 5: the combat own-state is required
-		[tick_bad, 0, good_state, [], [100.0, 12.0, false, 0.0, 0]], # ammo must be an int
-		[tick_bad, 0, good_state, [], [NAN, 12, false, 0.0, 0]], # HP must be finite
-		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0]], # four fields
+		[tick_bad, 0, good_state, [], [100.0, 12.0, false, 0.0, 0, true]], # ammo must be an int
+		[tick_bad, 0, good_state, [], [NAN, 12, false, 0.0, 0, true]], # HP must be finite
+		[tick_bad, 0, good_state, [], [100.0, 12, false, 0.0, 0]], # five fields (the protocol-12 shape)
 	]
 	var all_rejected := true
 	for s in bad_snaps:

@@ -31,7 +31,7 @@ extends Node2D
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
 ## #268 D2: a peer's RAID_STATE goes every this many snapshots outside an extract zone (20 Hz snapshots: one a second).
 const STATE_EVERY := 20
-const PROTOCOL_VERSION := 12 # v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 13 # v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -98,6 +98,14 @@ var camera: GameCamera
 var fog: FogOfWar
 ## Client: the HP/ammo HUD layer (build_hud); null on the server and in a headless client.
 var hud: CanvasLayer
+## Client (#269 D2, build_presentation): the darkness tint, its shadow budget, the ambience, the minimap and the pause menu
+## the presentation built (null on the server, in a headless client a test has not given them, and the tint on a lit level).
+var tint: CanvasModulate
+var shadow_budget: ShadowBudget
+var ambience: Ambience
+var minimap: Minimap
+var pause_menu: PauseMenu
+var presentation_built := false
 ## Client (#267 D3, build_loot_ui): the networked loot session and the loot panel over it (and their layer); null on the
 ## server and in a headless client a test has not given one.
 var looting: Looting
@@ -836,6 +844,7 @@ func _on_raid_info(info: Variant) -> void:
 		build_hud()
 		build_fog()
 		build_loot_ui()
+		build_presentation()
 		client.quick_keys = true # F / Q (and their wheels) send MED / THROW intents
 	if OS.is_debug_build() and not str(config.get("report", "")).is_empty():
 		report = FileAccess.open(config.report, FileAccess.WRITE)
@@ -907,6 +916,49 @@ func build_loot_ui() -> void:
 	client.sync_loot_view()
 
 
+## Client with a display (or a test): the rest of the single-player presentation (#269 D2, #36 S7), built from the offline
+## pieces and presentation only. Darkness and the lights (Darkness, ShadowBudget) with a Flashlight on the local avatar and
+## on every puppet (its on/off is the entry's flashlight bit); Ambience; the Minimap in the net HUD layer (no client Raid:
+## an extract shows open when it is not conditional); combat feedback (CombatFeedback: shot shake and a casing per
+## predicted shot, the hurt vignette and shake from DAMAGE, a hit marker on this client's own strikes) drawn by the net
+## HUD; and a PauseMenu in its networked mode. Idempotent; never on the server. Not built in a headless client unless a
+## test calls it. Left out: blackout (RaidEvents does not reach clients), LairLights and StalkerDread (no client captain
+## or stalker node), damage numbers (the server sends the shooter no amount).
+func build_presentation() -> void:
+	if client == null or presentation_built:
+		return
+	presentation_built = true
+	build_hud()
+	var avatar := client.local
+	CombatFeedback.load_settings()
+	Ambience.load_settings()
+	tint = Darkness.apply(self, level) # null on a lit level
+	if tint != null:
+		shadow_budget = ShadowBudget.new() # #121: only the nearest emergency lights keep shadows
+		shadow_budget.name = "ShadowBudget"
+		shadow_budget.setup(tint.get_meta("lights"), avatar)
+		add_child(shadow_budget)
+		avatar.add_child(Flashlight.new())
+		for p: Player in client.puppets.values():
+			p.add_child(Flashlight.new())
+		ambience = Ambience.new()
+		ambience.name = "Ambience"
+		ambience.setup(level, avatar, tint.get_meta("lights"))
+		add_child(ambience)
+	minimap = Minimap.new()
+	minimap.setup(level, avatar, fog, null)
+	hud.add_child(minimap)
+	CombatFeedback.watch_player(avatar, camera) # the hurt vignette and shake, from the DAMAGE event's damaged signal
+	avatar.shot_fired.connect(func(dir: Vector2) -> void:
+		CombatFeedback.shake(camera, 1.2)
+		CombatFeedback.eject_casing(avatars_node, avatar.global_position + avatar.shoulder_local(), -1.0 if absf(dir.angle()) > PI / 2.0 else 1.0))
+	client.presenting = true
+	raid_hud.presenting = true
+	pause_menu = PauseMenu.new() # Esc menu: the raid goes on under it, there is no restart (the server owns the raid)
+	pause_menu.net = self
+	add_child(pause_menu)
+
+
 func _refuse(msg: String) -> void:
 	print(msg)
 	if multiplayer.multiplayer_peer != null:
@@ -938,6 +990,8 @@ func _on_event(ev: Variant) -> void:
 
 func spawn_puppet(id: int) -> Player:
 	var p := _spawn_avatar(id, Player.NetRole.PUPPET)
+	if tint != null:
+		p.add_child(Flashlight.new()) # its cone follows the entry's flashlight bit (#269); the puppet's battery never ticks
 	FogOfWar.register(p) # hidden by this client's fog while out of its avatar's sight
 	return p
 
