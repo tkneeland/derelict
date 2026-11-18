@@ -468,11 +468,17 @@ func test_workbench_and_replay_pad_reachable() -> void:
 	check(vp.gui_get_focus_owner() == bench, "focus leaves a row that just became disabled, onto the toggle")
 	pad_tap(JOY_BUTTON_DPAD_LEFT)
 	check(vp.gui_get_focus_owner() == screen._trader_tab, "Left from Workbench returns to the Trader tab")
-	# AC 4: Replay tutorial sits on the armor -> exit Down chain; A replays the tutorial.
+	# AC 4: Replay tutorial hangs off the exit as on screen (left of Undock, above Start Raid); A replays the tutorial.
 	var armor: Control = screen._pad_nav.filter(func(c: Control) -> bool: return c is StashScreen.ArmorSlotView)[0]
+	var exit: Control = screen._start_btn if screen._start_btn.visible else screen._undock_btn
 	armor.grab_focus()
 	pad_tap(JOY_BUTTON_DPAD_DOWN)
-	check(vp.gui_get_focus_owner() == replay, "Down from the armor slots focuses Replay tutorial")
+	check(vp.gui_get_focus_owner() == exit, "Down from the armor slots still lands on the exit, never on Replay tutorial")
+	pad_tap(JOY_BUTTON_DPAD_UP if exit == screen._start_btn else JOY_BUTTON_DPAD_LEFT)
+	check(vp.gui_get_focus_owner() == replay, "from the exit, Replay tutorial is one d-pad press away (Up or Left)")
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	check(vp.gui_get_focus_owner() == armor, "Up from Replay tutorial returns to the armor slots")
+	replay.grab_focus()
 	check(profile.tutorial_done, "tutorial done before the replay")
 	pad_a()
 	await process_frame

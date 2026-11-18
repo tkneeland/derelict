@@ -279,11 +279,19 @@ func _relink_exit_focus() -> void:
 		_undock_btn.focus_mode = Control.FOCUS_ALL if InputDevice.is_pad() else Control.FOCUS_NONE
 	for c in _pad_nav:
 		if c is ArmorSlotView:
-			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(_replay_btn)) # armor -> Replay tutorial -> exit (#299)
+			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
 	var first_armor: Control = _pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]
+	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(first_armor))
+	# Replay tutorial (#299) hangs off the exit the way it sits on screen: left of Undock, above Start Raid. Down from
+	# the armor still lands on the exit, so a pad player never resets the tutorial by accident.
 	_replay_btn.set_focus_neighbor(SIDE_TOP, _replay_btn.get_path_to(first_armor))
-	_replay_btn.set_focus_neighbor(SIDE_BOTTOM, _replay_btn.get_path_to(exit))
-	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(_replay_btn))
+	_replay_btn.set_focus_neighbor(SIDE_LEFT, _replay_btn.get_path_to(_replay_btn))
+	if exit == _undock_btn:
+		_link(_replay_btn, SIDE_RIGHT, exit)
+		_replay_btn.set_focus_neighbor(SIDE_BOTTOM, _replay_btn.get_path_to(_replay_btn))
+	else:
+		_link(_replay_btn, SIDE_BOTTOM, exit)
+		_replay_btn.set_focus_neighbor(SIDE_RIGHT, _replay_btn.get_path_to(_replay_btn))
 
 
 func start_raid() -> void:
