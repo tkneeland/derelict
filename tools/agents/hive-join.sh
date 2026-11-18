@@ -10,7 +10,7 @@
 # Silent on success apart from the status. Never blocks or fails the session: the whole check runs under a watchdog
 # (HIVE_JOIN_TIMEOUT seconds, default 4) and the exit code is always 0. No network use of its own; the cached status
 # starts a detached refresh (hive.sh: at most once a minute, one at a time) that outlives the watchdog by design.
-# Env (tests): HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
+# Env (tests): HIVE_JOIN_NO_START=1 (never start a supervisor; only report what would restart), HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
 # SINGLE_ACCOUNT (and PRIVATE) mode: only the team-memory reminder and the local status line; no channel to restart.
 AG=$(cd "$(dirname "$0")" && pwd)
 if [ -z "${HIVE_JOIN_INNER:-}" ]; then
@@ -68,7 +68,8 @@ if [ "$WIN" = 1 ]; then
     && ! hive_pid_alive "$(cat "$HIVE_STATE/automerge.pid" 2>/dev/null | tr -d '\r')" && need="$need automerge"
   [ -f "$HIVE_STATE/beacon-status.json" ] && [ "$(age "$HIVE_STATE/beacon-status.json")" -gt 900 ] && need="$need beacon"
 fi
-if [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
+if [ -n "$need" ] && [ -n "${HIVE_JOIN_NO_START:-}" ]; then echo "hive: would restart${need} (HIVE_JOIN_NO_START set, nothing started)"
+elif [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
   if [ "$WIN" = 1 ]; then
     # one detached hive-start.ps1 for everything (it skips watchers that already run), so the watchdog never cuts a launch in half
     ps=powershell.exe; command -v powershell.exe >/dev/null 2>&1 || ps=powershell

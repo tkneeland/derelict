@@ -207,14 +207,39 @@ func _bag() -> Inventory:
 	return player.inventory if player != null else null
 
 
-## Top-left of grid i (0 = container, 1 = player) in panel coordinates; the pair is centred.
+## Top-left of grid i (0 = container, 1 = player) in panel coordinates; the pair is centred inside the box (#312).
 func grid_origin(i: int) -> Vector2:
+	var l := layout()
+	return l.a if i == 0 else l.b
+
+
+## Where everything sits, in panel coordinates (#312): `box` (the drawn background, centred in the panel and always inside
+## it), the two grid origins `a` / `b` and the hint's baseline `hint_at`. The box is as wide as the wider of the grid pair
+## and the controls hint, so a long hint (the bag's keyboard hint is wider than the grids) widens the box about its centre
+## instead of running off the right edge of the 640x360 view.
+func layout() -> Dictionary:
 	var g := grids()
 	var w0 := _grid_px(g[0]).x
 	var total := w0 + GAP + _grid_px(g[1]).x
 	var h := maxf(_grid_px(g[0]).y, _grid_px(g[1]).y)
-	var o := ((size - Vector2(total, h + TITLE_H)) / 2.0).floor() + Vector2(0, TITLE_H)
-	return o if i == 0 else o + Vector2(w0 + GAP, 0)
+	var hint_w := ThemeDB.fallback_font.get_string_size(_hint(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var content := Vector2(maxf(total, hint_w), TITLE_H + h + HINT_H + 1.0)
+	var box_size := content + Vector2(PAD, PAD) * 2.0
+	var pos := ((size - box_size) / 2.0).floor().clamp(Vector2.ZERO, (size - box_size).max(Vector2.ZERO))
+	var inner := pos + Vector2(PAD, PAD + TITLE_H)
+	var a := inner + Vector2(floorf((content.x - total) / 2.0), 0.0)
+	return {
+		"box": Rect2(pos, box_size),
+		"a": a,
+		"b": a + Vector2(w0 + GAP, 0),
+		"hint_at": Vector2(inner.x, inner.y + h + HINT_H),
+	}
+
+
+func _hint() -> String:
+	if looting == null:
+		return ""
+	return hint_text(looting.bag_open, InputDevice.is_pad())
 
 
 ## Stack under a point in panel coordinates, or null.
@@ -239,12 +264,13 @@ func _draw() -> void:
 	if looting == null or (not is_instance_valid(looting.current) and not looting.bag_open):
 		return
 	var g := grids()
-	var a := grid_origin(0)
-	var b := grid_origin(1)
-	var box := Rect2(a, _grid_px(g[0])).merge(Rect2(b, _grid_px(g[1])))
+	var l := layout()
+	var a: Vector2 = l.a
+	var b: Vector2 = l.b
+	var box: Rect2 = l.box
 	var font := ThemeDB.fallback_font
-	# Short grid titles above each grid; the controls hint sits under the grids, and the box widens to fit it.
-	var hint := hint_text(looting.bag_open, InputDevice.is_pad())
+	# Short grid titles above each grid; the controls hint sits under the grids, and the box widens to fit it (layout).
+	var hint := _hint()
 	var titles := []
 	if looting.bag_open:
 		titles.append(["BAG", a, Color(0.6, 0.9, 1)])
@@ -258,9 +284,7 @@ func _draw() -> void:
 			title = "PILE"
 		titles.append([title, a, Color(0.9, 0.85, 0.6)])
 		titles.append(["YOU", b, Color(0.6, 0.9, 1)])
-	var hint_at := Vector2(box.position.x, box.end.y + HINT_H)
-	box = box.merge(Rect2(hint_at, Vector2(font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 1)))
-	box = Rect2(box.position - Vector2(PAD, PAD + TITLE_H), box.size + Vector2(PAD * 2, PAD * 2 + TITLE_H))
+	var hint_at: Vector2 = l.hint_at
 	draw_rect(box, Color(0.04, 0.05, 0.07, 0.88))
 	draw_rect(box, Color(0.5, 0.55, 0.6), false, 1.0)
 	for t in titles:

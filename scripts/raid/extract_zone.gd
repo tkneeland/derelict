@@ -91,6 +91,12 @@ func breach() -> void:
 	queue_redraw()
 
 
+## Seconds standing in the (open) zone to extract, given the raid's regular `base`. The paid smuggler is instant (#310):
+## no stay timer, so a standing player leaves on the next raid tick and damage has nothing to interrupt.
+func extract_seconds(base: float) -> float:
+	return 0.0 if kind == "smuggler" else base
+
+
 ## True while `player` stands in the zone; with no player given, while any player does.
 func has_player(player: Node2D = null) -> bool:
 	for i in range(_inside.size() - 1, -1, -1): # a freed player has left

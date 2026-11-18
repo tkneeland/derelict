@@ -27,6 +27,8 @@ var _page := "main"
 var _panel: PanelContainer
 var _body: VBoxContainer
 var _true_pause := false
+## First interactive control of the current page (pad focus target).
+var _first_focus: Control
 
 
 ## [label, binding text] rows for the controls page, for the device used last (#152); Esc / Menu is listed too (fixed, not rebindable).
@@ -54,8 +56,25 @@ func _ready() -> void:
 
 ## The controls page re-lists its bindings for the new device without reopening (#152).
 func _on_device_changed(_device: int) -> void:
-	if is_open and _page == "controls":
-		_show("controls")
+	if not is_open:
+		return
+	if _page == "controls":
+		_show("controls") # rebuilds and re-grabs or releases focus itself
+	else:
+		_sync_focus()
+
+
+## Pad active: focus the page's first interactive control (#318). Keyboard/mouse: release it, never force focus.
+func _sync_focus() -> void:
+	if not is_open:
+		return
+	if InputDevice.is_pad():
+		if _first_focus != null and is_instance_valid(_first_focus) and _first_focus.is_inside_tree():
+			_first_focus.grab_focus()
+	else:
+		var f := get_viewport().gui_get_focus_owner()
+		if f != null and _panel.is_ancestor_of(f):
+			f.release_focus()
 
 
 func _process(_delta: float) -> void:
@@ -82,8 +101,8 @@ func open() -> void:
 		return
 	is_open = true
 	MouseCapture.release()
+	_panel.visible = true # before _show: a hidden control cannot take the pad focus
 	_show("main")
-	_panel.visible = true
 
 
 func close() -> void:
@@ -168,6 +187,7 @@ func _commit() -> void:
 
 func _show(page: String) -> void:
 	_page = page
+	_first_focus = null
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
@@ -179,6 +199,7 @@ func _show(page: String) -> void:
 			_build_controls()
 		_:
 			_build_main()
+	_sync_focus()
 
 
 func _build_main() -> void:
@@ -232,6 +253,8 @@ func _add_button(text: String, cb: Callable) -> void:
 	b.add_theme_font_size_override("font_size", FONT)
 	b.pressed.connect(cb)
 	_body.add_child(b)
+	if _first_focus == null:
+		_first_focus = b
 
 
 func _add_check(text: String, on: bool, cb: Callable) -> void:
@@ -257,3 +280,5 @@ func _add_slider(text: String, value01: float, cb: Callable) -> void:
 	s.value_changed.connect(cb)
 	row.add_child(s)
 	_body.add_child(row)
+	if _first_focus == null:
+		_first_focus = s

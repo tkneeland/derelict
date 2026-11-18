@@ -6,8 +6,8 @@ T=$(mktemp -d "${TMPDIR:-/tmp}/control-panel-test.XXXXXX") || exit 1
 KA=""; trap '[ -n "$KA" ] && kill $KA 2>/dev/null; kill $RC 2>/dev/null; rm -rf "$T"' EXIT
 hive_fixture "$T" || exit 1
 mkdir -p "$T/bin" "$T/state"
-for s in gh curl screen; do printf '#!/bin/bash\necho "%s $*" >> "$HIVE_TEST_LOG"\n[ "%s" = curl ] && echo 200\nexit 0\n' "$s" "$s" > "$T/bin/$s"; chmod +x "$T/bin/$s"; done
-export PATH="$T/bin:$PATH" HIVE_STATE_DIR=$T/state HIVE_ACCOUNT=alice HIVE_TEST_LOG=$T/calls.log HIVE_DRY_RUN=1
+for s in gh curl screen powershell powershell.exe pwsh; do printf '#!/bin/bash\necho "%s $*" >> "$HIVE_TEST_LOG"\n[ "%s" = curl ] && echo 200\nexit 0\n' "$s" "$s" > "$T/bin/$s"; chmod +x "$T/bin/$s"; done
+export PATH="$T/bin:$PATH" HIVE_STATE_DIR=$T/state HIVE_ACCOUNT=alice HIVE_TEST_LOG=$T/calls.log HIVE_DRY_RUN=1 HIVE_JOIN_NO_START=1 HIVE_NO_START=1 HIVE_JOIN_TIMEOUT=30
 unset HIVE_SESSION; : > "$T/calls.log"; fails=0
 ok() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 echo "HIVE_MSG_TOPIC=x" > "$T/state/msg.conf"; echo '{}' > "$T/state/msg-status.json"
@@ -72,6 +72,37 @@ case $(PATH="$T/winbin:$PATH" join) in *"CONTROL PANEL"*) ok "ps -W powershell p
 HIVE_TEST_WINCMD="99999998 1 99999998 99999998 ? 1000 12:00:00 /c/Windows/notepad.exe"
 case $(PATH="$T/winbin:$PATH" join) in *"CONTROL PANEL"*) ok "ps -W non-powershell pid: not control panel" 1;; *) ok "ps -W non-powershell pid: not control panel" 0;; esac
 
+# a missing /proc/<pid>/cmdline (PowerShell keepalive pid) is silent
+err=$(PATH="$T/winbin:$PATH" bash -c '. "$1/hive-env.sh"; hive_keepalive_running' _ "$AG" 2>&1 >/dev/null)
+[ -z "$err" ]; ok "missing /proc cmdline: no stderr noise" $?
+
+# --- Windows keepalive's headless claude is an ancestor (issue #307): HIVE_SESSION is not visible to the Bash tool's shell
+mkdir "$T/ancbin"
+printf '#!/bin/bash
+for p in $HIVE_TEST_ANC; do echo "$p"; done
+' > "$T/ancbin/powershell.exe"; chmod +x "$T/ancbin/powershell.exe"
+echo "$KA" > "$T/state/keepalive.pid"; echo "$RC" > "$T/state/keepalive-claude.pid"
+# ps -W names the claude pid (the real row for RC is "sleep"; HIVE_TEST_RCCMD picks the name)
+printf '#!/bin/bash
+if [ "$1" = -W ]; then echo "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND"; echo "  $HIVE_TEST_RC 1 $HIVE_TEST_RC $HIVE_TEST_RC ? 1000 12:00:00 $HIVE_TEST_RCCMD"; exit 0; fi
+exec /usr/bin/ps "$@"
+' > "$T/ancbin/ps"; chmod +x "$T/ancbin/ps"
+export HIVE_TEST_RC=$RC HIVE_TEST_RCCMD=/c/Users/x/.local/bin/claude.exe
+export HIVE_TEST_ANC="4242 $RC 1"
+: > "$T/calls.log"; out=$(PATH="$T/ancbin:$PATH" join)
+case $out in *"CONTROL PANEL"*) ok "claude pid is an ancestor: no banner" 1;; *) ok "claude pid is an ancestor: no banner" 0;; esac
+PATH="$T/ancbin:$PATH" pace >/dev/null; rc=$?; [ "$rc" = 0 ] && ! refused; ok "claude pid is an ancestor: pace start allowed" $?
+(PATH="$T/ancbin:$PATH"; . "$AG/hive-env.sh"; hive_guard x) 2>/dev/null; ok "claude pid is an ancestor: hive_guard allows" $?
+export HIVE_TEST_RCCMD=/c/Windows/System32/notepad.exe   # recycled pid: alive and an ancestor, but no longer claude
+case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "recycled claude pid: control panel" 0;; *) ok "recycled claude pid: control panel" 1;; esac
+export HIVE_TEST_RCCMD=/c/Users/x/.local/bin/claude.exe
+export HIVE_TEST_ANC="4242 1"   # interactive terminal on the same machine: claude pid is not an ancestor
+case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "claude pid not an ancestor: control panel" 0;; *) ok "claude pid not an ancestor: control panel" 1;; esac
+PATH="$T/ancbin:$PATH" pace >/dev/null; rc=$?; [ "$rc" != 0 ] && refused; ok "claude pid not an ancestor: pace start refused" $?
+echo 99999997 > "$T/state/keepalive-claude.pid"; export HIVE_TEST_ANC="4242 99999997"   # dead claude pid never counts
+case $(PATH="$T/ancbin:$PATH" join) in *"CONTROL PANEL"*) ok "dead claude pid: control panel" 0;; *) ok "dead claude pid: control panel" 1;; esac
+rm -f "$T/state/keepalive-claude.pid"; unset HIVE_TEST_ANC
+
 # --- --print-prompt writes no pid file; the sources set HIVE_SESSION for unattended sessions
 rm -f "$T/state/keepalive.pid"; bash "$AG/hive-keepalive.sh" --print-prompt >/dev/null 2>&1
 [ ! -e "$T/state/keepalive.pid" ]; ok "--print-prompt creates no keepalive.pid" $?
@@ -83,7 +114,9 @@ grep -q 'HIVE_SESSION=always-on' "$AG/hive-resume.sh"; ok "hive-resume.sh runs w
 # --- a pre-upgrade always-on session (no HIVE_SESSION) is recognised by its screen ancestor, not locked out
 echo "$KA" > "$T/state/keepalive.pid"
 out=$(bash -c 'exec -a "SCREEN -dmS hive-x-alice bash" bash -c "bash \"$0\" 2>&1; echo \$?" "$1"' "$AG/hive-join.sh" "$AG/hive-join.sh" 2>&1)
-case $out in *"CONTROL PANEL"*) ok "screen-session ancestor: no banner (legacy always-on)" 1;; *) ok "screen-session ancestor: no banner (legacy always-on)" 0;; esac
+if [ -n "$(ps -o ppid= -p $$ 2>/dev/null)" ]; then   # Git Bash ps has no -o: the screen-ancestor check is a no-op there
+  case $out in *"CONTROL PANEL"*) ok "screen-session ancestor: no banner (legacy always-on)" 1;; *) ok "screen-session ancestor: no banner (legacy always-on)" 0;; esac
+else echo "skip screen-session ancestor (ps -o unavailable)"; fi
 case $(join) in *"CONTROL PANEL"*) ok "no screen ancestor: banner stays" 0;; *) ok "no screen ancestor: banner stays" 1;; esac
 # --- a second keepalive does not overwrite or delete the first one's pid file
 mkdir -p "$T/ka2"; cp "$AG/hive-keepalive.sh" "$T/ka2/" 2>/dev/null; echo "$KA" > "$T/state/keepalive.pid"

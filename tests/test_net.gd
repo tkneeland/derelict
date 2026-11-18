@@ -760,12 +760,16 @@ func scenario_hardening() -> void:
 		all_rejected = all_rejected and A.client.call(&"store_snapshot", s) == false
 	check(all_rejected and A.client.snapshots_seen == seen0, "(4) malformed snapshots are rejected and not stored")
 
-	# A peer that is really gone is removed once the interpolation window has passed it.
+	# Q23 minus reconnect (#268): a peer that leaves mid-raid leaves its avatar standing in the raid, so A keeps drawing it.
 	B.set_physics_process(false)
 	B.set_process(false)
 	B.multiplayer.multiplayer_peer.close()
-	await _wait(func() -> bool: return not A.client.puppets.has(b_id), "A's puppet of the departed B to go", 5.0)
-	check(not A.client.puppets.has(b_id) and not S.server.peers.has(b_id), "(5) a puppet that stays missing is removed after the window")
+	await _wait(func() -> bool: return S.server.peers.has(b_id) and (S.server.peers[b_id] as NetServer.Peer).disconnected,
+		"the server to see B's disconnect", 5.0)
+	for i in 30:
+		await physics_frame
+	check(A.client.puppets.has(b_id) and S.server.peers.has(b_id),
+		"(5) a peer that disconnects mid-raid keeps its avatar in the raid (#268, Q23): A still draws it")
 
 
 func _cleanup() -> void:

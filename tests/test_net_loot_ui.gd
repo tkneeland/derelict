@@ -132,7 +132,7 @@ func test_units() -> void:
 			all_bad = false
 			print("  accepted a malformed event: %s" % [e])
 	check(all_bad, "%d malformed protocol-10 events are all refused" % bad.size())
-	check(NetRaid.PROTOCOL_VERSION == 10, "protocol 10 (grenades, EXPLOSION, BLAST, REFUSED, MED and THROW)")
+	check(NetRaid.PROTOCOL_VERSION >= 10, "protocol 10 or later (grenades, EXPLOSION, BLAST, REFUSED, MED and THROW; %d)" % NetRaid.PROTOCOL_VERSION)
 
 
 # --- start -------------------------------------------------------------------------------------------------------------

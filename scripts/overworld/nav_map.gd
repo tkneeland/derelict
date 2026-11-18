@@ -129,6 +129,18 @@ static func label_rect(title: String, p: Vector2) -> Rect2:
 	return r
 
 
+## A dock's name in the flight view: "WP " when it is the waypoint, then the title.
+static func world_label_text(title: String, is_wp: bool) -> String:
+	return ("WP " if is_wp else "") + title
+
+
+## The text rect of a dock's name in the flight view for a dock at screen point `p`: centred, 30 px above the dock.
+## Sized by the measured text, not a fixed box, so a long name is never cut off (#311).
+static func world_label_rect(text: String, p: Vector2) -> Rect2:
+	var w := NavInfo.text_width(text)
+	return Rect2(p + Vector2(-w * 0.5, -30.0), Vector2(w, 8.0))
+
+
 ## The "YOU" tag under the ship's dot, kept inside the map.
 static func ship_label_rect(p: Vector2) -> Rect2:
 	var w := NavInfo.text_width("YOU")

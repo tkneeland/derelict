@@ -12,7 +12,7 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 - `hive-at-mode.sh`: prints `AT·day`, `AT·night` or `MT`; `hive-at-mode.sh AT|MT` switches; `hive-at-mode.sh day <hours>` overrides night.
 - `hive-ticketmaker.sh [on|off]`: the ticket-maker switch (rule 11); the status line shows `·TM off`.
 - `hive.sh status [--short] [--cached]`: one screen of the whole hive: every account's online state, role, usage, agents, claims, queue and PRs, then fires, unhandled Discord reports and owner decisions. `--short` is what "status" in the dev channel replies with.
-- `hive-join.sh`: the SessionStart hook (install.sh merges it into `.claude/settings.json`): reminds the session to read team-memory.md, restarts a dead channel supervisor, prints the cached hive status. Never blocks the session.
+- `hive-join.sh`: the SessionStart hook (install.sh merges it into `.claude/settings.json`): reminds the session to read team-memory.md, restarts a dead channel supervisor, prints the cached hive status. Never blocks the session. `HIVE_JOIN_NO_START=1` (tests) restarts nothing; `windows/hive-start.ps1` likewise honours `HIVE_NO_START=1`.
 
 ## Watchers and merging
 - `hive-triage-watch.sh`: zero-token poller; exits with one line when Claude must act: UNTRIAGED, MYTICKET, FEATURES? PR, PEER_BEACON, DEV_IDLE, IDLE_SLOTS, PEER_QUEUE_LOW, MSG, DISCORD_BUG, DISCORD_DEV, DISCORD_APPROVED, HIVE_TAKEOVER, TM_CHECK_FAIL, MODE_MT, or a `WATCH_HOOKS` line. `--functions` sources its helpers for tests.

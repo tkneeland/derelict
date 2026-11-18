@@ -4,7 +4,8 @@ extends SceneTree
 ##   units: hello codec, player id rule, intent validation, profile path/dict refactor
 ##   (a) a raid result computed on the server lands in the server's stored profile; the client's local file is untouched
 ##   (b) forged set-credits / add-item / unknown / malformed packets are rejected, counted, and change nothing
-##   (c) death (and MIA) on the server clears the loadout and keeps the pouch
+##   (c) death (and MIA) on the server clears the loadout and keeps the pouch; a mid-raid disconnect applies nothing
+##     (#268, Q23): the id stays in use until its left-behind avatar's result (KIA when killed)
 ##   (d) a legit sell, pouch move and buy are applied, persisted and pushed back
 ##   (e) a bad or duplicate player id is refused
 ##   (f) offline mode: an old local profile file still loads, and the explicit-path refactor leaves save_path alone
@@ -262,7 +263,8 @@ func scenario_extract() -> void:
 	print("-- (a) extract on the server")
 	check(A.profile.read_only and not A.profile.save() and A.profile.credits == Profile.STARTING_CREDITS,
 		"the join push gives the client a read-only mirror of a fresh server profile")
-	check(not FileAccess.file_exists(S.profiles.path_for(IDS[0])), "joining alone writes no server file yet")
+	check(FileAccess.file_exists(S.profiles.path_for(IDS[0])) and _stored(IDS[0]).raid_in_progress,
+		"joining marks the raid started in the server's file (#268 F2: a server crash mid-raid resolves as a death)")
 	var pa := _peer(A)
 	check(pa.player_id == IDS[0] and pa.profile != null and pa.raid_inventory == pa.profile.loadout,
 		"the peer's raid inventory is the profile's loadout, the bag its avatar carries (#267)")
@@ -278,6 +280,7 @@ func scenario_extract() -> void:
 	var stored := _stored(IDS[0])
 	check(_count(stored.stash, &"rifle") == 1 and _count(stored.stash, &"ammo") == 30 and stored.loadout.items().is_empty(),
 		"the server's stored profile file has the loot in the stash")
+	check(not stored.raid_in_progress, "the settled result clears the raid-started mark")
 	var bag := ItemRegistry.get_def(&"rifle").value + 30 * ItemRegistry.get_def(&"ammo").value
 	check(stored.xp == 50 + bag / 10, "XP is awarded server-side: 50 plus 10%% of the bag value %d (got %d)" % [bag, stored.xp])
 	check(_count(A.profile.stash, &"rifle") == 1 and A.profile.xp == stored.xp, "the client's mirror shows the pushed result")
@@ -437,17 +440,35 @@ func scenario_disconnect_mia() -> void:
 	pc.profile.save()
 	check(_count(_stored(IDS[2]).loadout, &"rifle") == 1 and pc.in_raid, "fixture: the loot is saved in the loadout and the peer is in the raid")
 	C.multiplayer.multiplayer_peer.close()
-	await _wait(func() -> bool: return not S.server.peers.has(id), "the server to drop the disconnected peer")
+	await _wait(func() -> bool: return pc.disconnected, "the server to see the disconnect")
 	var stored := _stored(IDS[2])
-	check(FileAccess.file_exists(S.profiles.path_for(IDS[2])) and stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0,
-		"a mid-raid disconnect applies MIA: the loadout is lost and the file is saved")
+	check(S.server.peers.has(id) and pc.in_raid and _count(stored.loadout, &"rifle") == 1 and _count(stored.stash, &"rifle") == 0,
+		"a mid-raid disconnect applies no result (#268, Q23): the avatar stays in the raid, the saved loadout untouched")
 	var D := _branch("Dmia", IDS[2])
 	_bad.append(D)
-	check(D.start_client("127.0.0.1", _port) == OK, "the same id reconnects")
-	await _wait(func() -> bool: return D.profile != null, "the reconnected client to receive its profile")
-	check(_count(D.profile.loadout, &"rifle") == 0 and _count(D.profile.stash, &"rifle") == 0 and _peer(D).in_raid
-		and _count(D.profile.loadout, &"pistol") == 1,
-		"the reconnect gets the post-MIA profile (no rifle anywhere) and is in a fresh raid, its empty loadout armed with the kit (#267)")
+	check(D.start_client("127.0.0.1", _port) == OK, "the same id tries to reconnect")
+	await _wait(func() -> bool: return D.login_error != "", "the reconnect to be refused")
+	check(D.login_error == "in_use" and D.profile == null, "no reconnect (#156): the id is in use while its avatar is in the raid")
+	pc.avatar.take_damage(1.0e6, Vector2.LEFT, pc.avatar.global_position, null)
+	await _wait(func() -> bool: return not S.server.peers.has(id), "the left-behind avatar's result to close its peer")
+	stored = _stored(IDS[2])
+	check(stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0,
+		"killed after its disconnect, it is KIA: the loadout is lost and the file is saved")
+	# #268 F2 (T1): one run per player per raid. Rejoining the SAME raid after the result is refused (it would get a
+	# fresh kit and walk back to its own body); a new raid process starts with no one played, so it is unaffected.
+	var D2 := _branch("Dmia2", IDS[2])
+	_bad.append(D2)
+	var refused0 := S.refused
+	check(D2.start_client("127.0.0.1", _port) == OK, "the same id tries to join the same raid again after its result")
+	await _wait(func() -> bool: return D2.login_error != "", "the rejoin to be refused")
+	check(D2.login_error == "played" and D2.profile == null and D2.client == null and S.refused == refused0 + 1
+		and not NetAuth.message_for("played").is_empty(),
+		"one run per player per raid: the rejoin is refused (played), with no avatar, no kit and no profile")
+	stored = _stored(IDS[2])
+	check(stored.loadout.items().is_empty() and _count(stored.stash, &"rifle") == 0, "the refused rejoin changed nothing in the saved profile")
+	var fresh := NetRaid.new()
+	check(fresh._had_run.is_empty(), "a new raid process starts with no player marked as played")
+	fresh.free()
 
 
 # --- (e) ------------------------------------------------------------------------

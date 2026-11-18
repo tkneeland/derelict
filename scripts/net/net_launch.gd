@@ -5,7 +5,8 @@ extends RefCounted
 ##   --connect <host> [--port N]                   join a server as a client
 ## No flag: single-player exactly as before. Flags work before or after `--` (both arg lists are read).
 ## Debug-only test hooks, honoured only when OS.is_debug_build(): --net-quit-after <seconds>, --net-token <t>,
-## --net-autopilot right:<ticks>, --net-report <path>.
+## --net-autopilot right:<ticks>, --net-report <path>, --net-raid-duration <seconds> (#268: the server's raid clock
+## runs that long instead of Raid.duration_for; the real clock still runs and still ends the raid).
 ## Debug login (#156), DEBUG builds only (a release build reports an error instead of honouring them):
 ##   --dev-login <name>   a client logs in as `dev_<name>` instead of with Steam
 ##   --allow-dev-login    a server accepts dev logins (without it, it refuses them)
@@ -13,7 +14,7 @@ extends RefCounted
 enum Mode { OFFLINE, SERVER, CLIENT }
 
 const DEFAULT_PORT := 24600
-const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report"]
+const DEBUG_FLAGS := ["--net-quit-after", "--net-token", "--net-autopilot", "--net-report", "--net-raid-duration"]
 ## Set when a client login failed: Boot then ignores the net flags and starts single-player (the title route).
 static var net_disabled := false
 ## The message the login-failed screen shows (#156).
@@ -21,12 +22,13 @@ static var login_error := ""
 
 
 ## Parse `args`. Returns {mode, host, port, bind, seed (-1 = roll one), error ("" when fine), and the debug hooks
-## quit_after (0 = off), token, autopilot_ticks (0 = off), report ("" = off)}. The debug hooks are read only when
+## quit_after (0 = off), token, autopilot_ticks (0 = off), report ("" = off), raid_duration (0 = off)}. The debug hooks are read only when
 ## `debug` is true; otherwise they are skipped with their value.
 static func parse(args: PackedStringArray, debug := OS.is_debug_build()) -> Dictionary:
 	var r := {
 		"mode": Mode.OFFLINE, "host": "", "port": DEFAULT_PORT, "bind": "*", "seed": -1, "error": "",
 		"quit_after": 0.0, "token": "", "autopilot_ticks": 0, "report": "", "dev_login": "", "allow_dev_login": false,
+		"raid_duration": 0.0,
 	}
 	var i := 0
 	while i < args.size():
@@ -112,6 +114,11 @@ static func _parse_debug(r: Dictionary, flag: String, value: String, has_value: 
 				r.error = "--net-report needs a path"
 			else:
 				r.report = value
+		"--net-raid-duration":
+			if not has_value or not value.is_valid_float() or float(value) <= 0.0:
+				r.error = "--net-raid-duration needs seconds"
+			else:
+				r.raid_duration = float(value)
 
 
 ## The flags this process was started with, from both arg lists (before and after `--`).
