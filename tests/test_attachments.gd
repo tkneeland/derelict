@@ -43,6 +43,11 @@ func _initialize() -> void:
 	test_trader_and_blueprints()
 	test_loot_rolls()
 	test_sell_and_salvage_refuse_a_fitted_gun()
+	await test_bag_boxes_follow_the_gun_in_focus()
+	await test_bag_gestures_start_the_raid_swap()
+	await test_stash_gestures_are_instant()
+	await test_fitted_gun_sell_and_salvage_say_why()
+	await test_trader_rows_fit_the_screen()
 	_cleanup()
 	Profile.current = null
 	Sfx.sink = null
@@ -748,3 +753,257 @@ func test_sell_and_salvage_refuse_a_fitted_gun() -> void:
 	p.stash.auto_place(ext)
 	check(Workbench.salvage_yield(ext) == [[&"scrap", 3]], "an extended mag salvages through its recipe: 3 of 7 scrap (%s)" % [Workbench.salvage_yield(ext)])
 	check(Workbench.salvage(p, ext) == Workbench.OK and p.stash.count_of(&"scrap") == 3, "and it salvages")
+
+
+# --- D2: the bag and stash-screen UI (#380) ----------------------------------------------------------------------------
+
+## A raid world plus an offline Looting session and the bag panel (the real HUD wiring, in a 640x360 viewport).
+func ui_world(guns: Array) -> Dictionary:
+	var w := await make_world(guns)
+	var p: Player = w.player
+	var lt := Looting.new()
+	lt.setup(p)
+	lt.pouch = Inventory.secure_pouch(4, 3)
+	(w.root as Node).add_child(lt)
+	var hud := CanvasLayer.new()
+	var panel := LootPanel.new()
+	panel.setup(lt, p)
+	hud.add_child(panel)
+	(w.root as Node).add_child(hud)
+	w.looting = lt
+	w.panel = panel
+	await process_frame
+	return w
+
+
+func cell_center(panel: LootPanel, s: ItemStack) -> Vector2:
+	return panel.grid_origin(0) + (Vector2(s.pos) + Vector2(s.footprint()) / 2.0) * LootPanel.CELL
+
+
+func box_center(panel: LootPanel, slot: StringName) -> Vector2:
+	return panel.att_rect(Attachments.SLOTS.find(slot)).get_center()
+
+
+func click_at(pos: Vector2, shift := false) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.shift_pressed = shift
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+
+
+func hover_at(pos: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = pos
+	e.global_position = pos
+	root.push_input(e)
+
+
+func test_bag_boxes_follow_the_gun_in_focus() -> void:
+	var w := await ui_world([&"rifle", &"pistol"])
+	var p: Player = w.player
+	var panel: LootPanel = w.panel
+	var rifle: ItemStack = w.guns[&"rifle"]
+	var pistol: ItemStack = w.guns[&"pistol"]
+	rifle.attachments[Attachments.OPTIC] = def(&"scope")
+	(w.looting as Looting).open_bag()
+	await process_frame
+	check(panel.focus_gun() == p.gun_stack(), "with nothing hovered the boxes show the gun in hand")
+	hover_at(cell_center(panel, pistol))
+	check(panel.focus_gun() == pistol, "hovering a gun in the bag puts it in focus")
+	check(panel.slot_crossed_out(Attachments.OPTIC) and not panel.slot_crossed_out(Attachments.MUZZLE),
+			"the pistol's OPT box is crossed out, MUZ and MAG are not")
+	hover_at(cell_center(panel, rifle))
+	check(panel.focus_gun() == rifle and not panel.slot_crossed_out(Attachments.OPTIC), "the rifle takes all three")
+	hover_at(Vector2(2, 2))
+	check(panel.focus_gun() == rifle, "hovering empty space keeps the last gun")
+	check(ItemTooltip.tooltip_for(panel.stack_at(box_center(panel, Attachments.OPTIC))).contains("Scope"), "hovering a filled box shows that attachment's tooltip")
+	var box: Rect2 = panel.att_rect(2)
+	var armor: Rect2 = panel.slot_rect(3)
+	check(box.position.y > armor.end.y and box.position.x == armor.position.x, "the boxes sit under the four armor boxes")
+	check((panel.layout().box as Rect2).encloses(box) and Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(panel.layout().box),
+			"the boxes and the panel stay on the 640x360 screen")
+	var hint := LootPanel.hint_text(true, false)
+	check(hint.contains("drop on gun: attach"), "the bag hint names the gesture (%s)" % hint)
+	await teardown(w)
+
+
+func test_bag_gestures_start_the_raid_swap() -> void:
+	var w := await ui_world([&"rifle", &"pistol"])
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var panel: LootPanel = w.panel
+	var rifle: ItemStack = w.guns[&"rifle"]
+	var pistol: ItemStack = w.guns[&"pistol"]
+	var scope := stack(&"scope")
+	var ext := stack(&"ext_mag")
+	p.inventory.auto_place(scope)
+	p.inventory.auto_place(ext)
+	lt.open_bag()
+	await process_frame
+	# Shift-click mounts on the gun in focus.
+	hover_at(cell_center(panel, pistol))
+	var decoy := stack(&"suppressor") # no pistol-suppressor conflict: use a scope that cannot mount on a pistol
+	decoy = stack(&"scope")
+	p.inventory.auto_place(decoy)
+	click_at(cell_center(panel, decoy), true)
+	check(not p.attaching and Attachments.mounted(pistol, Attachments.OPTIC) == null, "shift-click a scope with the pistol in focus: refused, nothing starts (it goes to the pouch)")
+	hover_at(cell_center(panel, rifle))
+	click_at(cell_center(panel, scope), true)
+	check(p.attaching and not lt.bag_open, "shift-click a scope with the rifle in focus starts the 3 s swap and closes the bag")
+	tick(p, 3.0)
+	check(Attachments.mounted(rifle, Attachments.OPTIC) == def(&"scope") and scope.owner_inventory == null, "the swap mounts it on the rifle")
+	# Dropping a held attachment: wrong box refused, its own box mounts.
+	lt.open_bag()
+	await process_frame
+	click_at(cell_center(panel, ext))
+	check(panel.cursor.held == ext, "a plain click holds the extended mag")
+	click_at(box_center(panel, Attachments.MUZZLE))
+	check(not p.attaching and panel.cursor.held == ext and lt.bag_open, "dropping it on the MUZ box is refused; the hand keeps it")
+	click_at(cell_center(panel, rifle))
+	check(p.attaching and not lt.bag_open and panel.cursor.held == null and ext.owner_inventory == p.inventory,
+			"dropping it on the rifle's cell starts the swap, closes the bag and puts the stack back in the bag until it ends")
+	tick(p, 3.0)
+	check(Attachments.mounted(rifle, Attachments.MAG) == def(&"ext_mag"), "the swap mounts the mag")
+	# A held scope dropped on the pistol is refused (no optic slot); its own box is the OPT box.
+	var scope2 := stack(&"scope")
+	p.inventory.auto_place(scope2)
+	lt.open_bag()
+	await process_frame
+	click_at(cell_center(panel, scope2))
+	click_at(cell_center(panel, pistol))
+	check(not p.attaching and panel.cursor.held == scope2, "a held scope dropped on the pistol is refused; the hand keeps it")
+	hover_at(cell_center(panel, rifle)) # the refused drop above put the pistol in focus
+	click_at(box_center(panel, Attachments.OPTIC))
+	check(p.attaching and Attachments.mounted(rifle, Attachments.OPTIC) == def(&"scope"),
+			"with the rifle hovered again, the OPT box takes a scope: a replacement swap starts")
+	tick(p, 3.0)
+	check(p.inventory.count_of(&"scope") == 1 and world_count(&"scope", [p.inventory]) == 2, "the replaced scope went to the bag; none lost or copied")
+	# Clicking a filled box with an empty hand removes it (timed, bag closes).
+	lt.open_bag()
+	await process_frame
+	click_at(box_center(panel, Attachments.MAG))
+	check(p.attaching and not lt.bag_open, "click a filled MAG box with an empty hand: the removal swap starts and the bag closes")
+	tick(p, 3.0)
+	check(Attachments.mounted(rifle, Attachments.MAG) == null and p.inventory.count_of(&"ext_mag") == 1, "the extended mag is back in the bag")
+	lt.open_bag()
+	await process_frame
+	click_at(box_center(panel, Attachments.MAG))
+	check(not p.attaching and lt.bag_open, "clicking an empty box does nothing")
+	await teardown(w)
+
+
+# --- the stash screen: instant gestures --------------------------------------------------------------------------------
+
+func stash_screen() -> StashScreen:
+	Profile.current = Profile.new()
+	var s: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(s)
+	return s
+
+
+func clear(inv: Inventory) -> void:
+	for s in inv.items():
+		inv.remove(s)
+
+
+func test_stash_gestures_are_instant() -> void:
+	var screen := stash_screen()
+	await process_frame
+	var p := screen.profile
+	clear(p.stash)
+	clear(p.loadout)
+	var rifle := stack(&"rifle")
+	var pistol := stack(&"pistol")
+	var scope := stack(&"scope")
+	var ext := stack(&"ext_mag")
+	var sup := stack(&"suppressor")
+	for s: ItemStack in [rifle, pistol, scope, ext, sup]:
+		p.stash.auto_place(s)
+	screen.note_focus(pistol)
+	check(screen.focus_gun() == pistol and screen.slot_crossed_out(Attachments.OPTIC) and not screen.slot_crossed_out(Attachments.MAG),
+			"the stash boxes show the last touched gun; the pistol's OPT box is crossed out")
+	var decoy := stack(&"scope")
+	p.stash.auto_place(decoy)
+	screen.on_cell_pressed(p.stash, decoy.pos, MOUSE_BUTTON_LEFT, true)
+	check(Attachments.mounted(pistol, Attachments.OPTIC) == null, "shift-click a scope with the pistol in focus is not mounted (it quick-moves instead)")
+	screen.note_focus(rifle)
+	screen.on_cell_pressed(p.stash, sup.pos, MOUSE_BUTTON_LEFT, true)
+	check(Attachments.mounted(rifle, Attachments.MUZZLE) == def(&"suppressor") and sup.owner_inventory == null,
+			"shift-click a suppressor mounts it on the rifle in focus, instantly")
+	# Drop on the gun's cell.
+	screen.on_cell_pressed(p.stash, ext.pos, MOUSE_BUTTON_LEFT)
+	check(screen.cursor.held == ext, "a plain click holds the extended mag")
+	screen.on_att_slot_clicked(Attachments.OPTIC)
+	check(screen.cursor.held == ext and Attachments.mounted(rifle, Attachments.OPTIC) == null, "dropping it on the OPT box is refused; the hand keeps it")
+	screen.on_cell_pressed(p.stash, rifle.pos, MOUSE_BUTTON_LEFT)
+	check(screen.cursor.held == null and Attachments.mounted(rifle, Attachments.MAG) == def(&"ext_mag"), "dropping it on the rifle's cell mounts it at once")
+	# Held scope on the pistol's cell: refused; on the OPT box: mounted.
+	screen.on_cell_pressed(p.stash, scope.pos, MOUSE_BUTTON_LEFT)
+	screen.on_cell_pressed(p.stash, pistol.pos, MOUSE_BUTTON_LEFT)
+	check(screen.cursor.held == scope and Attachments.mounted(pistol, Attachments.OPTIC) == null, "a held scope on the pistol is refused")
+	screen.on_att_slot_clicked(Attachments.OPTIC) # focus is the pistol now (the click above touched it)
+	check(screen.cursor.held == scope, "the pistol has no optic box to drop on")
+	screen.note_focus(rifle)
+	screen.on_att_slot_clicked(Attachments.OPTIC)
+	check(screen.cursor.held == null and Attachments.mounted(rifle, Attachments.OPTIC) == def(&"scope"), "a held scope on the rifle's OPT box mounts it")
+	# Click a filled box with an empty hand: removed into the stash.
+	screen.on_att_slot_clicked(Attachments.MUZZLE)
+	check(Attachments.mounted(rifle, Attachments.MUZZLE) == null and p.stash.count_of(&"suppressor") == 1, "clicking a filled MUZ box removes it into the stash")
+	# The change is saved.
+	check(StashScreen.help_text(true, false).contains("Drop on gun: attach"), "the stash hint names the gesture")
+	screen.free()
+	Profile.current = null
+
+
+func test_fitted_gun_sell_and_salvage_say_why() -> void:
+	var screen := stash_screen()
+	await process_frame
+	var p := screen.profile
+	clear(p.stash)
+	var rifle := with(&"rifle", [&"scope"])
+	p.stash.auto_place(rifle)
+	screen.set_trader_open(true)
+	var credits := p.credits
+	screen.on_item_clicked(rifle, false)
+	check(p.credits == credits and rifle.owner_inventory == p.stash and screen._notice.text == "Remove attachments first",
+			"the trader sell path says: Remove attachments first (%s)" % screen._notice.text)
+	check(screen.sell_label(rifle) == "ATT", "the grid cell shows ATT, not a price, while the trader is open")
+	screen.set_trader_open(false)
+	var wb: WorkbenchPanel = screen._workbench
+	wb.set_salvage_mode(true)
+	var row := -1
+	for i in wb._entries.size():
+		if wb._entries[i].get("salvage") == rifle:
+			row = i
+	check(row >= 0 and wb.row(row).disabled and wb.row(row).text.contains("Remove attachments first"),
+			"the Workbench salvage row for a fitted gun is disabled and says why (%s)" % [wb.row(row).text if row >= 0 else "no row"])
+	p.detach(rifle, Attachments.OPTIC)
+	check(not wb.row(row).disabled and not wb.row(row).text.contains("Remove"), "once the scope is off the row is live again")
+	screen.free()
+	Profile.current = null
+
+
+func test_trader_rows_fit_the_screen() -> void:
+	var screen := stash_screen()
+	await process_frame
+	screen.set_trader_open(true)
+	await process_frame
+	var panel: Control = screen._trader_panel
+	check(screen._stock_buttons.size() == 11, "the trader lists 11 stock rows")
+	var worst := 0.0
+	var prev: Button
+	var ok := true
+	for b: Button in screen._stock_buttons:
+		var r := Rect2(panel.global_position + b.position, b.size)
+		worst = maxf(worst, r.end.y)
+		ok = ok and Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(r) and (prev == null or b.position.y >= prev.position.y + prev.size.y)
+		prev = b
+	check(ok, "every stock row is on the 640x360 screen and below the one above (last row ends at y %d)" % worst)
+	var box: Control = screen._repair_box
+	check(box.global_position.y >= worst, "the repair section starts below the last stock row")
+	screen.free()
+	Profile.current = null

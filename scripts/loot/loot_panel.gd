@@ -29,6 +29,11 @@ var pad_cursor := Vector2i.ZERO
 ## Stack on the mouse cursor (#179) and a press made while holding: {button, targets}, resolved on release.
 var cursor := StackCursor.new()
 var _drag: Dictionary = {}
+## Weapon attachments (#380): the last gun in the bag the mouse or pad cursor hovered; the three boxes show it.
+var _focus_gun: ItemStack
+const ATT_LABEL_H := 10 # the "ATTACH" caption above the three attachment boxes (under the four armor boxes)
+## The 3-letter caption of each attachment box.
+const SLOT_LABELS := {&"muzzle": "MUZ", &"optic": "OPT", &"mag": "MAG"}
 
 
 func setup(p_looting: Looting, p_player: Player) -> void:
@@ -92,6 +97,8 @@ func _input(event: InputEvent) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _tip != null:
 		_tip.show_for(stack_at(event.position), event.position, size) # hover tooltip (#115)
+	if event is InputEventMouseMotion:
+		_note_focus(stack_at(event.position))
 	if _pad_gui_input(event):
 		return
 	if event is InputEventMouseMotion and not _drag.is_empty():
@@ -112,6 +119,13 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT and cursor.is_holding() and looting.wear_held(cursor, slot):
 			looting.close_bag()
 		return
+	var aslot := att_slot_at(mb.position)
+	if aslot != &"": # #380: a held attachment on its box mounts it; an empty hand on a filled box removes it
+		accept_event()
+		_tip.hide_tip()
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_att_box_click(aslot)
+		return
 	var hit := cell_at(mb.position)
 	if hit.is_empty() and not cursor.is_holding():
 		return # empty hand, nothing under the click: leave the event alone, as before #179
@@ -119,6 +133,13 @@ func _gui_input(event: InputEvent) -> void:
 	_tip.hide_tip()
 	if hit.is_empty():
 		return
+	if looting.bag_open and cursor.is_holding() and mb.button_index == MOUSE_BUTTON_LEFT and not mb.shift_pressed \
+			and cursor.held.def.is_attachment():
+		var target: ItemStack = hit.inv.item_at(hit.cell)
+		if target != null and not Attachments.slots_for(target.def).is_empty(): # #380: dropped on a gun's cell
+			_focus_gun = target if target.owner_inventory == _bag() else _focus_gun
+			_mount_held(target) # a gun with no such slot refuses; the hand keeps the attachment
+			return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
 		var s: ItemStack = hit.inv.item_at(hit.cell)
 		if s == null:
@@ -127,6 +148,8 @@ func _gui_input(event: InputEvent) -> void:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				looting.transfer(s)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if s.def.is_attachment() and hit.grid == RaidIntents.GRID_BAG and _mount_on_focus(s): # #380
+				return
 			# #309: shift-click armor swaps it into its slot (2.5 s, a hit cancels); the bag grid only, pouch armor moves out
 			if ArmorSet.fits(s) and hit.grid == RaidIntents.GRID_BAG:
 				if looting.wear(s):
@@ -140,6 +163,76 @@ func _gui_input(event: InputEvent) -> void:
 		_cell_click(hit, mb.button_index)
 	else:
 		_drag = {"button": mb.button_index, "targets": [hit]}
+
+
+# --- weapon attachments (#380) ---------------------------------------------
+
+## Remembers a hovered gun of the bag as the gun in focus (anything else leaves the focus alone).
+func _note_focus(s: ItemStack) -> void:
+	if s != null and not Attachments.slots_for(s.def).is_empty() and s.owner_inventory == _bag():
+		_focus_gun = s
+
+
+## The gun the three boxes show: the last hovered bag gun while it is still in the bag, else the gun in hand.
+func focus_gun() -> ItemStack:
+	if _focus_gun != null and _focus_gun.owner_inventory == _bag() and _bag() != null:
+		return _focus_gun
+	return player.gun_stack() if player != null else null
+
+
+## Where the attachment column starts: under the four armor boxes.
+func att_origin() -> Vector2:
+	return (layout().armor as Vector2) + Vector2(0, ArmorSet.SLOTS.size() * (SLOT + SLOT_GAP) + ATT_LABEL_H)
+
+
+func att_rect(i: int) -> Rect2:
+	return Rect2(att_origin() + Vector2(0, i * (SLOT + SLOT_GAP)), Vector2(SLOT, SLOT))
+
+
+## The attachment slot box under a panel point (&"" when none, or outside the bag view).
+func att_slot_at(pos: Vector2) -> StringName:
+	if not _armor_shown():
+		return &""
+	for i in Attachments.SLOTS.size():
+		if att_rect(i).has_point(pos):
+			return Attachments.SLOTS[i]
+	return &""
+
+
+## A click on a box: a held attachment for that slot mounts on the gun in focus; an empty hand on a filled box removes it.
+func _att_box_click(slot: StringName) -> void:
+	var gun := focus_gun()
+	if gun == null:
+		return
+	if cursor.is_holding():
+		if cursor.held.def.is_attachment() and cursor.held.def.attach_slot == slot:
+			_mount_held(gun)
+	elif Attachments.mounted(gun, slot) != null and looting.attach(gun, null, slot):
+		looting.close_bag()
+
+
+## Puts the held attachment back in its grid and starts the timed mount on `gun`. False (hand untouched) when it doesn't fit.
+func _mount_held(gun: ItemStack) -> bool:
+	var held := cursor.held
+	if held == null or not Attachments.fits(gun, held.def, held.def.attach_slot):
+		return false
+	if not looting.release_hold():
+		return false
+	if looting.attach(gun, held, held.def.attach_slot):
+		looting.close_bag()
+		return true
+	return false
+
+
+## Shift-click / pad A on an attachment in the bag: mount it on the gun in focus when it fits. False = not handled.
+func _mount_on_focus(att: ItemStack) -> bool:
+	var gun := focus_gun()
+	if gun == null or not Attachments.fits(gun, att.def, att.def.attach_slot):
+		return false
+	if looting.attach(gun, att, att.def.attach_slot):
+		looting.close_bag()
+		return true
+	return false
 
 
 # --- stack splitting (#179) -----------------------------------------------
@@ -236,7 +329,7 @@ func layout() -> Dictionary:
 	if _armor_shown():
 		armor_w = ARMOR_COL
 		total += armor_w
-		h = maxf(h, ArmorSet.SLOTS.size() * (SLOT + SLOT_GAP) - SLOT_GAP)
+		h = maxf(h, (ArmorSet.SLOTS.size() + Attachments.SLOTS.size()) * (SLOT + SLOT_GAP) - SLOT_GAP + ATT_LABEL_H)
 	var hint_w := ThemeDB.fallback_font.get_string_size(_hint(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	var content := Vector2(maxf(total, hint_w), TITLE_H + h + HINT_H + 1.0)
 	var box_size := content + Vector2(PAD, PAD) * 2.0
@@ -281,6 +374,11 @@ func _hint() -> String:
 
 ## Stack under a point in panel coordinates, or null.
 func stack_at(pos: Vector2) -> ItemStack:
+	var aslot := att_slot_at(pos)
+	if aslot != &"":
+		var gun := focus_gun()
+		var m := Attachments.mounted(gun, aslot)
+		return ItemStack.new(m) if m != null else null # a throwaway for the tooltip
 	var slot := slot_at(pos)
 	if slot != &"":
 		return player.armor.piece(slot) if player != null and player.armor != null else null
@@ -331,6 +429,7 @@ func _draw() -> void:
 		draw_string(font, t[1] + Vector2(0, -4), t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, t[2])
 	draw_string(font, hint_at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.65, 0.7))
 	_draw_armor_slots(font)
+	_draw_attachment_slots(font)
 	_draw_grid(g[0], a)
 	_draw_grid(g[1], b)
 	_draw_pad(g, box)
@@ -360,6 +459,41 @@ func _draw_armor_slots(font: Font) -> void:
 			draw_string(font, r.position + Vector2(2, 15), String(slot).substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
 
 
+## The three attachment boxes (#380) under the armor boxes, showing the gun in focus: what is mounted, else the slot's
+## name; a slot the gun lacks (the pistol's optic) is crossed out. A held attachment lights the box it fits.
+## True when the gun in focus has no such slot: its box is drawn crossed out (the pistol takes no optic).
+func slot_crossed_out(slot: StringName) -> bool:
+	var gun := focus_gun()
+	return gun != null and not Attachments.slots_for(gun.def).has(slot)
+
+
+func _draw_attachment_slots(font: Font) -> void:
+	if not _armor_shown():
+		return
+	var gun := focus_gun()
+	draw_string(font, att_origin() + Vector2(0, -2), "GUN", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
+	var mouse := get_local_mouse_position()
+	var held := cursor.held
+	for i in Attachments.SLOTS.size():
+		var slot := Attachments.SLOTS[i]
+		var r := att_rect(i)
+		draw_rect(r, Color(0.12, 0.14, 0.18, 0.9))
+
+		var edge := Color(0.55, 0.6, 0.65)
+		if held != null and Attachments.fits(gun, held.def, slot) and r.has_point(mouse):
+			edge = Color(1, 0.85, 0.3)
+		draw_rect(r, edge, false, 1.0)
+		var m := Attachments.mounted(gun, slot)
+		if m != null:
+			ItemIcons.draw(self, m, Rect2(r.position + Vector2(4, 4), Vector2(16, 16)))
+		else:
+			draw_string(font, r.position + Vector2(2, 15), LootPanel.SLOT_LABELS[slot],
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
+		if slot_crossed_out(slot): # this gun has no such slot
+			draw_line(r.position + Vector2(2, 2), r.end - Vector2(2, 2), Color(0.9, 0.3, 0.3), 1.0)
+			draw_line(r.position + Vector2(r.size.x - 2, 2), r.position + Vector2(2, r.size.y - 2), Color(0.9, 0.3, 0.3), 1.0)
+
+
 func _draw_grid(inv: Inventory, o: Vector2) -> void:
 	if inv == null:
 		return
@@ -380,7 +514,7 @@ static func hint_text(bag: bool, pad: bool) -> String:
 	if pad:
 		t = "{ui_accept}: pouch  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
 	elif bag:
-		t = "click: hold  right-click: half  shift-click: pouch / wear armor  Shift+right: drop"
+		t = "click: hold  right: half  shift-click: pouch/wear/attach  drop on gun: attach  Shift+right: drop"
 	else:
 		t = "click: hold  right-click: half  shift-click: move  {interact}/{menu}: close"
 	return InputGlyphs.fill_for(t, pad)
@@ -410,7 +544,10 @@ func _pad_gui_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed(&"ui_accept"):
 		var s := _pad_stack()
 		if s != null and looting.bag_open:
-			looting.bag_move(s)
+			if s.def.is_attachment() and s.owner_inventory == _bag() and _mount_on_focus(s): # #380
+				pass
+			else:
+				looting.bag_move(s)
 		elif s != null:
 			looting.transfer(s)
 	elif event.is_action_pressed(&"ui_select") and looting.bag_open:
@@ -450,6 +587,7 @@ func _pad_move(step: Vector2i) -> void:
 		c.x = 0
 	inv = g[pad_grid]
 	pad_cursor = c.clamp(Vector2i.ZERO, Vector2i(inv.width - 1, inv.height - 1))
+	_note_focus(inv.item_at(pad_cursor)) # #380: the gun under the cursor is the one the boxes show
 
 
 ## Cursor and pad button hints, drawn only while the pad has focus.
