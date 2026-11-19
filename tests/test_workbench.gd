@@ -411,6 +411,9 @@ func test_salvage_panel() -> void:
 	check(panel.salvage_mode and panel._rows.size() == 2, "salvage mode lists the rifle and the cap, not the scrap (%d rows)" % panel._rows.size())
 	check(panel.row(0).text == "Salvage Rifle\n-> 11 Scrap", "row shows the item and its yield: " + panel.row(0).text)
 	check(Workbench.needs_confirm(rifle) and not Workbench.needs_confirm(cap), "rifle (700 cr) needs a confirm, cap (120 cr) does not")
+	var perked := stack(&"cap")
+	perked.perk = &"pockets"
+	check(Workbench.needs_confirm(perked), "a cheap piece with a rolled perk still needs a confirm")
 	panel.row(0).pressed.emit()
 	check(rifle.owner_inventory == p.stash and panel.row(0).text.begins_with("Sure? Rifle"), "first press only arms: " + panel.row(0).text)
 	root.add_child(panel)
@@ -426,6 +429,7 @@ func test_salvage_panel() -> void:
 	panel.row(0).pressed.emit()
 	check(rifle.owner_inventory == null and count(p, &"scrap") == 14, "two presses salvage the rifle (+11 scrap)")
 	check(panel._rows.is_empty(), "nothing left to salvage")
+	check(panel._status.text == "Nothing to salvage in the stash", "an empty list says so: " + panel._status.text)
 	panel.set_salvage_mode(false)
 	check(panel._rows.size() == Workbench.RECIPES.size(), "back to the recipes")
 	panel.free()
