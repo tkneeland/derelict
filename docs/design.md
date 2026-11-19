@@ -638,7 +638,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
 - **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
-  overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  overlay. Continue is the button, Enter / Space / Esc / R, or Start / A / B on a pad, with the hint following the device (#344). It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
   simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
   `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
   (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
@@ -1039,7 +1039,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
   through; X interacts; Y reloads; RB fires; LB throws a grenade (hold: pick the throwable); LT uses an item (#182); d-pad left / up / right pick weapons 1 / 2 / 3
   (the d-pad does not move); d-pad down uses a med (hold: pick the med, right stick aims the wheel); right-stick click toggles the flashlight; Back opens the bag;
-  Start is the menu button (closes panels, continues from the raid result screen). In menus A accepts and B backs out.
+  Start is the menu button (closes panels, continues from the raid result screen, as do A and B, #344). In menus A accepts and B backs out.
 - Last-used device: a pad button or a stick past 0.25 makes the pad active; a key, a mouse click or mouse movement
   makes keyboard/mouse active. The active device picks the aim source, the button hints and whether pad UI focus exists.
 - Right-stick aim: past a 0.25 deadzone the stick aims, the crosshair sits 80 px out along it (also the grenade

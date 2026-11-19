@@ -35,6 +35,8 @@ func _initialize() -> void:
 	test_quit_mid_raid()
 	await test_continue_button_reaches_stash()
 	await test_continue_keys()
+	test_continue_pad()
+	test_continue_hint_follows_the_device()
 	await test_overflow_with_many_items()
 	test_mia_time_is_exact()
 	test_mia_lost_value()
@@ -549,3 +551,58 @@ func test_mia_lost_value() -> void:
 	check(s.item_value == expect and expect > 0, "MIA lost value is the bag (got %d, want %d)" % [s.item_value, expect])
 	check("\n".join(s.lines()).contains("Items lost: %d cr" % expect), "the MIA text says what was lost")
 	teardown(w)
+
+
+func pad_button(b: JoyButton, pressed := true) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = pressed
+	return e
+
+
+## #344: Start, A and B on a pad continue the result screen, once.
+func test_continue_pad() -> void:
+	for b: JoyButton in [JOY_BUTTON_START, JOY_BUTTON_A, JOY_BUTTON_B]:
+		var ui := RaidSummary.new()
+		root.add_child(ui)
+		ui.setup(RaidStats.new())
+		var got := [0]
+		ui.continued.connect(func() -> void: got[0] += 1)
+		ui._unhandled_input(pad_button(b, false))
+		check(got[0] == 0, "pad button %d released does nothing" % b)
+		ui._unhandled_input(pad_button(b))
+		check(got[0] == 1, "pad button %d continues" % b)
+		ui._unhandled_input(pad_button(b))
+		check(got[0] == 1, "pad button %d continues only once" % b)
+		ui.queue_free()
+	var other := RaidSummary.new()
+	root.add_child(other)
+	other.setup(RaidStats.new())
+	var n := [0]
+	other.continued.connect(func() -> void: n[0] += 1)
+	other._unhandled_input(pad_button(JOY_BUTTON_X))
+	check(n[0] == 0, "other pad buttons do nothing")
+	other.queue_free()
+
+
+## #344: the hint under Continue follows the active device without reopening, and fits the screen.
+func test_continue_hint_follows_the_device() -> void:
+	var pad_ev := pad_button(JOY_BUTTON_A)
+	var key_ev := InputEventKey.new()
+	key_ev.keycode = KEY_E
+	key_ev.pressed = true
+	InputDevice.note(key_ev)
+	var ui := RaidSummary.new()
+	root.add_child(ui)
+	ui.setup(RaidStats.new())
+	check(ui.hint.text == "Enter / Space / Esc / R", "kbm hint (got '%s')" % ui.hint.text)
+	InputDevice.note(pad_ev)
+	check(ui.hint.text == "A / B / Menu", "the hint re-words for the pad (got '%s')" % ui.hint.text)
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(ui.hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RaidSummary.FONT).x
+	check(w <= 320.0 and ui.hint.position.x + 320.0 <= 640.0, "the pad hint fits its 320 px label (%f)" % w)
+	InputDevice.note(key_ev)
+	check(ui.hint.text == "Enter / Space / Esc / R", "the hint flips back to keys (got '%s')" % ui.hint.text)
+	w = font.get_string_size(ui.hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RaidSummary.FONT).x
+	check(w <= 320.0 and ui.hint.position.y + 16.0 <= 360.0, "the kbm hint fits its 320 px label (%f)" % w)
+	ui.queue_free()
