@@ -100,6 +100,122 @@ static func craft(profile: Profile, recipe: Dictionary) -> StringName:
 	return OK
 
 
+# --- Salvage (#379, grill Q56) -------------------------------------------------------------------------------------------
+## Salvage turns an unwanted stash item into crafting materials: SALVAGE_PERCENT of what crafting it takes. Rules (design.md,
+## Workbench > Salvage): an item a recipe makes returns, per input, SALVAGE_PERCENT of (input x units / recipe count), rounded
+## down but at least 1, once the stack holds one whole recipe batch; so salvage never returns more than the item's inputs
+## and crafting then salvaging can never create materials. Anything else (no recipe, or less than a batch) is valued by
+## credits: SALVAGE_PERCENT of its value in scrap (alien items in alien alloy), rounded down, no minimum. A broken gun still
+## salvages at full yield. Materials, blueprints and key items never salvage.
+
+const SALVAGE_PERCENT := 50
+## Salvaging asks to confirm first when the stack is worth more than this many credits (value x count, worn or not).
+const SALVAGE_CONFIRM_VALUE := 150
+## Never salvaged: the materials themselves (no loop), and key or quest items. Blueprints are excluded by Blueprints.
+const NOT_SALVAGEABLE: Array[StringName] = [&"scrap", &"alien_alloy", &"captain_id"]
+## Items with no recipe that are alien: their value table yields alien alloy, not scrap. None exist yet beyond the alloy.
+const ALIEN_ITEMS: Array[StringName] = []
+## Reasons a salvage is refused (plus FULL when the materials do not fit).
+const NOT_SALVAGEABLE_REASON := &"not_salvageable"
+const NOT_IN_STASH := &"not_in_stash"
+
+
+## The first recipe that makes an item, built-in ones before blueprint ones; {} when none does. Every recipe counts, learned
+## or not: an item's materials do not depend on what this player knows.
+static func recipe_for(id: StringName) -> Dictionary:
+	for r in RECIPES:
+		if r.output == id:
+			return r
+	for b in Blueprints.ids():
+		var r := Blueprints.recipe(b)
+		if r.output == id:
+			return r
+	return {}
+
+
+## What salvaging a stack yields: [material id, count] pairs (empty = nothing; the item can't be salvaged).
+static func salvage_yield(stack: ItemStack) -> Array:
+	var id := stack.def.id
+	if id in NOT_SALVAGEABLE or Blueprints.is_blueprint(id):
+		return []
+	var out := []
+	var r := recipe_for(id)
+	if not r.is_empty() and stack.count >= r.count: # at least one whole batch: per-input yield
+		for pair in r.inputs:
+			var n := maxi(1, int(pair[1]) * stack.count * SALVAGE_PERCENT / (100 * int(r.count)))
+			out.append([pair[0], n])
+		return out
+	var mat := &"alien_alloy" if id in ALIEN_ITEMS else &"scrap"
+	var n := stack.def.value * stack.count * SALVAGE_PERCENT / (100 * ItemRegistry.get_def(mat).value)
+	if n > 0:
+		out.append([mat, n])
+	return out
+
+
+static func can_salvage(stack: ItemStack) -> bool:
+	return not salvage_yield(stack).is_empty()
+
+
+## True when the panel must ask before salvaging this stack (worth more than SALVAGE_CONFIRM_VALUE).
+static func needs_confirm(stack: ItemStack) -> bool:
+	return stack.def.value * stack.count > SALVAGE_CONFIRM_VALUE
+
+
+## Stash stacks that can be salvaged, in stash order.
+static func salvageable(profile: Profile) -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	for s in profile.stash.items():
+		if can_salvage(s):
+			out.append(s)
+	return out
+
+
+## OK, or why this stack can't be salvaged now: NOT_IN_STASH, NOT_SALVAGEABLE_REASON, or FULL (the materials won't fit
+## even with the item's cells freed). Changes nothing.
+static func salvage_status(profile: Profile, stack: ItemStack) -> StringName:
+	if stack == null or stack.owner_inventory != profile.stash:
+		return NOT_IN_STASH
+	var y := salvage_yield(stack)
+	if y.is_empty():
+		return NOT_SALVAGEABLE_REASON
+	var scratch := Inventory.new(profile.stash.width, profile.stash.height) # dry run: the stash minus this stack
+	for s in profile.stash.items():
+		if s != stack:
+			var d := ItemStack.new(s.def, s.count)
+			scratch.place(d, s.pos, s.rotated)
+	for o in _yield_stacks(y):
+		if not scratch.auto_place(o):
+			return FULL
+	return OK
+
+
+## Salvages a stash stack in one step: removes it, adds its materials and saves. Atomic: OK on success, otherwise the
+## reason (see salvage_status) with the stash exactly as it was. A client mirror (read_only) never salvages.
+static func salvage(profile: Profile, stack: ItemStack) -> StringName:
+	if profile.read_only:
+		return NOT_SALVAGEABLE_REASON
+	var st := salvage_status(profile, stack)
+	if st != OK:
+		return st
+	var outs := _yield_stacks(salvage_yield(stack))
+	var snap := _snapshot(profile.stash)
+	profile.stash.remove(stack)
+	for i in outs.size():
+		if i == fail_output_at or not profile.stash.auto_place(outs[i]):
+			_restore(profile.stash, snap) # not expected after the dry run; puts the item back, drops placed materials
+			return FULL
+	profile.save()
+	return OK
+
+
+## Salvage yield pairs as stacks no bigger than each material's max_stack.
+static func _yield_stacks(pairs: Array) -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	for pair in pairs:
+		out.append_array(_output_stacks({"output": pair[0], "count": pair[1]}))
+	return out
+
+
 ## The output as stacks no bigger than the item's max_stack.
 static func _output_stacks(recipe: Dictionary) -> Array[ItemStack]:
 	var def := ItemRegistry.get_def(recipe.output)
