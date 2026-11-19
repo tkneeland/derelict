@@ -16,10 +16,15 @@ const CONTROL_ACTIONS := [
 	["Move down (ladder)", &"move_down"], ["Jump", &"jump"], ["Fire", &"fire"], ["Melee", &"melee"], ["Reload", &"reload"],
 	["Heal (hold: pick)", &"use_med"], ["Throw (hold: pick)", &"throw_grenade"], ["Use item (no items yet)", &"use_item"],
 	["Interact / loot", &"interact"],
-	["Inventory", &"inventory"], ["Flashlight", &"flashlight"], ["Minimap", &"toggle_minimap"],
+	["Inventory", &"inventory"], ["Flashlight", &"flashlight"], ["Swap battery", &"swap_battery"], ["Minimap", &"toggle_minimap"],
 	["Screen shake", &"toggle_shake"], ["Ambience", &"toggle_ambience"],
 	["SFX volume down", &"sfx_volume_down"], ["SFX volume up", &"sfx_volume_up"], ["Restart (result)", &"restart"],
 ]
+## Actions with no pad button that a Settings page control covers on a pad: action -> that control's label (#345).
+const PAD_SETTINGS := {
+	&"toggle_shake": "Screen shake", &"toggle_ambience": "Ambience volume",
+	&"sfx_volume_down": "SFX volume", &"sfx_volume_up": "SFX volume",
+}
 
 ## The raid this menu sits in, or null on the stash screen.
 var raid: Raid
@@ -43,7 +48,12 @@ static func controls(pad := InputDevice.is_pad(), networked := false) -> Array:
 		if networked and r[1] == &"restart":
 			continue # the server owns the raid's end: nothing to restart on a client
 		var parts := InputGlyphs.labels_for(r[1], pad)
-		rows.append([r[0], " / ".join(parts) if not parts.is_empty() else "unbound"])
+		var text := "unbound"
+		if not parts.is_empty():
+			text = " / ".join(parts)
+		elif pad and PAD_SETTINGS.has(r[1]):
+			text = "Settings: " + PAD_SETTINGS[r[1]]
+		rows.append([r[0], text])
 	return rows
 
 
@@ -197,6 +207,7 @@ func _commit() -> void:
 func _show(page: String) -> void:
 	_page = page
 	_first_focus = null
+	_body.remove_theme_constant_override("separation")
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
@@ -233,6 +244,7 @@ func _build_settings() -> void:
 
 
 func _build_controls() -> void:
+	_body.add_theme_constant_override("separation", 2) # the list is 22 rows: tighter so it fits 360 px tall
 	for r in controls(InputDevice.is_pad(), net != null):
 		var row := HBoxContainer.new()
 		var a := _label(String(r[0]))

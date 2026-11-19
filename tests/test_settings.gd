@@ -25,6 +25,7 @@ func _initialize() -> void:
 	test_integer_scale_lock()
 	test_save_keeps_other_sections()
 	test_controls_list_reads_input_map()
+	await test_controls_pad_settings_rows()
 	await test_esc_opens_and_closes_in_a_raid()
 	await test_raid_keeps_ticking_while_menu_is_open()
 	await test_debug_true_pause()
@@ -218,6 +219,53 @@ func test_controls_list_reads_input_map() -> void:
 	for r in rows:
 		if String(r[1]).strip_edges() == "":
 			check(false, "binding text for %s is empty" % r[0])
+
+
+## Must be updated when #347 binds pad buttons for these actions.
+const PAD_UNBOUND := {"Minimap": "unbound", "Swap battery": "unbound"}
+const PAD_SETTINGS_ROWS := ["Screen shake", "Ambience", "SFX volume down", "SFX volume up"]
+
+
+func _row_text(rows: Array, label: String) -> String:
+	for r in rows:
+		if r[0] == label:
+			return String(r[1])
+	return "<missing row %s>" % label
+
+
+func test_controls_pad_settings_rows() -> void:
+	var menu := PauseMenu.new()
+	root.add_child(menu)
+	await process_frame
+	menu._show("settings")
+	var texts := []
+	for c in menu._body.get_children():
+		if c is Label or c is Button or c is CheckBox:
+			texts.append(c.text)
+		for d in c.get_children():
+			if d is Label or d is Button or d is CheckBox:
+				texts.append(d.text)
+	menu.free()
+	var pad := PauseMenu.controls(true)
+	for label in PAD_SETTINGS_ROWS:
+		var t := _row_text(pad, label)
+		check(t.begins_with("Settings"), "pad row %s reads Settings (got %s)" % [label, t])
+		var control := t.trim_prefix("Settings: ")
+		check(texts.has(control), "pad row %s points at a real Settings control '%s'" % [label, control])
+	for r in pad:
+		if not PAD_SETTINGS_ROWS.has(r[0]):
+			check(not String(r[1]).begins_with("Settings"), "pad row %s is not a Settings row" % r[0])
+	check(_row_text(pad, "Jump") != "unbound" and not _row_text(pad, "Jump").begins_with("Settings"), "pad Jump still shows a pad button")
+	check(_row_text(pad, "Fire") != "unbound" and not _row_text(pad, "Fire").begins_with("Settings"), "pad Fire still shows a pad button")
+	for label in PAD_UNBOUND:
+		check(_row_text(pad, label) == PAD_UNBOUND[label], "pad row %s reads %s" % [label, PAD_UNBOUND[label]])
+	var kbm := PauseMenu.controls(false)
+	for r in kbm:
+		check(String(r[1]) != "unbound" and not String(r[1]).begins_with("Settings"), "keyboard row %s shows a key (%s)" % [r[0], r[1]])
+	for label in PAD_SETTINGS_ROWS + ["Minimap", "Swap battery"]:
+		var k := _row_text(kbm, label)
+		check(k.strip_edges() != "" and k != "?", "keyboard row %s shows a key (%s)" % [label, k])
+	check(_row_text(kbm, "Swap battery").begins_with("B"), "keyboard Swap battery is B")
 
 
 # --- pause menu in a raid ---------------------------------------------------------
