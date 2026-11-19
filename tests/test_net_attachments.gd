@@ -16,6 +16,12 @@ extends SceneTree
 ##     the swap is over both do; a second ATTACH while the swap runs (a busy actor) is STATE and changes nothing
 ##   AC8 forged: a gun of B's, an attachment in a slot made for another, a slot the gun lacks, a non-attachment, a
 ##     removal from an empty slot and a closed bag are each rejected, counted, and change nothing
+##   AC8 removal: an ATTACH with item 0 takes the scope off; only the server applies it, ATTACH_TIME after the start, and
+##     A's own-bag mirror shows the scope loose only from an OWN built after that
+##   AC8 pouch: A moves the scope into its own pouch (BAG_MOVE) and mounts it from there; it leaves the server pouch and
+##     A's pouch mirror only when the server applies the swap
+##   AC8 spare rounds: with the extended mag on and a known magazine count of 45, removing it puts the 15 spare rounds
+##     into A's server bag (and so its own-bag mirror), the magazine reading 30 of 30
 ##   AC3 (network): A dies; a dead actor's ATTACH is ignored; its body's CONTENTS (to B) carry the mounted attachments;
 ##     B takes the gun and its own-bag mirror carries them too, with no attachment duplicated anywhere
 
@@ -45,6 +51,9 @@ func _initialize() -> void:
 			check_scoped_sight()
 			await scenario_fire_held_through_swap()
 			await scenario_forged()
+			await scenario_removal()
+			await scenario_pouch_mount()
+			await scenario_ext_mag_spare_rounds()
 			await scenario_body()
 	H.cleanup()
 	print("net attachments tests: %d checks, %d failed" % [H.checks, H.failures])
@@ -331,6 +340,115 @@ func scenario_forged() -> void:
 	await _bag(A, a_id, false)
 	await _forge({"action": RaidIntents.ATTACH, "gun": smg.uid, "item": ext.uid, "slot": Attachments.MAG},
 		RaidIntents.STATE, "an ATTACH with the bag closed")
+
+
+## AC8: a removal (ATTACH, item 0) is a server intent too: timed and applied there, mirrored to A after the OWN.
+func scenario_removal() -> void:
+	print("-- AC8 a removal is a server intent")
+	var av := H.avatar(a_id)
+	var pa := _peer(a_id)
+	var smg := _stack(av.inventory, &"smg")
+	await _bag(A, a_id, true)
+	var applied0 := pa.raid_applied
+	A.send_raid_intent({"action": RaidIntents.ATTACH, "gun": smg.uid, "item": 0, "slot": Attachments.OPTIC})
+	if not await H.wait(func() -> bool: return av.attaching, "the server to start A's removal"):
+		return
+	var t_start: int = S.server.tick
+	check(pa.raid_applied == applied0 + 1 and _key(smg) == "suppressor,scope" and _stack(av.inventory, &"scope") == null,
+		"AC8: A's removal ATTACH (item 0) reached the server and started a timed swap; the scope is still on the SMG")
+	var on_server := func() -> bool: return not smg.attachments.has(Attachments.OPTIC)
+	var on_mirror := func(mg: ItemStack) -> bool:
+		return mg != null and not mg.attachments.has(Attachments.OPTIC) and _stack(A.client.bag, &"scope") != null
+	var r := await _watch_swap(smg.uid, on_server, on_mirror)
+	var want := int(Player.ATTACH_TIME * TPS)
+	var ticks: int = r.t_apply - t_start
+	check(r.t_apply >= 0 and ticks >= want - 2 and ticks <= want + 3,
+		"AC8: the server took the scope off %d ticks after the removal started (ATTACH_TIME is %d ticks)" % [ticks, want])
+	check(r.t_mirror >= 0 and not r.early and r.t_mirror >= r.t_apply and r.own_at >= r.t_apply,
+		"AC8: A's own-bag mirror showed the scope off only after the server applied it, from an OWN built then (applied %d, mirrored %d, OWN tick %d)"
+		% [r.t_apply, r.t_mirror, r.own_at])
+	check(_key(smg) == "suppressor" and _stack(av.inventory, &"scope") != null and _loose(&"scope") == 1,
+		"the scope is loose in A's server bag, once, and the suppressor stays on")
+
+
+## AC8: a mount from the actor's own pouch: the attachment leaves the server pouch (and A's mirror of it) at the swap's end.
+func scenario_pouch_mount() -> void:
+	print("-- AC8 a mount from A's own pouch")
+	var av := H.avatar(a_id)
+	var pa := _peer(a_id)
+	var smg := _stack(av.inventory, &"smg")
+	var scope := _stack(av.inventory, &"scope")
+	A.send_raid_intent({"action": RaidIntents.BAG_MOVE, "item": scope.uid, "from": RaidIntents.GRID_BAG})
+	if not await H.wait(func() -> bool: return (pa.pouch.with_uid(scope.uid).size() == 1 and A.client.pouch != null
+			and A.client.pouch.with_uid(scope.uid).size() == 1), "the scope in A's pouch (server and mirror)"):
+		return
+	A.send_raid_intent({"action": RaidIntents.ATTACH, "gun": smg.uid, "item": scope.uid, "slot": Attachments.OPTIC})
+	if not await H.wait(func() -> bool: return av.attaching, "the server to start the mount from the pouch"):
+		return
+	check(pa.pouch.with_uid(scope.uid).size() == 1 and _key(smg) == "suppressor",
+		"AC8: the mount from A's own pouch started on the server; the scope is still in the pouch")
+	var on_server := func() -> bool: return smg.attachments.has(Attachments.OPTIC)
+	var on_mirror := func(mg: ItemStack) -> bool:
+		return mg != null and mg.attachments.has(Attachments.OPTIC) and A.client.pouch.with_uid(scope.uid).is_empty()
+	var r := await _watch_swap(smg.uid, on_server, on_mirror)
+	check(r.t_apply >= 0 and r.t_mirror >= r.t_apply and not r.early and r.own_at >= r.t_apply,
+		"AC8: the server mounted the pouch's scope, and A's mirrors (bag and pouch) followed only after (applied %d, mirrored %d)"
+		% [r.t_apply, r.t_mirror])
+	check(_key(smg) == "suppressor,scope" and pa.pouch.with_uid(scope.uid).is_empty() and _loose(&"scope") == 0,
+		"the scope is on the SMG, gone from A's server pouch, and loose nowhere")
+
+
+## AC8: an extended mag removed from a known, full count of 45: the 15 spare rounds come back through the server's bag.
+func scenario_ext_mag_spare_rounds() -> void:
+	print("-- AC8 an extended mag's spare rounds come back through the server's bag")
+	var av := H.avatar(a_id)
+	var smg := _stack(av.inventory, &"smg")
+	var ext := _stack(av.inventory, &"ext_mag")
+	A.send_raid_intent({"action": RaidIntents.ATTACH, "gun": smg.uid, "item": ext.uid, "slot": Attachments.MAG})
+	if not await H.wait(func() -> bool: return av.attaching, "the server to start the extended mag mount"):
+		return
+	if not await H.wait(func() -> bool: return not av.attaching and _key(smg) == "suppressor,scope,ext_mag",
+			"the extended mag on the server's SMG"):
+		return
+	av.ammo = 45 # server fixture: the SMG in hand holds a full extended magazine, its count known
+	check(av.gun.id == &"smg" and av.gun.magazine_size == 45 and smg.mag == 45,
+		"fixture: A's server SMG holds 45 of 45 with the extended mag (a known count, %d)" % smg.mag)
+	var ammo0 := av.inventory.count_of(&"ammo")
+	await H.wait(func() -> bool: return A.client.bag.count_of(&"ammo") == ammo0, "A's mirror of its ammo")
+	A.send_raid_intent({"action": RaidIntents.ATTACH, "gun": smg.uid, "item": 0, "slot": Attachments.MAG})
+	if not await H.wait(func() -> bool: return av.attaching, "the server to start the extended mag removal"):
+		return
+	check(av.inventory.count_of(&"ammo") == ammo0 and av.ammo == 45, "while the removal runs no round has moved")
+	if not await H.wait(func() -> bool: return not av.attaching, "the removal to end on the server"):
+		return
+	check(_key(smg) == "suppressor,scope" and _stack(av.inventory, &"ext_mag") != null
+		and av.inventory.count_of(&"ammo") == ammo0 + 15 and av.ammo == 30 and av.gun.magazine_size == 30,
+		"AC8: the server took the extended mag off into A's bag with the 15 spare rounds (%d -> %d ammo), the SMG at 30 of 30 (%d)"
+		% [ammo0, av.inventory.count_of(&"ammo"), av.ammo])
+	var mirrored := await H.wait(func() -> bool: return (A.client.bag.count_of(&"ammo") == ammo0 + 15
+		and _stack(A.client.bag, &"ext_mag") != null and _key(_mirror(A.client.bag, smg.uid)) == "suppressor,scope"),
+		"A's own-bag mirror of the spare rounds")
+	check(mirrored, "A's own-bag mirror shows the 15 spare rounds and the extended mag loose, from the server's bag")
+	await _bag(A, a_id, false)
+
+
+## Steps physics frames until the server's swap on gun `uid` is applied (`server_done`) and A's own-bag mirror shows it
+## (`mirror_done`, given the mirrored gun): {t_apply, t_mirror (server ticks), own_at (A's OWN tick then), early (the
+## mirror showed it before the server applied it)}.
+func _watch_swap(uid: int, server_done: Callable, mirror_done: Callable) -> Dictionary:
+	var r := {"t_apply": -1, "t_mirror": -1, "own_at": -1, "early": false}
+	var until := Time.get_ticks_msec() + 10000
+	while (r.t_apply < 0 or r.t_mirror < 0) and Time.get_ticks_msec() < until:
+		await physics_frame
+		var shown: bool = mirror_done.call(_mirror(A.client.bag, uid))
+		if shown and r.t_apply < 0 and not server_done.call():
+			r.early = true
+		if r.t_apply < 0 and server_done.call():
+			r.t_apply = S.server.tick
+		if r.t_mirror < 0 and shown:
+			r.t_mirror = S.server.tick
+			r.own_at = A.client.own_tick
+	return r
 
 
 ## AC3 over the network: the body's CONTENTS and the looter's own-bag mirror carry the mounted attachments.
