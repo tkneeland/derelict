@@ -4,6 +4,9 @@
 #   e.g. bash tests/flake_hunt.sh durability 30 4
 # Runs `godot --headless --path . -s tests/test_<name>.gd` `runs` times (default 20). With parallel_load > 1 it keeps
 # that many copies in flight (a new one starts as each finishes) to simulate a loaded machine; `runs` is the total.
+# Each run gets its own throwaway HOME (plus XDG_DATA_HOME / APPDATA), so `user://` (Godot's app_userdata dir) is private
+# per run and parallel copies cannot collide on files like user://profile.json. Removed on exit. The import cache lives
+# in the project's .godot/, not HOME, so the fresh HOME costs no re-import.
 # Same failure rule as tests/run_all.sh: non-zero exit OR any "SCRIPT ERROR|Parse Error|FAIL:" line.
 # Prints "<name>: <failed>/<runs> failed" plus the first distinct failure lines. For the first failed run whose output
 # has no such line (a crash or silent non-zero exit) it also prints the last 15 lines of that run's output. Exit 0 only
@@ -38,7 +41,9 @@ fi
 
 # run_one <index>: write the run's output, then its exit code to <index>.rc (via mv, so it appears complete)
 run_one() {
-  godot --headless --path . -s "$file" </dev/null >"$out/$1.txt" 2>&1
+  mkdir -p "$out/home/$1"
+  HOME="$out/home/$1" XDG_DATA_HOME="$out/home/$1/.local/share" APPDATA="$out/home/$1/AppData" \
+    godot --headless --path . -s "$file" </dev/null >"$out/$1.txt" 2>&1
   echo $? >"$out/$1.rc.tmp" && mv "$out/$1.rc.tmp" "$out/$1.rc"
 }
 
