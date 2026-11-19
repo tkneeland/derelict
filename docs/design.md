@@ -1074,7 +1074,7 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 - **Broken gear still salvages**, at full yield (wear does not lower it).
 - **Never salvaged:** the materials themselves (scrap, alien alloy), blueprints (learn or sell them) and key items (the captain's ID).
 - **Confirm:** a stack worth more than 150 credits (value x count) or carrying a rolled armor perk needs a second press: the first press arms the row ("Sure?
-  ...") and pressing anything else disarms it, so a click never destroys good gear. Cheaper stacks salvage on one press. A gun's loaded rounds are lost, as when it is sold. An empty list says "Nothing to salvage in the stash".
+  ...") and pressing anything else disarms it, so a click never destroys good gear. A perked piece's prompt adds "(loses its perk)". Cheaper stacks salvage on one press. A gun's loaded rounds are lost, as when it is sold. An empty list says "Nothing to salvage in the stash" on entering salvage mode; salvaging the last row keeps its "Salvaged X" line instead.
 - **Atomic, stash only:** like crafting, it works on stash items only, checks on a dry run that the materials fit once the item's
   cells are freed (else nothing happens), removes the item and adds the materials in one step and saves. A client mirror never salvages.
 ## Overworld slice 1 (#157)

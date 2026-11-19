@@ -6,6 +6,7 @@ extends Control
 ## salvageable stash item (Workbench.salvage_yield), and a row worth more than Workbench.SALVAGE_CONFIRM_VALUE needs a
 ## second press (the first arms it and says so), so a click never destroys good gear.
 
+const STATUS_H := 26 # the status label may wrap to two lines (#410)
 const ROW_H := 26 # two text lines: the output, then the inputs (#56 pixel font is too wide for one)
 ## Salvage rows listed at once (the screen is 360 px tall); more salvageable items wait until these are gone.
 const SALVAGE_ROWS := 8
@@ -43,11 +44,15 @@ func setup(p_profile: Profile) -> void:
 	_mode_btn.size = Vector2(72, 12)
 	_status = Label.new()
 	_status.add_theme_font_size_override("font_size", 8)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # the longest prompt is wider than the 168 px panel (#410)
+	_status.custom_minimum_size = Vector2(168, 0)
 	_status.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	add_child(_status)
 	profile.stash.changed.connect(refresh)
 	profile.recipes_changed.connect(refresh)
-	visibility_changed.connect(func() -> void: _armed = null) # closing the panel disarms a pending salvage (#379)
+	visibility_changed.connect(func() -> void: # closing the panel disarms a pending salvage and drops its stale prompt (#379, #410)
+		_armed = null
+		_status.text = "")
 	visibility_changed.connect(refresh) # the level may have changed since it was last open
 	refresh()
 
@@ -88,7 +93,7 @@ func _build(entries: Array) -> void:
 		b.queue_free()
 	_rows.clear()
 	_entries = entries
-	size = Vector2(168, 12 + _entries.size() * ROW_H + 12)
+	size = Vector2(168, 12 + _entries.size() * ROW_H + STATUS_H)
 	_bg.size = size
 	for i in _entries.size():
 		var b := Button.new()
@@ -103,6 +108,7 @@ func _build(entries: Array) -> void:
 		b.size = Vector2(size.x, ROW_H - 2) # after add_child, so the font minimum does not override it
 		_rows[i] = b
 	_status.position = Vector2(0, 12 + _entries.size() * ROW_H)
+	_status.size = Vector2(168, STATUS_H)
 	_key = _entries_key(entries)
 	if lost_at >= 0 and pad_anchor != null:
 		_refocus.call_deferred(lost_at) # the focused row is gone: the row now in its place, else the mode button
@@ -151,7 +157,7 @@ func refresh() -> void:
 		else:
 			_rows[i].text = row_text(e.recipe)
 			_rows[i].disabled = Workbench.status(profile, e.recipe) != Workbench.OK
-	if salvage_mode and _rows.is_empty():
+	if salvage_mode and _rows.is_empty() and _status.text == "": # keep "Salvaged X" after the last row (#410)
 		_status.text = "Nothing to salvage in the stash"
 	relink_pad_focus()
 
@@ -265,7 +271,7 @@ func craft(i: int) -> void:
 func _salvage_row(s: ItemStack) -> void:
 	if Workbench.needs_confirm(s) and _armed != s:
 		_armed = s
-		_status.text = "Press again to salvage %s" % s.def.name
+		_status.text = "Press again to salvage %s%s" % [s.def.name, " (loses its perk)" if s.perk != &"" else ""]
 		refresh()
 		return
 	_armed = null
