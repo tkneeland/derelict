@@ -1,0 +1,236 @@
+[344-godot] free 6411792 KB, no Godot running: starting
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: move_left: keyboard label A (got A)
+PASS: move_left: pad label L Stick (got L Stick)
+PASS: move_right: keyboard label D (got D)
+PASS: move_right: pad label L Stick (got L Stick)
+PASS: move_up: keyboard label W (got W)
+PASS: move_up: pad label L Stick (got L Stick)
+PASS: move_down: keyboard label S (got S)
+PASS: move_down: pad label L Stick (got L Stick)
+PASS: jump: keyboard label Space (got Space)
+PASS: jump: pad label A (got A)
+PASS: fire: keyboard label Mouse L (got Mouse L)
+PASS: fire: pad label RB (got RB)
+PASS: reload: keyboard label R (got R)
+PASS: reload: pad label Y (got Y)
+PASS: use_med: keyboard label F (got F)
+PASS: use_med: pad label D-Down (got D-Down)
+PASS: throw_grenade: keyboard label Q (got Q)
+PASS: throw_grenade: pad label LB (got LB)
+PASS: use_item: keyboard label X (got X)
+PASS: use_item: pad label LT (got LT)
+PASS: weapon_1: keyboard label 1 (got 1)
+PASS: weapon_1: pad label D-Left (got D-Left)
+PASS: weapon_2: keyboard label 2 (got 2)
+PASS: weapon_2: pad label D-Up (got D-Up)
+PASS: weapon_3: keyboard label 3 (got 3)
+PASS: weapon_3: pad label D-Right (got D-Right)
+PASS: interact: keyboard label E (got E)
+PASS: interact: pad label X (got X)
+PASS: inventory: keyboard label Tab (got Tab)
+PASS: inventory: pad label View (got View)
+PASS: flashlight: keyboard label V (got V)
+PASS: flashlight: pad label R3 (got R3)
+PASS: melee: keyboard label C (got C)
+PASS: melee: pad label RT (got RT)
+PASS: sector_map: keyboard label M (got M)
+PASS: sector_map: pad label L3 (got L3)
+PASS: distress_beacon: keyboard label B (got B)
+PASS: distress_beacon: pad label Y (got Y)
+PASS: restart: keyboard label R (got R)
+PASS: restart: pad label Menu (got Menu)
+PASS: move_left has a keyboard label
+PASS: move_left has a pad label
+PASS: move_right has a keyboard label
+PASS: move_right has a pad label
+PASS: move_up has a keyboard label
+PASS: move_up has a pad label
+PASS: move_down has a keyboard label
+PASS: move_down has a pad label
+PASS: jump has a keyboard label
+PASS: jump has a pad label
+PASS: fire has a keyboard label
+PASS: fire has a pad label
+PASS: reload has a keyboard label
+PASS: reload has a pad label
+PASS: use_med has a keyboard label
+PASS: use_med has a pad label
+PASS: throw_grenade has a keyboard label
+PASS: throw_grenade has a pad label
+PASS: use_item has a keyboard label
+PASS: use_item has a pad label
+PASS: weapon_1 has a keyboard label
+PASS: weapon_1 has a pad label
+PASS: weapon_2 has a keyboard label
+PASS: weapon_2 has a pad label
+PASS: weapon_3 has a keyboard label
+PASS: weapon_3 has a pad label
+PASS: weight_down has a keyboard label
+PASS: weight_down has a pad label
+PASS: weight_up has a keyboard label
+PASS: weight_up has a pad label
+PASS: interact has a keyboard label
+PASS: interact has a pad label
+PASS: inventory has a keyboard label
+PASS: inventory has a pad label
+PASS: restart has a keyboard label
+PASS: restart has a pad label
+PASS: debug_damage has a keyboard label
+PASS: debug_damage has a pad label
+PASS: debug_short_timer has a keyboard label
+PASS: debug_short_timer has a pad label
+PASS: debug_event has a keyboard label
+PASS: debug_event has a pad label
+PASS: sfx_volume_down has a keyboard label
+PASS: sfx_volume_down has a pad label
+PASS: sfx_volume_up has a keyboard label
+PASS: sfx_volume_up has a pad label
+PASS: toggle_minimap has a keyboard label
+PASS: toggle_minimap has a pad label
+PASS: toggle_shake has a keyboard label
+PASS: toggle_shake has a pad label
+PASS: toggle_ambience has a keyboard label
+PASS: toggle_ambience has a pad label
+PASS: flashlight has a keyboard label
+PASS: flashlight has a pad label
+PASS: melee has a keyboard label
+PASS: melee has a pad label
+PASS: swap_battery has a keyboard label
+PASS: swap_battery has a pad label
+PASS: distress_beacon has a keyboard label
+PASS: distress_beacon has a pad label
+PASS: sector_map has a keyboard label
+PASS: sector_map has a pad label
+PASS: jet_up has a keyboard label
+PASS: jet_up has a pad label
+PASS: jet_down has a keyboard label
+PASS: jet_down has a pad label
+PASS: jet_left has a keyboard label
+PASS: jet_left has a pad label
+PASS: jet_right has a keyboard label
+PASS: jet_right has a pad label
+PASS: ship_boost has a keyboard label
+PASS: ship_boost has a pad label
+PASS: flight_assist has a keyboard label
+PASS: flight_assist has a pad label
+PASS: ship_fire has a keyboard label
+PASS: ship_fire has a pad label
+WARNING: InputGlyphs: no keyboard label for action 'no_such_action'
+   at: push_warning (core/variant/variant_utility.cpp:1034)
+   GDScript backtrace (most recent call first):
+       [0] label_for (res://scripts/input_glyphs.gd:39)
+       [1] test_labels_for_every_bound_action (res://tests/test_glyphs.gd:75)
+       [2] _initialize (res://tests/test_glyphs.gd:24)
+PASS: an unknown action reads ?
+PASS: pad button 0 is named A
+PASS: pad button 1 is named B
+PASS: pad button 2 is named X
+PASS: pad button 3 is named Y
+PASS: pad button 9 is named LB
+PASS: pad button 10 is named RB
+PASS: pad button 4 is named View
+PASS: pad button 6 is named Menu
+PASS: triggers are LT and RT
+PASS: fill swaps keyboard labels
+PASS: fill swaps pad labels
+PASS: menu is Esc / Menu
+PASS: move is A / D / L Stick
+PASS: continue is the key list (#344)
+PASS: continue is the pad list (#344)
+PASS: text without tokens is unchanged
+PASS: melee is bound to the right trigger
+PASS: no other action uses the right trigger
+PASS: label() is the key while keyboard/mouse is active
+PASS: label() is the pad button once the pad is used
+PASS: and back to the key
+PASS: the crate prompt names the keys
+PASS: the same prompt shows pad buttons right after the device change
+PASS: no key text is left on the pad prompt
+PASS: and flips back to keys
+PASS: the power switch prompt shows the key
+PASS: the power switch prompt shows the pad button
+PASS: the controls page lists keys
+PASS: the open controls page now lists pad buttons
+PASS: and keys again
+PASS: the map footer has both wordings
+PASS: loot hint (bag true) names mouse clicks on keyboard
+PASS: loot hint (bag true) names pad buttons only on the pad
+PASS: loot hint (bag false) names mouse clicks on keyboard
+PASS: loot hint (bag false) names pad buttons only on the pad
+PASS: the pad drop button comes from the InputMap
+PASS: loot interact/close names flip
+PASS: stash help names keys on keyboard
+PASS: the raid help line names Enter or the pad button
+PASS: Trader hint says click on keyboard
+PASS: stash Esc hint shows Esc
+PASS: stash help re-words for the pad
+PASS: Trader hint re-words for the pad
+PASS: stash Esc hint shows the pad Menu button
+PASS: stash prompts flip back to keys
+PASS: the HUD shows the Esc hint on keyboard
+PASS: the HUD hint flips to the pad Menu button
+PASS: and back
+PASS: quick key heal differs between keyboard and pad
+PASS: quick key throw differs between keyboard and pad
+PASS: quick key use differs between keyboard and pad
+PASS: smuggler prompt shows the key
+PASS: smuggler prompt shows the pad button
+PASS: map footer flips
+PASS: RT at 0.22 neither fires melee nor wakes the pad
+PASS: a full RT pull fires melee and switches to pad mode
+PASS: the melee deadzone (0.50) is at least STICK_WAKE
+PASS: the keyboard Trader hint shows the sell percent
+PASS: the pad Trader hint shows the sell percent
+PASS: the scan found the prompt tokens (24)
+PASS: {menu} (res://scripts/loot/loot_panel.gd) resolves for keyboard
+PASS: {menu} (res://scripts/loot/loot_panel.gd) resolves for pad
+PASS: {move} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
+PASS: {move} (res://scripts/tutorial/tutorial_prompts.gd) resolves for pad
+PASS: {climb} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
+PASS: {climb} (res://scripts/tutorial/tutorial_prompts.gd) resolves for pad
+PASS: {move_down} (res://scripts/hud.gd) resolves for keyboard
+PASS: {move_down} (res://scripts/hud.gd) resolves for pad
+PASS: {jump} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
+PASS: {jump} (res://scripts/tutorial/tutorial_prompts.gd) resolves for pad
+PASS: {fire} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
+PASS: {fire} (res://scripts/tutorial/tutorial_prompts.gd) resolves for pad
+PASS: {melee} (res://scripts/hud.gd) resolves for keyboard
+PASS: {melee} (res://scripts/hud.gd) resolves for pad
+PASS: {reload} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
+PASS: {reload} (res://scripts/tutorial/tutorial_prompts.gd) resolves for pad
+PASS: {interact} (res://scripts/loot/loot_panel.gd) resolves for keyboard
+PASS: {interact} (res://scripts/loot/loot_panel.gd) resolves for pad
+PASS: {use_med} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
+PASS: {use_med} (res://scripts/tutorial/tutorial_prompts.gd) resolves for pad
+PASS: {throw_grenade} (res://scripts/hud.gd) resolves for keyboard
+PASS: {throw_grenade} (res://scripts/hud.gd) resolves for pad
+PASS: {use_item} (res://scripts/hud.gd) resolves for keyboard
+PASS: {use_item} (res://scripts/hud.gd) resolves for pad
+PASS: {inventory} (res://scripts/loot/loot_panel.gd) resolves for keyboard
+PASS: {inventory} (res://scripts/loot/loot_panel.gd) resolves for pad
+PASS: {continue} (res://scripts/raid/raid_summary.gd) resolves for keyboard
+PASS: {continue} (res://scripts/raid/raid_summary.gd) resolves for pad
+PASS: {sector_map} (res://scripts/overworld/nav_map.gd) resolves for keyboard
+PASS: {sector_map} (res://scripts/overworld/nav_map.gd) resolves for pad
+PASS: {ui_accept} (res://scripts/loot/loot_panel.gd) resolves for keyboard
+PASS: {ui_accept} (res://scripts/loot/loot_panel.gd) resolves for pad
+PASS: {flight_assist} (res://scripts/overworld/space_map.gd) resolves for keyboard
+PASS: {flight_assist} (res://scripts/overworld/space_map.gd) resolves for pad
+PASS: {jets} (res://scripts/overworld/space_map.gd) resolves for keyboard
+PASS: {jets} (res://scripts/overworld/space_map.gd) resolves for pad
+PASS: {ship_boost} (res://scripts/overworld/space_map.gd) resolves for keyboard
+PASS: {ship_boost} (res://scripts/overworld/space_map.gd) resolves for pad
+PASS: {ship_fire} (res://scripts/overworld/space_map.gd) resolves for keyboard
+PASS: {ship_fire} (res://scripts/overworld/space_map.gd) resolves for pad
+PASS: {distress_beacon} (res://scripts/overworld/space_map.gd) resolves for keyboard
+PASS: {distress_beacon} (res://scripts/overworld/space_map.gd) resolves for pad
+PASS: {ui_select} (res://scripts/loot/loot_panel.gd) resolves for keyboard
+PASS: {ui_select} (res://scripts/loot/loot_panel.gd) resolves for pad
+PASS: {dpad} (res://scripts/meta/stash_screen.gd) resolves for keyboard
+PASS: {dpad} (res://scripts/meta/stash_screen.gd) resolves for pad
+PASS: {ui_cancel} (res://scripts/loot/loot_panel.gd) resolves for keyboard
+PASS: {ui_cancel} (res://scripts/loot/loot_panel.gd) resolves for pad
+glyph tests: 225 checks, 0 failed
+EXIT 0

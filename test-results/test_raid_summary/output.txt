@@ -1,0 +1,102 @@
+[344-godot] free 6448736 KB, no Godot running: starting
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a plain mob is a Gunner
+PASS: a crawler is a Crawler
+PASS: a scavenger is a Scavenger
+PASS: the captain is the boss
+PASS: the stalker is a Stalker (it can only be the killer)
+PASS: a brute is a Brute
+PASS: a spitter is a Spitter
+PASS: a grenade is a Grenade
+PASS: no source is Unknown
+PASS: any other node is Unknown
+PASS: kills are counted per type (got { "Gunner": 2, "Crawler": 1, "Scavenger": 1 })
+PASS: the total is 4
+PASS: outcome is EXTRACTED
+PASS: title is EXTRACTED
+PASS: raid time covers the 8 s extract (got 8.000000)
+PASS: items brought out total the trader value (got 89, want 89)
+PASS: one line per item stack
+PASS: xp gained is recorded (got 82)
+PASS: an extract has no killer
+PASS: the text shows kills, value and XP
+PASS: level-up recorded
+PASS: the text shows the level up
+PASS: no level-up line without one
+PASS: killed by a Scavenger (got 'Scavenger')
+PASS: KIA title and cause
+PASS: a real Projectile reports its shooter (got 'Scavenger')
+PASS: a crawler lunge kills as Crawler (got 'Crawler')
+PASS: the boss is credited
+PASS: a grenade is credited
+PASS: no source reads Unknown
+PASS: an armor piece is worn
+PASS: lost value is bag plus worn armor, read before the body strips it (got 300, want 300)
+PASS: the text says items were lost
+PASS: MIA title
+PASS: MIA cause is the raid timer (got 'Cause: the raid timer')
+PASS: damage taken sums hits (got 15.000000)
+PASS: an abandoned raid resolves
+PASS: the loadout is wiped
+PASS: shown as KIA
+PASS: the lost value was read before the wipe (got 89)
+PASS: cause reads as a quit
+PASS: time and kills are unknown
+PASS: no raid in progress gives no summary
+PASS: the summary works while paused
+PASS: the Continue button continues
+PASS: the tree is paused on the summary
+PASS: Continue reaches the stash screen
+PASS: and unpauses
+PASS: key Enter continues
+PASS: continues only once
+PASS: key Space continues
+PASS: continues only once
+PASS: key Escape continues
+PASS: continues only once
+PASS: other keys do nothing
+PASS: plain R continues from the summary
+PASS: Shift+R (the debug restart) is not a continue
+PASS: R reaches the stash
+PASS: pad Menu released does nothing
+PASS: pad Menu continues
+PASS: pad Menu continues only once
+PASS: pad A released does nothing
+PASS: pad A continues
+PASS: pad A continues only once
+PASS: pad B released does nothing
+PASS: pad B continues
+PASS: pad B continues only once
+PASS: other pad buttons do nothing
+PASS: pad Start reaches the stash
+PASS: pad hint when opened on the pad (got 'A / B / Menu')
+PASS: the pad hint fits its 320 px label (63.0)
+PASS: the pad hint label is inside 640 px
+PASS: the pad hint line is inside 360 px
+PASS: the hint re-words for keys (got 'Enter / Space / Esc / R')
+PASS: the kbm hint fits its 320 px label (119.0)
+PASS: the kbm hint label is inside 640 px
+PASS: the kbm hint line is inside 360 px
+PASS: the hint flips back to the pad (got 'A / B / Menu')
+PASS: fixture: more item types than fit (19)
+PASS: the text ends above Continue (bottom 300.000000, button 312.000000)
+PASS: the XP and level-up lines are still there
+PASS: MIA shows the full duration exactly (want 20:00, got 20:00)
+PASS: MIA lost value is the bag (got 284, want 284)
+PASS: the MIA text says what was lost
+PASS: no exit recorded, no exit line
+PASS: the exit line (got 'Exited via GROUND EAST, the smuggler (paid 250 cr), with 10:05 left. You keep everything.')
+PASS: the extract summary shows it
+PASS: no event, no event line
+PASS: the raid event (#107) is on the summary
+PASS: a real gunner's bullet kills as Gunner (got 'Gunner')
+PASS: a bullet whose gunner was freed mid-flight still kills (killer 'Unknown')
+PASS: a real grenade past its fuse kills as Grenade (got 'Grenade')
+PASS: boot shows the abandoned-raid summary
+PASS: Continue routes on from the boot summary (space map)
+PASS: headless boot shows no summary
+PASS: but the abandoned raid is still resolved
+PASS: and boot routes on (space map)
+raid summary tests: 97 checks, 0 failed
+EXIT 0

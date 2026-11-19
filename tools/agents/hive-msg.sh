@@ -25,7 +25,8 @@
 # (an ntfy access token, sent as Authorization: Bearer through the curl config on stdin, for a paid tier or a self-hosted
 # server). Off in SINGLE_ACCOUNT (and so PRIVATE) mode: nothing is sent or read.
 # Env: HIVE_NOW (epoch override for tests), HIVE_MSG_NOSEND=1 (heartbeat sends nothing), HIVE_MSG_DAILY_MAX.
-. "$(dirname "$0")/hive-env.sh" || exit 1
+_s=$0; case $_s in */*) _s=${_s%/*}; [ -n "$_s" ] || _s=/;; *) _s=.;; esac
+. "$_s/hive-env.sh" || exit 1
 CONF=$HIVE_STATE/msg.conf
 INBOX=$HIVE_STATE/msg-inbox.log
 WAKE=$HIVE_STATE/msg-wake.txt
@@ -50,7 +51,15 @@ conf_val() { sed -n "s/^$1=//p" "$CONF" | tr -d '\r"'"'"' ' | head -n 1; }
 load_conf() {
   HIVE_MSG_TOPIC=""; HIVE_MSG_SERVER=""; HIVE_MSG_TOKEN=""
   # read the conf without sourcing it, tolerating CRLF (Windows editors) and quotes
-  [ -f "$CONF" ] && { HIVE_MSG_TOPIC=$(conf_val HIVE_MSG_TOPIC); HIVE_MSG_SERVER=$(conf_val HIVE_MSG_SERVER); HIVE_MSG_TOKEN=$(conf_val HIVE_MSG_TOKEN); }
+  # one pass over the conf, no sed|tr|head per key (issue #338); the first line of each key wins, CR, quotes and spaces dropped
+  local l v t_=0 s_=0 k_=0 _strip=$'\r"\' '
+  [ -f "$CONF" ] && while IFS= read -r l || [ -n "$l" ]; do
+    case $l in
+      HIVE_MSG_TOPIC=*) [ $t_ = 1 ] && continue; t_=1; v=${l#*=}; v=${v//[$_strip]/}; HIVE_MSG_TOPIC=$v;;
+      HIVE_MSG_SERVER=*) [ $s_ = 1 ] && continue; s_=1; v=${l#*=}; v=${v//[$_strip]/}; HIVE_MSG_SERVER=$v;;
+      HIVE_MSG_TOKEN=*) [ $k_ = 1 ] && continue; k_=1; v=${l#*=}; v=${v//[$_strip]/}; HIVE_MSG_TOKEN=$v;;
+    esac
+  done < "$CONF"
   HIVE_MSG_SERVER=${HIVE_MSG_SERVER:-https://ntfy.sh}
   [ -n "$HIVE_MSG_TOPIC" ]
 }
@@ -88,7 +97,7 @@ send() {  # send <TYPE> <text...>   exit 0 sent, 1 failed or refused, 2 bad type
 }
 # epoch of this account's last successful send (.msg-last-sent; .msg-sent-ok's mtime from older versions); 0 when none
 last_sent() {
-  local s; s=$(tr -d '\r ' 2>/dev/null < "$HIVE_STATE/.msg-last-sent")
+  local s=""; { read -r s; } 2>/dev/null < "$HIVE_STATE/.msg-last-sent"; s=${s//$'\r'/}; s=${s// /}
   case $s in ''|*[!0-9]*) s=$(hive_mtime "$HIVE_STATE/.msg-sent-ok" || true);; esac
   echo "${s:-0}"
 }
