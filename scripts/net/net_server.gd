@@ -45,7 +45,9 @@ extends RefCounted
 const U32_RANGE := 4294967296.0
 ## N13: the server sight rect, centred on the avatar's shoulder eye: the fog's 640x360 view (SIGHT_VIEW, the same
 ## constant as FogOfWar.FALLBACK_VIEW) grown on each side by the fog's VIEW_GROW (32) and LOOK_AHEAD, which mirrors
-## GameCamera.max_look_ahead (80; test_net_interest checks they agree).
+## GameCamera.max_look_ahead (80; test_net_interest checks they agree). LOOK_AHEAD is the unscoped base: an avatar
+## whose gun in hand has a scope on the server's own copy (#380, O8) grows by its Player.look_ahead_cap() (160)
+## instead, as its camera leads that far (sight_rect). A client can never claim one.
 const SIGHT_VIEW := FogOfWar.FALLBACK_VIEW
 const LOOK_AHEAD := 80.0
 const SIGHT_GROW := FogOfWar.VIEW_GROW + LOOK_AHEAD
@@ -166,6 +168,8 @@ class Peer:
 	## The shoulder eye it saw from when it died (its snapshot-tick eye): a bullet that ends on the tick it was killed is
 	## judged from here (_on_bullet_ended). Vector2.INF while alive.
 	var dead_eye := Vector2.INF
+	## The N13 rect it saw in when it died (#380: a scope's grow included), read with dead_eye.
+	var dead_rect := Rect2()
 	## The body left where it died (a LootContainer holding what it carried and wore, minus the pouch: Q18).
 	var body: LootContainer
 	## N7a test record: [server tick, kind, deep copy of payload] for every payload sent to this peer (debug builds with
@@ -221,6 +225,9 @@ var peers := {} # peer id -> Peer
 ## S3: each viewer's shoulder eye (peer id -> Vector2; Vector2.INF: it sees nothing) for the snapshot tick `_sight_tick`;
 ## read lazily, once per viewer per snapshot tick (step() drops them after the avatars move on a snapshot tick).
 var _eyes := {}
+## #380: each viewer's N13 rect (peer id -> Rect2) for the same snapshot tick, read with its eye (_eye): the scope on the
+## gun in hand is looked up once per viewer per snapshot tick, never per sight cast.
+var _rects := {}
 var _sight_tick := -1
 ## The sight segment cast (point_in_sight), on LineOfSight.MASK: solid tiles block, and so do closed doors (#267 D2), which
 ## sit on the same world layer; the cast reads the live physics space, so a door's change counts from the moment its
@@ -835,7 +842,7 @@ func _on_bullet_ended(hit: bool, bullet_id: int) -> void:
 		var shown := hit
 		if hit and end != Vector2.INF:
 			# A knower killed this tick (the bullet's own victim) is judged from the eye it had while it knew the bullet.
-			shown = _clear_from(v, v.dead_eye, end) if v.kia else point_in_sight(viewer, end)
+			shown = _clear_from(v, v.dead_eye, v.dead_rect, end) if v.kia else point_in_sight(viewer, end)
 		_emit(viewer, NetEvent.bullet_end(tick, bullet_id, shown))
 
 
@@ -926,6 +933,7 @@ func _on_died(id: int) -> void:
 	if p == null or p.kia:
 		return
 	p.dead_eye = _eye(id)
+	p.dead_rect = _rects.get(id, Rect2())
 	p.kia = true
 	p.kia_tick = tick
 	var av := p.avatar
@@ -983,6 +991,7 @@ func remove_peer(id: int) -> Player:
 	var p: Peer = peers.get(id)
 	peers.erase(id)
 	_eyes.erase(id)
+	_rects.erase(id)
 	if p != null:
 		for w: Array in p.watches:
 			if (w[0] as Signal).is_connected(w[1]):
@@ -1102,7 +1111,8 @@ func step(delta: float) -> bool:
 	mobs.record(tick, OS.is_debug_build() and raid != null and raid.capture_outbox)
 	var snapshot_tick := tick % SNAPSHOT_EVERY == 0
 	if snapshot_tick or _sight_tick < 0:
-		_eyes.clear() # every avatar has moved: this snapshot tick's eyes are read afresh, once each
+		_eyes.clear() # every avatar has moved: this snapshot tick's eyes (and rects) are read afresh, once each
+		_rects.clear()
 		_sight_tick = tick
 	for bullet_id: int in _fired: # shots of this tick's loop, judged at one sight time (F6)
 		_announce(bullet_id)
@@ -1225,14 +1235,16 @@ static func sight_points(av: Player) -> PackedVector2Array:
 	return av.fog_sample_points()
 
 
-## N13: the rect `av`'s sight is cast in, centred on its shoulder eye.
+## N13: the rect `av`'s sight is cast in, centred on its shoulder eye and grown by its own look-ahead cap: LOOK_AHEAD, or
+## further with a scope on the gun in its hand (#380, O8). Player.look_ahead_cap reads the avatar's own inventory, so on
+## a server it is the server's copy.
 static func sight_rect(av: Player) -> Rect2:
-	return _rect_at(av.global_position + av.shoulder_local())
+	return _rect_at(av.global_position + av.shoulder_local(), maxf(LOOK_AHEAD, av.look_ahead_cap()))
 
 
-## N13: the sight rect centred on `eye`.
-static func _rect_at(eye: Vector2) -> Rect2:
-	var size := SIGHT_VIEW + Vector2.ONE * SIGHT_GROW * 2.0
+## N13: the sight rect centred on `eye`, grown on each side by VIEW_GROW and `look_ahead`.
+static func _rect_at(eye: Vector2, look_ahead := LOOK_AHEAD) -> Rect2:
+	var size := SIGHT_VIEW + Vector2.ONE * (FogOfWar.VIEW_GROW + look_ahead) * 2.0
 	return Rect2(eye - size / 2.0, size)
 
 
@@ -1242,7 +1254,7 @@ static func _rect_at(eye: Vector2) -> Rect2:
 ## without a level or an avatar in the tree, and for a KIA viewer (F7).
 func point_in_sight(viewer: int, point: Vector2) -> bool:
 	var v: Peer = peers.get(viewer)
-	return v != null and _clear_from(v, _eye(viewer), point)
+	return v != null and _clear_from(v, _eye(viewer), _rects.get(viewer, Rect2()), point)
 
 
 ## `viewer`'s shoulder eye for this snapshot tick: read once per viewer per snapshot tick (after every avatar has moved on
@@ -1254,16 +1266,19 @@ func _eye(viewer: int) -> Vector2:
 	if _eyes.has(viewer):
 		return _eyes[viewer]
 	var eye := Vector2.INF
+	var rect := Rect2()
 	if v.avatar != null and v.avatar.is_inside_tree() and raid != null and raid.level != null:
 		eye = v.avatar.global_position + v.avatar.shoulder_local()
+		rect = sight_rect(v.avatar) # #380: its scope's grow, read once here with the eye
 	_eyes[viewer] = eye
+	_rects[viewer] = rect
 	return eye
 
 
-## Is `point` inside the N13 rect around `eye`, with the segment from `eye` to it clear of LineOfSight.MASK in `v`'s
-## avatar's world? False for an eye of Vector2.INF.
-func _clear_from(v: Peer, eye: Vector2, point: Vector2) -> bool:
-	if eye == Vector2.INF or v.avatar == null or not v.avatar.is_inside_tree() or not _rect_at(eye).has_point(point):
+## Is `point` inside `rect` (the N13 rect around `eye`, read with it), with the segment from `eye` to it clear of
+## LineOfSight.MASK in `v`'s avatar's world? False for an eye of Vector2.INF.
+func _clear_from(v: Peer, eye: Vector2, rect: Rect2, point: Vector2) -> bool:
+	if eye == Vector2.INF or v.avatar == null or not v.avatar.is_inside_tree() or not rect.has_point(point):
 		return false
 	_ray.from = eye
 	_ray.to = point

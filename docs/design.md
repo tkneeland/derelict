@@ -658,6 +658,14 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
 - **The raid intent.** The swap is `RaidIntents.ATTACH` `{gun, item, slot}` (item 0 = remove what is in the slot),
   sent by `Looting.attach` with the bag open. It refuses a gun not in the bag (`NOT_OWNED`), a slot the gun lacks or an
   attachment for another slot (`NOT_ATTACHABLE`), an empty slot to remove from or a busy actor (`STATE`), and a dead one.
+- **Online** the swap is a server-validated intent: the client sends `ATTACH` as input only; the server validates it on
+  its own avatar's session (`RaidIntents`, the same rules), runs and times the swap, rebuilds the gun's stats, and alone
+  decides what a suppressed shot lets mobs hear and how far a scope widens that avatar's sight (Networking, N13). The
+  client learns the swap from `OWN`: its busy bits gain `BUSY_ATTACH`, so its predicted avatar predicts no shot the
+  server would refuse (a fresh fire, jump or up press cancels the swap there, as on the server), and its bag mirror
+  shows the attachment mounted only once the server has applied it. The swap's progress is not mirrored, so there is no
+  ring online (as with the armor equip). Every stack entry carries the gun's mounted attachment ids, so a body's
+  `CONTENTS` and the own-bag mirror show them (protocol 16).
 - **Out of a raid** the stash screen mounts and removes **instantly** (`Profile.attach(gun, att)` /
   `Profile.detach(gun, slot)`) on any profile grid, and saves. A removed attachment goes to the gun's own grid, else the
   stash. Like crafting, these are not networked; a client mirror never calls them.
@@ -1365,6 +1373,11 @@ management** (deciding what each peer may know).
     flaky). An avatar is relevant while its shoulder eye or body centre is in sight. A viewer always sees itself; a KIA
     avatar is nobody's, and a KIA viewer sees nobody else (see "Death (KIA)").
   - Deviation from the #36 plan: the N13 rect is centred on the avatar's shoulder eye (the fog's eye), not its position.
+  - **Scoped avatars (#380, O8).** The rect grows per avatar by its own camera lead cap, `Player.look_ahead_cap()`: 80 px
+    (`NetServer.LOOK_AHEAD`, the unscoped base), or 160 px while the gun in its hand has a scope (1024x744). The server
+    reads it from its own copy of that avatar's bag, so a client can never claim a scope. Each viewer's rect is read with
+    its eye, once per snapshot tick, and cached beside it (a killed viewer keeps both); the client fog's clamp
+    (`NetServer.sight_rect` on the predicted avatar, whose bag mirror carries the attachments) grows the same way.
   - Each viewer's eye is read at most once per snapshot tick (after every avatar has moved on it) and cached until the
     next; snapshots, bullet spawns and the bullets' entry and leave checks all cast from the cached eye. Shots fired
     during the avatar loop are announced (spawn, sound cue) after it, once that tick's cache is current; no sight
@@ -1479,7 +1492,10 @@ management** (deciding what each peer may know).
   a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
   new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 14 (#326) the
   combat own-state's battery charge and swap progress (a seventh and eighth field) and the `BATTERY` raid intent: a
-  protocol-13 peer would refuse the own-state, so the bump refuses it at the hello.
+  protocol-13 peer would refuse the own-state, so the bump refuses it at the hello; 15 (#364) the `raid_info`'s eighth
+  field (the rooms the layout avoided); 16 (#380) a seventh field on every loot stack entry (the attachment ids mounted
+  on a gun, in slot order: `NetLoot.stack_entry`) and `BUSY_ATTACH` (4) in `OWN`'s busy bits, with the `ATTACH` raid
+  intent: shapes a protocol-15 peer would refuse as malformed, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
