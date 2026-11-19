@@ -18,6 +18,12 @@ func _initialize() -> void:
 	test_overflow_stays_in_loadout()
 	test_free_kit_when_no_gun()
 	test_no_free_kit_with_gun()
+	test_scav_kit_and_cooldown()
+	test_scav_gun_in_loadout_does_not_start_cooldown()
+	test_scav_first_raid_ignores_cooldown()
+	test_scav_round_trip()
+	test_scav_kits_vary_by_seed_and_are_cheap()
+	test_scav_kit_that_does_not_fit_changes_nothing()
 	test_quick_move()
 	test_bad_files_give_fresh_profile()
 	test_carried_guns_are_equipped()
@@ -135,7 +141,7 @@ func test_free_kit_when_no_gun() -> void:
 	var p := Profile.new()
 	p.loadout.place(stack(&"scrap"), Vector2i(0, 0))
 	check(p.begin_raid(), "free kit issued with no gun")
-	check(count_id(p.loadout, &"pistol") == 1 and count_id(p.loadout, &"ammo") == 24, "kit is a pistol and 24 ammo")
+	check(count_id(p.loadout, &"pistol") == 1 and count_id(p.loadout, &"ammo") >= 12,"kit is a pistol and ammo")
 
 
 func test_no_free_kit_with_gun() -> void:
@@ -182,3 +188,102 @@ func test_carried_guns_are_equipped() -> void:
 	var ids := Main.carried_guns(inv).map(func(g: GunDef) -> StringName: return g.id)
 	check(ids == [&"pistol", &"rifle"], "carried guns equip in slot order, pistol then rifle (got %s)" % [ids])
 	check(Main.carried_guns(Inventory.new()).is_empty(), "an empty bag carries no guns")
+
+
+# --- Scav run (#335) ---
+
+func _scav_profile(clock: Array) -> Profile:
+	var p := Profile.new()
+	p.now_fn = func() -> float: return clock[0]
+	return p
+
+
+func _kit_index(p: Profile) -> int:
+	var has_bandage := count_id(p.loadout, &"bandage") == 1
+	var has_battery := count_id(p.loadout, &"battery") == 1
+	return 1 if has_bandage else (2 if has_battery else 0)
+
+
+func test_scav_kit_and_cooldown() -> void:
+	_cleanup()
+	var clock := [1000.0]
+	var p := _scav_profile(clock)
+	check(p.scav_seconds_left() == 0.0, "scav ready on a fresh profile")
+	check(p.begin_raid(1), "scav kit issued with no gun and no cooldown")
+	check(count_id(p.loadout, &"pistol") == 1 and count_id(p.loadout, &"ammo") > 0, "kit holds a gun and ammo")
+	check(p.scav_ready_at == 1000.0 + Profile.SCAV_COOLDOWN, "issuing starts the cooldown")
+	check(p.free_kit_issued, "free_kit_issued set")
+	# Lose the gun: still on cooldown, nothing issued.
+	for s in p.loadout.items():
+		p.loadout.remove(s)
+	clock[0] = 1000.0 + 100.0
+	check(not p.begin_raid(1), "no kit inside the cooldown")
+	check(p.loadout.items().is_empty() and not p.free_kit_issued, "loadout stays empty during the cooldown")
+	check(is_equal_approx(p.scav_seconds_left(), Profile.SCAV_COOLDOWN - 100.0), "seconds left counts down")
+	clock[0] = 1000.0 + Profile.SCAV_COOLDOWN
+	check(p.scav_seconds_left() == 0.0, "ready exactly at the deadline")
+	check(p.begin_raid(1), "kit issued again after the cooldown")
+
+
+func test_scav_gun_in_loadout_does_not_start_cooldown() -> void:
+	_cleanup()
+	var clock := [500.0]
+	var p := _scav_profile(clock)
+	p.loadout.auto_place(stack(&"rifle"))
+	check(not p.begin_raid(), "no kit with a gun")
+	check(p.scav_ready_at == 0.0, "cooldown not started with a gun")
+
+
+func test_scav_first_raid_ignores_cooldown() -> void:
+	_cleanup()
+	var clock := [500.0]
+	var p := _scav_profile(clock)
+	p.tutorial_done = false
+	p.scav_ready_at = 99999.0
+	check(p.begin_raid(2), "first raid always issues a kit")
+
+
+func test_scav_round_trip() -> void:
+	_cleanup()
+	var clock := [700.0]
+	var p := _scav_profile(clock)
+	p.begin_raid(0)
+	var back := Profile.from_dict(p.to_dict())
+	check(back != null and back.scav_ready_at == p.scav_ready_at, "scav_ready_at survives to_dict/from_dict")
+	var old := p.to_dict()
+	old.erase("scav_ready_at")
+	var legacy := Profile.from_dict(old)
+	check(legacy != null and legacy.scav_ready_at == 0.0 and legacy.scav_seconds_left(1.0) == 0.0, "old save loads as ready")
+
+
+func test_scav_kits_vary_by_seed_and_are_cheap() -> void:
+	var seen := {}
+	for sd in 40:
+		var clock := [0.0]
+		var p := _scav_profile(clock)
+		p.begin_raid(sd)
+		seen[_kit_index(p)] = true
+		var p2 := _scav_profile(clock)
+		p2.begin_raid(sd)
+		check(_kit_index(p2) == _kit_index(p), "same seed, same kit (%d)" % sd)
+	check(seen.size() > 1, "different seeds give different kits")
+	check(ScavKits.KITS.size() >= 3, "at least 3 kits")
+	for i in ScavKits.KITS.size():
+		var has_gun := false
+		var has_ammo := false
+		for s in ScavKits.stacks(i):
+			has_gun = has_gun or Profile.GUN_IDS.has(s.def.id)
+			has_ammo = has_ammo or s.def.id == &"ammo"
+		check(has_gun and has_ammo, "kit %d has a gun and ammo" % i)
+		check(ScavKits.value(i) < ItemRegistry.get_def(&"pistol").value, "kit %d worth under 200 cr" % i)
+
+
+func test_scav_kit_that_does_not_fit_changes_nothing() -> void:
+	_cleanup()
+	var clock := [0.0]
+	var p := _scav_profile(clock)
+	for i in 200:
+		p.loadout.auto_place(stack(&"alien_alloy"))
+	var before := p.loadout.items().size()
+	check(not p.begin_raid(0), "full loadout: no kit")
+	check(p.loadout.items().size() == before and p.scav_ready_at == 0.0, "loadout unchanged, no cooldown")

@@ -49,3 +49,20 @@ func open(id: String, persist := true) -> Profile:
 ## Forget the cached profile (the player left); the file stays.
 func close(id: String) -> void:
 	_loaded.erase(id)
+
+
+## The union of every saved profile's `last_rooms` (#364): the rooms a server raid prefers to avoid. The raid is built once
+## at server start, before any peer has joined, so no single joining player's profile is known yet; the union of what
+## the server's players saw last raid is the stand-in. Reads only that field, never loads a Profile.
+func known_last_rooms() -> PackedStringArray:
+	var out := PackedStringArray()
+	for f in DirAccess.get_files_at(dir):
+		if not f.ends_with(".json"):
+			continue
+		var data = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [dir, f]))
+		if typeof(data) != TYPE_DICTIONARY or typeof(data.get("last_rooms")) != TYPE_ARRAY:
+			continue
+		for id in data["last_rooms"]:
+			if typeof(id) == TYPE_STRING and not out.has(id):
+				out.append(id)
+	return out

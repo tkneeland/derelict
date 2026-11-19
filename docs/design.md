@@ -632,7 +632,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
+  (pistol, rifle, smg) in the loadout a **scav kit** (#335, see Scav run under Risk and progression) is issued when the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
@@ -729,6 +729,13 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+  Built (#335): `Profile.begin_raid(seed)` issues one random kit from the table in `scripts/meta/scav_kits.gd` (pistol + 24
+  ammo; pistol + 12 ammo + bandage; pistol + 24 ammo + battery; each worth under 200 cr at the trader's sell price) when the
+  loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
+  seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
+  (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
+  text is a separate ticket. The pick is seeded by the caller, never the global RNG.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
 - **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
@@ -1051,6 +1058,25 @@ that teach a workbench recipe beyond the five built-in ones.
 - Learned recipes join the panel after the five built-in ones and follow the same balance rule and unlock levels. Learning is a
   meta/profile-layer action like crafting; a client mirror never learns.
 - Attachment blueprints (suppressor, scope, extended mag) arrive with the attachment items (#380): one `Blueprints.DEFS` entry each.
+
+### Salvage (#379, grill Q56)
+
+The Workbench panel's header button (**Salvage >** / **< Craft**) switches it to a list of the stash items that can be
+salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwanted item into crafting materials.
+
+- **Yield, item a recipe makes:** the first recipe that makes it (built-in before blueprint, learned or not) gives back, per
+  input, 50% of what that many units took, rounded down but at least 1, once the stack holds one whole batch (a medkit
+  gives 1 bandage + 1 scrap, a plate carrier 1 alien alloy, 60 ammo 1 scrap). Less than a batch counts as no recipe.
+- **Yield, anything else:** 50% of its credit value in scrap (alien items in alien alloy; none exist yet besides the alloy),
+  rounded down, no minimum: pistol 3 scrap, rifle 11, padded cap 2. An item worth too little for one whole scrap is not listed.
+- **Never more than went in:** salvage never returns more of an input than crafting the item took, nor more value than the
+  item's own, so crafting then salvaging can't create anything (asserted for every item and stack size in `tests/test_workbench.gd`).
+- **Broken gear still salvages**, at full yield (wear does not lower it).
+- **Never salvaged:** the materials themselves (scrap, alien alloy), blueprints (learn or sell them) and key items (the captain's ID).
+- **Confirm:** a stack worth more than 150 credits (value x count) needs a second press: the first press arms the row ("Sure?
+  ...") and pressing anything else disarms it, so a click never destroys good gear. Cheaper stacks salvage on one press.
+- **Atomic, stash only:** like crafting, it works on stash items only, checks on a dry run that the materials fit once the item's
+  cells are freed (else nothing happens), removes the item and adds the materials in one step and saves. A client mirror never salvages.
 ## Overworld slice 1 (#157)
 
 - One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
@@ -1088,7 +1114,7 @@ that teach a workbench recipe beyond the five built-in ones.
   The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
   The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "Hold View" for Minimap (#347): on a pad a tap of View is the bag (acted on at release) and holding it 0.4 s toggles the minimap (`Looting`, `InputGlyphs.PAD_HOLD`; keyboard M is unchanged). `toggle_minimap` stays in the pad coverage test's `PAD_EXEMPT` since a hold is not an InputMap binding.
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
-  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
+  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the header's Salvage button (#379: A switches to the salvage rows and back) and then the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
 
 ## Networking (#154)
 
@@ -1355,8 +1381,10 @@ management** (deciding what each peer may know).
   client still refuses a different protocol version (`NET: protocol mismatch`) or a map whose room ids differ
   (`NET: map mismatch`). The client type- and shape-checks `raid_info` and every snapshot field; a malformed one
   disconnects it (`NET: malformed raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
-  avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
-  `last_rooms`.
+  avoid (#364): the raid is built once at server start, before any peer joins, so the server uses the union of every
+  saved server profile's `last_rooms`; the raid_info carries that list (protocol 15, eighth field) so the client
+  assembles the same map, and each player's result records the raid's room ids into its profile `last_rooms`, as
+  `RoomHistory` does offline.
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
   combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight
   on, battery charge, battery swap progress]` (the sixth from protocol 13, the last two from protocol 14: the server's

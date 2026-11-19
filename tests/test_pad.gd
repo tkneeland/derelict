@@ -445,14 +445,22 @@ func test_workbench_and_replay_pad_reachable() -> void:
 	var ammo := wb.row(0)
 	check(ammo.disabled and ammo.focus_mode == Control.FOCUS_NONE, "a row short of inputs takes no focus")
 	pad_tap(JOY_BUTTON_DPAD_DOWN)
-	check(vp.gui_get_focus_owner() == bench, "Down with no usable rows stays on the toggle")
+	check(vp.gui_get_focus_owner() == wb._mode_btn, "Down with no usable rows reaches the header's Salvage button (#379)")
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(vp.gui_get_focus_owner() == wb._mode_btn, "and stays there")
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	check(vp.gui_get_focus_owner() == bench, "Up from the Salvage button returns to the toggle")
 	for x in 2: # scrap does not stack: two 1x2 stacks
 		check(profile.stash.place(ItemStack.new(ItemRegistry.get_def(&"scrap")), Vector2i(6 + x, 0)), "scrap placed in the stash")
 	await process_frame
 	check(not ammo.disabled and ammo.focus_mode == Control.FOCUS_ALL, "a craftable row takes focus")
 	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
 	var first: Control = vp.gui_get_focus_owner()
-	check(first is Button and wb.is_ancestor_of(first), "Down from Workbench walks into the recipe rows")
+	check(first == ammo, "Down, Down from Workbench walks the header button, then the first usable recipe row")
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	check(vp.gui_get_focus_owner() == wb._mode_btn, "Up from the first row is the header button above it")
+	ammo.grab_focus()
 	pad_tap(JOY_BUTTON_B)
 	check(vp.gui_get_focus_owner() == bench, "B from a recipe row returns to the Workbench toggle")
 	ammo.grab_focus()
@@ -466,6 +474,34 @@ func test_workbench_and_replay_pad_reachable() -> void:
 	check(Workbench.have(profile, &"ammo") == ammo_before + 60, "A on the ammo row adds 60 ammo")
 	check(ammo.disabled and ammo.focus_mode == Control.FOCUS_NONE, "with 0 scrap the row is disabled and unfocusable")
 	check(vp.gui_get_focus_owner() == bench, "focus leaves a row that just became disabled, onto the toggle")
+	# #379: salvage with the pad alone. A on the header button switches modes; a rifle (700 cr) needs A twice.
+	var rifle := ItemStack.new(ItemRegistry.get_def(&"rifle"))
+	check(profile.stash.auto_place(rifle), "a rifle in the stash")
+	await process_frame
+	wb._mode_btn.grab_focus()
+	pad_a()
+	await process_frame
+	check(wb.salvage_mode, "A on the header button opens Salvage")
+	var rifle_row: Button
+	for i in wb._rows:
+		if wb._entries[i].get("salvage") == rifle:
+			rifle_row = wb.row(i)
+	check(rifle_row != null and rifle_row.focus_mode == Control.FOCUS_ALL, "the rifle's salvage row takes pad focus")
+	rifle_row.grab_focus()
+	pad_a()
+	await process_frame
+	check(rifle.owner_inventory == profile.stash and rifle_row.text.begins_with("Sure?"), "first A only arms the rifle")
+	pad_a()
+	await process_frame
+	await process_frame # the freed row's refocus is deferred
+	check(rifle.owner_inventory == null and Workbench.have(profile, &"scrap") == 11, "second A salvages it into 11 scrap")
+	var after := vp.gui_get_focus_owner()
+	check(after != null and wb.is_ancestor_of(after), "focus stays in the panel after the row is freed (%s)" % after)
+	wb._mode_btn.grab_focus()
+	pad_a()
+	await process_frame
+	check(not wb.salvage_mode, "A on the header button returns to the recipes")
+	bench.grab_focus()
 	pad_tap(JOY_BUTTON_DPAD_LEFT)
 	check(vp.gui_get_focus_owner() == screen._trader_tab, "Left from Workbench returns to the Trader tab")
 	# AC 4: Replay tutorial hangs off the exit as on screen (left of Undock, above Start Raid); A replays the tutorial.
@@ -487,7 +523,7 @@ func test_workbench_and_replay_pad_reachable() -> void:
 	use_keyboard()
 	await process_frame
 	check(bench.focus_mode == Control.FOCUS_NONE and replay.focus_mode == Control.FOCUS_NONE, "keyboard/mouse releases bench and replay focus")
-	check(ammo.focus_mode == Control.FOCUS_NONE, "keyboard/mouse releases recipe row focus")
+	check(wb.row(0).focus_mode == Control.FOCUS_NONE and wb._mode_btn.focus_mode == Control.FOCUS_NONE, "keyboard/mouse releases recipe row and header button focus")
 	screen.queue_free()
 	Profile.current = null
 	await process_frame
