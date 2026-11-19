@@ -16,6 +16,9 @@ const GAP := 24
 const PAD := 8
 const TITLE_H := 12
 const HINT_H := 12 # the controls hint line under the grids
+const SLOT := 24 # one armor slot box (#309); the four sit stacked vertically left of the bag grid
+const SLOT_GAP := 2
+const ARMOR_COL := SLOT + 10 # the armor column's width, with its gap to the bag grid
 
 var looting: Looting
 var player: Player
@@ -102,6 +105,13 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		_release_click()
 		return
+	var slot := slot_at(mb.position)
+	if slot != &"": # #309: dropping armor on its slot wears it; any other click on a slot box does nothing
+		accept_event()
+		_tip.hide_tip()
+		if mb.button_index == MOUSE_BUTTON_LEFT and cursor.is_holding() and looting.wear_held(cursor, slot):
+			looting.close_bag()
+		return
 	var hit := cell_at(mb.position)
 	if hit.is_empty() and not cursor.is_holding():
 		return # empty hand, nothing under the click: leave the event alone, as before #179
@@ -109,11 +119,6 @@ func _gui_input(event: InputEvent) -> void:
 	_tip.hide_tip()
 	if hit.is_empty():
 		return
-	if mb.ctrl_pressed and mb.button_index == MOUSE_BUTTON_LEFT and looting.bag_open and player != null:
-		var worn: ItemStack = hit.inv.item_at(hit.cell) # #180: ctrl-click armor in the bag wears it (2.5 s, a hit cancels)
-		if worn != null and looting.wear(worn): # a raid intent (#259): Looting / RaidIntents decide
-			looting.close_bag()
-			return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
 		var s: ItemStack = hit.inv.item_at(hit.cell)
 		if s == null:
@@ -122,7 +127,12 @@ func _gui_input(event: InputEvent) -> void:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				looting.transfer(s)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			looting.bag_move(s)
+			# #309: shift-click armor swaps it into its slot (2.5 s, a hit cancels); the bag grid only, pouch armor moves out
+			if ArmorSet.fits(s) and hit.grid == RaidIntents.GRID_BAG:
+				if looting.wear(s):
+					looting.close_bag()
+			else:
+				looting.bag_move(s)
 		else:
 			looting.drop(s)
 		return
@@ -222,6 +232,11 @@ func layout() -> Dictionary:
 	var w0 := _grid_px(g[0]).x
 	var total := w0 + GAP + _grid_px(g[1]).x
 	var h := maxf(_grid_px(g[0]).y, _grid_px(g[1]).y)
+	var armor_w := 0.0
+	if _armor_shown():
+		armor_w = ARMOR_COL
+		total += armor_w
+		h = maxf(h, ArmorSet.SLOTS.size() * (SLOT + SLOT_GAP) - SLOT_GAP)
 	var hint_w := ThemeDB.fallback_font.get_string_size(_hint(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	var content := Vector2(maxf(total, hint_w), TITLE_H + h + HINT_H + 1.0)
 	var box_size := content + Vector2(PAD, PAD) * 2.0
@@ -230,10 +245,32 @@ func layout() -> Dictionary:
 	var a := inner + Vector2(floorf((content.x - total) / 2.0), 0.0)
 	return {
 		"box": Rect2(pos, box_size),
-		"a": a,
-		"b": a + Vector2(w0 + GAP, 0),
+		"armor": a, # the armor column's top-left (only drawn in the bag)
+		"a": a + Vector2(armor_w, 0),
+		"b": a + Vector2(armor_w + w0 + GAP, 0),
 		"hint_at": Vector2(inner.x, inner.y + h + HINT_H),
 	}
+
+
+## The four armor slots are part of the open bag (#309), not of a container view.
+func _armor_shown() -> bool:
+	return looting != null and looting.bag_open
+
+
+## Rect of armor slot `i` (ArmorSet.SLOTS order, head first, top to bottom) in panel coordinates.
+func slot_rect(i: int) -> Rect2:
+	var l := layout()
+	return Rect2((l.armor as Vector2) + Vector2(0, i * (SLOT + SLOT_GAP)), Vector2(SLOT, SLOT))
+
+
+## The armor slot under a panel point (&"" when none, or outside the bag view).
+func slot_at(pos: Vector2) -> StringName:
+	if not _armor_shown():
+		return &""
+	for i in ArmorSet.SLOTS.size():
+		if slot_rect(i).has_point(pos):
+			return ArmorSet.SLOTS[i]
+	return &""
 
 
 func _hint() -> String:
@@ -244,6 +281,9 @@ func _hint() -> String:
 
 ## Stack under a point in panel coordinates, or null.
 func stack_at(pos: Vector2) -> ItemStack:
+	var slot := slot_at(pos)
+	if slot != &"":
+		return player.armor.piece(slot) if player != null and player.armor != null else null
 	var g := grids()
 	for i in 2:
 		var inv: Inventory = g[i]
@@ -290,10 +330,34 @@ func _draw() -> void:
 	for t in titles:
 		draw_string(font, t[1] + Vector2(0, -4), t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, t[2])
 	draw_string(font, hint_at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.65, 0.7))
+	_draw_armor_slots(font)
 	_draw_grid(g[0], a)
 	_draw_grid(g[1], b)
 	_draw_pad(g, box)
 	_draw_held()
+
+
+## The four worn-armor boxes stacked down the left of the bag (#309): the piece in each, else the slot's name.
+func _draw_armor_slots(font: Font) -> void:
+	if not _armor_shown():
+		return
+	var origin: Vector2 = layout().armor
+	draw_string(font, origin + Vector2(0, -4), "ARMOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.6, 0.9, 1))
+	var mouse := get_local_mouse_position()
+	var held := cursor.held
+	for i in ArmorSet.SLOTS.size():
+		var slot := ArmorSet.SLOTS[i]
+		var r := slot_rect(i)
+		draw_rect(r, Color(0.12, 0.14, 0.18, 0.9))
+		var edge := Color(0.55, 0.6, 0.65)
+		if held != null and ArmorSet.fits(held, slot) and r.has_point(mouse):
+			edge = Color(1, 0.85, 0.3) # a valid drop target under the held piece
+		draw_rect(r, edge, false, 1.0)
+		var worn: ItemStack = player.armor.piece(slot) if player != null and player.armor != null else null
+		if worn != null:
+			ItemIcons.draw_stack(self, worn, Rect2(r.position + Vector2(4, 4), Vector2(16, 16)), 8)
+		else:
+			draw_string(font, r.position + Vector2(2, 15), String(slot).substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
 
 
 func _draw_grid(inv: Inventory, o: Vector2) -> void:
@@ -316,7 +380,7 @@ static func hint_text(bag: bool, pad: bool) -> String:
 	if pad:
 		t = "{ui_accept}: pouch  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
 	elif bag:
-		t = "click: hold  right-click: half  shift-click: pouch  Ctrl-click: wear armor  Shift+right: drop"
+		t = "click: hold  right-click: half  shift-click: pouch / wear armor  Shift+right: drop"
 	else:
 		t = "click: hold  right-click: half  shift-click: move  {interact}/{menu}: close"
 	return InputGlyphs.fill_for(t, pad)

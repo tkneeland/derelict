@@ -24,6 +24,9 @@ const TRANSFER := &"transfer" ## item: int, from: grid. Quick-move between the o
 const BAG_MOVE := &"bag_move" ## item: int, from: grid. Quick-move between the bag and the pouch (bag open).
 const DROP := &"drop" ## item: int, from: grid. Drop a bag or pouch stack at the actor's feet as a pile (bag open).
 const WEAR := &"wear" ## item: int, from: grid. Start wearing an armor piece from the bag or pouch (bag open).
+## held: int, slot: StringName. Drag the held armor piece onto its armor slot (bag open, #309): the hand puts it back,
+## then the timed swap starts from the bag (WEAR). Refused unless the hand holds armor made for that slot.
+const WEAR_HELD := &"wear_held"
 const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int. A click with the cursor (#179).
 const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
 const RELEASE := &"release" ## The held stack goes back (origin, bag, pouch), else to the floor. Always allowed.
@@ -56,6 +59,7 @@ const FIELDS := {
 	BAG_MOVE: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
 	DROP: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
 	WEAR: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
+	WEAR_HELD: {"held": TYPE_INT, "slot": TYPE_STRING_NAME},
 	CELL: {"grid": TYPE_STRING_NAME, "cell": TYPE_VECTOR2I, "right": TYPE_BOOL, "item": TYPE_INT, "held": TYPE_INT},
 	PAINT: {"targets": TYPE_ARRAY, "one_each": TYPE_BOOL, "held": TYPE_INT},
 	RELEASE: {},
@@ -161,6 +165,16 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return why
 			if a == WEAR and not ArmorSet.fits(_stack(actor, from, intent.item)):
 				return NOT_WEARABLE # the same armor test Player.can_equip starts with
+		WEAR_HELD:
+			if not alive:
+				return DEAD
+			if not actor.bag_open or actor.hold == null or intent.held == 0:
+				return STATE
+			var why := _holds(actor, intent.held)
+			if why != OK:
+				return why
+			if not ArmorSet.fits(actor.hold.held, intent.slot):
+				return NOT_WEARABLE
 		CELL:
 			if not alive:
 				return DEAD
@@ -380,6 +394,11 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 			return actor.last_drop != null
 		WEAR:
 			return actor.player.start_equip(_stack(actor, intent.from, intent.item))
+		WEAR_HELD:
+			var uid: int = intent.held
+			actor._release_hold() # the piece goes back into a grid first; the swap itself starts from the bag
+			var found := actor.player.inventory.with_uid(uid)
+			return not found.is_empty() and actor.player.start_equip(found[0])
 		CELL:
 			var inv := grid(actor, intent.grid)
 			return actor.hold.right(inv, intent.cell) if intent.right else actor.hold.left(inv, intent.cell)
