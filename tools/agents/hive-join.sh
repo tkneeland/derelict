@@ -8,24 +8,41 @@
 #   3. prints `hive.sh status --short --cached` (the last status at once, refreshed in the background) when
 #      that script exists, else a one-line local status
 # Silent on success apart from the status. Never blocks or fails the session: the whole check runs under a watchdog
-# (HIVE_JOIN_TIMEOUT seconds, default 4) and the exit code is always 0. No network use of its own; the cached status
+# (HIVE_JOIN_TIMEOUT seconds, default 4) and the exit code is always 0. On timeout the watchdog kills the hung check's
+# process tree, except the detached supervisor launches it records. No network use of its own; the cached status
 # starts a detached refresh (hive.sh: at most once a minute, one at a time) that outlives the watchdog by design.
 # Env (tests): HIVE_JOIN_NO_START=1 (never start a supervisor; only report what would restart), HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
 # SINGLE_ACCOUNT (and PRIVATE) mode: only the team-memory reminder and the local status line; no channel to restart.
 AG=$(cd "$(dirname "$0")" && pwd)
 if [ -z "${HIVE_JOIN_INNER:-}" ]; then
   out=$(mktemp "${TMPDIR:-/tmp}/hive-join.XXXXXX" 2>/dev/null) || exit 0
-  HIVE_JOIN_INNER=1 bash "$0" "$@" > "$out" 2>/dev/null < /dev/null & pid=$!
+  HIVE_JOIN_INNER=1 HIVE_JOIN_KEEP="$out.keep" bash "$0" "$@" > "$out" 2>/dev/null < /dev/null & pid=$!
   tries=$(( ${HIVE_JOIN_TIMEOUT:-4} * 5 )); i=0
   while kill -0 "$pid" 2>/dev/null && [ "$i" -lt "$tries" ]; do sleep 0.2; i=$((i + 1)); done
   if kill -0 "$pid" 2>/dev/null; then
-    command -v pkill >/dev/null 2>&1 && pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null
+    # kill the hung check's whole tree, children first, without pkill (absent on Git Bash). /proc/self/ppid is tested first
+    # so a pgrep on PATH cannot blind the Cygwin/MSYS scan (2>/dev/null before the <: a process may exit mid-scan).
+    # Pids in $out.keep are the detached supervisor launches the inner recorded: spared with their subtrees. The background
+    # refresh that `hive.sh --cached` forks is not tracked: if hive.sh already exited it was reparented and is spared; if
+    # hive.sh is still running it dies with it, and hive.sh clears the stale refresh lock after 120 s.
+    # (builtin read, no $(tr): a fork per process made the scan take seconds on Windows and blew the timeout budget)
+    snap=" "; if [ -e /proc/self/ppid ]; then for c in /proc/[0-9]*; do p=; read -r p 2>/dev/null < "$c/ppid"; snap="$snap${c#/proc/}:${p//[$'\r ']/} "; done; fi
+    kids() { local e
+      if [ -e /proc/self/ppid ]; then for e in $snap; do [ "${e#*:}" = "$1" ] && echo "${e%:*}"; done
+      else pgrep -P "$1" 2>/dev/null; fi; return 0; }
+    keepl=" $(cat "$out.keep" 2>/dev/null | tr '\n\r' '  ') "
+    killtree() { local k; case $keepl in *" $1 "*) return 0;; esac
+      for k in $(kids "$1"); do killtree "$k"; done
+      kill "$1" 2>/dev/null; return 0; }
+    killtree "$pid"
     echo "hive: join check timed out after ${HIVE_JOIN_TIMEOUT:-4}s, session continues (run tools/agents/hive-join.sh to retry)"
   fi
-  cat "$out" 2>/dev/null; rm -f "$out"; exit 0
+  cat "$out" 2>/dev/null; rm -f "$out" "$out.keep"; exit 0
 fi
 
 unset HIVE_JOIN_INNER   # do not leak into supervisors we spawn
+KEEP=${HIVE_JOIN_KEEP:-}; unset HIVE_JOIN_KEEP
+keep() { [ -n "$KEEP" ] && echo "$1" >> "$KEEP"; return 0; }   # record a detached launch so the watchdog spares it
 . "$AG/hive-env.sh" >/dev/null 2>&1 || { echo "hive: no account conf for this machine (set HIVE_ACCOUNT), not joined"; exit 0; }
 echo "hive: read docs/agents/team-memory.md (the hive's shared memory) before working."
 # first, before the slow steps, so the watchdog cannot cut the banner off
@@ -52,6 +69,7 @@ start_unix() {
     screen -dmS "hive-$kind-$HIVE_ACCOUNT" bash "$AG/windows/hive-supervise.sh" "$kind" >/dev/null 2>&1
   else
     nohup bash "$AG/windows/hive-supervise.sh" "$kind" >/dev/null 2>&1 &
+    keep $!
   fi
   restarted="$restarted $kind"
 }
@@ -75,6 +93,7 @@ elif [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
     ps=powershell.exe; command -v powershell.exe >/dev/null 2>&1 || ps=powershell
     if command -v "$ps" >/dev/null 2>&1; then
       nohup "$ps" -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$AG/windows/hive-start.ps1" 2>/dev/null || echo "$AG/windows/hive-start.ps1")" -Account "$HIVE_ACCOUNT" >/dev/null 2>&1 &
+      keep $!
       restarted=$need
     fi
   else
