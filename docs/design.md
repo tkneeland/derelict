@@ -1382,8 +1382,10 @@ management** (deciding what each peer may know).
   client still refuses a different protocol version (`NET: protocol mismatch`) or a map whose room ids differ
   (`NET: map mismatch`). The client type- and shape-checks `raid_info` and every snapshot field; a malformed one
   disconnects it (`NET: malformed raid_info` / `NET: malformed snapshot`). A repeated `raid_info` is ignored. Rooms to
-  avoid are still empty (`level.avoid_rooms` in `net_raid.gd`) until a later slice wires the server profile's
-  `last_rooms`.
+  avoid (#364): the raid is built once at server start, before any peer joins, so the server uses the union of every
+  saved server profile's `last_rooms`; the raid_info carries that list (protocol 15, eighth field) so the client
+  assembles the same map, and each player's result records the raid's room ids into its profile `last_rooms`, as
+  `RoomHistory` does offline.
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
   combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight
   on, battery charge, battery swap progress]` (the sixth from protocol 13, the last two from protocol 14: the server's
