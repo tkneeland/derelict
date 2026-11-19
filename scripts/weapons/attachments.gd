@@ -20,6 +20,10 @@ const MAG := &"mag"
 const SLOTS: Array[StringName] = [MUZZLE, OPTIC, MAG]
 ## How the tooltip and the boxes name each slot.
 const SLOT_NAMES := {MUZZLE: "Muzzle", OPTIC: "Optic", MAG: "Magazine"}
+## The 3-letter caption of each slot's box (the raid bag and the stash screen).
+const SLOT_SHORT := {MUZZLE: "MUZ", OPTIC: "OPT", MAG: "MAG"}
+## The slots each gun item has (ItemRegistry copies them onto ItemDef.attach_slots); a gun not listed takes none.
+const GUN_SLOTS := {&"pistol": [MUZZLE, MAG], &"smg": SLOTS, &"rifle": SLOTS}
 
 ## The attachments. id: the item; slot; weight (kg); value (credits); short: 3-letter label; trader: the level the
 ## trader sells it at (Profile.unlock_level); effect: the tooltip line. Effects while mounted (absent = no change):
@@ -34,7 +38,7 @@ const DEFS: Array[Dictionary] = [
 	{"id": &"scope", "name": "Scope", "slot": OPTIC, "weight": 0.3, "value": 250, "short": "SCP", "trader": 6,
 			"look_ahead": 0.40, "look_cap": 160.0, "pad_aim": 140.0,
 			"description": "Magnifying optic. See and aim much further ahead. Not for pistols.",
-			"effect": "Aim reach 160 px"},
+			"effect": "Camera reach 160 px, stick aim 140 px"},
 	{"id": &"suppressor", "name": "Suppressor", "slot": MUZZLE, "weight": 0.4, "value": 350, "short": "SUP", "trader": 7,
 			"noise_mult": 0.5, "damage_mult": 0.9, "shot_db": -8.0,
 			"description": "Suppressor. Mobs hear your shots at half the range; a little less damage.",
@@ -59,6 +63,7 @@ static func entry(id: StringName) -> Dictionary:
 	return {}
 
 
+## Every attachment item id, in DEFS order.
 static func ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	for d in DEFS:

@@ -293,8 +293,14 @@ func test_player_stats_follow_the_mount() -> void:
 	await teardown(w2)
 
 
+## A scavenger hears gunfire at 480 px; a suppressor halves that to 240. Behind a wall (hearing only): bare, one 300 px
+## away hears; suppressed, one 300 px away does not but one 200 px away (inside the halved range) does, so the
+## suppressed shot is heard at x0.5 range, not never.
 func test_suppressor_hearing() -> void:
-	for suppressed in [false, true]:
+	for c: Array in [[false, 300.0, true], [true, 300.0, false], [true, 200.0, true]]:
+		var suppressed: bool = c[0]
+		var dist: float = c[1]
+		var hears: bool = c[2]
 		var root_node := Node2D.new()
 		var level := Level.fixed()
 		level.name = "Level"
@@ -315,18 +321,18 @@ func test_suppressor_hearing() -> void:
 		var s: Scavenger = SCAV_SCENE.instantiate()
 		s.gun_id = &"pistol"
 		root_node.add_child(s)
-		s.global_position = feet + Vector2(300, 0)
+		s.global_position = feet + Vector2(dist, 0) # past the wall at x 1120..1136 either way
 		s.target = p
 		s.patrol_speed = 0.0
 		s.facing = 1.0
 		await frames(3)
-		var label := "suppressed" if suppressed else "bare"
-		check(s.state == Mob.State.PATROL, "[%s] fixture: the scavenger 300 px away has not noticed" % label)
+		var label := "%s, %d px" % ["suppressed" if suppressed else "bare", dist]
+		check(s.state == Mob.State.PATROL, "[%s] fixture: the scavenger has not noticed" % label)
 		p.shot_fired.emit(Vector2.RIGHT)
-		if suppressed:
-			check(s.state == Mob.State.PATROL, "a scavenger 300 px away does not hear a suppressed shot (heard range 240)")
+		if hears:
+			check(s.state == Mob.State.ALERT, "[%s] the scavenger hears the shot (heard range %d)" % [label, 240 if suppressed else 480])
 		else:
-			check(s.state == Mob.State.ALERT, "a scavenger 300 px away hears an unsuppressed shot (range 480)")
+			check(s.state == Mob.State.PATROL, "[%s] the scavenger does not hear the shot (heard range 240)" % label)
 		root_node.get_parent().remove_child(root_node)
 		root_node.free()
 		await process_frame
@@ -374,6 +380,13 @@ func test_scope_reach() -> void:
 	check(is_equal_approx(cam.lead(Vector2(100, 0)).x, 40.0), "scoped, it leads 0.40 of the cursor offset (%.1f of 100)" % cam.lead(Vector2(100, 0)).x)
 	check(p.pad_aim_radius() == 140.0, "scoped, the stick aim point sits 140 px out")
 	check(GameCamera.VERTICAL_LIMIT_MARGIN >= 24 + 160, "the camera's vertical margin covers the scoped lead")
+	var bare_cam := GameCamera.new()
+	check(Player.LOOK_AHEAD_CAP == NetServer.LOOK_AHEAD and Player.LOOK_AHEAD_CAP == bare_cam.max_look_ahead
+			and Player.LOOK_AHEAD_FACTOR == bare_cam.look_ahead,
+			"the unscoped lead base agrees: Player.LOOK_AHEAD_CAP == NetServer.LOOK_AHEAD == GameCamera's default cap, and LOOK_AHEAD_FACTOR == its default fraction")
+	bare_cam.free()
+	var effect: String = Attachments.entry(&"scope").effect
+	check(effect.contains("160 px") and effect.contains("140 px"), "the scope's tooltip names both reaches (%s)" % effect)
 	await teardown(w)
 
 
@@ -1036,7 +1049,14 @@ func test_stash_gestures_are_instant() -> void:
 	screen.on_att_slot_clicked(Attachments.MUZZLE)
 	check(Attachments.mounted(rifle, Attachments.MUZZLE) == null and p.stash.count_of(&"suppressor") == 1, "clicking a filled MUZ box removes it into the stash")
 	# The change is saved.
-	check(StashScreen.help_text(true, false).contains("Drop on gun: attach"), "the stash hint names the gesture")
+	var font := ThemeDB.fallback_font
+	for raid in [true, false]:
+		var help := StashScreen.help_text(raid, false)
+		check(help.contains("On gun: attach") and help.contains("Click: hold  Right-click: half  Shift: move  Ctrl: pouch  "),
+				"the stash hint names the gesture, its items two spaces apart (%s)" % help)
+		var w := font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		check(16.0 + w < 466.0, "the keyboard stash hint (raid %s: %d px) stops before the credits label at x=470" % [raid, w])
+	check(StashScreen.help_text(false, false).ends_with("Undock: leave"), "docked, the hint says \"Undock: leave\"")
 	screen.free()
 	Profile.current = null
 

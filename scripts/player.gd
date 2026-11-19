@@ -499,10 +499,13 @@ const LOOK_AHEAD_FACTOR := 0.22
 const LOOK_AHEAD_CAP := 80.0
 
 
+## The camera's cursor lead fraction with the gun in hand: LOOK_AHEAD_FACTOR, or a scope's larger one (#380).
 func look_ahead_factor() -> float:
 	return Attachments.look_factor(gun_stack(), LOOK_AHEAD_FACTOR)
 
 
+## The camera's cursor lead cap in px with the gun in hand: LOOK_AHEAD_CAP, or a scope's larger one (#380). Online the
+## server grows this avatar's sight rect by it (NetServer.sight_rect).
 func look_ahead_cap() -> float:
 	return Attachments.look_cap(gun_stack(), LOOK_AHEAD_CAP)
 

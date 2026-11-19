@@ -691,15 +691,22 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   its tooltip lists "Muzzle: Suppressor" and so on. **Mount** by dropping a held attachment on its box or on the gun's
   cell, or by shift-clicking an attachment (it goes to the gun in focus, into its own slot; one that fits nowhere
   quick-moves as before). A drop on the wrong box or on a gun without that slot is refused and the hand keeps the
-  attachment. **Remove** by clicking a filled box with an empty hand. In a raid each gesture sends ATTACH, so it is the
-  3 s swap and a started swap closes the bag, as armor does; on the stash screen it is instant
-  (`Profile.attach` / `detach`; a removal with no room says "No room: make space first"). **Pad:** A on an attachment in
-  the bag grid mounts it on the gun in focus (the cursor resting on a gun focuses it); removing by pad is deferred, as it
-  is for armor. The bag and stash hints gain "drop on gun: attach". **A fitted gun can't be sold or salvaged:** the trader
+  attachment. In the raid bag a drop that does fit puts the attachment back in its grid before ATTACH is sent, so a
+  swap that is then refused (a busy player, no room for the one it replaces; online the server's refusal arrives later)
+  leaves the attachment in the bag or pouch, not in the hand. **Remove** by clicking a filled box with an empty hand. In
+  a raid each gesture sends ATTACH, so it is the 3 s swap and a started swap closes the bag, as armor does; on the stash
+  screen it is instant (`Profile.attach` / `detach`; a removal with no room says "No room: make space first").
+  **Pad, raid bag:** A on an attachment in the bag grid mounts it on the gun in focus (the cursor resting on a gun
+  focuses it). Left off the bag grid's first column moves the cursor onto the three boxes; Up and Down walk them, and
+  Right or B returns to the grid. A on a filled box starts the removal swap and closes the bag, as a click does; A on an
+  empty box does nothing. **Pad, stash screen:** the three boxes take focus like the armor boxes (right of the last
+  armor box, left of the pouch, Down to the exit). A on a filled box removes instantly; A on an attachment in a grid
+  mounts it on the gun in focus, as shift-click does (one that fits no gun in focus moves as before). The bag hints
+  gain "attach" ("drop on gun: attach", pad "pouch/attach"); the stash hints gain "On gun: attach" (keyboard) and
+  "move, wear, attach" (pad). **A fitted gun can't be sold or salvaged:** the trader
   sell path toasts "Remove attachments first" and the grid cell shows ATT instead of a price; the Workbench salvage row is
   disabled and reads "Remove attachments first" (`Workbench.HAS_ATTACHMENTS`). The trader's 11 stock rows use a 19 px
   pitch and the repair section lists 3 rows, so everything stays on the 640x360 screen.
-- The networked intent and sight changes are described in the paragraph that follows (Networking).
 
 ## Risk and progression
 

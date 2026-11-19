@@ -28,6 +28,8 @@ func _initialize() -> void:
 	await test_workbench_and_replay_pad_reachable()
 	await test_bag_pad_focus_only_while_pad_active()
 	await test_pad_a_mounts_an_attachment_on_the_gun_in_focus()
+	await test_bag_pad_reaches_the_attachment_boxes()
+	await test_stash_pad_attachment_boxes()
 	_cleanup()
 	Sfx.sink = null
 	print("pad tests: %d checks, %d failed" % [_checks, _failures])
@@ -586,7 +588,7 @@ func test_pad_a_mounts_an_attachment_on_the_gun_in_focus() -> void:
 	use_pad()
 	lt.open_bag()
 	await process_frame
-	pad_tap(JOY_BUTTON_DPAD_LEFT) # the cursor stays on the rifle's cell and the rifle comes into focus
+	pad_tap(JOY_BUTTON_DPAD_DOWN) # the cursor moves down the (1x4) rifle's cells and the rifle comes into focus
 	check(panel.focus_gun() == rifle, "the pad cursor resting on a gun puts it in focus")
 	panel.pad_cursor = scope.pos
 	pad_tap(JOY_BUTTON_A)
@@ -596,3 +598,113 @@ func test_pad_a_mounts_an_attachment_on_the_gun_in_focus() -> void:
 		await physics_frame
 	check(p.attaching, "the swap survives the physics frames after the pad A that started it")
 	await teardown(w)
+
+
+## #380: in the bag the pad cursor reaches the three attachment boxes (Left off the bag grid's first column); B or
+## Right backs out; A on an empty box does nothing; A on a filled box starts the removal swap, which survives the
+## physics frames after that A (it also reads as jump) and applies 3 s later.
+func test_bag_pad_reaches_the_attachment_boxes() -> void:
+	await frames(2)
+	var w := make_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var panel: LootPanel = w.panel
+	var rifle := ItemStack.new(ItemRegistry.get_def(&"rifle"))
+	rifle.attachments[Attachments.OPTIC] = ItemRegistry.get_def(&"scope")
+	p.inventory.place(rifle, Vector2i(1, 0))
+	await frames(10)
+	use_pad()
+	lt.open_bag()
+	await process_frame
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	check(panel.focus_gun() == rifle and panel.pad_att == -1, "the cursor on the rifle puts it in focus")
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	check(panel.pad_att == 0, "Left off the bag grid's first column lands on the MUZ box")
+	pad_tap(JOY_BUTTON_B)
+	await frames(1)
+	check(panel.pad_att == -1 and lt.bag_open and panel.pad_cursor == Vector2i.ZERO, "B backs out to the bag grid, the bag stays open")
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	check(panel.pad_att == -1 and lt.bag_open, "Right backs out to the bag grid too")
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	pad_tap(JOY_BUTTON_DPAD_UP)
+	check(panel.pad_att == 0, "Up on the first box stays there")
+	pad_tap(JOY_BUTTON_A)
+	for i in 3:
+		await physics_frame
+	check(lt.bag_open and not p.attaching and Attachments.key(rifle) == "scope", "A on the empty MUZ box does nothing")
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(panel.pad_att == 1 and panel.focus_gun() == rifle, "Down walks to the OPT box, the rifle still in focus")
+	pad_tap(JOY_BUTTON_A)
+	check(p.attaching and not lt.bag_open, "A on the filled OPT box starts the removal swap and closes the bag")
+	for i in 3: # the A tap also reads as just_pressed(jump) on the next physics frame: it must not cancel the swap
+		await physics_frame
+	check(p.attaching and Attachments.key(rifle) == "scope", "the swap survives the physics frames after that A; nothing moved yet")
+	await frames(roundi(Player.ATTACH_TIME * Engine.physics_ticks_per_second) + 5)
+	check(not p.attaching and rifle.attachments.is_empty() and p.inventory.count_of(&"scope") == 1,
+			"after 3 s the scope is off the rifle and in the bag")
+	await teardown(w)
+
+
+## #380: on the stash screen the three attachment boxes are pad focus targets only while the pad is active; A on a
+## filled box detaches at once, A on an empty box does nothing, and A on an attachment in a grid mounts it on the gun
+## in focus.
+func test_stash_pad_attachment_boxes() -> void:
+	await frames(2)
+	var profile := Profile.new()
+	Profile.current = profile
+	var rifle := ItemStack.new(ItemRegistry.get_def(&"rifle"))
+	rifle.attachments[Attachments.MUZZLE] = ItemRegistry.get_def(&"suppressor")
+	profile.loadout.place(rifle, Vector2i.ZERO)
+	var scope := ItemStack.new(ItemRegistry.get_def(&"scope"))
+	profile.stash.place(scope, Vector2i.ZERO)
+	use_keyboard()
+	var screen := StashScreen.new()
+	root.add_child(screen)
+	await process_frame
+	var vp := screen.get_viewport()
+	var boxes: Array[Control] = screen._att_boxes
+	check(boxes.size() == 3 and boxes.all(func(b: Control) -> bool: return b.focus_mode == Control.FOCUS_NONE),
+			"keyboard/mouse: the three attachment boxes take no focus")
+	use_pad()
+	await process_frame
+	check(boxes.all(func(b: Control) -> bool: return b.focus_mode == Control.FOCUS_ALL), "pad: the attachment boxes are focusable")
+	var armor: Array = screen._pad_nav.filter(func(c: Control) -> bool: return c is StashScreen.ArmorSlotView)
+	(armor.back() as Control).grab_focus()
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	check(vp.gui_get_focus_owner() == boxes[0], "Right from the last armor box reaches the MUZ box")
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	pad_tap(JOY_BUTTON_DPAD_DOWN)
+	check(vp.gui_get_focus_owner() == boxes[2], "Down walks the boxes to MAG")
+	pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	var f := vp.gui_get_focus_owner()
+	check(f is StashScreen.GridView and (f as StashScreen.GridView).inv == profile.pouch, "Right from a box reaches the pouch")
+	pad_tap(JOY_BUTTON_DPAD_LEFT)
+	check(vp.gui_get_focus_owner() == boxes[0], "Left from the pouch returns to the boxes")
+	check(screen.focus_gun() == rifle, "the gun in focus is the loadout's rifle")
+	boxes[1].grab_focus()
+	pad_a()
+	await frames(3)
+	check(Attachments.key(rifle) == "suppressor" and profile.stash.count_of(&"scope") == 1, "A on the empty OPT box does nothing")
+	boxes[0].grab_focus()
+	pad_a()
+	await frames(3)
+	check(rifle.attachments.is_empty() and profile.loadout.count_of(&"suppressor") == 1,
+			"A on the filled MUZ box detaches the suppressor at once, into the rifle's grid")
+	var stash_grid: StashScreen.GridView = screen._pad_nav.filter(
+			func(c: Control) -> bool: return c is StashScreen.GridView and c.inv == profile.stash)[0]
+	stash_grid.grab_focus()
+	stash_grid.cursor = scope.pos
+	pad_a()
+	await frames(3)
+	check(Attachments.mounted(rifle, Attachments.OPTIC) == ItemRegistry.get_def(&"scope") and scope.owner_inventory == null,
+			"A on the scope in the stash mounts it on the rifle in focus")
+	check(Attachments.key(Profile.load_profile().loadout.items().filter(
+			func(s: ItemStack) -> bool: return s.def.id == &"rifle")[0]) == "scope", "and the change is saved")
+	use_keyboard()
+	await process_frame
+	check(boxes.all(func(b: Control) -> bool: return b.focus_mode == Control.FOCUS_NONE), "a key press makes the boxes unfocusable again")
+	screen.queue_free()
+	Profile.current = null
+	await process_frame

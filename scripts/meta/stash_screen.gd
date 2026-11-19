@@ -2,19 +2,20 @@ class_name StashScreen
 extends Control
 ## Between-raid screen (640x360): stash, loadout and pouch grids. Click quick-moves an item between stash and
 ## loadout, shift-click moves it to the pouch. Start Raid / Enter begins the next raid with the loadout.
-## Pad (#102): while the pad is the active device the grids and armor boxes take focus; the d-pad moves a cell
-## cursor and focus neighbours link the panels; A clicks, Y shift-clicks. No pad focus while keyboard/mouse is active.
+## Pad (#102): while the pad is the active device the grids, armor boxes and attachment boxes take focus; the d-pad
+## moves a cell cursor and focus neighbours link the panels; A clicks, Y shift-clicks. No pad focus while keyboard/mouse
+## is active.
 
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
-const KBM_HELP := "Click: hold Right-click: half Shift: move Ctrl: pouch Drop on gun: attach {ui_accept}: raid" # #179, #380
-const PAD_HELP := "{ui_accept}: move stash/loadout, wear armor   {ui_select}: pouch   {dpad}: move   {ui_accept} on Start Raid: start"
+const KBM_HELP := "Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  {ui_accept}: raid" # #179, #380
+const PAD_HELP := "{ui_accept}: move, wear, attach   {ui_select}: pouch   {dpad}: move   {ui_accept} on Start Raid: start"
 
-const KBM_HELP_DOCKED := "Click: hold Right-click: half Shift: move Ctrl: pouch Drop on gun: attach Undock: exit" # #179, #380
-const PAD_HELP_DOCKED := "{ui_accept}: move stash/loadout, wear armor   {ui_select}: pouch   {dpad}: move   Undock to leave"
+const KBM_HELP_DOCKED := "Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Undock: leave" # #179, #380
+const PAD_HELP_DOCKED := "{ui_accept}: move, wear, attach   {ui_select}: pouch   {dpad}: move   Undock to leave"
 
 var profile: Profile
 var _start_btn: Button # #199: shown only while a raid may start from here
@@ -195,13 +196,22 @@ func _link_pad_focus(stash_grid: Control, loadout_grid: Control, pouch_grid: Con
 	_link(stash_grid, SIDE_BOTTOM, armor[0])
 	_link(loadout_grid, SIDE_BOTTOM, pouch_grid)
 	_link(loadout_grid, SIDE_RIGHT, trader_tab)
-	_link(pouch_grid, SIDE_LEFT, armor[armor.size() - 1])
 	for i in armor.size():
 		armor[i].set_focus_neighbor(SIDE_TOP, armor[i].get_path_to(stash_grid))
 		armor[i].set_focus_neighbor(SIDE_BOTTOM, armor[i].get_path_to(start))
 		if i > 0:
 			_link(armor[i - 1], SIDE_RIGHT, armor[i])
 	start.set_focus_neighbor(SIDE_TOP, start.get_path_to(armor[0]))
+	# #380: the attachment boxes, a column between the last armor box and the pouch; Down from the last is the exit
+	# (_relink_exit_focus).
+	var att := _att_boxes
+	_link(armor[armor.size() - 1], SIDE_RIGHT, att[0])
+	_link(att[0], SIDE_RIGHT, pouch_grid)
+	att[0].set_focus_neighbor(SIDE_TOP, att[0].get_path_to(stash_grid))
+	for i in range(1, att.size()):
+		_link(att[i - 1], SIDE_BOTTOM, att[i])
+		att[i].set_focus_neighbor(SIDE_LEFT, att[i].get_path_to(armor[armor.size() - 1]))
+		att[i].set_focus_neighbor(SIDE_RIGHT, att[i].get_path_to(pouch_grid))
 
 
 ## a's neighbour on `side` is b, and b's on the opposite side is a.
@@ -297,6 +307,7 @@ func _relink_exit_focus() -> void:
 	for c in _pad_nav:
 		if c is ArmorSlotView:
 			c.set_focus_neighbor(SIDE_BOTTOM, c.get_path_to(exit))
+	_att_boxes.back().set_focus_neighbor(SIDE_BOTTOM, _att_boxes.back().get_path_to(exit)) # #380
 	var first_armor: Control = _pad_nav.filter(func(n: Control) -> bool: return n is ArmorSlotView)[0]
 	exit.set_focus_neighbor(SIDE_TOP, exit.get_path_to(first_armor))
 	# Replay tutorial (#299) hangs off the exit the way it sits on screen: left of Undock, above Start Raid. Down from
@@ -426,7 +437,8 @@ func on_cell_pressed(inv: Inventory, cell: Vector2i, button: int, shift := false
 		note_focus(inv.item_at(cell))
 	if not _trader_on and button == MOUSE_BUTTON_LEFT and _attach_gesture(inv.item_at(cell), shift):
 		return
-	var armor_click :=button == MOUSE_BUTTON_LEFT and not cursor.is_holding() and inv != profile.pouch 			and inv.item_at(cell) != null and ArmorSet.fits(inv.item_at(cell)) # a plain click still wears armor
+	var armor_click := button == MOUSE_BUTTON_LEFT and not cursor.is_holding() and inv != profile.pouch \
+			and inv.item_at(cell) != null and ArmorSet.fits(inv.item_at(cell)) # a plain click still wears armor
 	if _trader_on or shift or ctrl or armor_click:
 		var s := inv.item_at(cell)
 		if s != null and button == MOUSE_BUTTON_LEFT:
@@ -439,15 +451,20 @@ func on_cell_pressed(inv: Inventory, cell: Vector2i, button: int, shift := false
 
 
 # --- weapon attachments (#380) --------------------------------------------
-# Three boxes (MUZ, OPT, MAG) beside the worn-armor slots show the gun in focus, the last gun the mouse touched. Out of a
-# raid mounting and removing are instant (Profile.attach / detach), so no timer and no bag to close.
+# Three boxes (MUZ, OPT, MAG) beside the worn-armor slots show the gun in focus, the last gun the mouse or pad cursor
+# touched. Out of a raid mounting and removing are instant (Profile.attach / detach), so no timer and no bag to close.
+# Pad: the boxes take focus like the armor boxes; A on a filled box removes, A on an attachment in a grid mounts it on
+# the gun in focus.
 
 const ATT_BOX := 24
+const ATT_GAP := 2 # between two attachment boxes
 const ATT_AT := Vector2(212, 214) # right of the armor boxes (x 16..200), left of the pouch (x 250), under the stash (y 200)
+const ATT_CAPTION_OFFSET := Vector2(0, 12) # the "GUN" caption sits this far above the first box
 var _focus_gun: ItemStack
 var _att_boxes: Array[Control] = []
 
 
+## Makes `s` the gun in focus when it is a gun (anything else leaves the focus alone) and redraws the boxes.
 func note_focus(s: ItemStack) -> void:
 	if s != null and not Attachments.slots_for(s.def).is_empty():
 		_focus_gun = s
@@ -471,8 +488,9 @@ func slot_crossed_out(slot: StringName) -> bool:
 	return gun != null and not Attachments.slots_for(gun.def).has(slot)
 
 
+## Rect of attachment box `i` (Attachments.SLOTS order, muzzle first, top to bottom) in screen coordinates.
 func att_box_rect(i: int) -> Rect2:
-	return Rect2(ATT_AT + Vector2(0, i * (ATT_BOX + 2)), Vector2(ATT_BOX, ATT_BOX))
+	return Rect2(ATT_AT + Vector2(0, i * (ATT_BOX + ATT_GAP)), Vector2(ATT_BOX, ATT_BOX))
 
 
 func _refresh_att_boxes() -> void:
@@ -481,7 +499,7 @@ func _refresh_att_boxes() -> void:
 
 
 func _add_attachment_boxes() -> void:
-	_label("GUN", ATT_AT - Vector2(0, 12))
+	_label("GUN", ATT_AT - ATT_CAPTION_OFFSET)
 	for i in Attachments.SLOTS.size():
 		var v := AttachSlotView.new()
 		v.slot = Attachments.SLOTS[i]
@@ -489,9 +507,12 @@ func _add_attachment_boxes() -> void:
 		v.position = att_box_rect(i).position
 		v.size = Vector2(ATT_BOX, ATT_BOX)
 		v.mouse_filter = Control.MOUSE_FILTER_STOP
-		v.focus_mode = Control.FOCUS_NONE
+		v.focus_mode = Control.FOCUS_NONE # FOCUS_ALL only while the pad is active (_apply_device)
 		add_child(v)
 		_att_boxes.append(v)
+		_pad_nav.append(v)
+		v.focus_entered.connect(v.queue_redraw)
+		v.focus_exited.connect(v.queue_redraw)
 		for inv: Inventory in [profile.stash, profile.loadout, profile.pouch]:
 			inv.changed.connect(v.queue_redraw)
 
@@ -564,14 +585,15 @@ class AttachSlotView extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.14, 0.16, 0.2))
 		var held := screen.cursor.held
 		var edge := Color(0.55, 0.6, 0.65)
-		if held != null and Attachments.fits(gun, held.def, slot) and get_local_mouse_position().x >= 0.0 and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position()):
-			edge = Color(1, 0.85, 0.3)
+		if has_focus() or (held != null and Attachments.fits(gun, held.def, slot)
+				and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())):
+			edge = Color(1, 0.85, 0.3) # the pad's focus, or a valid drop target under the held attachment
 		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 1.0)
 		var m := Attachments.mounted(gun, slot)
 		if m != null:
 			ItemIcons.draw(self, m, Rect2(4, 4, 16, 16))
 		else:
-			draw_string(font, Vector2(2, 15), LootPanel.SLOT_LABELS[slot], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
+			draw_string(font, Vector2(2, 15), Attachments.SLOT_SHORT[slot], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
 		if screen.slot_crossed_out(slot):
 			draw_line(Vector2(2, 2), size - Vector2(2, 2), Color(0.9, 0.3, 0.3), 1.0)
 			draw_line(Vector2(size.x - 2, 2), Vector2(2, size.y - 2), Color(0.9, 0.3, 0.3), 1.0)
@@ -585,6 +607,9 @@ class AttachSlotView extends Control:
 			var m := Attachments.mounted(screen.focus_gun(), slot)
 			screen.show_tip(ItemStack.new(m) if m != null else null, position + event.position)
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			screen.on_att_slot_clicked(slot)
+		elif has_focus() and event is InputEventJoypadButton and event.is_action_pressed(&"ui_accept"):
+			accept_event() # pad A: a filled box removes what is there (instant), an empty one does nothing
 			screen.on_att_slot_clicked(slot)
 
 
@@ -884,7 +909,8 @@ class GridView extends Control:
 		elif has_focus() and event is InputEventJoypadButton:
 			_pad_input(event)
 
-	## D-pad moves the cursor (off the edge, focus moves to the neighbour); A clicks, Y shift-clicks (#102).
+	## D-pad moves the cursor (off the edge, focus moves to the neighbour); A clicks, Y shift-clicks (#102). The cursor
+	## resting on a gun puts it in focus, and A on an attachment mounts it on the gun in focus, as shift-click does (#380).
 	func _pad_input(event: InputEvent) -> void:
 		cursor = cursor.clamp(Vector2i.ZERO, Vector2i(inv.width - 1, inv.height - 1))
 		var step := InputDevice.nav_step(event)
@@ -894,11 +920,14 @@ class GridView extends Control:
 				cursor = c
 				accept_event()
 				queue_redraw()
+				screen.note_focus(inv.item_at(cursor))
 			return
 		var shift := event.is_action_pressed(&"ui_select")
 		if shift or event.is_action_pressed(&"ui_accept"):
 			accept_event()
 			var s := inv.item_at(cursor)
+			if not shift and not screen._trader_on and screen._attach_gesture(s, true):
+				return
 			if s != null:
 				screen.on_item_clicked(s, shift)
 

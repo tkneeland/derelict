@@ -19,6 +19,7 @@ const HINT_H := 12 # the controls hint line under the grids
 const SLOT := 24 # one armor slot box (#309); the four sit stacked vertically left of the bag grid
 const SLOT_GAP := 2
 const ARMOR_COL := SLOT + 10 # the armor column's width, with its gap to the bag grid
+const ATT_LABEL_H := 10 # the "GUN" caption above the three attachment boxes (#380, under the four armor boxes)
 
 var looting: Looting
 var player: Player
@@ -31,9 +32,8 @@ var cursor := StackCursor.new()
 var _drag: Dictionary = {}
 ## Weapon attachments (#380): the last gun in the bag the mouse or pad cursor hovered; the three boxes show it.
 var _focus_gun: ItemStack
-const ATT_LABEL_H := 10 # the "ATTACH" caption above the three attachment boxes (under the four armor boxes)
-## The 3-letter caption of each attachment box.
-const SLOT_LABELS := {&"muzzle": "MUZ", &"optic": "OPT", &"mag": "MAG"}
+## Pad cursor on the attachment boxes (#380): the box index (Attachments.SLOTS order), or -1 while it is on a grid.
+var pad_att := -1
 
 
 func setup(p_looting: Looting, p_player: Player) -> void:
@@ -70,6 +70,7 @@ func _show(on: bool) -> void:
 	queue_redraw()
 	pad_grid = 0
 	pad_cursor = Vector2i.ZERO
+	pad_att = -1
 	_pad_focus()
 
 
@@ -82,7 +83,10 @@ func _input(event: InputEvent) -> void:
 	if not visible or looting == null:
 		return
 	if looting.bag_open:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("inventory"):
+		if pad_att >= 0 and has_focus() and event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled() # #380: B on an attachment box backs out to the bag grid
+			pad_att = -1
+		elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("inventory"):
 			get_viewport().set_input_as_handled()
 			looting.close_bag()
 		elif event.is_action_pressed("interact"):
@@ -138,7 +142,9 @@ func _gui_input(event: InputEvent) -> void:
 		var target: ItemStack = hit.inv.item_at(hit.cell)
 		if target != null and not Attachments.slots_for(target.def).is_empty(): # #380: dropped on a gun's cell
 			_focus_gun = target if target.owner_inventory == _bag() else _focus_gun
-			_mount_held(target) # a gun with no such slot refuses; the hand keeps the attachment
+			# A gun with no such slot refuses and the hand keeps the attachment; a fitting one puts it back in its grid
+			# first, so a refused swap leaves it there (_mount_held).
+			_mount_held(target)
 			return
 	if mb.shift_pressed: # #179: shift-click quick-moves (shift + right-click drops in the bag), as a plain click used to
 		var s: ItemStack = hit.inv.item_at(hit.cell)
@@ -185,6 +191,7 @@ func att_origin() -> Vector2:
 	return (layout().armor as Vector2) + Vector2(0, ArmorSet.SLOTS.size() * (SLOT + SLOT_GAP) + ATT_LABEL_H)
 
 
+## Rect of attachment box `i` (Attachments.SLOTS order, muzzle first, top to bottom) in panel coordinates.
 func att_rect(i: int) -> Rect2:
 	return Rect2(att_origin() + Vector2(0, i * (SLOT + SLOT_GAP)), Vector2(SLOT, SLOT))
 
@@ -211,7 +218,10 @@ func _att_box_click(slot: StringName) -> void:
 		looting.close_bag()
 
 
-## Puts the held attachment back in its grid and starts the timed mount on `gun`. False (hand untouched) when it doesn't fit.
+## Puts the held attachment back in its grid, then sends the timed mount on `gun`. False with the hand untouched when it
+## doesn't fit `gun`. Once it fits, the attachment is in a grid before the intent goes out, so a refused mount (busy, no
+## room for the one it replaces; online the server's refusal comes later, asynchronously) leaves it in the bag or pouch,
+## not in the hand.
 func _mount_held(gun: ItemStack) -> bool:
 	var held := cursor.held
 	if held == null or not Attachments.fits(gun, held.def, held.def.attach_slot):
@@ -459,14 +469,14 @@ func _draw_armor_slots(font: Font) -> void:
 			draw_string(font, r.position + Vector2(2, 15), String(slot).substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
 
 
-## The three attachment boxes (#380) under the armor boxes, showing the gun in focus: what is mounted, else the slot's
-## name; a slot the gun lacks (the pistol's optic) is crossed out. A held attachment lights the box it fits.
 ## True when the gun in focus has no such slot: its box is drawn crossed out (the pistol takes no optic).
 func slot_crossed_out(slot: StringName) -> bool:
 	var gun := focus_gun()
 	return gun != null and not Attachments.slots_for(gun.def).has(slot)
 
 
+## The three attachment boxes (#380) under the armor boxes, showing the gun in focus: what is mounted, else the slot's
+## short name; a slot the gun lacks (the pistol's optic) is crossed out. A held attachment lights the box it fits.
 func _draw_attachment_slots(font: Font) -> void:
 	if not _armor_shown():
 		return
@@ -478,7 +488,6 @@ func _draw_attachment_slots(font: Font) -> void:
 		var slot := Attachments.SLOTS[i]
 		var r := att_rect(i)
 		draw_rect(r, Color(0.12, 0.14, 0.18, 0.9))
-
 		var edge := Color(0.55, 0.6, 0.65)
 		if held != null and Attachments.fits(gun, held.def, slot) and r.has_point(mouse):
 			edge = Color(1, 0.85, 0.3)
@@ -487,7 +496,7 @@ func _draw_attachment_slots(font: Font) -> void:
 		if m != null:
 			ItemIcons.draw(self, m, Rect2(r.position + Vector2(4, 4), Vector2(16, 16)))
 		else:
-			draw_string(font, r.position + Vector2(2, 15), LootPanel.SLOT_LABELS[slot],
+			draw_string(font, r.position + Vector2(2, 15), Attachments.SLOT_SHORT[slot],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.45, 0.5, 0.55))
 		if slot_crossed_out(slot): # this gun has no such slot
 			draw_line(r.position + Vector2(2, 2), r.end - Vector2(2, 2), Color(0.9, 0.3, 0.3), 1.0)
@@ -512,7 +521,7 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 static func hint_text(bag: bool, pad: bool) -> String:
 	var t := ""
 	if pad:
-		t = "{ui_accept}: pouch  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
+		t = "{ui_accept}: pouch/attach  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
 	elif bag:
 		t = "click: hold  right: half  shift-click: pouch/wear/attach  drop on gun: attach  Shift+right: drop"
 	else:
@@ -524,6 +533,10 @@ static func hint_text(bag: bool, pad: bool) -> String:
 # While the pad is the active device the open panel holds focus: the d-pad moves a cell cursor across both grids,
 # A acts like a left click on the item under it and Y drops it (bag only). B / Back / X close it through _input.
 # Left-stick motion still moves the player. No focus while keyboard/mouse is active, so Tab and Space are unchanged.
+# Weapon attachments (#380): in the bag, Left off the bag grid's first column moves the cursor onto the three attachment
+# boxes (pad_att); Up / Down walk them, Right or B returns to the grid. A on a filled box starts the removal swap and
+# closes the bag, as a click does; A on an empty box does nothing. A on an attachment in the bag mounts it on the gun in
+# focus (the cursor resting on a gun focuses it).
 
 func _pad_focus(_device := 0) -> void:
 	queue_redraw() # the hint text follows the device (#152)
@@ -541,6 +554,8 @@ func _pad_gui_input(event: InputEvent) -> bool:
 	var step := InputDevice.nav_step(event)
 	if step != Vector2i.ZERO:
 		_pad_move(step)
+	elif event.is_action_pressed(&"ui_accept") and pad_att >= 0:
+		_att_box_click(Attachments.SLOTS[pad_att]) # a filled box: the removal swap; an empty one: nothing
 	elif event.is_action_pressed(&"ui_accept"):
 		var s := _pad_stack()
 		if s != null and looting.bag_open:
@@ -569,16 +584,27 @@ func _pad_inv() -> Inventory:
 
 
 func _pad_stack() -> ItemStack:
+	if pad_att >= 0:
+		return null # on an attachment box, not a grid cell
 	var inv := _pad_inv()
 	return inv.item_at(pad_cursor) if inv != null else null
 
 
 func _pad_move(step: Vector2i) -> void:
+	if pad_att >= 0: # #380: on the attachment boxes
+		if step.x > 0:
+			pad_att = -1 # back to the bag grid, at the cell it left
+		elif step.y != 0:
+			pad_att = clampi(pad_att + step.y, 0, Attachments.SLOTS.size() - 1)
+		return
 	var g := grids()
 	var inv := _pad_inv()
 	if inv == null:
 		return
 	var c := pad_cursor + step
+	if c.x < 0 and pad_grid == 0 and _armor_shown(): # #380: off the bag's left edge, onto the attachment boxes
+		pad_att = 0
+		return
 	if c.x < 0 and pad_grid == 1 and g[0] != null:
 		pad_grid = 0
 		c.x = (g[0] as Inventory).width - 1
@@ -592,7 +618,12 @@ func _pad_move(step: Vector2i) -> void:
 
 ## Cursor and pad button hints, drawn only while the pad has focus.
 func _draw_pad(g: Array, _box: Rect2) -> void:
-	if not has_focus() or g[pad_grid] == null:
+	if not has_focus():
+		return
+	if pad_att >= 0 and _armor_shown():
+		draw_rect(att_rect(pad_att).grow(1.0), Color(1, 0.85, 0.3), false, 1.0)
+		return
+	if g[pad_grid] == null:
 		return
 	var r := Rect2(grid_origin(pad_grid) + Vector2(pad_cursor) * CELL, Vector2(CELL, CELL))
 	draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
