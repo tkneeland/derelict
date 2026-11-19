@@ -1028,6 +1028,25 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - **Atomic:** the fit check runs after the inputs are taken out, so freed cells count. If the output still doesn't fit, nothing
   is consumed and the button is disabled. A successful craft saves the profile.
 - Not in slice 1: crafting in a raid, ship modules, crafting timers.
+
+### Blueprints (#378, grill Q55/Q62)
+
+Blueprints are loot items (`Blueprints.DEFS` in `scripts/meta/blueprints.gd`, one 1x1 item each, registered in `ItemRegistry`)
+that teach a workbench recipe beyond the five built-in ones.
+
+- **Sources:** *common* blueprints (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit) drop from any
+  crate and any body (crate, mob, scavenger, crawler, spitter, brute: a 6% chance, `LootTable.COMMON_BLUEPRINTS`). *Rare*
+  blueprints (Plate Carrier: 2 alien alloy -> 1 plate carrier) drop only from the captain's body (35%) and vault crates (25% each)
+  (`LootTable.RARE_BLUEPRINTS`), never from a normal source (asserted in `tests/test_blueprints.gd`). The blueprint is each
+  fill's last roll, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger planets" source
+  of Q62 waits for planets to have a danger level.
+- **Learn or keep:** at the Workbench panel an unlearned blueprint in the stash shows a **Learn** row. Learning stores the recipe
+  on the profile (`Profile.learned`, saved as `learned`, no version bump) and consumes one blueprint. A learned recipe is permanent:
+  it survives death and is never wiped. Keeping the blueprint unlearned leaves it a stash item that sells to the trader at the
+  usual 40% of its value (or trades to another player). A duplicate of a learned blueprint cannot be learned and stays sellable.
+- Learned recipes join the panel after the five built-in ones and follow the same balance rule and unlock levels. Learning is a
+  meta/profile-layer action like crafting; a client mirror never learns.
+- Attachment blueprints (suppressor, scope, extended mag) arrive with the attachment items (#380): one `Blueprints.DEFS` entry each.
 ## Overworld slice 1 (#157)
 
 - One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,

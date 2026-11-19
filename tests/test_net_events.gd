@@ -293,7 +293,7 @@ func scenario_supply() -> void:
 	check(crate.global_position == RaidEvents.supply_spot(S.level, lvl_seed, _drop_origin) and crate.global_position == spot_expected,
 		"AC3: the crate stands at RaidEvents.supply_spot for the drop-time origin (%s, %.0f px away)"
 		% [crate.global_position, crate.global_position.distance_to(_drop_origin)])
-	var expect := Inventory.new()
+	var expect := Inventory.new(LootContainer.CRATE_GRID.x, LootContainer.CRATE_GRID.y) # the crate's own grid: a roll that does not fit is dropped
 	LootTable.fill_vault(expect, LootTable.seed_for(S.level.loot_seed, 400))
 	check(crate.kind == LootContainer.Kind.CRATE and not crate.inventory.items().is_empty()
 		and _stack_defs(crate.inventory) == _stack_defs(expect), "AC3: the crate holds the vault table's contents for its seed")

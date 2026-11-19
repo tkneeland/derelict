@@ -66,6 +66,10 @@ var undock_hint_seen := false
 ## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
 ## static save_path, today's local behaviour.
 var path := ""
+## Blueprint ids learned at the workbench (#378): their recipes are permanent, kept through death, never wiped.
+var learned := PackedStringArray()
+## Emitted when a blueprint is learned, so the workbench panel redraws.
+signal recipes_changed
 ## A client mirror of the server profile (#155): save() writes nothing, ever.
 var read_only := false
 ## A profile kept in memory only (a release-build guest on the server): save() writes nothing.
@@ -137,6 +141,11 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(seen) == TYPE_ARRAY:
 		for id in seen:
 			loaded.tutorial_seen.append(str(id))
+	var known = data.get("learned", []) # missing in older files = none; an id that is no blueprint any more is dropped
+	if typeof(known) == TYPE_ARRAY:
+		for id in known:
+			if Blueprints.is_blueprint(StringName(str(id))) and not loaded.learned.has(str(id)):
+				loaded.learned.append(str(id))
 	return loaded
 
 
@@ -157,6 +166,7 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"learned": Array(learned),
 	}
 
 
@@ -171,6 +181,25 @@ func save() -> bool:
 		return false
 	f.store_string(JSON.stringify(to_dict()))
 	f.close()
+	return true
+
+
+# --- blueprints (#378) ------------------------------------------------------
+
+func has_learned(id: StringName) -> bool:
+	return learned.has(str(id))
+
+
+## Learns a blueprint from a stash stack: the recipe is stored for good and one blueprint is consumed. False, with no
+## change, for a stack not in the stash, a non-blueprint, one already learned (keep it to sell or trade) or a client mirror.
+func learn_blueprint(stack: ItemStack) -> bool:
+	if read_only or stack == null or stack.owner_inventory != stash or not Blueprints.is_blueprint(stack.def.id) \
+			or has_learned(stack.def.id):
+		return false
+	learned.append(str(stack.def.id))
+	recipes_changed.emit()
+	stash.remove(stack)
+	save()
 	return true
 
 
