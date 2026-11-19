@@ -33,7 +33,7 @@ func _initialize() -> void:
 			continue
 		var has_pad := has_pad_binding(a)
 		if PAD_EXEMPT.has(a):
-			check(not has_pad, "no stale exemption: %s is in PAD_EXEMPT and must have no pad binding (remove it from PAD_EXEMPT once bound)" % a)
+			check(not has_pad, "%s is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)" % a)
 		else:
 			check(has_pad, "%s has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)" % a)
 	for a in DEBUG_ONLY:
