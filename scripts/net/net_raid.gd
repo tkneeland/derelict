@@ -31,7 +31,7 @@ extends Node2D
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
 ## #268 D2: a peer's RAID_STATE goes every this many snapshots outside an extract zone (20 Hz snapshots: one a second).
 const STATE_EVERY := 20
-const PROTOCOL_VERSION := 14 # v14 (#326): the combat own-state carries the server's battery charge and swap progress (a seventh and eighth field) and the BATTERY raid intent: new shapes a v13 peer would refuse as malformed, so the bump refuses it at the hello; v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 15 # v15 (#364): the raid_info carries the rooms the server's layout avoided (an eighth field), which the client assembles with so both maps match: a shape a v14 peer would refuse as malformed, so the bump refuses it at the hello; v14 (#326): the combat own-state carries the server's battery charge and swap progress (a seventh and eighth field) and the BATTERY raid intent: new shapes a v13 peer would refuse as malformed, so the bump refuses it at the hello; v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -230,7 +230,7 @@ func start_server(bind: String, port: int, seed_value: int) -> Error:
 			print("NET: steam login is not configured (set %s and %s); every Steam ticket is refused"
 				% [SteamWebValidator.ENV_APP_ID, SteamWebValidator.ENV_KEY])
 		auth = web
-	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff)
+	_build_level(seed_value if seed_value >= 0 else randi() & 0x7fffffff, profiles.known_last_rooms())
 	server.raid_seed = level.layout_seed
 	# #267 R1: a fresh loot roll every raid, as Main's randi() offline, but from a crypto RNG: the layout seed is public
 	# (raid_info), so a predictable loot seed would let a client derive every container's contents. Never sent or
@@ -479,7 +479,7 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 			p.pre_raid[s.def.id] = int(p.pre_raid.get(s.def.id, 0)) + s.count
 		avatar.items_used.connect(_on_items_used.bind(id))
 	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token,
-		rules.time_left if rules != null else 0.0]) # the clock as it stands now: a late joiner starts right
+		rules.time_left if rules != null else 0.0, level.avoid_rooms]) # the clock as it stands now: a late joiner starts right
 	push_profile(id)
 
 
@@ -555,6 +555,7 @@ func resolve_raid(id: int, kind: StringName, xp := -1) -> bool:
 func _apply_result(p: NetServer.Peer, kind: StringName, xp: int) -> void:
 	if p.avatar != null and is_instance_valid(p.avatar):
 		p.profile.battery_charge = p.avatar.battery.charge # #326: the charge a raider leaves with, as main.gd saves it offline
+	p.profile.last_rooms = level.room_ids.duplicate() # #364: as RoomHistory offline; the apply_* below saves it
 	if kind == &"extract":
 		var earned := Profile.extract_xp(p.raid_inventory) if xp < 0 else xp
 		p.profile.apply_extract(p.raid_inventory)
@@ -858,9 +859,11 @@ func _on_profile(data: Variant) -> void:
 	profiles_received += 1
 
 
-## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String, time left: float].
+## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String, time left: float, avoided room ids].
 static func _valid_raid_info(info: Variant) -> bool:
-	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 7:
+	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 8:
+		return false
+	if not _string_list(info[7]):
 		return false
 	if typeof(info[6]) != TYPE_FLOAT or not is_finite(float(info[6])) or float(info[6]) < 0.0:
 		return false
@@ -869,12 +872,17 @@ static func _valid_raid_info(info: Variant) -> bool:
 			return false
 	if typeof(info[5]) != TYPE_STRING:
 		return false
-	if typeof(info[4]) == TYPE_PACKED_STRING_ARRAY:
+	return _string_list(info[4])
+
+
+## True when `v` is a packed string array or an array of strings.
+static func _string_list(v: Variant) -> bool:
+	if typeof(v) == TYPE_PACKED_STRING_ARRAY:
 		return true
-	if typeof(info[4]) != TYPE_ARRAY:
+	if typeof(v) != TYPE_ARRAY:
 		return false
-	for room: Variant in info[4]:
-		if typeof(room) != TYPE_STRING:
+	for s: Variant in v:
+		if typeof(s) != TYPE_STRING:
 			return false
 	return true
 
@@ -892,7 +900,7 @@ func _on_raid_info(info: Variant) -> void:
 	if not token.is_empty() and str(info[5]) != token:
 		_refuse("NET: token mismatch")
 		return
-	_build_level(int(info[1]))
+	_build_level(int(info[1]), PackedStringArray(info[7]))
 	if PackedStringArray(info[4]) != level.room_ids:
 		_refuse("NET: map mismatch")
 		return
@@ -1393,11 +1401,11 @@ func _report_tick() -> void:
 
 # --- shared -------------------------------------------------------------------
 
-func _build_level(seed_value: int) -> void:
+func _build_level(seed_value: int, avoid := PackedStringArray()) -> void:
 	level = Level.new()
 	level.name = "Level"
 	level.layout_seed = seed_value
-	level.avoid_rooms = PackedStringArray()
+	level.avoid_rooms = avoid
 	level.smuggler = true
 	add_child(level)
 	avatars_node = Node2D.new()

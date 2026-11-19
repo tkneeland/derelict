@@ -91,6 +91,7 @@ func _initialize() -> void:
 	H.arm_watchdog(WATCHDOG_SEC)
 	await process_frame
 	test_units()
+	test_avoid_last_rooms()
 	H.loadouts["a"] = _fixture_a
 	H.raid_duration = RAID_SEC
 	if await _start():
@@ -167,6 +168,36 @@ func test_units() -> void:
 	check(NetIntent.decode_raid(NetIntent.encode_raid({"action": RaidIntents.PAY, "zone": 2, "credits": 0})) == null
 		and NetIntent.decode_raid(NetIntent.encode_raid({"action": RaidIntents.POWER, "on": true})) == null,
 		"a PAY or POWER carrying anything more (credits, an outcome) is malformed")
+
+
+func test_avoid_last_rooms() -> void:
+	print("-- #364 avoid last rooms")
+	var dir := "user://test_364_profiles"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var store := ProfileStore.new()
+	store.dir = dir
+	var small := Vector2i(4, 2)
+	var first := RoomLayout.assemble(21, RoomLibrary.all(), small)
+	var p := Profile.new()
+	p.path = store.path_for("dev_t364")
+	p.last_rooms = first.room_ids()
+	p.save()
+	var known := store.known_last_rooms()
+	check(Array(known).size() == first.room_ids().size() and Array(known).all(func(id: String) -> bool: return first.room_ids().has(id)),
+		"a server raid reads the avoid list from the saved profiles' last_rooms (%d ids)" % known.size())
+	var second := RoomLayout.assemble(22, RoomLibrary.all(), small, known)
+	var ok := true
+	for c in second.rooms:
+		if not known.has(second.rooms[c].id):
+			continue
+		for r in RoomLibrary.all():
+			if r.size == second.rooms[c].size and r.has_tag(second.roles[c]) and not known.has(r.id) and not second.room_ids().has(r.id):
+				ok = false
+	check(ok, "the second raid repeats a room of the first only where no unseen room of that role remained")
+	var again := RoomLayout.assemble(22, RoomLibrary.all(), small, known)
+	check(again.room_ids() == second.room_ids(), "the layout is deterministic from the seed and the avoid list")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
 
 
 # --- start ------------------------------------------------------------------------------------------------------------
@@ -545,6 +576,8 @@ func scenario_extracts() -> void:
 		and A.client.results_received == 1, "S6.1: A's client got its result event: EXTRACTED with the %s" % a_item.def.name)
 	check(pa.profile.stash.with_uid(a_item.uid).size() == 1 and pa.profile.loadout.items().is_empty() and not pa.in_raid,
 		"S6.1: A's server profile banked the %s (stash) and the raid ended for A" % a_item.def.name)
+	check(Array(Profile.load_profile(S.profiles.path_for(a_pid)).last_rooms) == Array(S.level.room_ids) and not S.level.room_ids.is_empty(),
+		"#364: the result recorded this raid's room ids in A's saved profile last_rooms")
 	check(sa.xp_gained >= 50 and pa.profile.xp == sa.xp_gained, "A's XP is the server's extract XP (%d)" % sa.xp_gained)
 	check(pa.extracted and not av_a.is_inside_tree() and not S.server.relevant(d_id, a_id) and pa.body == null,
 		"A's avatar left the world (no body); the peer stays connected for its result")
