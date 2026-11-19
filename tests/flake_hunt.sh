@@ -12,6 +12,9 @@
 # has no such line (a crash or silent non-zero exit) it also prints the last 15 lines of that run's output. Exit 0 only
 # if every run passed, 1 if any failed, 2 on bad usage / unknown test. Import runs once up front. Portable bash (3.2).
 # Not picked up by run_all.sh (it only runs tests/test_*.gd).
+# INT/TERM stops every in-flight godot child (and the import), removes the temp dir and exits 130/143.
+# Test-only override: FLAKE_HUNT_GODOT=<command> replaces `godot` (must accept godot's args); see
+# tests/test_flake_hunt_signals.sh.
 
 cd "$(dirname "$0")/.." || exit 1
 
@@ -29,13 +32,53 @@ case "$name" in */*|*..*|'') usage ;; esac
 file="tests/test_$name.gd"
 if [ ! -f "$file" ]; then echo "flake_hunt: no such test file: $file" >&2; usage; fi
 
+godot_cmd=${FLAKE_HUNT_GODOT:-godot}
+
 out=$(mktemp -d "${TMPDIR:-/tmp}/derelict-flake.XXXXXX") || exit 1
 trap 'rm -rf "$out"' EXIT
 
+import_pid=""
+active=""
+
+# on_signal <exit-code>: TERM the import and every godot child (re-reading their pid files while the run subshells
+# drain, so a godot spawned but not yet recorded is still caught), KILL survivors, then exit (EXIT trap removes $out).
+# Never signals the process group: the caller's own processes may share it.
+on_signal() {
+  trap - INT TERM
+  local p f tries=0 alive
+  [ -n "$import_pid" ] && kill -TERM "$import_pid" 2>/dev/null
+  while :; do
+    alive=""
+    for f in "$out"/*.pid; do
+      [ -f "$f" ] || continue
+      p=$(cat "$f" 2>/dev/null)
+      [ -n "$p" ] || continue
+      if kill -0 "$p" 2>/dev/null; then kill -TERM "$p" 2>/dev/null; alive="$alive $p"; fi
+    done
+    for p in $active $import_pid; do
+      kill -0 "$p" 2>/dev/null && alive="$alive $p"
+    done
+    [ -z "$alive" ] && break
+    tries=$((tries + 1))
+    if [ "$tries" -gt 15 ]; then
+      for p in $alive; do kill -KILL "$p" 2>/dev/null; done
+      break
+    fi
+    sleep 0.2
+  done
+  exit "$1"
+}
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
+
 bad_pattern='SCRIPT ERROR|Parse Error|FAIL:'
 
-godot --headless --path . --import --quit </dev/null >"$out/import.txt" 2>&1
-if [ $? -ne 0 ] || grep -qE "$bad_pattern" "$out/import.txt"; then
+"$godot_cmd" --headless --path . --import --quit </dev/null >"$out/import.txt" 2>&1 &
+import_pid=$!
+wait "$import_pid"
+import_rc=$?
+import_pid=""
+if [ "$import_rc" -ne 0 ] || grep -qE "$bad_pattern" "$out/import.txt"; then
   echo "flake_hunt: import failed"; cat "$out/import.txt"; exit 1
 fi
 
@@ -43,14 +86,15 @@ fi
 run_one() {
   mkdir -p "$out/home/$1"
   HOME="$out/home/$1" XDG_DATA_HOME="$out/home/$1/.local/share" APPDATA="$out/home/$1/AppData" \
-    godot --headless --path . -s "$file" </dev/null >"$out/$1.txt" 2>&1
+    "$godot_cmd" --headless --path . -s "$file" </dev/null >"$out/$1.txt" 2>&1 &
+  echo $! >"$out/$1.pid"
+  wait $!
   echo $? >"$out/$1.rc.tmp" && mv "$out/$1.rc.tmp" "$out/$1.rc"
 }
 
 # Rolling pool: keep `load` runs in flight, starting a new one as each finishes. Completion is by pid (kill -0), so a
 # run that dies before writing its .rc cannot hang the loop; the missing .rc is reported as an unknown exit code.
 i=0
-active=""
 while [ "$i" -lt "$runs" ] || [ -n "$active" ]; do
   still=""
   count=0
