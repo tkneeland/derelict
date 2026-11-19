@@ -480,7 +480,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   - **Drop:** its body (`LootContainer.captain_body`) always holds the **captain's ID card** (`captain_id`: 1x1,
     0.05 kg, value 400, a plain valuable the trader buys but never sells, found nowhere else), one guaranteed
     high-tier roll (`LootTable.CAPTAIN_HIGH`: rifle, medkit, alien alloy, riot helmet or plate carrier) and ammo. The
-    card opens the vault door (#93, see "Captain's vault" under World): the door checks the card in the bag or pouch and
+    card opens the vault door (#93, see the [Captain's vault](#world) entry under World): the door checks the card in the bag or pouch and
     stays open; the card is not used up (a later NPC hook can still use it). 250 XP.
 
 ## Bag (#57)
