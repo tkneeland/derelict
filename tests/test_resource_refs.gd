@@ -1,6 +1,7 @@
 extends SceneTree
 ## Guard (#371): every .tscn under res://scenes/ loads and instantiates, and every `res://` literal in scripts/**/*.gd and
 ## scenes/**/*.tscn points at a file or directory that exists. Run: godot --headless --path . -s tests/test_resource_refs.gd
+## Also scans res://**/*.tres and project.godot, and checks path case exactly (see exact_case).
 ## Known limits: a regex scan, not a parser. Comments and strings are not told apart, so a res:// path in a comment must
 ## exist too. Paths built at runtime are invisible to it; only whole literals are checked.
 
@@ -29,19 +30,47 @@ func check(cond: bool, msg: String) -> void:
 		printerr("FAIL: " + msg)
 
 
-## Every file under `dir` (recursive) whose name ends with `ext`.
+## Every file under `dir` (recursive) whose name ends with `ext`. Hidden dirs (.godot, .claude) are skipped by Godot.
 func files_under(dir: String, ext: String) -> Array[String]:
 	var out: Array[String] = []
+	var base := dir if dir.ends_with("/") else dir + "/"
 	for f in DirAccess.get_files_at(dir):
 		if f.ends_with(ext):
-			out.append(dir + "/" + f)
+			out.append(base + f)
 	for d in DirAccess.get_directories_at(dir):
-		out.append_array(files_under(dir + "/" + d, ext))
+		out.append_array(files_under(base + d, ext))
 	return out
 
 
+var _listing_cache := {} # dir -> Array of exact entry names (files and subdirectories)
+
+
+## Exact-case entry names of `dir`. Cached per directory.
+func entries_of(dir: String) -> Array:
+	if not _listing_cache.has(dir):
+		var names: Array = []
+		names.append_array(DirAccess.get_files_at(dir))
+		names.append_array(DirAccess.get_directories_at(dir))
+		_listing_cache[dir] = names
+	return _listing_cache[dir]
+
+
+## True when every component of `path` matches the on-disk case. macOS and Windows resolve a wrong-case path that
+## Linux and exported builds cannot, so existence alone is not enough.
+func exact_case(path: String) -> bool:
+	var parts := path.trim_prefix("res://").trim_suffix("/").split("/")
+	var dir := "res:/"
+	for part in parts:
+		if not entries_of(dir if dir != "res:/" else "res://").has(part):
+			# .import-remapped resources may list as name.ext only; accept the raw name too
+			return false
+		dir += "/" + part
+	return true
+
+
 func ref_exists(path: String) -> bool:
-	return ResourceLoader.exists(path) or FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path)
+	var found := ResourceLoader.exists(path) or FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path)
+	return found and exact_case(path)
 
 
 ## Every res:// literal in `src` that does not exist. A literal containing a format or glob character (%, {, *) is a
@@ -62,6 +91,14 @@ func test_checker_reports_missing_path() -> void:
 	var bad := missing_refs("var s = load(\"res://scenes/__no_such_scene__.tscn\")")
 	check(bad == ["res://scenes/__no_such_scene__.tscn"], "self-test: a fake missing path is reported")
 	check(missing_refs("load(\"res://project.godot\")").is_empty(), "self-test: an existing path is accepted")
+	check(
+		missing_refs("load(\"res://Project.godot\")") == ["res://Project.godot"],
+		"self-test: a wrong-case path is reported even where the filesystem is case-insensitive"
+	)
+	check(
+		missing_refs("load(\"res://Scenes/main.tscn\")") == ["res://Scenes/main.tscn"],
+		"self-test: a wrong-case directory is reported"
+	)
 
 
 func test_checker_skips_templates() -> void:
@@ -89,6 +126,8 @@ func test_scenes_instantiate() -> void:
 func test_references_exist() -> void:
 	var files := files_under("res://scripts", ".gd")
 	files.append_array(files_under("res://scenes", ".tscn"))
+	files.append_array(files_under("res://", ".tres"))
+	files.append("res://project.godot") # [autoload] entries are "*res://path" (the * marks a singleton; the scan starts at res://)
 	for f in files:
 		var missing := missing_refs(FileAccess.get_file_as_string(f))
 		check(missing.is_empty(), "%s: every res:// reference exists%s" % [f, "" if missing.is_empty() else " (missing: %s)" % ", ".join(missing)])
