@@ -9,7 +9,7 @@
 #      that script exists, else a one-line local status
 # Silent on success apart from the status. Never blocks or fails the session: the whole check runs under a watchdog
 # (HIVE_JOIN_TIMEOUT seconds, default 4) and the exit code is always 0. On timeout the watchdog kills the hung check's
-# process tree, except the detached supervisor launches it records. No network use of its own; the cached status
+# process tree, except the detached nohup launches and the status refresh it records (screen sessions detach themselves). No network use of its own; the cached status
 # starts a detached refresh (hive.sh: at most once a minute, one at a time) that outlives the watchdog by design.
 # Env (tests): HIVE_JOIN_NO_START=1 (never start a supervisor; only report what would restart), HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
 # SINGLE_ACCOUNT (and PRIVATE) mode: only the team-memory reminder and the local status line; no channel to restart.
@@ -17,24 +17,24 @@ AG=$(cd "$(dirname "$0")" && pwd)
 if [ -z "${HIVE_JOIN_INNER:-}" ]; then
   out=$(mktemp "${TMPDIR:-/tmp}/hive-join.XXXXXX" 2>/dev/null) || exit 0
   HIVE_JOIN_INNER=1 HIVE_JOIN_KEEP="$out.keep" bash "$0" "$@" > "$out" 2>/dev/null < /dev/null & pid=$!
-  tries=$(( ${HIVE_JOIN_TIMEOUT:-4} * 5 )); i=0
-  while kill -0 "$pid" 2>/dev/null && [ "$i" -lt "$tries" ]; do sleep 0.2; i=$((i + 1)); done
+  end=$((SECONDS + ${HIVE_JOIN_TIMEOUT:-4}))   # wall clock: counting 0.2 s sleeps overran badly on loaded Windows, where each sleep forks (#384)
+  while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$end" ]; do sleep 0.2; done
   if kill -0 "$pid" 2>/dev/null; then
-    # kill the hung check's whole tree, children first, without pkill (absent on Git Bash). /proc/self/ppid is tested first
-    # so a pgrep on PATH cannot blind the Cygwin/MSYS scan (2>/dev/null before the <: a process may exit mid-scan).
-    # Pids in $out.keep are the detached supervisor launches the inner recorded: spared with their subtrees. The background
-    # refresh that `hive.sh --cached` forks is not tracked: if hive.sh already exited it was reparented and is spared; if
-    # hive.sh is still running it dies with it, and hive.sh clears the stale refresh lock after 120 s.
-    # (builtin read, no $(tr): a fork per process made the scan take seconds on Windows and blew the timeout budget)
+    # Kill the hung check's whole tree, parents first, so the inner bash cannot fork a fallback branch or a launch while its
+    # children die. The list is collected before the first kill (on Linux/macOS children are reparented once a parent dies).
+    # Pids in $out.keep (detached supervisor launches and the --cached status refresh) are spared with their subtrees.
+    # Same idea as tests/lib.sh hive_kill_tree, but collect-then-kill and fork-free: forks are slow on Windows (#384).
+    # /proc/<pid>/ppid exists only on Cygwin/MSYS (tested first, so a pgrep on PATH cannot blind the scan); Linux/macOS use
+    # pgrep -P. 2>/dev/null before the <: a process may exit mid-scan.
     snap=" "; if [ -e /proc/self/ppid ]; then for c in /proc/[0-9]*; do p=; read -r p 2>/dev/null < "$c/ppid"; snap="$snap${c#/proc/}:${p//[$'\r ']/} "; done; fi
-    kids() { local e
-      if [ -e /proc/self/ppid ]; then for e in $snap; do [ "${e#*:}" = "$1" ] && echo "${e%:*}"; done
-      else pgrep -P "$1" 2>/dev/null; fi; return 0; }
-    keepl=" $(cat "$out.keep" 2>/dev/null | tr '\n\r' '  ') "
-    killtree() { local k; case $keepl in *" $1 "*) return 0;; esac
-      for k in $(kids "$1"); do killtree "$k"; done
-      kill "$1" 2>/dev/null; return 0; }
-    killtree "$pid"
+    keepl=" "; if [ -e "$out.keep" ]; then while read -r k || [ -n "$k" ]; do keepl="$keepl${k%$'\r'} "; done < "$out.keep" 2>/dev/null; fi
+    kill_list=""
+    collect() { local e k; case $keepl in *" $1 "*) return 0;; esac
+      kill_list="$kill_list $1"
+      if [ -e /proc/self/ppid ]; then for e in $snap; do [ "${e#*:}" = "$1" ] && collect "${e%:*}"; done
+      else for k in $(pgrep -P "$1" 2>/dev/null); do collect "$k"; done; fi; return 0; }
+    collect "$pid"
+    for k in $kill_list; do kill "$k" 2>/dev/null; done
     echo "hive: join check timed out after ${HIVE_JOIN_TIMEOUT:-4}s, session continues (run tools/agents/hive-join.sh to retry)"
   fi
   cat "$out" 2>/dev/null; rm -f "$out" "$out.keep"; exit 0
@@ -102,8 +102,8 @@ elif [ -n "$need" ] && [ -z "${LOCKED:-}" ]; then
 fi
 [ -n "$restarted" ] && echo "hive: restarted dead${restarted}"
 
-# the cached hive status (hive.sh refreshes it in the background); with none cached yet, the one-line local status
-if ! { [ -f "$AG/hive.sh" ] && bash "$AG/hive.sh" status --short --cached 2>/dev/null; }; then
+# the cached hive status (hive.sh refreshes it in the background and records that refresh in $KEEP, so the watchdog spares it); with none cached yet, the one-line local status
+if ! { [ -f "$AG/hive.sh" ] && HIVE_JOIN_KEEP="$KEEP" bash "$AG/hive.sh" status --short --cached 2>/dev/null; }; then
   m=$(age "$HIVE_STATE/msg-status.json"); [ "$m" -gt "${HIVE_JOIN_STALE:-180}" ] && ms=down || ms=ok
   i=$(age "$HIVE_STATE/msg-inbox.log"); [ "$i" = 999999 ] && is=none || is="$((i / 60))m ago"
   if [ "$SINGLE_ACCOUNT" = 1 ]; then echo "hive: $HIVE_ACCOUNT single-account · $(bash "$AG/hive-at-mode.sh" 2>/dev/null)"

@@ -32,6 +32,7 @@ if [ -n "$cached" ]; then   # never waits on the network: prints the cache (exit
   if [ -z "${HIVE_DRY_RUN:-}" ] && [ "$age" -ge 60 ] && mkdir "$L" 2>/dev/null; then
     # detached from the caller's stdout/stderr too, so $(...) or a pipe never waits for the refresh
     (bash "$0" status --short; rmdir "$L") >/dev/null 2>&1 </dev/null &
+    [ -n "${HIVE_JOIN_KEEP:-}" ] && echo $! >> "$HIVE_JOIN_KEEP"   # hive-join's watchdog spares this refresh
   fi
   [ -s "$CACHE" ] || exit 3
   m=$((age / 60))
