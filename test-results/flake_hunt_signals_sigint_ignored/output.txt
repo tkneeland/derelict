@@ -1,0 +1,12 @@
+HEAD c9de7ab
+$ bash -c 'bash tests/test_flake_hunt_signals.sh </dev/null & wait $!'   # suite started with SIGINT ignored
+SKIP: INT cases (SIGINT ignored at entry)
+PASS: TERM mid-hunt exits 143
+PASS: TERM mid-hunt leaves no stand-in running
+PASS: TERM mid-hunt removes temp dir
+PASS: double TERM, stand-ins ignore TERM exits 143
+PASS: double TERM, stand-ins ignore TERM leaves no stand-in running
+PASS: double TERM, stand-ins ignore TERM removes temp dir
+PASS: all-pass hunt
+PASS: all-fail hunt
+EXIT 0
