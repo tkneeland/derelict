@@ -223,6 +223,7 @@ func test_controls_list_reads_input_map() -> void:
 
 ## Must be updated when #347 binds pad buttons for these actions.
 const PAD_UNBOUND := {"Minimap": "unbound", "Swap battery": "unbound"}
+# Controls rows whose action a Settings page control covers on a pad (PauseMenu.PAD_SETTINGS).
 const PAD_SETTINGS_ROWS := ["Screen shake", "Ambience", "SFX volume down", "SFX volume up"]
 
 
@@ -234,18 +235,25 @@ func _row_text(rows: Array, label: String) -> String:
 
 
 func test_controls_pad_settings_rows() -> void:
+	var s := fresh()
 	var menu := PauseMenu.new()
+	menu.settings = s
 	root.add_child(menu)
 	await process_frame
 	menu._show("settings")
-	var texts := []
-	for c in menu._body.get_children():
-		if c is Label or c is Button or c is CheckBox:
+	var texts := [] # the Settings page's control labels (not the page header or the Back button)
+	for c in menu._body.get_children().slice(1):
+		if c is Label or c is CheckBox:
 			texts.append(c.text)
 		for d in c.get_children():
-			if d is Label or d is Button or d is CheckBox:
+			if d is Label or d is CheckBox:
 				texts.append(d.text)
+	menu._show("controls")
+	check(menu._body.has_theme_constant_override("separation"), "the controls page tightens its rows")
+	menu._show("main")
+	check(not menu._body.has_theme_constant_override("separation"), "leaving the controls page restores the row spacing")
 	menu.free()
+	s.free()
 	var pad := PauseMenu.controls(true)
 	for label in PAD_SETTINGS_ROWS:
 		var t := _row_text(pad, label)

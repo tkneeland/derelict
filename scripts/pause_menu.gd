@@ -20,6 +20,7 @@ const CONTROL_ACTIONS := [
 	["Screen shake", &"toggle_shake"], ["Ambience", &"toggle_ambience"],
 	["SFX volume down", &"sfx_volume_down"], ["SFX volume up", &"sfx_volume_up"], ["Restart (result)", &"restart"],
 ]
+
 ## Actions with no pad button that a Settings page control covers on a pad: action -> that control's label (#345).
 const PAD_SETTINGS := {
 	&"toggle_shake": "Screen shake", &"toggle_ambience": "Ambience volume",
@@ -52,7 +53,7 @@ static func controls(pad := InputDevice.is_pad(), networked := false) -> Array:
 		if not parts.is_empty():
 			text = " / ".join(parts)
 		elif pad and PAD_SETTINGS.has(r[1]):
-			text = "Settings: " + PAD_SETTINGS[r[1]]
+			text = "Settings: " + String(PAD_SETTINGS[r[1]])
 		rows.append([r[0], text])
 	return rows
 
@@ -244,7 +245,7 @@ func _build_settings() -> void:
 
 
 func _build_controls() -> void:
-	_body.add_theme_constant_override("separation", 2) # the list is 22 rows: tighter so it fits 360 px tall
+	_body.add_theme_constant_override("separation", 2) # the full list is tall: tighter so it fits 360 px
 	for r in controls(InputDevice.is_pad(), net != null):
 		var row := HBoxContainer.new()
 		var a := _label(String(r[0]))
