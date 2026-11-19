@@ -1058,6 +1058,25 @@ that teach a workbench recipe beyond the five built-in ones.
 - Learned recipes join the panel after the five built-in ones and follow the same balance rule and unlock levels. Learning is a
   meta/profile-layer action like crafting; a client mirror never learns.
 - Attachment blueprints (suppressor, scope, extended mag) arrive with the attachment items (#380): one `Blueprints.DEFS` entry each.
+
+### Salvage (#379, grill Q56)
+
+The Workbench panel's header button (**Salvage >** / **< Craft**) switches it to a list of the stash items that can be
+salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwanted item into crafting materials.
+
+- **Yield, item a recipe makes:** the first recipe that makes it (built-in before blueprint, learned or not) gives back, per
+  input, 50% of what that many units took, rounded down but at least 1, once the stack holds one whole batch (a medkit
+  gives 1 bandage + 1 scrap, a plate carrier 1 alien alloy, 60 ammo 1 scrap). Less than a batch counts as no recipe.
+- **Yield, anything else:** 50% of its credit value in scrap (alien items in alien alloy; none exist yet besides the alloy),
+  rounded down, no minimum: pistol 3 scrap, rifle 11, padded cap 2. An item worth too little for one whole scrap is not listed.
+- **Never more than went in:** salvage never returns more of an input than crafting the item took, nor more value than the
+  item's own, so crafting then salvaging can't create anything (asserted for every item and stack size in `tests/test_workbench.gd`).
+- **Broken gear still salvages**, at full yield (wear does not lower it).
+- **Never salvaged:** the materials themselves (scrap, alien alloy), blueprints (learn or sell them) and key items (the captain's ID).
+- **Confirm:** a stack worth more than 150 credits (value x count) needs a second press: the first press arms the row ("Sure?
+  ...") and pressing anything else disarms it, so a click never destroys good gear. Cheaper stacks salvage on one press.
+- **Atomic, stash only:** like crafting, it works on stash items only, checks on a dry run that the materials fit once the item's
+  cells are freed (else nothing happens), removes the item and adds the materials in one step and saves. A client mirror never salvages.
 ## Overworld slice 1 (#157)
 
 - One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
@@ -1095,7 +1114,7 @@ that teach a workbench recipe beyond the five built-in ones.
   The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
   The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "unbound" for Minimap and Swap battery until they get pad buttons (#347).
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
-  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
+  The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the header's Salvage button (#379: A switches to the salvage rows and back) and then the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
 
 ## Networking (#154)
 
