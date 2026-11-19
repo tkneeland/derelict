@@ -27,7 +27,7 @@ $(hive_live_agents)
 EOT
 # Pace telemetry (issue #274, zero tokens): one row per tick in pace-log.csv, and a window close + tuning when the 5h window rolled.
 # Runs on every tick, before the send gate and even with no channel, so the log is dense; failures never stop the beacon.
-bash "$HIVE_DIR/hive-pace.sh" log "$agents" >/dev/null 2>>"$HIVE_STATE/beacon.log" || true
+( HIVE_PACE_LIB=1; HIVE_NOW=$t; . "$HIVE_DIR/hive-pace.sh" && cmd_log "$agents" ) >/dev/null 2>>"$HIVE_STATE/beacon.log" || true
 [ -f "$HIVE_STATE/msg.conf" ] || { log "no channel configured (hive-msg.sh init); USAGE not sent"; exit 1; }
 # one jq call: "<5h> <7d> <5h reset>" and, after a tab, the message head ("<5h>% <7d>% <7d reset ISO> r5=<ISO>"); the snapshot age is added below
 cur=$(jq -r '"\(.rate_limits.five_hour.used_percentage // 0|floor) \(.rate_limits.seven_day.used_percentage // 0|floor) \(.rate_limits.five_hour.resets_at // 0|floor)\t\(.rate_limits.five_hour.used_percentage // 0|floor)% \(.rate_limits.seven_day.used_percentage // 0|floor)% \(.rate_limits.seven_day.resets_at // 0|floor|todate) r5=\(.rate_limits.five_hour.resets_at // 0|floor|todate)"' "$snap") \
@@ -60,7 +60,7 @@ fi
 sat=$(hive_mtime "$snap"); sat=${sat:-0}
 msg="$mh agents=$agents at=$(TZ=UTC hive_fmt "$sat" +%Y-%m-%dT%H:%M:%SZ)"
 # pace=<state> and the last closed window's final used5 and idle minutes (win5=, idle=): the triagemaster sees who paces well
-pace=$(bash "$HIVE_DIR/hive-pace.sh" statewin 2>/dev/null) || pace=ON_PACE
+pace=$( exec 2>/dev/null; HIVE_PACE_LIB=1; HIVE_NOW=$t; . "$HIVE_DIR/hive-pace.sh" && cmd_statewin ) || pace=ON_PACE
 ps=${pace%%$'\n'*}; lw=""; case $pace in *$'\n'*) lw=${pace#*$'\n'};; esac
 msg="$msg pace=${ps:-ON_PACE}"
 [ -n "$lw" ] && msg="$msg win5=${lw% *} idle=${lw#* }"

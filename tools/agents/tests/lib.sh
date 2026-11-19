@@ -65,7 +65,10 @@ EOF
 #    FAIL after HIVE_TEST_MAX s (default 240), never a stuck all.sh. `timeout` does not exist on Git Bash, so it is plain bash;
 #  4 hive_test_cleanup (the EXIT trap) kills every background job and child the test started, then removes the scratch dir.
 exec </dev/null
-case $(uname -s) in MINGW*|MSYS*|CYGWIN*) HIVE_TEST_WIN=1;; *) HIVE_TEST_WIN=0;; esac
+# HIVE_OS and HIVE_GNU are probed here once and exported (hive-env.sh reuses them), so a test does not pay uname and `date --version`
+# on every script it starts: a spawn is ~10x slower on Git Bash (issue #338). A test that wants the probe unsets them.
+HIVE_OS=$(uname -s); if date --version >/dev/null 2>&1; then HIVE_GNU=1; else HIVE_GNU=0; fi; export HIVE_OS HIVE_GNU
+case $HIVE_OS in MINGW*|MSYS*|CYGWIN*) HIVE_TEST_WIN=1;; *) HIVE_TEST_WIN=0;; esac
 if [ "$HIVE_TEST_WIN" = 1 ] && [ -n "${TMPDIR:-}" ] && command -v cygpath >/dev/null 2>&1; then TMPDIR=$(cygpath -u "$TMPDIR"); export TMPDIR; fi
 # hive_kids <pid>: child pids (pgrep where it exists, else the Cygwin /proc ppid files; 2>/dev/null comes before the < so a process
 # that exits mid-scan does not print "/proc/<pid>/ppid: No such file", issue #338)
