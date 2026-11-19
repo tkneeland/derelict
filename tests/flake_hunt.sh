@@ -11,9 +11,9 @@
 # Prints "<name>: <failed>/<runs> failed" plus the first distinct failure lines. For the first failed run whose output
 # has no such line (a crash or silent non-zero exit) it also prints the last 15 lines of that run's output. Exit 0 only
 # if every run passed, 1 if any failed, 2 on bad usage / unknown test. Import runs once up front. Portable bash (3.2).
-# Not picked up by run_all.sh (it only runs tests/test_*.gd).
+# Not picked up by run_all.sh (its name has no test_ prefix).
 # INT/TERM stops every in-flight godot child (and the import), removes the temp dir and exits 130/143.
-# Test-only override: FLAKE_HUNT_GODOT=<command> replaces `godot` (must accept godot's args); see
+# Test-only override: FLAKE_HUNT_GODOT=<path to an executable> replaces `godot` (run as one quoted word, must accept godot's args); see
 # tests/test_flake_hunt_signals.sh.
 
 cd "$(dirname "$0")/.." || exit 1
@@ -43,8 +43,10 @@ active=""
 # on_signal <exit-code>: TERM the import and every godot child (re-reading their pid files while the run subshells
 # drain, so a godot spawned but not yet recorded is still caught), KILL survivors, then exit (EXIT trap removes $out).
 # Never signals the process group: the caller's own processes may share it.
+# Repeat INT/TERM are ignored while this runs (bounded, about 3 s): with the default action a second signal would kill
+# bash at once and orphan every godot child.
 on_signal() {
-  trap - INT TERM
+  trap '' INT TERM
   local p f tries=0 alive
   [ -n "$import_pid" ] && kill -TERM "$import_pid" 2>/dev/null
   while :; do
@@ -55,7 +57,7 @@ on_signal() {
       [ -n "$p" ] || continue
       if kill -0 "$p" 2>/dev/null; then kill -TERM "$p" 2>/dev/null; alive="$alive $p"; fi
     done
-    for p in $active $import_pid; do
+    for p in $active $import_pid $!; do
       kill -0 "$p" 2>/dev/null && alive="$alive $p"
     done
     [ -z "$alive" ] && break
@@ -89,7 +91,9 @@ run_one() {
     "$godot_cmd" --headless --path . -s "$file" </dev/null >"$out/$1.txt" 2>&1 &
   echo $! >"$out/$1.pid"
   wait $!
-  echo $? >"$out/$1.rc.tmp" && mv "$out/$1.rc.tmp" "$out/$1.rc"
+  local rc=$?
+  rm -f "$out/$1.pid"
+  echo "$rc" >"$out/$1.rc.tmp" && mv "$out/$1.rc.tmp" "$out/$1.rc"
 }
 
 # Rolling pool: keep `load` runs in flight, starting a new one as each finishes. Completion is by pid (kill -0), so a

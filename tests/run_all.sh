@@ -27,7 +27,7 @@ bad_pattern='SCRIPT ERROR|Parse Error|FAIL:'
 status=0
 summary=""
 
-# check <label> <output-file> <godot-exit-code>: record PASS/FAIL for one step
+# check <label> <output-file> <exit-code>: record PASS/FAIL for one step
 check() {
   if [ "$3" -ne 0 ] || grep -qE "$bad_pattern" "$2"; then
     summary="${summary}FAIL $1
@@ -49,7 +49,7 @@ fi
 
 files=$(list_tests)
 if [ -z "$files" ]; then # zero tests is never a pass: the gate must not go green vacuously
-  echo "TESTS FAILED (no tests/test_*.gd found from $(pwd))"
+  echo "TESTS FAILED (no tests/test_*.gd or tests/test_*.sh found from $(pwd))"
   exit 1
 fi
 n=0

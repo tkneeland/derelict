@@ -6,6 +6,11 @@
 cd "$(dirname "$0")/.." || exit 1
 repo=$(pwd)
 
+# flake_hunt needs a real tests/test_<name>.gd to exist (the stand-in never runs it), so use the first one found
+first_gd=$(ls tests/test_*.gd 2>/dev/null | head -1)
+[ -n "$first_gd" ] || { echo "setup error: no tests/test_*.gd found; flake_hunt needs one to exist"; exit 1; }
+test_name=${first_gd#tests/test_}; test_name=${test_name%.gd}
+
 work=$(mktemp -d "${TMPDIR:-/tmp}/derelict-fhsig.XXXXXX") || exit 1
 mkdir -p "$work/tmp"
 pids_file="$work/pids"
@@ -24,6 +29,8 @@ for a in "$@"; do [ "$a" = "--import" ] && exit 0; done
 mode=$(cat "$STANDIN_DIR/mode")
 case "$mode" in
   sleep) echo $$ >>"$STANDIN_DIR/pids"; exec sleep 30 ;;
+  # ignores TERM (only KILL stops it); a loop rather than `sleep 30` so KILLing $$ leaves no orphaned sleep behind
+  sleep-noterm) trap '' TERM; echo $$ >>"$STANDIN_DIR/pids"; while :; do sleep 0.2; done ;;
   pass) echo "stand-in ok"; exit 0 ;;
   fail) echo "FAIL: stand-in failure"; exit 0 ;;
 esac
@@ -37,18 +44,21 @@ fail() { echo "FAIL: $1 ($2)"; status=1; }
 # hunt <args...>: run flake_hunt with the stand-in, capture output to $work/out.txt, set $rc
 hunt() {
   STANDIN_DIR="$work" FLAKE_HUNT_GODOT="$work/standin.sh" TMPDIR="$work/tmp" \
-    bash "$repo/tests/flake_hunt.sh" shadow_budget "$@" >"$work/out.txt" 2>&1
+    bash "$repo/tests/flake_hunt.sh" "$test_name" "$@" >"$work/out.txt" 2>&1
   rc=$?
 }
 
-# signal_case <SIGNAL> <expected-rc>
+# signal_case <label> <expected-rc> <stand-in mode> <how>: start a hunt of 3 stand-ins, signal it, check cleanup.
+# how: INT | TERM (one signal to the pid), INT2 (two INTs to the process group), TERM2 (two TERMs to the pid)
 signal_case() {
-  local sig=$1 want=$2 label="$1 mid-hunt" i=0 n p alive
-  echo sleep >"$work/mode"
+  local label=$1 want=$2 mode=$3 how=$4 i=0 n p alive
+  echo "$mode" >"$work/mode"
   : >"$pids_file"
+  # job control on so the background hunt is not started with SIGINT ignored (bash cannot trap a signal ignored on
+  # entry) and so it gets its own process group (needed to signal the group)
   set -m
   STANDIN_DIR="$work" FLAKE_HUNT_GODOT="$work/standin.sh" TMPDIR="$work/tmp" \
-    bash "$repo/tests/flake_hunt.sh" shadow_budget 6 3 >"$work/sig_out.txt" 2>&1 &
+    bash "$repo/tests/flake_hunt.sh" "$test_name" 6 3 >"$work/sig_out.txt" 2>&1 &
   local hpid=$!
   set +m
   while [ "$i" -lt 150 ]; do
@@ -57,10 +67,16 @@ signal_case() {
     sleep 0.1; i=$((i + 1))
   done
   if [ "$n" -lt 3 ]; then
-    kill -KILL "$hpid" 2>/dev/null
+    # TERM first so flake_hunt's own cleanup runs; KILL only as a fallback
+    kill -TERM "$hpid" 2>/dev/null; wait "$hpid" 2>/dev/null; kill -KILL "$hpid" 2>/dev/null
     fail "$label" "only $n stand-ins started"; return
   fi
-  kill -"$sig" "$hpid"
+  case "$how" in
+    INT) kill -INT "$hpid" ;;
+    TERM) kill -TERM "$hpid" ;;
+    INT2) kill -INT -- -"$hpid"; sleep 0.3; kill -INT -- -"$hpid" 2>/dev/null ;;
+    TERM2) kill -TERM "$hpid"; sleep 0.3; kill -TERM "$hpid" 2>/dev/null ;;
+  esac
   wait "$hpid"; local got=$?
   [ "$got" -eq "$want" ] && pass "$label exits $want" || fail "$label exits $want" "got $got"
   i=0
@@ -79,17 +95,25 @@ signal_case() {
   fi
 }
 
-signal_case INT 130
-signal_case TERM 143
+# Probe: if SIGINT is ignored at entry (e.g. under `nohup ... &`), bash cannot trap it and the INT cases cannot work.
+bash -c 'trap "exit 7" INT; kill -INT $$; sleep 1' >/dev/null 2>&1
+if [ $? -eq 7 ]; then
+  signal_case "INT mid-hunt" 130 sleep INT
+  signal_case "double INT to process group, stand-ins ignore TERM" 130 sleep-noterm INT2
+else
+  echo "SKIP: INT cases (SIGINT ignored at entry)"
+fi
+signal_case "TERM mid-hunt" 143 sleep TERM
+signal_case "double TERM, stand-ins ignore TERM" 143 sleep-noterm TERM2
 
 echo pass >"$work/mode"
 hunt 4 2
-if [ "$rc" -eq 0 ] && [ "$(cat "$work/out.txt")" = "shadow_budget: 0/4 failed" ]; then pass "all-pass hunt"
+if [ "$rc" -eq 0 ] && [ "$(cat "$work/out.txt")" = "$test_name: 0/4 failed" ]; then pass "all-pass hunt"
 else fail "all-pass hunt" "rc=$rc out=$(cat "$work/out.txt")"; fi
 
 echo fail >"$work/mode"
 hunt 3 1
-if [ "$rc" -eq 1 ] && grep -qF "shadow_budget: 3/3 failed" "$work/out.txt" \
+if [ "$rc" -eq 1 ] && grep -qF "$test_name: 3/3 failed" "$work/out.txt" \
    && grep -qF "first distinct failures:" "$work/out.txt" && grep -qF "FAIL: stand-in failure" "$work/out.txt"; then
   pass "all-fail hunt"
 else fail "all-fail hunt" "rc=$rc out=$(cat "$work/out.txt")"; fi
