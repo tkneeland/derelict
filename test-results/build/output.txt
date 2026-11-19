@@ -1,6 +1,4 @@
-# commit c3b7dbb  2026-11-18T21:08:08Z
-# $ godot --headless --path . --import --quit
-[327-godot] free 4840212 KB, no Godot running: starting
+[354-godot] free 5336644 KB, no Godot running: starting
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 [   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
@@ -11,25 +9,6 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
-[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (16 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Minimap[39m[0m
-[   5% ] [90m[1mupdate_scripts_classes[22m | FlashlightBattery[39m[0m
-[  11% ] [90m[1mupdate_scripts_classes[22m | RaidIntents[39m[0m
-[  17% ] [90m[1mupdate_scripts_classes[22m | NetClient[39m[0m
-[  23% ] [90m[1mupdate_scripts_classes[22m | NetRaid[39m[0m
-[  29% ] [90m[1mupdate_scripts_classes[22m | Raid[39m[0m
-[  35% ] [90m[1mupdate_scripts_classes[22m | RaidEvents[39m[0m
-[  41% ] [90m[1mupdate_scripts_classes[22m | Player[39m[0m
-[  47% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  52% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  58% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  70% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  76% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  82% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  88% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
 [   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (50 steps)[39m[0m
 [   0% ] [90m[1m_update_scan_actions[22m | ambient_drone.wav[39m[0m
@@ -198,4 +177,4 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
 [92m[ DONE ][39m [1mloading_editor_layout[22m
 [0m
-# exit 0
+EXIT 0
