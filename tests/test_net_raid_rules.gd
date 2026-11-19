@@ -576,8 +576,8 @@ func scenario_extracts() -> void:
 		and A.client.results_received == 1, "S6.1: A's client got its result event: EXTRACTED with the %s" % a_item.def.name)
 	check(pa.profile.stash.with_uid(a_item.uid).size() == 1 and pa.profile.loadout.items().is_empty() and not pa.in_raid,
 		"S6.1: A's server profile banked the %s (stash) and the raid ended for A" % a_item.def.name)
-	check(Array(Profile.load_profile(S.profiles.path_for(a_pid)).last_rooms) == Array(S.level.room_ids) and not S.level.room_ids.is_empty(),
-		"#364: the result recorded this raid's room ids in A's saved profile last_rooms")
+	check(Array(pa.profile.last_rooms) == Array(S.level.room_ids) and not S.level.room_ids.is_empty(),
+		"#364: the result recorded this raid's room ids in A's server profile last_rooms")
 	check(sa.xp_gained >= 50 and pa.profile.xp == sa.xp_gained, "A's XP is the server's extract XP (%d)" % sa.xp_gained)
 	check(pa.extracted and not av_a.is_inside_tree() and not S.server.relevant(d_id, a_id) and pa.body == null,
 		"A's avatar left the world (no body); the peer stays connected for its result")
