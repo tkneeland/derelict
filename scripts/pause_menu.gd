@@ -16,7 +16,7 @@ const CONTROL_ACTIONS := [
 	["Move down (ladder)", &"move_down"], ["Jump", &"jump"], ["Fire", &"fire"], ["Melee", &"melee"], ["Reload", &"reload"],
 	["Heal (hold: pick)", &"use_med"], ["Throw (hold: pick)", &"throw_grenade"], ["Use item (no items yet)", &"use_item"],
 	["Interact / loot", &"interact"],
-	["Inventory", &"inventory"], ["Flashlight", &"flashlight"], ["Swap battery", &"swap_battery"], ["Minimap", &"toggle_minimap"],
+	["Inventory", &"inventory"], ["Flashlight", &"flashlight"], ["Minimap", &"toggle_minimap"],
 	["Screen shake", &"toggle_shake"], ["Ambience", &"toggle_ambience"],
 	["SFX volume down", &"sfx_volume_down"], ["SFX volume up", &"sfx_volume_up"], ["Restart (result)", &"restart"],
 ]

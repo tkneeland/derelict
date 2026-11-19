@@ -85,17 +85,17 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   raids never drain it); the headlamp is free. Below 20% the cone's range and energy fade linearly with the charge to
   60% at empty, and the beam drops out for 0.08 s now and then (about 0.6 times a second; presentation only, so mobs
   still read `flashlight_on`). At 0 the light switches off, and V will not turn it on: an `empty_click` plays instead.
-  **Swap: B** (`swap_battery`, its own action rather than reload-while-holding-V, which would fight the V toggle and the
-  gun reload). Allowed below 20% (or empty) with a `battery` in the bag; it takes 1 s (`reload_start` /
-  `reload_finish` clicks, no new sounds), then uses one battery and refills to full. A spare dropped mid-swap refills
-  nothing. Firing and moving are not blocked. The `battery` item is 1x1, stacks to 4, 0.2 kg, value 50; crates roll
+  **Swap: automatic** (#347, grill Q87: keep the controls simple; there is no manual swap action on keyboard or pad).
+  The moment a fitted battery is empty and a `battery` is in the bag, the swap starts by itself; it takes 1 s
+  (`reload_start` / `reload_finish` clicks, no new sounds), then uses one battery and refills to full. The light stays
+  off until V is pressed again. A low (not empty) battery never swaps by itself, and with no spare it stays empty.
+  A spare dropped mid-swap refills nothing. The server decides it in the battery tick (no client intent). Firing and moving are not blocked. The `battery` item is 1x1, stacks to 4, 0.2 kg, value 50; crates roll
   it at weight 10 (1-2), and the trader sells it singly from level 1. The HUD shows a small cell left of the weapon
   bar (`BatteryGauge`, same cell style): "LT" / "OFF" and a charge bar (green, yellow under 50%, red under 20%), "SWP"
   with the swap's progress mid-swap; hidden in lit raids. The charge is saved in the profile (`battery`, a 0..1 float;
   missing in older saves = full, no version bump) and carries over between raids whatever the outcome (the flashlight is
-  not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug** (offline; never on
-  a networked server): like reloads with an empty bag, a swap with no spare still refills, using nothing; the charge
-  still drains (no infinite battery), so the low and empty states stay playable in debug.
+  not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug**: the charge still
+  drains and the auto-swap uses real spares only (no free spare), so the low and empty states stay playable in debug.
 - **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
   full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
   landed on terrain. Fix: **inset occluders on open faces.** Each solid cell gets one of 15 alternative tiles of
@@ -1082,7 +1082,7 @@ that teach a workbench recipe beyond the five built-in ones.
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
   The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
-  The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "unbound" for Minimap and Swap battery until they get pad buttons (#347).
+  The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "Hold View" for Minimap (#347): on a pad a tap of View is the bag (acted on at release) and holding it 0.4 s toggles the minimap (`Looting`, `InputGlyphs.PAD_HOLD`; keyboard M is unchanged). `toggle_minimap` stays in the pad coverage test's `PAD_EXEMPT` since a hold is not an InputMap binding.
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
   The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
 
@@ -1143,9 +1143,8 @@ management** (deciding what each peer may know).
   the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
   bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so a held
   stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
-  quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), and since #326 `BATTERY` (no
-  fields; swap a spare battery from the bag into the flashlight, B: STATE when swapping or not low, NOT_USABLE with no
-  spare in the bag).
+  quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), (the #326 `BATTERY` intent was removed in #347:
+  the server swaps a spare in by itself when the battery is empty).
   - **Item instance ids.** Every `ItemStack` gets a `uid` when it is made (a split makes a new one); containers and
     doors get one too. They are unique in the process, so within a raid, and never saved: the profile save format is
     unchanged and a loaded stack gets a fresh id. An intent whose stack id is held by more than one stack the actor can
@@ -1381,7 +1380,7 @@ management** (deciding what each peer may know).
   field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules"); 13 (#269 D2)
   a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
   new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 14 (#326) the
-  combat own-state's battery charge and swap progress (a seventh and eighth field) and the `BATTERY` raid intent: a
+  combat own-state's battery charge and swap progress (a seventh and eighth field) (and, until #347 removed it, a `BATTERY` raid intent): a
   protocol-13 peer would refuse the own-state, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
@@ -1495,7 +1494,7 @@ management** (deciding what each peer may know).
   objects (aliases, not copies). A disconnect no longer applies anything at once (the avatar stays in the raid), and a
   result is applied only when the run ends: a KIA's body is built first by moving the stacks into the body's own
   inventory, so `apply_death` clearing the loadout in place empties nothing the body holds. Since #326 the server drains
-  the flashlight battery (fitted in a dark raid, never with the debug free spare), swaps it on the `BATTERY` intent, and
+  the flashlight battery (fitted in a dark raid, never with the debug free spare), swaps a spare in by itself when it is empty (#347), and
   saves the avatar's charge into the profile when its result is applied, as `Main` does offline.
 - **Death (KIA, #264).** At 0 HP a server avatar is killed in action: out of play (never stepped again, in nobody's
   snapshot, not damageable, no collision), the peer stays connected (it keeps getting its own snapshots at 0 HP) and
@@ -1594,8 +1593,7 @@ management** (deciding what each peer may know).
   `pouch`, `container`) and resolves them to the session's grids when it sends (#267 R1): a drag across a mirror update
   keeps its cells. Offline `Looting` is unchanged: with `net_send` unset it applies its intents through
   `RaidIntents.apply` as before.
-- **Quick-use intents (#267 D3).** Two `RaidIntents` actions beside the loot ones (`BATTERY`, #326, is described with
-  the Actions list above), ids only plus one control: `MED {item}` (a med stack's uid in the bag; 0 = the Heal key's
+- **Quick-use intents (#267 D3).** Two `RaidIntents` actions beside the loot ones (`BATTERY` was removed in #347), ids only plus one control: `MED {item}` (a med stack's uid in the bag; 0 = the Heal key's
   Auto, the server's `Player.best_med`) and `THROW {item, speed: float}` (a throwable's uid; the speed is the offline
   cursor-distance control, clamped to `Grenade.MIN_SPEED..MAX_SPEED`, the one non-id field: a recorded deviation from
   "ids only", since a dedicated server has no cursor). They are validated like the others (well-formed, ownership: the
