@@ -590,7 +590,9 @@ func test_pad_a_mounts_an_attachment_on_the_gun_in_focus() -> void:
 	check(panel.focus_gun() == rifle, "the pad cursor resting on a gun puts it in focus")
 	panel.pad_cursor = scope.pos
 	pad_tap(JOY_BUTTON_A)
-	# Checked before a physics frame runs: the A tap also reads as just_pressed(jump) on the next one (the same as armor, #394).
 	check(p.attaching and not lt.bag_open, "A on a scope starts the mount swap and closes the bag")
 	check(panel.focus_gun() == rifle and scope.owner_inventory == p.inventory, "the scope stays in the bag until the swap ends")
+	for i in 3: # the A tap also reads as just_pressed(jump) on the next physics frame: it must not cancel the swap
+		await physics_frame
+	check(p.attaching, "the swap survives the physics frames after the pad A that started it")
 	await teardown(w)

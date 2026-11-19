@@ -1298,6 +1298,7 @@ var _attach_item: ItemStack ## null = a removal
 var _attach_slot: StringName = &""
 var _attach_timer := 0.0
 var _attach_fire_held := false ## fire was already down when the swap began: ignore it until released
+var _attach_grace := false ## the first tick after a start: the press that started the swap (pad A is also jump) never cancels it
 var _att_keys: Array[String] = [] ## per held gun: the Attachments.key its stats were built with
 
 
@@ -1328,6 +1329,7 @@ func start_attach(gun: ItemStack, item: ItemStack, slot: StringName, frame: NetI
 	_attach_timer = ATTACH_TIME
 	_attach_fire_held = _combat_frame(frame).fire_held()
 	attaching = true
+	_attach_grace = true
 	attach_progress = 0.0
 	Sfx.play(&"med_start")
 	return true
@@ -1359,7 +1361,9 @@ func _update_attach(delta: float, frame: NetInput = null) -> void:
 	var fire := f.fire_held()
 	if not fire:
 		_attach_fire_held = false
-	if (fire and not _attach_fire_held) or f.jump_pressed() or f.up_pressed():
+	var grace := _attach_grace # pad A started it and also reads as jump on this tick
+	_attach_grace = false
+	if (fire and not _attach_fire_held) or ((f.jump_pressed() or f.up_pressed()) and not grace):
 		cancel_attach()
 		return
 	_attach_timer -= delta
