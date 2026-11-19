@@ -20,6 +20,33 @@ const MISSING := &"missing"
 const FULL := &"full"
 
 
+## The recipes the profile can craft: the five built-in ones, then each learned blueprint's (#378), in blueprint table order.
+static func recipes(profile: Profile) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(RECIPES)
+	for id in Blueprints.ids():
+		if profile.has_learned(id):
+			out.append(Blueprints.recipe(id))
+	return out
+
+
+## Blueprint ids in the stash that can be learned now (not yet learned), in table order, one entry per id.
+static func learnable(profile: Profile) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in Blueprints.ids():
+		if not profile.has_learned(id) and have(profile, id) > 0:
+			out.append(id)
+	return out
+
+
+## Learns one blueprint of this id from the stash (see Profile.learn_blueprint). False, with no change, when there is none.
+static func learn(profile: Profile, id: StringName) -> bool:
+	for s in profile.stash.items():
+		if s.def.id == id:
+			return profile.learn_blueprint(s)
+	return false
+
+
 ## Level a recipe unlocks at: its output's trader unlock level.
 static func unlock_level(recipe: Dictionary) -> int:
 	return Profile.unlock_level(recipe.output)

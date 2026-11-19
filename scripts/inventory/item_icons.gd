@@ -65,7 +65,7 @@ static func draw_stack(ci: CanvasItem, stack: ItemStack, rect: Rect2, font_size 
 
 ## True for every id this helper has a dedicated icon for.
 static func has_icon(id: StringName) -> bool:
-	return ICON_IDS.has(id)
+	return ICON_IDS.has(id) or Blueprints.is_blueprint(id)
 
 
 const ICON_IDS: Array[StringName] = [&"ammo", &"bandage", &"medkit", &"frag", &"pistol", &"smg", &"rifle", &"alien_alloy",
@@ -77,7 +77,18 @@ static func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
 	_ci.draw_rect(Rect2(x - U / 2.0, y - U / 2.0, w, h), c)
 
 
+## A blueprint (#378): a blue sheet with white lines; a rare one has a brass frame.
+static func _draw_blueprint(id: StringName) -> void:
+	if Blueprints.is_rare(id):
+		_r(1, 1, 14, 14, BRASS)
+	_r(2, 2, 12, 12, BLUE)
+	_r(4, 4, 8, 1, WHITE); _r(4, 7, 8, 1, WHITE); _r(4, 10, 5, 1, WHITE); _r(10, 9, 2, 3, WHITE)
+
+
 static func _draw_id(id: StringName) -> void:
+	if Blueprints.is_blueprint(id):
+		_draw_blueprint(id)
+		return
 	match id:
 		&"pistol":
 			_r(2, 5, 11, 3, STEEL); _r(1, 5, 2, 2, DARK); _r(9, 8, 3, 5, BROWN); _r(7, 8, 2, 1, DARK); _r(4, 5, 6, 1, WHITE)
