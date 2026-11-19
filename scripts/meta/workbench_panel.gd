@@ -47,6 +47,7 @@ func setup(p_profile: Profile) -> void:
 	add_child(_status)
 	profile.stash.changed.connect(refresh)
 	profile.recipes_changed.connect(refresh)
+	visibility_changed.connect(func() -> void: _armed = null) # closing the panel disarms a pending salvage (#379)
 	visibility_changed.connect(refresh) # the level may have changed since it was last open
 	refresh()
 
@@ -266,10 +267,10 @@ func _salvage_row(s: ItemStack) -> void:
 		refresh()
 		return
 	_armed = null
-	var name := s.def.name
+	var item_name := s.def.name
 	var st := Workbench.salvage(profile, s)
 	if st == Workbench.OK:
-		_status.text = "Salvaged %s" % name
+		_status.text = "Salvaged %s" % item_name
 	elif st == Workbench.FULL:
 		_status.text = "No room for the materials"
 	else:

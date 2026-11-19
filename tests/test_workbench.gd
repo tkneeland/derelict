@@ -413,6 +413,12 @@ func test_salvage_panel() -> void:
 	check(Workbench.needs_confirm(rifle) and not Workbench.needs_confirm(cap), "rifle (700 cr) needs a confirm, cap (120 cr) does not")
 	panel.row(0).pressed.emit()
 	check(rifle.owner_inventory == p.stash and panel.row(0).text.begins_with("Sure? Rifle"), "first press only arms: " + panel.row(0).text)
+	root.add_child(panel)
+	panel.visible = false
+	panel.visible = true
+	check(panel.row(0).text.begins_with("Salvage Rifle"), "closing the panel disarms it: " + panel.row(0).text)
+	panel.row(0).pressed.emit()
+	root.remove_child(panel)
 	panel.row(1).pressed.emit() # the cap: no confirm, and pressing another row disarms the rifle
 	check(cap.owner_inventory == null and count(p, &"scrap") == 3, "one press salvages the cheap cap (2 scrap)")
 	check(panel.row(0).text.begins_with("Salvage Rifle"), "the rifle is disarmed again: " + panel.row(0).text)
