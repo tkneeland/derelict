@@ -303,6 +303,8 @@ func _draw_crosshair() -> void:
 		_crosshair.draw_rect(Rect2(m + Vector2(-8, 10), Vector2(16.0 * cp, 2)), Color(1.0, 0.7, 0.2))
 	if _player and _player.equipping:
 		_crosshair.draw_arc(m, 12.0, -PI / 2.0, -PI / 2.0 + TAU * _player.equip_progress, 16, Color(0.4, 0.8, 1.0), 1.0)
+	if _player and _player.attaching: # an attachment swap (#380): the equip ring
+		_crosshair.draw_arc(m, 12.0, -PI / 2.0, -PI / 2.0 + TAU * _player.attach_progress, 16, Color(0.4, 0.8, 1.0), 1.0)
 
 
 ## The hit and kill markers around the crosshair at `m` (CombatFeedback's timers), drawn on `canvas`. Shared with the

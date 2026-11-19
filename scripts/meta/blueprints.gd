@@ -11,7 +11,8 @@ const COMMON := &"common"
 const RARE := &"rare"
 
 ## id: the blueprint item; short: its 2-3 letter label; rarity; value: credits; recipe: a Workbench recipe the blueprint teaches.
-## Attachment blueprints (suppressor, scope, extended mag) join this table with the attachment items (#380).
+## The three attachment blueprints (#380) are rare and use scrap only: a recipe with alien alloy would salvage back an
+## alloy worth more than the attachment (the salvage "never more value" rule).
 const DEFS: Array[Dictionary] = [
 	{"id": &"bp_ammo_cache", "name": "Ammo Cache Blueprint", "short": "BAC", "rarity": COMMON, "value": 120,
 			"recipe": {"inputs": [[&"alien_alloy", 1]], "output": &"ammo", "count": 300}},
@@ -19,6 +20,12 @@ const DEFS: Array[Dictionary] = [
 			"recipe": {"inputs": [[&"bandage", 4]], "output": &"medkit", "count": 1}},
 	{"id": &"bp_plate_carrier", "name": "Plate Carrier Blueprint", "short": "BPC", "rarity": RARE, "value": 800,
 			"recipe": {"inputs": [[&"alien_alloy", 2]], "output": &"plate", "count": 1}},
+	{"id": &"bp_ext_mag", "name": "Extended Mag Blueprint", "short": "BXM", "rarity": RARE, "value": 250,
+			"recipe": {"inputs": [[&"scrap", 7]], "output": &"ext_mag", "count": 1}},
+	{"id": &"bp_scope", "name": "Scope Blueprint", "short": "BSC", "rarity": RARE, "value": 300,
+			"recipe": {"inputs": [[&"scrap", 9]], "output": &"scope", "count": 1}},
+	{"id": &"bp_suppressor", "name": "Suppressor Blueprint", "short": "BSU", "rarity": RARE, "value": 400,
+			"recipe": {"inputs": [[&"scrap", 12]], "output": &"suppressor", "count": 1}},
 ]
 
 

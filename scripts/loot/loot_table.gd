@@ -122,11 +122,26 @@ const COMMON_BLUEPRINTS := [
 ]
 const RARE_BLUEPRINTS := [
 	{"id": &"bp_plate_carrier", "weight": 1, "min": 1, "max": 1},
+	{"id": &"bp_ext_mag", "weight": 1, "min": 1, "max": 1}, # attachment blueprints (#380)
+	{"id": &"bp_scope", "weight": 1, "min": 1, "max": 1},
+	{"id": &"bp_suppressor", "weight": 1, "min": 1, "max": 1},
 ]
 const CRATE_BLUEPRINT_CHANCE := 0.06 ## per crate
 const BODY_BLUEPRINT_CHANCE := 0.06 ## per mob, scavenger, crawler, spitter or brute body
 const CAPTAIN_BLUEPRINT_CHANCE := 0.35 ## the captain's body (rare table)
 const VAULT_BLUEPRINT_CHANCE := 0.25 ## per vault crate (rare table)
+
+## Weapon attachments (#380) as raid loot: crates, vault crates and the captain's body each roll one extra chance from
+## this table, made after the blueprint roll (so it is the fill's last roll and every earlier roll is unchanged). Mob and
+## scavenger guns never spawn with attachments.
+const ATTACHMENTS := [
+	{"id": &"ext_mag", "weight": 3, "min": 1, "max": 1},
+	{"id": &"scope", "weight": 2, "min": 1, "max": 1},
+	{"id": &"suppressor", "weight": 1, "min": 1, "max": 1},
+]
+const CRATE_ATTACHMENT_CHANCE := 0.04 ## per crate
+const VAULT_ATTACHMENT_CHANCE := 0.20 ## per vault crate
+const CAPTAIN_ATTACHMENT_CHANCE := 0.20 ## the captain's body
 
 
 ## Seed for the container at `index` in a level whose loot seed is `level_seed`.
@@ -140,6 +155,7 @@ static func fill_crate(inv: Inventory, seed: int) -> void:
 	for i in rng.randi_range(CRATE_ROLLS_MIN, CRATE_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRATE)))
 	_blueprint_roll(inv, rng, CRATE_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
+	_blueprint_roll(inv, rng, CRATE_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
 
 
 ## Fills `inv` with one gun from MOB_GUN and a stack of ammo.
@@ -158,6 +174,7 @@ static func fill_vault(inv: Inventory, seed: int) -> void:
 	for i in rng.randi_range(VAULT_ROLLS_MIN, VAULT_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, VAULT)))
 	_blueprint_roll(inv, rng, VAULT_BLUEPRINT_CHANCE, RARE_BLUEPRINTS)
+	_blueprint_roll(inv, rng, VAULT_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
 
 
 ## Fills `inv` with 1-2 rolls from CRAWLER (scrap or alien alloy).
@@ -208,9 +225,10 @@ static func fill_captain(inv: Inventory, seed: int) -> void:
 	inv.auto_place(_stack(rng, _pick(rng, CAPTAIN_HIGH)))
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
 	_blueprint_roll(inv, rng, CAPTAIN_BLUEPRINT_CHANCE, RARE_BLUEPRINTS)
+	_blueprint_roll(inv, rng, CAPTAIN_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
 
 
-## One blueprint from `table` with probability `chance`, placed if it fits (the last roll of a fill).
+## One item from `table` with probability `chance`, placed if it fits: a blueprint, or (#380) an attachment after it.
 static func _blueprint_roll(inv: Inventory, rng: RandomNumberGenerator, chance: float, table: Array) -> void:
 	if rng.randf() < chance:
 		inv.auto_place(_stack(rng, _pick(rng, table)))

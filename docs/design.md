@@ -625,6 +625,54 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Saving**: guns write `dur` and `max_dur` in their grid rows like armor. Older saves have none and load at full
   durability, so the profile version is unchanged.
 
+## Weapon attachments (#380, grill Q61/Q65/Q71/Q72/Q74)
+
+Guns take attachments in up to three slots: **muzzle**, **optic** and **magazine**. The pistol has muzzle and
+magazine only; the SMG and rifle have all three (`ItemDef.attach_slots`). Each attachment is a 1x1 item made for one
+slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS` (`scripts/weapons/attachments.gd`):
+
+| Item | Slot | kg, value | Effect while mounted | Trader | Blueprint |
+|---|---|---|---|---|---|
+| Extended Mag (`ext_mag`) | magazine | 0.3, 200 | magazine x1.5 rounded up (pistol 18, SMG 45, rifle 8); reload x1.15 | Lvl 5 | rare, 7 scrap |
+| Scope (`scope`) | optic | 0.3, 250 | camera lead 0.22 -> 0.40 of the cursor offset, cap 80 -> 160 px; stick aim point 80 -> 140 px | Lvl 6 | rare, 9 scrap |
+| Suppressor (`suppressor`) | muzzle | 0.4, 350 | mobs hear the shot at x0.5 range (scavenger 240, stalker 280, moth 200); damage x0.9; your own shot sound -8 dB | Lvl 7 | rare, 12 scrap |
+
+- **Stays on the gun.** A mounted attachment is recorded on the gun's stack (`ItemStack.attachments`, slot -> def) and
+  is in no grid; it adds its weight to the gun and its value to the extract XP (`Profile.bag_value`). Death, drops,
+  piles and looting move the gun itself, so a looter gets the gun with its attachments. Taking one off is a manual
+  action. Mounting takes the attachment out of its grid and removing makes a fresh item in one; `Attachments.attach` /
+  `detach` are the only places either happens, after a dry-run fit check, so an attachment always has exactly one owner
+  (a grid cell or a gun) and is never duplicated.
+- **Effective stats.** The gun in hand fights with `Attachments.effective(base, stack)`: `Player.equip` and `sync_guns`
+  rebuild a held gun when its attachments change and keep its magazine count. A bigger magazine never fills itself (a
+  "full" magazine is fixed at the old size first). Mob hearing reads `Player.shot_noise_mult()` and the camera reads
+  `Player.look_ahead_factor()` / `look_ahead_cap()`, all from the gun in hand. Grenades, footsteps and melee are unchanged.
+- **The raid swap.** Mounting, removing or replacing takes **3 s** (`Player.ATTACH_TIME`, `start_attach`), built like
+  the armor equip: no shooting, reload, med or throw while it runs, and it can't start during a reload, med, armor equip
+  or another swap. A fresh fire press, a jump or up press, damage or death cancels it with nothing changed; fire already
+  held when it started does not. No movement penalty. On completion it checks everything again (the gun and the
+  attachment still in the bag, room for what comes off) and applies in one step, or plays the cancel sound and changes
+  nothing. The attachment comes from the bag or the secure pouch; a replaced one goes to the bag. Removing an extended
+  mag puts the rounds above the smaller magazine in the bag as ammo; with no room for them the removal is refused
+  rather than lose a round. The HUD shows the equip ring (`attach_progress`) and the sounds are the med ones.
+- **The raid intent.** The swap is `RaidIntents.ATTACH` `{gun, item, slot}` (item 0 = remove what is in the slot),
+  sent by `Looting.attach` with the bag open. It refuses a gun not in the bag (`NOT_OWNED`), a slot the gun lacks or an
+  attachment for another slot (`NOT_ATTACHABLE`), an empty slot to remove from or a busy actor (`STATE`), and a dead one.
+- **Out of a raid** the stash screen mounts and removes **instantly** (`Profile.attach(gun, att)` /
+  `Profile.detach(gun, slot)`) on any profile grid, and saves. A removed attachment goes to the gun's own grid, else the
+  stash. Like crafting, these are not networked; a client mirror never calls them.
+- **No durability** (Q74): attachments never wear; only guns and armor do.
+- **Sell and salvage.** The trader and the workbench refuse a gun with anything mounted ("remove attachments first",
+  `Workbench.HAS_ATTACHMENTS`). Attachments themselves sell at 40% and salvage through their recipe (3, 4 and 6 scrap).
+- **Sources** (Q65): raid loot (each crate rolls a 4% chance, each vault crate and the captain's body 20%, from
+  `LootTable.ATTACHMENTS` weighted extended mag 3, scope 2, suppressor 1, made after the blueprint roll so every earlier
+  seeded roll is unchanged; mob and scavenger guns never carry any), the three rare blueprints (Blueprints below) and
+  the trader at levels 5, 6 and 7.
+- **Saving.** A gun row gains `"att": ["scope", "ext_mag"]` (slot order). Older rows have none and load bare; an id
+  that is unknown, for a slot the gun lacks, or for a slot already filled is dropped. No profile version bump.
+- The bag and stash-screen boxes and gestures, and the networked intent and sight changes, are described in the
+  paragraphs that follow (UI and Networking).
+
 ## Risk and progression
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
@@ -897,7 +945,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   - **Levels**: level N needs 100 x N XP to reach level N+1; no level cap (#158: the number keeps climbing, so a player can show off a big level). Rewards stop at level 20 (`Profile.REWARD_MAX_LEVEL`, `reward_level()`); past it a level is only the number, never fair-fight power. Old saves clamped at the former cap of 10 keep their XP and level. Stored XP is bounded at the level-9999 threshold (`Profile.MAX_XP`, a sanity bound against corrupt saves, not a design cap); `level_for_xp` is closed form.
     Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
   - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage, battery. Level 2: SMG, frag. Level 3:
-    medkit. Level 4: rifle. Levels 5 and up only show progress for now (unlock checks use `reward_level()`, held at 20). `Profile.buy` refuses a locked item; the stash screen
+    medkit. Level 4: rifle. Level 5: extended mag. Level 6: scope. Level 7: suppressor (#380; the attachment levels live in `Attachments.DEFS`). Levels 8 and up only show progress for now (unlock checks use `reward_level()`, held at 20). `Profile.buy` refuses a locked item; the stash screen
     shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
   - The raid result screen shows the XP earned and a level-up banner.
 
@@ -1047,7 +1095,7 @@ that teach a workbench recipe beyond the five built-in ones.
 
 - **Sources:** *common* blueprints (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit) drop from any
   crate and any body (crate, mob, scavenger, crawler, spitter, brute: a 6% chance, `LootTable.COMMON_BLUEPRINTS`). *Rare*
-  blueprints (Plate Carrier: 2 alien alloy -> 1 plate carrier) drop only from the captain's body (35%) and vault crates (25% each)
+  blueprints (Plate Carrier: 2 alien alloy -> 1 plate carrier; the three attachment blueprints below) drop only from the captain's body (35%) and vault crates (25% each)
   (`LootTable.RARE_BLUEPRINTS`), never from a normal source (asserted in `tests/test_blueprints.gd`). The blueprint is each
   fill's last roll, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger planets" source
   of Q62 waits for planets to have a danger level.
@@ -1057,7 +1105,10 @@ that teach a workbench recipe beyond the five built-in ones.
   usual 40% of its value (or trades to another player). A duplicate of a learned blueprint cannot be learned and stays sellable.
 - Learned recipes join the panel after the five built-in ones and follow the same balance rule and unlock levels. Learning is a
   meta/profile-layer action like crafting; a client mirror never learns.
-- Attachment blueprints (suppressor, scope, extended mag) arrive with the attachment items (#380): one `Blueprints.DEFS` entry each.
+- Attachment blueprints (#380), one rare `Blueprints.DEFS` entry each, scrap only: Extended Mag Blueprint (250 cr: 7 scrap -> 1
+  extended mag), Scope Blueprint (300 cr: 9 scrap -> 1 scope), Suppressor Blueprint (400 cr: 12 scrap -> 1 suppressor). Each
+  passes the balance rule (84 < 200 <= 210, 108 < 250 <= 270, 144 < 350 <= 360). A recipe with alien alloy would salvage
+  back an alloy worth more than the attachment, so none uses it. Their recipes unlock at the attachment's trader level (5, 6, 7).
 
 ### Salvage (#379, grill Q56)
 

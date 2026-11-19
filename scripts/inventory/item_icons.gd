@@ -69,7 +69,8 @@ static func has_icon(id: StringName) -> bool:
 
 
 const ICON_IDS: Array[StringName] = [&"ammo", &"bandage", &"medkit", &"frag", &"pistol", &"smg", &"rifle", &"alien_alloy",
-		&"scrap", &"battery", &"captain_id", &"cap", &"helmet", &"vest", &"plate", &"pants", &"greaves", &"runners", &"combat_boots"]
+		&"scrap", &"battery", &"captain_id", &"cap", &"helmet", &"vest", &"plate", &"pants", &"greaves", &"runners", &"combat_boots",
+		&"ext_mag", &"scope", &"suppressor"]
 
 
 ## A filled rect in icon units (0..16), origin at the icon's top-left.
@@ -140,6 +141,16 @@ static func _draw_id(id: StringName) -> void:
 			_r(2, 5, 7, 6, BLUE); _r(9, 8, 5, 3, BLUE); _r(1, 11, 14, 2, WHITE); _r(4, 6, 4, 1, WHITE); _r(2, 5, 3, 1, WHITE)
 		&"combat_boots":
 			_r(2, 2, 6, 9, BROWN); _r(2, 9, 12, 3, BROWN); _r(1, 12, 14, 2, BLACK); _r(4, 4, 3, 1, BRASS); _r(4, 6, 3, 1, BRASS)
+		# Weapon attachments (#380).
+		&"ext_mag": # a long curved box magazine with rounds showing at the top
+			_r(5, 1, 6, 3, DARK); _r(5, 4, 7, 5, DARK); _r(6, 9, 7, 6, DARK); _r(6, 4, 4, 9, STEEL); _r(6, 1, 4, 1, BRASS)
+			_r(6, 2, 4, 1, WHITE)
+		&"scope": # a tube with two lens bells and a mount
+			_r(0, 4, 4, 6, BLACK); _r(12, 4, 4, 6, BLACK); _r(3, 5, 10, 4, DARK); _r(4, 6, 8, 1, STEEL); _r(1, 5, 1, 4, TEAL)
+			_r(5, 9, 2, 3, DARK); _r(9, 9, 2, 3, DARK)
+		&"suppressor": # a long matte cylinder with baffle rings
+			_r(0, 6, 2, 4, STEEL); _r(2, 5, 14, 6, BLACK); _r(3, 6, 12, 4, DARK); _r(5, 6, 1, 4, STEEL); _r(9, 6, 1, 4, STEEL)
+			_r(13, 6, 1, 4, STEEL)
 		_:
 			_r(2, 2, 12, 12, DARK); _r(2, 2, 12, 12, STEEL)
 			_ci.draw_rect(Rect2(2 - U / 2.0, 2 - U / 2.0, 12, 12), Color.WHITE, false, 1.0)

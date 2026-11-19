@@ -221,6 +221,16 @@ func wear_held(cursor: StackCursor, slot: StringName) -> bool:
 	return _intent({"action": RaidIntents.WEAR_HELD, "held": _held_uid(), "slot": slot})
 
 
+## Weapon attachments (#380), the bag's mount and remove gestures: start the timed swap on `gun` (a bag stack) that
+## mounts `item` (an attachment in the bag or the pouch) in `slot`, or with `item` null removes what is in `slot` into
+## the bag. Sent as RaidIntents.ATTACH ({gun, item, slot}, item 0 = remove); offline it is applied now through
+## Player.start_attach, on a networked client it goes to the server. False when refused (offline) or not sent.
+func attach(gun: ItemStack, item: ItemStack, slot: StringName) -> bool:
+	if gun == null:
+		return false
+	return _intent({"action": RaidIntents.ATTACH, "gun": gun.uid, "item": item.uid if item != null else 0, "slot": slot})
+
+
 ## The intent for an item action on `stack`, named by its instance id and the grid of ours it is in (&"" when it is in
 ## none of them: RaidIntents refuses that).
 func _item_intent(action: StringName, stack: ItemStack) -> Dictionary:

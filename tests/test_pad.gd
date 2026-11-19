@@ -352,6 +352,7 @@ func test_trader_pad_reachable() -> void:
 	Profile.current = profile
 	profile.stash.place(worn, Vector2i.ZERO)
 	profile.credits = 500
+	profile.xp = Profile.xp_for_level(Profile.unlock_level(Profile.TRADER_STOCK.back())) # the last row is buyable (#380: a Lvl 7 attachment)
 	use_keyboard()
 	var screen := StashScreen.new()
 	root.add_child(screen)
