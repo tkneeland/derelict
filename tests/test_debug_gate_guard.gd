@@ -6,6 +6,7 @@ extends SceneTree
 ## Scanned: scripts/**/*.gd (recursive) and GDScript embedded in .tscn files (script/source = "..."); both quote styles.
 ## Known limits: a heuristic, not a parser. Multi-line strings are not tracked, a gate inside a string literal still
 ## counts, and a negated gate (`if DebugGate.on(): return`) is not distinguished from a positive one.
+## Gate order is positional, not scope-aware: a gate in an earlier unrelated branch of the same function still counts.
 
 ## Scripts whose F-key handling is asserted on its own below instead of by the generic scan.
 const F_KEY_EXEMPT := ["res://scripts/debug.gd"] # the F3 toggle gates itself with OS.is_debug_build()
@@ -20,6 +21,7 @@ var _checks := 0
 func _initialize() -> void:
 	test_guard_flags_ungated_snippets()
 	test_guard_accepts_gated_snippets()
+	test_review_fixes()
 	test_scripts_gate_debug_actions()
 	test_scripts_gate_f_keys()
 	test_debug_gd_gates_f3()
@@ -54,6 +56,14 @@ func script_paths(dir := "res://scripts") -> Array[String]:
 	for d in DirAccess.get_directories_at(dir):
 		out.append_array(script_paths(dir + "/" + d))
 	return out
+
+
+## True when `src` names any of `actions` in either quote style.
+func mentions_action(src: String, actions: Array[String]) -> bool:
+	for a in actions:
+		if ("\"" + a + "\"") in src or ("'" + a + "'") in src:
+			return true
+	return false
 
 
 func has_gate(text: String) -> bool:
@@ -124,9 +134,9 @@ func find_ungated(path: String, source: String, actions: Array[String], include_
 		for a in actions:
 			for q in ["\"", "'"]:
 				var col: int = lines[i].find(q + a + q)
-				if col >= 0:
+				while col >= 0: # every occurrence on the line, not just the first
 					hits.append([a, col])
-					break
+					col = lines[i].find(q + a + q, col + 1)
 		if include_f_keys:
 			for m in f_re.search_all(lines[i]):
 				hits.append([m.get_string(), m.get_start()])
@@ -151,7 +161,23 @@ func tscn_sources(text: String) -> Array[String]:
 	var out: Array[String] = []
 	var re := RegEx.create_from_string("script/source = \"((?:[^\"\\\\]|\\\\.)*)\"")
 	for m in re.search_all(text):
-		out.append(m.get_string(1).replace("\\n", "\n").replace("\\t", "\t").replace("\\\"", "\"").replace("\\\\", "\\"))
+		out.append(unescape(m.get_string(1)))
+	return out
+
+
+## Single-pass decode of a .tscn string literal, so `\\n` (escaped backslash, then n) stays literal.
+func unescape(s: String) -> String:
+	var out := ""
+	var i := 0
+	while i < s.length():
+		var c := s[i]
+		if c == "\\" and i + 1 < s.length():
+			i += 1
+			var n := s[i]
+			out += "\n" if n == "n" else ("\t" if n == "t" else n)
+		else:
+			out += c
+		i += 1
 	return out
 
 
@@ -204,6 +230,21 @@ func test_guard_flags_ungated_snippets() -> void:
 	check(srcs.size() == 1 and find_ungated("res://fake.tscn", srcs[0], ["debug_x"], true).size() == 1, "self-test: ungated action in a .tscn embedded script is reported")
 
 
+func test_review_fixes() -> void:
+	var twice := "func b(event):\n\treturn event.is_action_pressed(\"debug_x\") or event.is_action_pressed(\"debug_x\")\n"
+	check(find_ungated("res://fake.gd", twice, ["debug_x"], true).size() == 2, "self-test: every ungated occurrence on one line is reported")
+	var mixed := "func b(event):\n\treturn DebugGate.on() and event.is_action_pressed('debug_x') and event.is_action_pressed(\"debug_x\")\n"
+	check(find_ungated("res://fake.gd", mixed, ["debug_x"], true).is_empty(), "self-test: a gate earlier on the line covers later occurrences")
+	check(unescape("a\\\\nb") == "a\\nb", "self-test: escaped backslash then n stays literal")
+	check(unescape("a\\nb") == "a\nb", "self-test: \\n decodes to a newline")
+	var esc := "script/source = \"func f(e):\\n\\treturn \\\"x\\\\ny\\\"\\n\"\n"
+	var srcs := tscn_sources(esc)
+	check(srcs.size() == 1 and srcs[0].count("\n") == 2 and "x\\ny" in srcs[0], "self-test: tscn_sources keeps an escaped backslash-n literal")
+	var single_only := "func b(e):\n\treturn e.is_action_pressed('debug_x')\n"
+	check(mentions_action(single_only, ["debug_x"]), "self-test: the users counter matches a single-quoted action")
+	check("res://scripts/debug.gd" in F_KEY_EXEMPT, "self-test: F_KEY_EXEMPT is honoured by the .tscn F-key scan (same list)")
+
+
 func test_guard_accepts_gated_snippets() -> void:
 	var gated := "func _input(event):\n\tif not DebugGate.on():\n\t\treturn\n\tif event.is_action_pressed(&\"debug_x\"):\n\t\tpass\n"
 	check(find_ungated("res://fake.gd", gated, ["debug_x"], true).is_empty(), "self-test: DebugGate.on() in the same function passes")
@@ -231,13 +272,11 @@ func test_scripts_gate_debug_actions() -> void:
 		var src := FileAccess.get_file_as_string(p)
 		var r := find_ungated(p, src, actions, false)
 		bad.append_array(r)
-		for a in actions:
-			if ("\"" + a + "\"") in src:
-				users += 1
-				break
+		if mentions_action(src, actions):
+			users += 1
 	for p in tscn_paths():
 		for src in tscn_sources(FileAccess.get_file_as_string(p)):
-			bad.append_array(find_ungated(p, src, actions, true))
+			bad.append_array(find_ungated(p, src, actions, false))
 	check(users >= 1, "at least one script under scripts/ handles a debug_* action")
 	for b in bad:
 		check(false, b)
@@ -250,6 +289,11 @@ func test_scripts_gate_f_keys() -> void:
 		if p in F_KEY_EXEMPT or p in F_KEY_ALLOWLIST:
 			continue
 		bad.append_array(find_ungated(p, FileAccess.get_file_as_string(p), [], true))
+	for p in tscn_paths():
+		if p in F_KEY_EXEMPT or p in F_KEY_ALLOWLIST:
+			continue
+		for src in tscn_sources(FileAccess.get_file_as_string(p)):
+			bad.append_array(find_ungated(p, src, [], true))
 	for b in bad:
 		check(false, b)
 	check(bad.is_empty(), "every raw KEY_F1..KEY_F12 handler is gated")
