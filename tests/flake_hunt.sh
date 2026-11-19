@@ -56,7 +56,7 @@ while [ "$i" -lt "$runs" ] || [ -n "$active" ]; do
   while [ "$count" -lt "$load" ] && [ "$i" -lt "$runs" ]; do
     i=$((i + 1)); count=$((count + 1))
     run_one "$i" 2>/dev/null &
-    active="$active $!"
+    active="$active $!"; disown "$!"  # pid-tracked below; disown silences bash's "Killed" job lines
   done
   [ -n "$active" ] && sleep 0.2
 done
