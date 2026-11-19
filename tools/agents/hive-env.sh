@@ -2,9 +2,16 @@
 # Account: env HIVE_ACCOUNT, else `gh api user -q .login` (cached 1 h). Exports HIVE_ACCOUNT, HIVE_DIR, HIVE_STATE (per repo and
 # account local state dir), REPO, ROOT (main checkout), TZ, HIVE_TZ and every conf setting. Defines the hive_* helpers below.
 # Runs on macOS (BSD date/stat, bash 3.2), Linux and Git Bash on Windows (GNU date/stat): the shims below pick the form.
-HIVE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+# Fork budget (issue #338): every hive script sources this file, and a process spawn costs ~10x more on Git Bash, so the
+# load path below uses parameter expansion instead of dirname/basename and probes only what the platform cannot tell us.
+_s=${BASH_SOURCE[0]:-$0}; case $_s in */*) _s=${_s%/*};; *) _s=.;; esac
+HIVE_DIR=$(cd "$_s" && pwd)
 HIVE_OS=$(uname -s)
-if date --version >/dev/null 2>&1; then HIVE_GNU=1; else HIVE_GNU=0; fi
+case $HIVE_OS in   # GNU date/stat: known from the OS; only an unknown OS is probed
+  Darwin) HIVE_GNU=0;;
+  Linux|MINGW*|MSYS*|CYGWIN*) HIVE_GNU=1;;
+  *) if date --version >/dev/null 2>&1; then HIVE_GNU=1; else HIVE_GNU=0; fi;;
+esac
 
 # ---- portable date/stat/sed/jq shims ---------------------------------------------------------------------
 hive_fmt()       { local e=${1%.*}; if [ "$HIVE_GNU" = 1 ]; then date -d "@$e" "$2"; else date -r "$e" "$2"; fi; }   # epoch '+fmt'
@@ -18,7 +25,7 @@ hive_desktop_notify() {  # title message; best effort
   if command -v osascript >/dev/null 2>&1; then osascript -e "display notification \"$2\" with title \"$1\"" 2>/dev/null
   elif command -v notify-send >/dev/null 2>&1; then notify-send "$1" "$2" 2>/dev/null; fi; return 0; }
 # Windows jq.exe ends lines with CRLF, which survives $(...) and breaks every comparison; --binary turns that off. Only wrapped when needed.
-case "$(command jq -n -r '"x","y"' 2>/dev/null)" in *$'\r'*) jq() { command jq -b "$@"; };; esac
+case $HIVE_OS in MINGW*|MSYS*|CYGWIN*) case "$(command jq -n -r '"x","y"' 2>/dev/null)" in *$'\r'*) jq() { command jq -b "$@"; };; esac;; esac
 # hive_posix_tz <zone>: Git Bash (MSYS) has no zoneinfo and silently falls back to UTC for IANA names. On GNU date, when the
 # zone prints as GMT, translate the common ones to POSIX rules (correct on every platform). Anything else passes through.
 hive_posix_tz() {
@@ -40,7 +47,7 @@ hive_posix_tz() {
 
 # ---- account and conf ------------------------------------------------------------------------------------
 # HIVE_ROOT: the main checkout these scripts live in; for a private install outside any repo, the install dir (tools/agents/../..)
-HIVE_ROOT=$(git -C "$HIVE_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && HIVE_ROOT=$(dirname "$HIVE_ROOT") || HIVE_ROOT=$(cd "$HIVE_DIR/../.." && pwd)
+HIVE_ROOT=$(git -C "$HIVE_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && HIVE_ROOT=${HIVE_ROOT%/*} || HIVE_ROOT=$(cd "$HIVE_DIR/../.." && pwd)
 HIVE_CONF=${HIVE_CONF:-$HIVE_ROOT/hive.conf}
 if [ ! -f "$HIVE_CONF" ]; then echo "hive-env: no hive.conf at $HIVE_CONF (copy it from the template, or set HIVE_CONF)" >&2; return 1 2>/dev/null || exit 1; fi
 if [ -z "${HIVE_ACCOUNT:-}" ]; then
@@ -69,21 +76,25 @@ if [ "$TRACKER" = local ]; then
   [ -d "$TRACKER_DIR" ] || { echo "hive-env: TRACKER_DIR $TRACKER_DIR does not exist" >&2; return 1 2>/dev/null || exit 1; }
   export TRACKER_DIR
 elif [ -z "${REPO:-}" ]; then echo "hive-env: REPO is not set in $HIVE_CONF" >&2; return 1 2>/dev/null || exit 1; fi
-[ -n "${TZ:-}" ] && { TZ=$(hive_posix_tz "$TZ"); export TZ; }
+[ -n "${TZ:-}" ] && { [ "$HIVE_GNU" = 1 ] && TZ=$(hive_posix_tz "$TZ"); export TZ; }   # hive_posix_tz only rewrites on GNU date
 export REPO
-: "${TZ_LABEL:=$(date +%Z)}"
+_tzl=""; [ -n "${TZ_LABEL:-}" ] || { TZ_LABEL=$(date +%Z); _tzl=$TZ_LABEL; }
 # HIVE_TZ: the one zone every hive-wide time is shown in (status, asks, #hive posts), so accounts in different zones agree.
 # Default: this account's TZ. HIVE_TZ_LABEL is printed after those times.
-HIVE_TZ=$(hive_posix_tz "${HIVE_TZ:-${TZ:-}}"); : "${HIVE_TZ_LABEL:=$(TZ=${HIVE_TZ:-$TZ} date +%Z)}"; export HIVE_TZ HIVE_TZ_LABEL
+if [ -z "${HIVE_TZ:-}" ]; then HIVE_TZ=${TZ:-}   # already translated above
+elif [ "$HIVE_GNU" = 1 ]; then HIVE_TZ=$(hive_posix_tz "$HIVE_TZ"); fi
+if [ -z "${HIVE_TZ_LABEL:-}" ]; then   # same zone as TZ, whose label was just read: no second date call
+  if [ -n "$_tzl" ] && [ "$HIVE_TZ" = "${TZ:-}" ]; then HIVE_TZ_LABEL=$_tzl; else HIVE_TZ_LABEL=$(TZ=${HIVE_TZ:-$TZ} date +%Z); fi
+fi; export HIVE_TZ HIVE_TZ_LABEL
 hive_tzfmt() { TZ=${HIVE_TZ:-${TZ:-}} hive_fmt "$@"; }   # hive_tzfmt <epoch> <+format>: a time in HIVE_TZ
 # PROJECT_NAME: the hive's voice (Discord posts, notifications); default the repo name
-[ -n "$PROJECT_NAME" ] || { PROJECT_NAME=${REPO#*/}; PROJECT_NAME=${PROJECT_NAME:-$(basename "$HIVE_ROOT")}; }
+[ -n "$PROJECT_NAME" ] || { PROJECT_NAME=${REPO#*/}; PROJECT_NAME=${PROJECT_NAME:-${HIVE_ROOT##*/}}; }
 ROOT=${REPO_PATH:-$HIVE_ROOT}
 # REPO_PATHS: every checkout AT ships to (private installs can drive several client repos); default the one ROOT
 REPO_PATHS=${REPO_PATHS:-$ROOT}
 _rp=""; for _p in $REPO_PATHS; do case $_p in /*|[A-Za-z]:/*|[A-Za-z]:\\*) _rp+="$_p ";; *) _rp+="$HIVE_ROOT/$_p ";; esac; done; REPO_PATHS=${_rp% }; export REPO_PATHS
 # per repo and account local state, so several accounts or repos on one machine never collide
-HIVE_SLUG=${PROJECT:-${REPO:-$(basename "$HIVE_ROOT")}}; HIVE_SLUG=${HIVE_SLUG//\//__}
+HIVE_SLUG=${PROJECT:-${REPO:-${HIVE_ROOT##*/}}}; HIVE_SLUG=${HIVE_SLUG//\//__}
 HIVE_STATE=${HIVE_STATE_DIR:-$HOME/.claude/hive/$HIVE_SLUG/$HIVE_ACCOUNT}   # HIVE_STATE_DIR: scratch state for tests
 # One-time move from the claude-autotriage layout (~/.claude/at/<repo>/<handle>): same file names, so the mode, outbox,
 # inbox, msg.conf and usage snapshot carry over on every machine that pulls the rename, not only the installer's.
@@ -91,7 +102,7 @@ if [ -z "${HIVE_STATE_DIR:-}" ] && [ ! -e "$HIVE_STATE" ] && [ -d "$HOME/.claude
   mkdir -p "${HIVE_STATE%/*}" && mv "$HOME/.claude/at/$HIVE_SLUG/$HIVE_ACCOUNT" "$HIVE_STATE" 2>/dev/null &&
     echo "hive-env: moved state ~/.claude/at/$HIVE_SLUG/$HIVE_ACCOUNT -> $HIVE_STATE" >&2
 fi
-mkdir -p "$HIVE_STATE"; export HIVE_STATE ROOT HIVE_SLUG
+[ -d "$HIVE_STATE" ] || mkdir -p "$HIVE_STATE"; export HIVE_STATE ROOT HIVE_SLUG
 HIVE_OUTBOX=$HIVE_STATE/outbox.log
 
 # ---- accounts and the triagemaster role -----------------------------------------------------------------

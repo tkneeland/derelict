@@ -22,6 +22,7 @@
 #                          loosen one knob (max_workers +1, else margin +5). One change per window, margin 5..20, max_workers 1..4,
 #                          written to $HIVE_STATE/pace-tuning.conf (local, never committed).
 #   hive-pace.sh lastwin   "<final_used5> <idle_min>" of the newest closed window (for the beacon); empty when none
+#   hive-pace.sh statewin  `state` then `lastwin` (one line each) from one process; hive-beacon.sh calls it to save two spawns
 #   hive-pace.sh report    per-account table (5h used, pace, last window final used5 and idle minutes, beacon age) from the newest
 #                          USAGE line of each account in the channel inbox
 # Settings: PACE_MARGIN (default 10), MAX_WORKERS (default DAY_AGENTS), PACE_STALE_SECS. HIVE_NOW overrides now (tests).
@@ -177,7 +178,8 @@ case ${1:-state} in
   max) echo "$MAX_WORKERS";;
   log) shift; cmd_log "$@";;
   tune) cmd_tune;;
+  statewin) compute; echo "$state"; [ -s "$PWIN" ] && tail -n 1 "$PWIN" | awk -F, '$1 ~ /^[0-9]+$/ { print $2, $4 }'; exit 0;;   # state, then lastwin: one process for the beacon (issue #338)
   lastwin) [ -s "$PWIN" ] && tail -n 1 "$PWIN" | awk -F, '$1 ~ /^[0-9]+$/ { print $2, $4 }';;
   report) cmd_report;;
-  *) echo "usage: hive-pace.sh [state|start|target|explain|max|log <agents> [ready]|tune|lastwin|report]" >&2; exit 2;;
+  *) echo "usage: hive-pace.sh [state|start|target|explain|max|log <agents> [ready]|tune|lastwin|statewin|report]" >&2; exit 2;;
 esac

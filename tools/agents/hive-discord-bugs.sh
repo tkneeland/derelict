@@ -23,7 +23,7 @@
 . "$(dirname "$0")/hive-discord-env.sh"
 if [ "${1:-}" = --dev ]; then shift; CH=$HIVE_DISCORD_DEV; K=dev; else CH=$HIVE_DISCORD_BUGS; K=bugs; fi
 # The header ends at the first non-comment line: keep every header line a '#' comment and put no code before the end of it.
-usage() { sed -n '2,/^[^#]/{/^#/p}' "$0"; }   # the header comment block, so it cannot drift from the code
+usage() { sed -n '2,/^[^#]/{/^#/p;}' "$0"; }   # the header comment block, so it cannot drift from the code
 [ -n "${1:-}" ] || { usage; exit 2; }
 LAST=$HIVE_STATE/.discord-$K-last
 HANDLED=$HIVE_STATE/.discord-$K-handled   # ids handled after the marker, one per line

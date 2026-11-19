@@ -67,10 +67,11 @@ EOF
 exec </dev/null
 case $(uname -s) in MINGW*|MSYS*|CYGWIN*) HIVE_TEST_WIN=1;; *) HIVE_TEST_WIN=0;; esac
 if [ "$HIVE_TEST_WIN" = 1 ] && [ -n "${TMPDIR:-}" ] && command -v cygpath >/dev/null 2>&1; then TMPDIR=$(cygpath -u "$TMPDIR"); export TMPDIR; fi
-# hive_kids <pid>: child pids (pgrep where it exists, else the Cygwin /proc ppid files)
+# hive_kids <pid>: child pids (pgrep where it exists, else the Cygwin /proc ppid files; 2>/dev/null comes before the < so a process
+# that exits mid-scan does not print "/proc/<pid>/ppid: No such file", issue #338)
 hive_kids() { local c
   if command -v pgrep >/dev/null 2>&1; then pgrep -P "$1" 2>/dev/null
-  else for c in /proc/[0-9]*; do [ "$(tr -d '\r[:space:]' < "$c/ppid" 2>/dev/null)" = "$1" ] && echo "${c#/proc/}"; done; fi; return 0; }
+  else for c in /proc/[0-9]*; do [ "$(tr -d '\r[:space:]' 2>/dev/null < "$c/ppid")" = "$1" ] && echo "${c#/proc/}"; done; fi; return 0; }
 # hive_kill_tree <pid>: the pid and everything below it (a `sleep` under a trapped bash would otherwise outlive it)
 hive_kill_tree() { local k; [ -n "$1" ] || return 0
   for k in $(hive_kids "$1"); do hive_kill_tree "$k"; done
