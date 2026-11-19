@@ -8,7 +8,7 @@
 #   3. prints `hive.sh status --short --cached` (the last status at once, refreshed in the background) when
 #      that script exists, else a one-line local status
 # Silent on success apart from the status. Never blocks or fails the session: the whole check runs under a watchdog
-# (HIVE_JOIN_TIMEOUT seconds, default 4) and the exit code is always 0. On timeout the watchdog kills the hung check's
+# (HIVE_JOIN_TIMEOUT seconds, default 6: the settings.json hook timeout is 8 s and the kill needs the rest) and the exit code is always 0. On timeout the watchdog kills the hung check's
 # process tree, except the detached nohup launches and the status refresh it records (screen sessions detach themselves). No network use of its own; the cached status
 # starts a detached refresh (hive.sh: at most once a minute, one at a time) that outlives the watchdog by design.
 # Env (tests): HIVE_JOIN_NO_START=1 (never start a supervisor; only report what would restart), HIVE_JOIN_OS=windows|unix, HIVE_JOIN_TIMEOUT, HIVE_STATE_DIR, HIVE_ACCOUNT, HIVE_JOIN_STALE (msg status max age s, default 180).
@@ -17,7 +17,7 @@ AG=$(cd "$(dirname "$0")" && pwd)
 if [ -z "${HIVE_JOIN_INNER:-}" ]; then
   out=$(mktemp "${TMPDIR:-/tmp}/hive-join.XXXXXX" 2>/dev/null) || exit 0
   HIVE_JOIN_INNER=1 HIVE_JOIN_KEEP="$out.keep" bash "$0" "$@" > "$out" 2>/dev/null < /dev/null & pid=$!
-  end=$((SECONDS + ${HIVE_JOIN_TIMEOUT:-4}))   # wall clock: counting 0.2 s sleeps overran badly on loaded Windows, where each sleep forks (#384)
+  end=$((SECONDS + ${HIVE_JOIN_TIMEOUT:-6}))   # wall clock: counting 0.2 s sleeps overran badly on loaded Windows, where each sleep forks (#384)
   while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$end" ]; do sleep 0.2; done
   if kill -0 "$pid" 2>/dev/null; then
     # Kill the hung check's whole tree, parents first, so the inner bash cannot fork a fallback branch or a launch while its
@@ -35,7 +35,7 @@ if [ -z "${HIVE_JOIN_INNER:-}" ]; then
       else for k in $(pgrep -P "$1" 2>/dev/null); do collect "$k"; done; fi; return 0; }
     collect "$pid"
     for k in $kill_list; do kill "$k" 2>/dev/null; done
-    echo "hive: join check timed out after ${HIVE_JOIN_TIMEOUT:-4}s, session continues (run tools/agents/hive-join.sh to retry)"
+    echo "hive: join check timed out after ${HIVE_JOIN_TIMEOUT:-6}s, session continues (run tools/agents/hive-join.sh to retry)"
   fi
   cat "$out" 2>/dev/null; rm -f "$out" "$out.keep"; exit 0
 fi

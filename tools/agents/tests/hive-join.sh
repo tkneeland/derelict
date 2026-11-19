@@ -72,9 +72,12 @@ sed -n 3p "$AG/hive-join.sh" | grep -q SessionStart && ! sed -n 3p "$AG/hive-joi
 
 # a hive.sh that hangs must not hang the session
 cp -R "$AG" "$T/ag"; printf '#!/bin/bash\nbash "%s/bin/hang"\n' "$T" > "$T/ag/hive.sh"   # two levels, temp dir in every argv: a direct-children-only kill leaves bin/hang
-printf '#!/bin/bash\nwhile :; do sleep 1; done\n' > "$T/bin/hang"; chmod +x "$T/bin/hang"
-s=$(date +%s); HIVE_JOIN_TIMEOUT=2 bash "$T/ag/hive-join.sh" > "$T/hang.out"; rc=$?; e=$(date +%s)
-ok "hung status script: exit 0" "$rc"; [ $((e - s)) -le 5 ]; ok "hung status script: returns within 5s" $?
+printf '#!/bin/bash\n: > "%s/hang.started"\nwhile :; do sleep 1; done\n' "$T" > "$T/bin/hang"; chmod +x "$T/bin/hang"
+# the real default deadline (6 s): a shorter one can fire before the slow Windows inner even reaches hive.sh, and then the
+# kill below is never exercised (#384). hang.started proves the hung tree existed when the watchdog fired.
+s=$(date +%s); HIVE_JOIN_TIMEOUT=6 bash "$T/ag/hive-join.sh" > "$T/hang.out"; rc=$?; e=$(date +%s)
+ok "hung status script: exit 0" "$rc"; [ $((e - s)) -le 9 ]; ok "hung status script: returns within 9s (deadline 6 s + kill)" $?
+[ -f "$T/hang.started" ]; ok "hung status script: the hung tree was running when the watchdog fired" $?
 grep -q "timed out" "$T/hang.out"; ok "timeout noted, session continues" $?
 # ps_has <text>: does any real process's command line contain it? (listing goes to a file first, so the grep is never listed)
 ps_has() { "$real_ps" -ef > "$T/ps.out" 2>/dev/null; grep -qF -- "$1" "$T/ps.out"; }
