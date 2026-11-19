@@ -561,8 +561,9 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 ## the server's uids. The local avatar's guns follow the carried ones (Main.carried_guns, as the server's), so a predicted
 ## shot uses the gun the server fires. The predicted avatar also carries the mirrored bag and wears the mirrored armor
 ## (perks included), so its weight, jump and worn-gun spread are the server avatar's, and takes the busy bits (a med or
-## armor swap in use: Player.MED_SPEED_MULT). It never steps a med or swap itself: the server's OWN starts and ends
-## them. False when it cannot be mirrored.
+## armor swap in use: Player.MED_SPEED_MULT; an attachment swap, #380: no predicted shot, _predict_shot). It never steps
+## a med or swap itself: the server's OWN starts and ends them. The bag's guns carry their mounted attachments, so the
+## local guns' stats and the scope's camera lead follow the server's. False when it cannot be mirrored.
 func _apply_own(ev: Array) -> bool:
 	var m := NetLoot.mirror_own(ev)
 	if m.is_empty():
@@ -582,6 +583,7 @@ func _apply_own(ev: Array) -> bool:
 		local.inventory = bag
 		local.med_using = int(m.busy) & NetLoot.BUSY_MED != 0
 		local.equipping = int(m.busy) & NetLoot.BUSY_EQUIP != 0
+		local.attaching = int(m.busy) & NetLoot.BUSY_ATTACH != 0 # #380: no predicted shot while the server swaps
 		local.sync_guns(Main.carried_guns(bag))
 	sync_loot_view()
 	return true
@@ -963,6 +965,10 @@ func _step_cosmetics(delta: float) -> void:
 ## spread, tagged with the frame's seq, no damage; the snapshot's own state overwrites the ammo.
 func _predict_shot(f: NetInput, delta: float) -> void:
 	_pred_cd = maxf(_pred_cd - delta, 0.0)
+	if local.attaching:
+		if not (f.fire_pressed() or f.jump_pressed() or f.up_pressed()):
+			return # #380 (BUSY_ATTACH): the server's swap fires nothing, held fire included
+		local.attaching = false # this frame cancels the server's swap (Player._update_attach), and the server fires; its OWN confirms
 	var g := local.gun
 	if g == null or local.hp <= 0.0 or not f.fire_held() or not (g.auto or f.fire_pressed()):
 		return
