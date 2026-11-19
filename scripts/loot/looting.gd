@@ -208,9 +208,17 @@ func drop(stack: ItemStack) -> LootContainer:
 	return last_drop
 
 
-## Ctrl-click in the bag (#180): start wearing an armor piece from the bag or pouch. False when refused.
+## Shift-click on armor in the bag (#180, #309): start wearing an armor piece from the bag or pouch. False when refused.
 func wear(stack: ItemStack) -> bool:
 	return stack != null and _intent(_item_intent(RaidIntents.WEAR, stack))
+
+
+## Drop the cursor's armor piece onto its armor slot in the open bag (#309): it goes back into the bag and the timed
+## swap starts (the same path as `wear`). False when the hand holds no armor for `slot` or the swap is refused.
+func wear_held(cursor: StackCursor, slot: StringName) -> bool:
+	if not _is_hand(cursor) or not cursor.is_holding():
+		return false
+	return _intent({"action": RaidIntents.WEAR_HELD, "held": _held_uid(), "slot": slot})
 
 
 ## The intent for an item action on `stack`, named by its instance id and the grid of ours it is in (&"" when it is in

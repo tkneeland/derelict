@@ -544,8 +544,12 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
   pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
   durability with no perk, so the profile version is unchanged.
-- **Changing armor in a raid** (#180): allowed. Ctrl-click armor in the open bag to start wearing it
-  (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
+- **Changing armor in a raid** (#180, slots #309): allowed, and only through the four armor slots. The open bag shows
+  head, chest, legs and boots stacked vertically left of the bag grid (Minecraft style). Equip by picking armor up and
+  dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in the bag, then the swap starts),
+  or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
+  Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
+  replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
   only on completion: the new piece is worn and the replaced one goes into the bag, so soak and weight update then.
   A swap whose old piece cannot fit back in the bag is refused up front (and again at completion if the bag filled
@@ -732,7 +736,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   is swapped into the hand; the same item merges up to its stack limit and the rest stays held). **Right click** picks
   up half the stack, rounded up, or places one item from the held stack (onto an empty cell or a same-item stack with
   room); a 1-item stack or a non-stackable item behaves exactly like a left click. **Shift-click** quick-moves the stack
-  (stash <-> loadout, wearing armor; pouch -> stash; in a raid bag <-> pouch, container <-> you); **ctrl-click** in the
+  (stash <-> loadout, wearing armor; pouch -> stash; in a raid bag <-> pouch, or wears armor into its slot (#309); container <-> you); **ctrl-click** in the
   stash moves it to the pouch; in the bag **shift+right-click** drops it. **Drag-painting** with a held stack: left-drag
   spreads it evenly over the empty or same-item cells crossed (the remainder stays held), right-drag drops one in each;
   cells holding another item are skipped. Every gesture is a `StackCursor` call (`scripts/inventory/stack_cursor.gd`)
@@ -1141,7 +1145,7 @@ management** (deciding what each peer may know).
   actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
   builds each intent from what the player pointed at and applies it through the same validator, so single-player and
   the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
-  bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so a held
+  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309), a cursor click or drag (#179), release the hand (never refused, so a held
   stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
   quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), (the #326 `BATTERY` intent was removed in #347:
   the server swaps a spare in by itself when the battery is empty).
