@@ -1,7 +1,8 @@
 class_name RaidSummary
 extends CanvasLayer
 ## The raid summary screen (#139): shown when a raid ends, and at boot for a raid that was quit mid-way. It only
-## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc and R).
+## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc and R;
+## Start, A and B on a pad, #344); the hint under it follows the active device.
 
 signal continued
 
@@ -14,6 +15,8 @@ const RED := Color(1.0, 0.3, 0.25)
 var continue_button: Button
 ## The text column (title and body lines); tests measure it against the Continue button.
 var box: VBoxContainer
+## The key/pad hint under Continue; re-worded when the active device changes (#344).
+var hint: Label
 var _done := false
 
 
@@ -53,10 +56,16 @@ func setup(stats: RaidStats) -> void:
 	continue_button.focus_mode = Control.FOCUS_NONE # Enter is handled here, not by a focused button (as the stash screen, #100)
 	continue_button.pressed.connect(continue_now)
 	add_child(continue_button)
-	var hint := _label("Enter / Space / Esc / R", FONT, Color(0.6, 0.65, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
+	hint = _label(InputGlyphs.fill("{continue}"), FONT, Color(0.6, 0.65, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 	hint.position = Vector2(160, 336)
 	hint.custom_minimum_size = Vector2(320, 0)
 	add_child(hint)
+	InputDevice.hub.device_changed.connect(_apply_device)
+
+
+## The hint follows the active device (#152, #344).
+func _apply_device(_device: int) -> void:
+	hint.text = InputGlyphs.fill("{continue}")
 
 
 func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -71,6 +80,15 @@ func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_L
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var pad := event as InputEventJoypadButton
+	if pad != null: # Start (restart), A (ui_accept) and B (ui_cancel) on a pad (#344)
+		var go := (event.is_action_pressed("restart") or event.is_action_pressed("ui_accept")
+				or event.is_action_pressed("ui_cancel"))
+		if pad.pressed and go:
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
+			continue_now()
+		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
@@ -81,7 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		continue_now()
 
 
-## The one way out of the summary (button, Enter, Space, Esc, R): fires `continued` once.
+## The one way out of the summary (button, Enter, Space, Esc, R, pad Start/A/B): fires `continued` once.
 func continue_now() -> void:
 	if _done:
 		return
