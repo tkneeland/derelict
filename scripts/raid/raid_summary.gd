@@ -1,7 +1,8 @@
 class_name RaidSummary
 extends CanvasLayer
 ## The raid summary screen (#139): shown when a raid ends, and at boot for a raid that was quit mid-way. It only
-## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc and R).
+## displays a RaidStats; every number and sentence comes from there. One Continue button (also Enter, Space, Esc and R;
+## Start, A and B on a pad, #344); the hint under it follows the active device.
 
 signal continued
 
@@ -62,6 +63,7 @@ func setup(stats: RaidStats) -> void:
 	InputDevice.hub.device_changed.connect(_apply_device)
 
 
+## The hint follows the active device (#152, #344).
 func _apply_device(_device: int) -> void:
 	hint.text = InputGlyphs.fill("{continue}")
 
@@ -80,7 +82,9 @@ func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_L
 func _unhandled_input(event: InputEvent) -> void:
 	var pad := event as InputEventJoypadButton
 	if pad != null: # Start (restart), A (ui_accept) and B (ui_cancel) on a pad (#344)
-		if pad.pressed and (event.is_action_pressed("restart") or event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel")):
+		var go := (event.is_action_pressed("restart") or event.is_action_pressed("ui_accept")
+				or event.is_action_pressed("ui_cancel"))
+		if pad.pressed and go:
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
 			continue_now()
@@ -95,7 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		continue_now()
 
 
-## The one way out of the summary (button, Enter, Space, Esc, R): fires `continued` once.
+## The one way out of the summary (button, Enter, Space, Esc, R, pad Start/A/B): fires `continued` once.
 func continue_now() -> void:
 	if _done:
 		return

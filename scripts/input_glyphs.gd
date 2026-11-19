@@ -5,7 +5,7 @@ extends RefCounted
 ## prompt never hard-codes key text. label_for(action, pad) is the same for a given device (tests, screens that show
 ## both). fill(template) swaps every braced action name for its label. Screens that show prompts re-run it on
 ## InputDevice.hub.device_changed. Text only (no icons, no PlayStation names, no remapping). Presentation only.
-## Pseudo-actions that are not one InputMap entry: move, climb, dpad and menu (see PSEUDO).
+## Pseudo-actions that are not one InputMap entry: move, climb, dpad, menu, jets and continue (see PSEUDO).
 
 ## [keyboard text, pad text] for prompts that are a pair of actions or a fixed key.
 const PSEUDO := {

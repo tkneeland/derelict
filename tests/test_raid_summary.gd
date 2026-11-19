@@ -35,7 +35,7 @@ func _initialize() -> void:
 	test_quit_mid_raid()
 	await test_continue_button_reaches_stash()
 	await test_continue_keys()
-	test_continue_pad()
+	await test_continue_pad()
 	test_continue_hint_follows_the_device()
 	await test_overflow_with_many_items()
 	test_mia_time_is_exact()
@@ -568,12 +568,13 @@ func test_continue_pad() -> void:
 		ui.setup(RaidStats.new())
 		var got := [0]
 		ui.continued.connect(func() -> void: got[0] += 1)
+		var bname := InputGlyphs.event_name(pad_button(b))
 		ui._unhandled_input(pad_button(b, false))
-		check(got[0] == 0, "pad button %d released does nothing" % b)
+		check(got[0] == 0, "pad %s released does nothing" % bname)
 		ui._unhandled_input(pad_button(b))
-		check(got[0] == 1, "pad button %d continues" % b)
+		check(got[0] == 1, "pad %s continues" % bname)
 		ui._unhandled_input(pad_button(b))
-		check(got[0] == 1, "pad button %d continues only once" % b)
+		check(got[0] == 1, "pad %s continues only once" % bname)
 		ui.queue_free()
 	var other := RaidSummary.new()
 	root.add_child(other)
@@ -583,26 +584,42 @@ func test_continue_pad() -> void:
 	other._unhandled_input(pad_button(JOY_BUTTON_X))
 	check(n[0] == 0, "other pad buttons do nothing")
 	other.queue_free()
+	# Through the Raid: pad Start reaches the stash, as R does.
+	var w := make_world()
+	extract(w)
+	w.raid.summary._unhandled_input(pad_button(JOY_BUTTON_START))
+	for i in 3:
+		await process_frame
+	check(current_scene != null and current_scene.scene_file_path == "res://scenes/stash_screen.tscn", "pad Start reaches the stash")
+	current_scene.queue_free()
+	current_scene = null
 
 
-## #344: the hint under Continue follows the active device without reopening, and fits the screen.
+## #344: the hint under Continue follows the active device without reopening, and fits its label and the screen.
 func test_continue_hint_follows_the_device() -> void:
 	var pad_ev := pad_button(JOY_BUTTON_A)
-	var key_ev := InputEventKey.new()
-	key_ev.keycode = KEY_E
-	key_ev.pressed = true
-	InputDevice.note(key_ev)
+	var key_ev := key(KEY_E)
+	# Opened with the pad already active (a pad player's raid ends).
+	InputDevice.note(pad_ev)
 	var ui := RaidSummary.new()
 	root.add_child(ui)
 	ui.setup(RaidStats.new())
-	check(ui.hint.text == "Enter / Space / Esc / R", "kbm hint (got '%s')" % ui.hint.text)
-	InputDevice.note(pad_ev)
-	check(ui.hint.text == "A / B / Menu", "the hint re-words for the pad (got '%s')" % ui.hint.text)
-	var font := ThemeDB.fallback_font
-	var w := font.get_string_size(ui.hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RaidSummary.FONT).x
-	check(w <= 320.0 and ui.hint.position.x + 320.0 <= 640.0, "the pad hint fits its 320 px label (%f)" % w)
+	check(ui.hint.text == "A / B / Menu", "pad hint when opened on the pad (got '%s')" % ui.hint.text)
+	hint_fits(ui.hint, "pad")
 	InputDevice.note(key_ev)
-	check(ui.hint.text == "Enter / Space / Esc / R", "the hint flips back to keys (got '%s')" % ui.hint.text)
-	w = font.get_string_size(ui.hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RaidSummary.FONT).x
-	check(w <= 320.0 and ui.hint.position.y + 16.0 <= 360.0, "the kbm hint fits its 320 px label (%f)" % w)
+	check(ui.hint.text == "Enter / Space / Esc / R", "the hint re-words for keys (got '%s')" % ui.hint.text)
+	hint_fits(ui.hint, "kbm")
+	InputDevice.note(pad_ev)
+	check(ui.hint.text == "A / B / Menu", "the hint flips back to the pad (got '%s')" % ui.hint.text)
+	InputDevice.note(key_ev) # leave keyboard/mouse active for later tests
 	ui.queue_free()
+
+
+## The hint's text fits inside its label's width and the label's line stays inside the 640x360 viewport.
+func hint_fits(hint: Label, what: String) -> void:
+	var font := ThemeDB.fallback_font
+	var size := font.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RaidSummary.FONT)
+	var width := hint.custom_minimum_size.x
+	check(size.x <= width, "the %s hint fits its %d px label (%.1f)" % [what, width, size.x])
+	check(hint.position.x >= 0.0 and hint.position.x + width <= 640.0, "the %s hint label is inside 640 px" % what)
+	check(hint.position.y + font.get_height(RaidSummary.FONT) <= 360.0, "the %s hint line is inside 360 px" % what)

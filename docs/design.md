@@ -638,7 +638,9 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
 - **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
-  overlay. Continue is the button, Enter / Space / Esc / R, or Start / A / B on a pad, with the hint following the device (#344). It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  overlay. One Continue button leaves it; Enter, Space, Esc and plain R also continue, and so do Start, A and B on a
+  pad, with the hint under the button following the active device (#344). The summary only displays a `RaidStats`
+  (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
   simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
   `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
   (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
@@ -1049,8 +1051,9 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - Button prompts follow the active device (#152): `InputGlyphs.label(action)` returns the key or mouse button (keyboard/mouse) or the
   pad button (pad), read from the InputMap, and `fill("{interact} open")` swaps tokens in a template. Pad names are Xbox-style
   (default, text only): A/B/X/Y, LB/RB, LT/RT, L3/R3, D-Up/D-Down/D-Left/D-Right, View (Back), Menu (Start), L Stick / R Stick. Pseudo-actions
-  `move`, `climb`, `dpad` and `menu` (Esc / Menu) cover prompts that are not one binding. Every player-facing prompt uses it (loot/interact,
-  extract, tutorial, pause-menu controls page, quick-key bar, map footers, HUD and stash hints) and re-words on
+  `move`, `climb`, `dpad`, `menu` (Esc / Menu), `jets` and `continue` (Enter / Space / Esc / R, A / B / Menu) cover prompts that are not one
+  binding. Every player-facing prompt uses it (loot/interact, extract, tutorial, pause-menu controls page, quick-key bar, map footers, HUD,
+  stash and raid result hints) and re-words on
   `InputDevice.hub.device_changed` without reopening the screen. Out of scope: icons, PlayStation names, remapping.
 - Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
