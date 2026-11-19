@@ -46,7 +46,10 @@ rm -f "$T/screenls"
 
 # Windows: one hive-start.ps1 call (no -Only) when anything is stale
 : > "$T/calls.log"; echo '{}' > "$T/state/beacon-status.json"; touch -t 202001010000 "$T/state/beacon-status.json"
-HIVE_JOIN_OS=windows run >/dev/null; sleep 1   # the launch is detached
+HIVE_JOIN_OS=windows run >/dev/null
+# the launch is detached: wait (up to ~5s) for its log line, then 1s more so a duplicate would show. A fixed sleep 1 let a
+# slow launch log late, failing this check and then "no launch when all alive" below (seen on Linux under all.sh).
+i=0; until grep -q powershell.exe "$T/calls.log" || [ "$i" -ge 25 ]; do sleep 0.2; i=$((i + 1)); done; sleep 1
 [ "$(grep -c powershell.exe "$T/calls.log")" = 1 ]; ok "windows: exactly one hive-start.ps1 launch" $?
 ! grep -q -- "-Only" "$T/calls.log"; ok "windows: no -Only (starts whatever is down)" $?
 sleep 1
