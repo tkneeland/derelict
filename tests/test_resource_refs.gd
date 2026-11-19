@@ -62,7 +62,6 @@ func exact_case(path: String) -> bool:
 	var dir := "res:/"
 	for part in parts:
 		if not entries_of(dir if dir != "res:/" else "res://").has(part):
-			# .import-remapped resources may list as name.ext only; accept the raw name too
 			return false
 		dir += "/" + part
 	return true
