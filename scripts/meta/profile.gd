@@ -29,7 +29,8 @@ const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
 const GUN_IDS: Array[StringName] = [&"pistol", &"rifle", &"smg"]
-const FREE_AMMO := 24
+## Seconds between scav kits, measured from the moment one is issued (#335).
+const SCAV_COOLDOWN := 900.0
 
 ## Where the profile is saved. Tests redirect this so they never touch the real file.
 static var save_path := "user://profile.json"
@@ -45,6 +46,10 @@ var armor := ArmorSet.new()
 ## Trader currency, saved with the profile.
 var credits := STARTING_CREDITS
 var free_kit_issued := false
+## Unix seconds the next scav kit can be issued (#335). 0 = ready; missing in older saves = ready.
+var scav_ready_at := 0.0
+## Clock for the scav cooldown, in unix seconds. Tests inject a fake one.
+var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
 ## Account XP, saved with the profile (missing in older saves = 0). Capped at the level-10 threshold.
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
@@ -141,6 +146,7 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(seen) == TYPE_ARRAY:
 		for id in seen:
 			loaded.tutorial_seen.append(str(id))
+	loaded.scav_ready_at = maxf(0.0, float(data.get("scav_ready_at", 0.0))) # missing in older files = ready (#335)
 	var known = data.get("learned", []) # missing in older files = none; an id that is no blueprint any more is dropped
 	if typeof(known) == TYPE_ARRAY:
 		for id in known:
@@ -167,6 +173,7 @@ func to_dict() -> Dictionary:
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
 		"learned": Array(learned),
+		"scav_ready_at": scav_ready_at,
 	}
 
 
@@ -343,16 +350,38 @@ func resolve_abandoned_raid() -> bool:
 	return true
 
 
-## Called when a raid starts: issues the free kit if the loadout holds no gun. Returns true if issued.
-func begin_raid() -> bool:
+## Seconds until the next scav kit can be issued; 0 when ready. `now` < 0 reads the profile's clock.
+func scav_seconds_left(now := -1.0) -> float:
+	if now < 0.0:
+		now = float(now_fn.call())
+	return maxf(0.0, scav_ready_at - now)
+
+
+## Called when a raid starts: issues a scav kit (ScavKits) if the loadout holds no gun and the cooldown has run out; the
+## first raid of a new profile (the guided one, tutorial not done) ignores the cooldown. `seed_value` picks the kit
+## (default: the clock, never the global RNG). A kit that does not fit changes nothing. Returns true if issued.
+func begin_raid(seed_value := -1) -> bool:
 	free_kit_issued = false
 	for s in loadout.items():
 		if GUN_IDS.has(s.def.id):
 			save()
 			return false
-	var gun := ItemStack.new(ItemRegistry.get_def(&"pistol"))
-	var ammo := ItemStack.new(ItemRegistry.get_def(&"ammo"), FREE_AMMO)
-	free_kit_issued = loadout.auto_place(gun) and loadout.auto_place(ammo)
+	var now := float(now_fn.call())
+	if tutorial_done and scav_seconds_left(now) > 0.0:
+		save()
+		return false
+	var placed: Array[ItemStack] = []
+	free_kit_issued = true
+	for s in ScavKits.stacks(ScavKits.pick_index(int(now) if seed_value < 0 else seed_value)):
+		if not loadout.auto_place(s):
+			free_kit_issued = false
+			break
+		placed.append(s)
+	if free_kit_issued:
+		scav_ready_at = now + SCAV_COOLDOWN
+	else:
+		for s in placed: # no partial kit
+			loadout.remove(s)
 	save()
 	return free_kit_issued
 
