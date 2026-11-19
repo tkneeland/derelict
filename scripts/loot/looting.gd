@@ -407,8 +407,60 @@ func transfer(stack: ItemStack) -> bool:
 	return stack != null and _intent(_item_intent(RaidIntents.TRANSFER, stack))
 
 
+## Seconds View must be held on a pad to toggle the minimap (#347); a shorter press is the bag tap.
+const VIEW_HOLD_SEC := 0.4
+var _view_down := false
+var _view_sec := 0.0
+var _view_fired := false
+
+
+## A pad's View button is the bag on a tap (acted on at release) and the minimap on a hold (#347): the press only
+## starts the clock. Keyboard Tab opens the bag on press, as before.
+func _pad_view_input(event: InputEvent) -> bool:
+	if not (event is InputEventJoypadButton) or not event.is_action("inventory"):
+		return false
+	if event.pressed:
+		if _has_current() or bag_open:
+			return false # the open panel's own close handling takes the press
+		_view_down = true
+		_view_sec = 0.0
+		_view_fired = false
+		return true
+	if not _view_down:
+		return false
+	_view_down = false
+	if not _view_fired and not _has_current() and not bag_open:
+		open_bag()
+	return true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_view_down = false # the release may never arrive
+
+
+func _process(delta: float) -> void:
+	if _view_down and not Input.is_action_pressed("inventory"):
+		_view_down = false # the release was swallowed (pause, pad disconnect): no toggle, no bag
+		return
+	if _view_down and not _view_fired:
+		_view_sec += delta
+		if _view_sec >= VIEW_HOLD_SEC:
+			_view_fired = true
+			var a := InputEventAction.new()
+			a.action = &"toggle_minimap"
+			a.pressed = true
+			Input.parse_input_event(a)
+			var up := InputEventAction.new()
+			up.action = &"toggle_minimap"
+			up.pressed = false
+			Input.parse_input_event(up) # a press with no release would leave the action held for good
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not _has_current() and event.is_action_pressed("interact") and interact():
+	if _pad_view_input(event):
+		get_viewport().set_input_as_handled()
+	elif not _has_current() and event.is_action_pressed("interact") and interact():
 		get_viewport().set_input_as_handled()
 	elif not _has_current() and not bag_open and event.is_action_pressed("inventory") and open_bag():
 		get_viewport().set_input_as_handled()

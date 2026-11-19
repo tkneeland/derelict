@@ -14,8 +14,7 @@ const PAD_EXEMPT := {
 	&"toggle_ambience": "Settings page covers it (#318)",
 	&"sfx_volume_up": "Settings page covers it (#318)",
 	&"sfx_volume_down": "Settings page covers it (#318)",
-	&"swap_battery": "pad button pending owner decision (#347)",
-	&"toggle_minimap": "pad button pending owner decision (#347)",
+	&"toggle_minimap": "pad: hold View, synthesised by Looting (#347); tap View stays the bag",
 }
 
 var _failures := 0

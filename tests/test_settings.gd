@@ -221,8 +221,8 @@ func test_controls_list_reads_input_map() -> void:
 			check(false, "binding text for %s is empty" % r[0])
 
 
-## Must be updated when #347 binds pad buttons for these actions.
-const PAD_UNBOUND := {"Minimap": "unbound", "Swap battery": "unbound"}
+## Pad rows with no pad button; the minimap is a hold of View (#347), and there is no manual battery swap.
+const PAD_UNBOUND := {}
 # Controls rows whose action a Settings page control covers on a pad (PauseMenu.PAD_SETTINGS).
 const PAD_SETTINGS_ROWS := ["Screen shake", "Ambience", "SFX volume down", "SFX volume up"]
 
@@ -270,10 +270,11 @@ func test_controls_pad_settings_rows() -> void:
 	var kbm := PauseMenu.controls(false)
 	for r in kbm:
 		check(String(r[1]) != "unbound" and not String(r[1]).begins_with("Settings"), "keyboard row %s shows a key (%s)" % [r[0], r[1]])
-	for label in PAD_SETTINGS_ROWS + ["Minimap", "Swap battery"]:
+	check(_row_text(pad, "Minimap") == "Hold View" and _row_text(pad, "Inventory") == "View", "pad: Inventory is View, Minimap is Hold View (#347)")
+	check(_row_text(pad, "Swap battery") == "<missing row Swap battery>", "no Swap battery row (#347)")
+	for label in PAD_SETTINGS_ROWS + ["Minimap"]:
 		var k := _row_text(kbm, label)
 		check(k.strip_edges() != "" and k != "?", "keyboard row %s shows a key (%s)" % [label, k])
-	check(_row_text(kbm, "Swap battery").begins_with("B"), "keyboard Swap battery is B")
 
 
 # --- pause menu in a raid ---------------------------------------------------------
