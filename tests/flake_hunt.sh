@@ -2,12 +2,12 @@
 # Flake hunt: repeat one headless test file N times (optionally under parallel load) and report the failure rate.
 #   bash tests/flake_hunt.sh <test_name> [runs] [parallel_load]
 #   e.g. bash tests/flake_hunt.sh durability 30 4
-# Runs `godot --headless --path . -s tests/test_<name>.gd` `runs` times (default 20). With parallel_load > 1 it
-# runs that many copies at once to simulate a loaded machine; each copy counts as a run, `runs` is the total.
+# Runs `godot --headless --path . -s tests/test_<name>.gd` `runs` times (default 20). With parallel_load > 1 it keeps
+# that many copies in flight (a new one starts as each finishes) to simulate a loaded machine; `runs` is the total.
 # Same failure rule as tests/run_all.sh: non-zero exit OR any "SCRIPT ERROR|Parse Error|FAIL:" line.
-# Prints "<name>: <failed>/<runs> failed" plus the first distinct FAIL: lines. Exit 0 only if every run passed,
-# 1 if any failed, 2 on bad usage / unknown test. Import runs once up front. Keeps a rolling pool of `load` runs
-# in flight; for the first failed run with no FAIL: line (crash) it prints the last 15 lines of that run's output. Portable bash (3.2, Git Bash).
+# Prints "<name>: <failed>/<runs> failed" plus the first distinct failure lines. For the first failed run whose output
+# has no such line (a crash or silent non-zero exit) it also prints the last 15 lines of that run's output. Exit 0 only
+# if every run passed, 1 if any failed, 2 on bad usage / unknown test. Import runs once up front. Portable bash (3.2).
 # Not picked up by run_all.sh (it only runs tests/test_*.gd).
 
 cd "$(dirname "$0")/.." || exit 1
@@ -36,26 +36,27 @@ if [ $? -ne 0 ] || grep -qE "$bad_pattern" "$out/import.txt"; then
   echo "flake_hunt: import failed"; cat "$out/import.txt"; exit 1
 fi
 
-# run_one <index>: write the run's output and a .rc file holding its exit code
+# run_one <index>: write the run's output, then its exit code to <index>.rc (via mv, so it appears complete)
 run_one() {
   godot --headless --path . -s "$file" </dev/null >"$out/$1.txt" 2>&1
-  echo $? >"$out/$1.rc"
+  echo $? >"$out/$1.rc.tmp" && mv "$out/$1.rc.tmp" "$out/$1.rc"
 }
 
-# Rolling pool: keep `load` runs in flight, starting a new one as each finishes (a run is done once its .rc exists).
+# Rolling pool: keep `load` runs in flight, starting a new one as each finishes. Completion is by pid (kill -0), so a
+# run that dies before writing its .rc cannot hang the loop; the missing .rc is reported as an unknown exit code.
 i=0
 active=""
 while [ "$i" -lt "$runs" ] || [ -n "$active" ]; do
   still=""
   count=0
-  for a in $active; do
-    if [ ! -f "$out/$a.rc" ]; then still="$still $a"; count=$((count + 1)); fi
+  for pid in $active; do
+    if kill -0 "$pid" 2>/dev/null; then still="$still $pid"; count=$((count + 1)); fi
   done
   active=$still
   while [ "$count" -lt "$load" ] && [ "$i" -lt "$runs" ]; do
     i=$((i + 1)); count=$((count + 1))
-    run_one "$i" &
-    active="$active $i"
+    run_one "$i" 2>/dev/null &
+    active="$active $!"
   done
   [ -n "$active" ] && sleep 0.2
 done
@@ -66,13 +67,16 @@ first_tail=""
 n=1
 : >"$out/fails.txt"
 while [ "$n" -le "$runs" ]; do
-  rc=$(cat "$out/$n.rc" 2>/dev/null || echo 1)
-  if [ "$rc" -ne 0 ] || grep -qE "$bad_pattern" "$out/$n.txt"; then
+  rc=$(cat "$out/$n.rc" 2>/dev/null)
+  [ -n "$rc" ] || rc=unknown
+  if [ "$rc" != 0 ] || grep -qE "$bad_pattern" "$out/$n.txt"; then
     failed=$((failed + 1))
+    matched=0
+    grep -qE "$bad_pattern" "$out/$n.txt" && matched=1
     grep -E "$bad_pattern" "$out/$n.txt" >>"$out/fails.txt"
-    [ "$rc" -ne 0 ] && echo "(exit code $rc)" >>"$out/fails.txt"
-    # a failed run with no FAIL: line (crash, non-zero exit): remember the first one's output tail
-    if [ -z "$first_tail" ] && ! grep -q 'FAIL:' "$out/$n.txt"; then first_tail=$n; fi
+    [ "$rc" != 0 ] && echo "(exit code $rc)" >>"$out/fails.txt"
+    # failed with no failure line in its output (crash, kill): remember the first one's output tail
+    if [ -z "$first_tail" ] && [ "$matched" -eq 0 ]; then first_tail=$n; fi
   fi
   n=$((n + 1))
 done
@@ -82,7 +86,7 @@ if [ "$failed" -gt 0 ]; then
   echo "first distinct failures:"
   awk '!seen[$0]++' "$out/fails.txt" | head -10
   if [ -n "$first_tail" ]; then
-    echo "last 15 lines of run $first_tail output (failed without a FAIL: line):"
+    echo "last 15 lines of run $first_tail output (no failure line in it):"
     tail -n 15 "$out/$first_tail.txt"
   fi
   exit 1
