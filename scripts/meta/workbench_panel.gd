@@ -50,7 +50,9 @@ func setup(p_profile: Profile) -> void:
 	add_child(_status)
 	profile.stash.changed.connect(refresh)
 	profile.recipes_changed.connect(refresh)
-	visibility_changed.connect(func() -> void: _armed = null) # closing the panel disarms a pending salvage (#379)
+	visibility_changed.connect(func() -> void: # closing the panel disarms a pending salvage and drops its stale prompt (#379, #410)
+		_armed = null
+		_status.text = "")
 	visibility_changed.connect(refresh) # the level may have changed since it was last open
 	refresh()
 

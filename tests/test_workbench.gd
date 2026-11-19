@@ -450,6 +450,13 @@ func test_salvage_perk_prompt() -> void:
 	panel.set_salvage_mode(true)
 	panel.row(0).pressed.emit()
 	check(panel._status.text == "Press again to salvage Padded Cap (loses its perk)", "perked arm prompt: " + panel._status.text)
+	root.add_child(panel)
+	panel.visible = false
+	panel.visible = true
+	check(not panel._status.text.contains("Press again"), "reopening drops the stale armed prompt: " + panel._status.text)
+	panel.row(0).pressed.emit()
+	check(perked.owner_inventory == p.stash, "a single press after reopening only re-arms, it does not salvage")
+	root.remove_child(panel)
 	panel.row(1).pressed.emit()
 	check(panel._status.text == "Press again to salvage Rifle", "an unperked piece has no perk warning: " + panel._status.text)
 	panel.row(1).pressed.emit()
