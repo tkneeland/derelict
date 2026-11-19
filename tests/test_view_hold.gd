@@ -45,8 +45,10 @@ func _initialize() -> void:
 
 	# Tap: release before the hold time opens the bag.
 	looting._unhandled_input(view(true))
+	Input.action_press("inventory")
 	check(not looting.bag_open, "a View press alone does not open the bag yet")
 	looting._process(0.1)
+	Input.action_release("inventory")
 	looting._unhandled_input(view(false))
 	check(looting.bag_open, "a View tap opens the bag on release")
 	check(minimap_toggles == 0, "a tap does not toggle the minimap")
@@ -55,6 +57,7 @@ func _initialize() -> void:
 
 	# Hold: the minimap toggles once, and the release does not open the bag.
 	looting._unhandled_input(view(true))
+	Input.action_press("inventory") # the button really is down
 	looting._process(Looting.VIEW_HOLD_SEC + 0.05)
 	Input.flush_buffered_events()
 	await process_frame
@@ -65,6 +68,29 @@ func _initialize() -> void:
 	check(minimap_toggles == 1, "it toggles once per hold")
 	looting._unhandled_input(view(false))
 	check(not looting.bag_open, "releasing a hold does not open the bag")
+	Input.action_release("inventory")
+
+	# Swallowed release: the button is up but Looting never saw the release; nothing toggles.
+	looting._unhandled_input(view(true))
+	Input.action_press("inventory")
+	looting._process(0.1)
+	Input.action_release("inventory")
+	looting._process(Looting.VIEW_HOLD_SEC + 0.5)
+	Input.flush_buffered_events()
+	await process_frame
+	check(minimap_toggles == 1, "a swallowed release does not toggle the minimap (%d)" % minimap_toggles)
+	looting._unhandled_input(view(false))
+	check(not looting.bag_open, "and the late release opens no bag")
+
+	# Focus loss clears the hold too.
+	looting._unhandled_input(view(true))
+	looting._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	Input.action_press("inventory")
+	looting._process(Looting.VIEW_HOLD_SEC + 0.5)
+	Input.action_release("inventory")
+	Input.flush_buffered_events()
+	await process_frame
+	check(minimap_toggles == 1, "focus loss mid-hold cancels the toggle (%d)" % minimap_toggles)
 
 	# Keyboard Tab still opens the bag on press.
 	var tab := InputEventKey.new()

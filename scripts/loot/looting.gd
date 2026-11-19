@@ -434,7 +434,15 @@ func _pad_view_input(event: InputEvent) -> bool:
 	return true
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_view_down = false # the release may never arrive
+
+
 func _process(delta: float) -> void:
+	if _view_down and not Input.is_action_pressed("inventory"):
+		_view_down = false # the release was swallowed (pause, pad disconnect): no toggle, no bag
+		return
 	if _view_down and not _view_fired:
 		_view_sec += delta
 		if _view_sec >= VIEW_HOLD_SEC:
