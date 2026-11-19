@@ -61,6 +61,8 @@ func strip_comments(source: String) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for line in source.split("\n"):
 		var i := line.find(" #")
+		if i < 0:
+			i = line.find("\t#")
 		if line.strip_edges().begins_with("#"):
 			line = ""
 		elif i >= 0:
@@ -74,15 +76,17 @@ func enclosing_function(lines: PackedStringArray, idx: int) -> String:
 	var start := idx
 	while start >= 0:
 		var l := lines[start]
-		if l.begins_with("func ") or l.begins_with("static func "):
-			break
+		var t := l.strip_edges(true, false)
+		if t.begins_with("func ") or t.begins_with("static func "):
+			break # also matches methods of inner classes (indented)
 		if l != "" and not l[0] in ["\t", " "]:
 			return "" # hit another top-level statement first: idx is at file scope
 		start -= 1
 	if start < 0:
 		return ""
 	var end := start + 1
-	while end < lines.size() and (lines[end] == "" or lines[end][0] in ["\t", " "]):
+	var indent := lines[start].length() - lines[start].strip_edges(true, false).length()
+	while end < lines.size() and (lines[end].strip_edges() == "" or lines[end].length() - lines[end].strip_edges(true, false).length() > indent):
 		end += 1
 	return "\n".join(lines.slice(start, end))
 
@@ -125,6 +129,11 @@ func test_guard_flags_ungated_snippets() -> void:
 	# A gate named only in a comment does not count.
 	var commented := "func b(event):\n\t# DebugGate.on()\n\treturn event.is_action_pressed(\"debug_x\")\n"
 	check(find_ungated("res://fake.gd", commented, ["debug_x"], true).size() == 1, "self-test: a commented-out gate does not count")
+	# An inner-class method is its own function: a gate elsewhere in the file does not cover it.
+	var inner := "func gate():\n\treturn DebugGate.on()\n\nclass Inner:\n\tfunc _input(event):\n\t\treturn event.keycode == KEY_F5\n"
+	check(find_ungated("res://fake.gd", inner, [], true).size() == 1, "self-test: ungated inner-class handler is reported")
+	var tabbed := "func b(event):\n\tfoo()\t# DebugGate.on()\n\treturn event.is_action_pressed(\"debug_x\")\n"
+	check(find_ungated("res://fake.gd", tabbed, ["debug_x"], true).size() == 1, "self-test: a tab-separated commented gate does not count")
 	var const_only := "const K := KEY_F8\n"
 	check(find_ungated("res://fake.gd", const_only, [], true).size() == 1, "self-test: ungated file-scope F-key is reported")
 
