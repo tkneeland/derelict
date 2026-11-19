@@ -39,6 +39,7 @@ trap 'rm -rf "$out"' EXIT
 
 import_pid=""
 active=""
+launching=0  # 1 between starting a background job and recording its pid (on_signal then also waits on $!)
 
 # on_signal <exit-code>: TERM the import and every godot child (re-reading their pid files while the run subshells
 # drain, so a godot spawned but not yet recorded is still caught), KILL survivors, then exit (EXIT trap removes $out).
@@ -47,7 +48,8 @@ active=""
 # bash at once and orphan every godot child.
 on_signal() {
   trap '' INT TERM
-  local p f tries=0 alive
+  local p f tries=0 alive launch=""
+  [ "$launching" = 1 ] && launch=$!  # only while a launch is unrecorded; a stale $! may be a reused pid
   [ -n "$import_pid" ] && kill -TERM "$import_pid" 2>/dev/null
   while :; do
     alive=""
@@ -57,7 +59,7 @@ on_signal() {
       [ -n "$p" ] || continue
       if kill -0 "$p" 2>/dev/null; then kill -TERM "$p" 2>/dev/null; alive="$alive $p"; fi
     done
-    for p in $active $import_pid $!; do
+    for p in $active $import_pid $launch; do
       kill -0 "$p" 2>/dev/null && alive="$alive $p"
     done
     [ -z "$alive" ] && break
@@ -75,8 +77,9 @@ trap 'on_signal 143' TERM
 
 bad_pattern='SCRIPT ERROR|Parse Error|FAIL:'
 
+launching=1
 "$godot_cmd" --headless --path . --import --quit </dev/null >"$out/import.txt" 2>&1 &
-import_pid=$!
+import_pid=$!; launching=0
 wait "$import_pid"
 import_rc=$?
 import_pid=""
@@ -108,8 +111,9 @@ while [ "$i" -lt "$runs" ] || [ -n "$active" ]; do
   active=$still
   while [ "$count" -lt "$load" ] && [ "$i" -lt "$runs" ]; do
     i=$((i + 1)); count=$((count + 1))
+    launching=1
     run_one "$i" 2>/dev/null &
-    active="$active $!"; disown "$!"  # pid-tracked below; disown silences bash's "Killed" job lines
+    active="$active $!"; launching=0; disown "$!"  # pid-tracked below; disown silences bash's "Killed" job lines
   done
   [ -n "$active" ] && sleep 0.2
 done
