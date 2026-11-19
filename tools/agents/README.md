@@ -59,4 +59,4 @@ Per-account state and secrets live in `$HIVE_STATE` = `~/.claude/hive/<repo>/<ha
 ## Tests
 `bash tools/agents/tests/all.sh` runs every offline test (stubbed `gh`, `curl` and Discord; no network, no real state):
 `ask`, `beacon-channel`, `dev-idle`, `discord-admin`, `discord-bugs`, `discord-mentions`, `hive-failover`, `hive-join`,
-`hive` (hive.sh), `msg-quota` (send budget, 429 backoff, token, change-only USAGE, HELLO, peer-silent, listener lock), `triage-watch-in-progress`, `control-panel` (control-panel mode guards and banner). `tests/lib.sh` builds the fixture (accounts alice, bob, carol, reserve dave).
+`hive` (hive.sh), `msg-quota` (send budget, 429 backoff, quota marker, token), `msg-beacon` (change-only USAGE, HELLO, peer-silent, listener lock) and `msg-volume1`..`3` (24 h send volume in three 8 h slices): thin wrappers over `msg-quota.sh <part>`, split so each file fits the watchdog on Git Bash, `triage-watch-in-progress`, `control-panel` (control-panel mode guards and banner). `tests/lib.sh` builds the fixture (accounts alice, bob, carol, reserve dave).
