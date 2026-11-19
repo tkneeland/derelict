@@ -156,9 +156,10 @@ static func can_salvage(stack: ItemStack) -> bool:
 	return not salvage_yield(stack).is_empty()
 
 
-## True when the panel must ask before salvaging this stack (worth more than SALVAGE_CONFIRM_VALUE).
+## True when the panel must ask before salvaging this stack: worth more than SALVAGE_CONFIRM_VALUE, or a rolled armor
+## perk (a cheap perked piece is still good gear). A gun's loaded rounds are lost, as when it is sold.
 static func needs_confirm(stack: ItemStack) -> bool:
-	return stack.def.value * stack.count > SALVAGE_CONFIRM_VALUE
+	return stack.def.value * stack.count > SALVAGE_CONFIRM_VALUE or stack.perk != &""
 
 
 ## Stash stacks that can be salvaged, in stash order.
