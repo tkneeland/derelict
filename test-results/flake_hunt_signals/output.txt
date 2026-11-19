@@ -1,0 +1,15 @@
+PASS: INT mid-hunt exits 130
+PASS: INT mid-hunt leaves no stand-in running
+PASS: INT mid-hunt removes temp dir
+PASS: double INT to process group, stand-ins ignore TERM exits 130
+PASS: double INT to process group, stand-ins ignore TERM leaves no stand-in running
+PASS: double INT to process group, stand-ins ignore TERM removes temp dir
+PASS: TERM mid-hunt exits 143
+PASS: TERM mid-hunt leaves no stand-in running
+PASS: TERM mid-hunt removes temp dir
+PASS: double TERM, stand-ins ignore TERM exits 143
+PASS: double TERM, stand-ins ignore TERM leaves no stand-in running
+PASS: double TERM, stand-ins ignore TERM removes temp dir
+PASS: all-pass hunt
+PASS: all-fail hunt
+EXIT 0
