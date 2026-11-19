@@ -151,6 +151,8 @@ func refresh() -> void:
 		else:
 			_rows[i].text = row_text(e.recipe)
 			_rows[i].disabled = Workbench.status(profile, e.recipe) != Workbench.OK
+	if salvage_mode and _rows.is_empty():
+		_status.text = "Nothing to salvage in the stash"
 	relink_pad_focus()
 
 
