@@ -22,10 +22,14 @@
 #                          loosen one knob (max_workers +1, else margin +5). One change per window, margin 5..20, max_workers 1..4,
 #                          written to $HIVE_STATE/pace-tuning.conf (local, never committed).
 #   hive-pace.sh lastwin   "<final_used5> <idle_min>" of the newest closed window (for the beacon); empty when none
+#   hive-pace.sh statewin  `state` then `lastwin` (one line each) from one process; hive-beacon.sh calls it to save two spawns
 #   hive-pace.sh report    per-account table (5h used, pace, last window final used5 and idle minutes, beacon age) from the newest
 #                          USAGE line of each account in the channel inbox
 # Settings: PACE_MARGIN (default 10), MAX_WORKERS (default DAY_AGENTS), PACE_STALE_SECS. HIVE_NOW overrides now (tests).
-. "$(dirname "$0")/hive-env.sh" || exit 1
+_s=$0; case $_s in */*) _s=${_s%/*}; [ -n "$_s" ] || _s=/;; *) _s=.;; esac
+# HIVE_PACE_LIB=1: sourced by hive-beacon.sh in a subshell (hive-env.sh is already loaded there): only the functions are defined, so
+# a beacon tick does not start two more bash processes (issue #338)
+[ -n "${HIVE_PACE_LIB:-}" ] || . "$_s/hive-env.sh" || exit 1
 now=${HIVE_NOW:-$(date -u +%s)}
 snap=$HIVE_STATE/usage-snapshot.json
 PLOG=$HIVE_STATE/pace-log.csv; PWIN=$HIVE_STATE/pace-windows.csv; PTUNE=$HIVE_STATE/pace-tuning.conf; PCUR=$HIVE_STATE/.pace-window
@@ -34,9 +38,12 @@ WIN5=18000; WIN7=604800
 : "${MAX_WORKERS:=${DAY_AGENTS:-3}}"
 isnum() { case $1 in ''|*[!0-9]*) return 1;; esac; return 0; }
 # the local tuning override: only the two known keys, numbers only (never sourced)
-tv() { local v; v=$(sed -n "s/^$1=\([0-9][0-9]*\).*/\1/p" "$PTUNE" 2>/dev/null | tail -n 1); [ -n "$v" ] && echo "$v"; }
-v=$(tv PACE_MARGIN) && PACE_MARGIN=$v
-v=$(tv MAX_WORKERS) && MAX_WORKERS=$v
+# tv <KEY>: sets TVV to the key's last numeric value (no subshell, no sed|tail; issue #338); fails when there is none
+tv() { local l; TVV=""
+  [ -r "$PTUNE" ] && while IFS= read -r l || [ -n "$l" ]; do case $l in "$1="[0-9]*) TVV=${l#*=}; TVV=${TVV%%[!0-9]*};; esac; done < "$PTUNE"
+  [ -n "$TVV" ]; }
+tv PACE_MARGIN && PACE_MARGIN=$TVV
+tv MAX_WORKERS && MAX_WORKERS=$TVV
 isnum "$PACE_MARGIN" || PACE_MARGIN=10
 isnum "$MAX_WORKERS" || MAX_WORKERS=${DAY_AGENTS:-3}
 [ "$MAX_WORKERS" -lt 1 ] && MAX_WORKERS=1; [ "$MAX_WORKERS" -gt 4 ] && MAX_WORKERS=4
@@ -60,27 +67,28 @@ EOT
   [ -n "$r7" ] && [ "$r7" -le 86400 ] && r7=""
   s_ok=1
 }
-# elapsed <reset epoch> <window secs>: fraction of the window gone, 0..1 (3 decimals); empty when the reset is unknown or past
-elapsed() {
-  [ -n "$1" ] && [ "$1" -gt "$now" ] || return 0
-  awk -v r="$1" -v n="$now" -v w="$2" 'BEGIN { e = (w - (r - n)) / w; if (e < 0) e = 0; if (e > 1) e = 1; printf "%.3f", e }'
-}
-# compute: sets state, e5 e7 (fractions or empty), tgt (integer target % or empty)
+# compute: sets state, e5 e7 (3-decimal fractions of the 5h / 7d window gone, or empty when the reset is unknown or past), tgt
+# (integer target % or empty). One awk call does the arithmetic of what used to be five (issue #338): same formulas and rounding.
 compute() {
   state=ON_PACE; e5=""; e7=""; tgt=""
   read_snap; [ "$s_ok" = 1 ] || return 0
-  e5=$(elapsed "$r5" $WIN5); e7=$(elapsed "$r7" $WIN7)
-  if [ -z "$e5" ]; then state=BEHIND                      # no window yet, or it is over: nothing used, so catch up
-  else
-    tgt=$(awk -v e="$e5" 'BEGIN { printf "%d", e * 100 + 0.5 }')
-    # window but no percentage: the 5h pace cannot be judged (the weekly guard below still applies)
-    # PACE_MARGIN is the AHEAD margin (the knob the tuner moves); BEHIND uses its own fixed margin
-    [ -z "$u5" ] || state=$(awk -v u="$u5" -v e="$e5" -v m="$PACE_MARGIN" -v b="$PACE_BEHIND_MARGIN" 'BEGIN { t = e * 100;
-      if (u > t + m) print "AHEAD"; else if (u < t - b) print "BEHIND"; else print "ON_PACE" }')
-  fi
+  # no 5h window yet, or it is over: BEHIND (nothing used, so catch up). Window but no percentage: the 5h pace cannot be judged
+  # (the weekly guard below still applies). PACE_MARGIN is the AHEAD margin (the knob the tuner moves); BEHIND uses its own fixed margin.
+  local wk
+  read -r e5 e7 tgt state wk <<EOT
+$(awk -v r5="$r5" -v r7="$r7" -v n="$now" -v u5="$u5" -v u7="$u7" -v m="$PACE_MARGIN" -v b="$PACE_BEHIND_MARGIN" -v w5=$WIN5 -v w7=$WIN7 '
+  function el(r, w,   e) { if (r == "" || r + 0 <= n + 0) return ""; e = (w - (r - n)) / w; if (e < 0) e = 0; if (e > 1) e = 1; return sprintf("%.3f", e) }
+  BEGIN { e5 = el(r5, w5); e7 = el(r7, w7); tgt = ""; st = "ON_PACE"
+    if (e5 == "") st = "BEHIND"
+    else { tgt = sprintf("%d", e5 * 100 + 0.5)
+      if (u5 != "") { t = e5 * 100; if (u5 + 0 > t + m) st = "AHEAD"; else if (u5 + 0 < t - b) st = "BEHIND"; else st = "ON_PACE" } }
+    wk = (u7 != "" && e7 != "" && u7 + 0 > e7 * 100 + 5) ? 1 : 0
+    print (e5 == "" ? "-" : e5), (e7 == "" ? "-" : e7), (tgt == "" ? "-" : tgt), st, wk }')
+EOT
+  [ "$e5" = - ] && e5=""; [ "$e7" = - ] && e7=""; [ "$tgt" = - ] && tgt=""
   # weekly guard: the weekly pace wins over the 5h pace
   if [ -n "$u7" ]; then
-    if [ -n "$e7" ] && awk -v u="$u7" -v e="$e7" 'BEGIN { exit !(u > e * 100 + 5) }'; then state=AHEAD; fi
+    [ "$wk" = 1 ] && state=AHEAD
     [ $(( 100 - u7 )) -le "${MIN_WEEKLY_REMAINING_FOR_TICKETS:-0}" ] && state=AHEAD
   fi
   return 0
@@ -88,14 +96,14 @@ compute() {
 
 # ready tickets from the status line's cache (hive-status-refresh.sh wrote it; never a GitHub call): "ready me N" or "ready N"
 ready_cached() {
-  local n l; l=$(head -n 1 "$HIVE_STATE/status-cache.txt" 2>/dev/null)
+  local n l=""; { read -r l; } 2>/dev/null < "$HIVE_STATE/status-cache.txt"
   case $l in *"ready me "*) n=${l#*ready me };; *"ready "*) n=${l#*ready };; esac
   n=${n%%[!0-9]*}
   isnum "$n" && echo "$n" || echo 0
 }
 prune_log() {   # drop rows older than 60 days, only when the oldest data row is old (no rewrite per tick)
   local cut=$(( now - 60 * 86400 )) first
-  first=$(sed -n '2p' "$PLOG" | cut -d, -f1); isnum "$first" && [ "$first" -ge "$cut" ] && return 0
+  { read -r first; read -r first; } < "$PLOG"; first=${first%%,*}; isnum "$first" && [ "$first" -ge "$cut" ] && return 0
   awk -F, -v c="$cut" 'NR == 1 || $1 + 0 >= c' "$PLOG" > "$PLOG.tmp.$$" && mv "$PLOG.tmp.$$" "$PLOG" || rm -f "$PLOG.tmp.$$"
 }
 # close_window <window_start> <window_end> <margin> <max_workers>: summarises the log rows of that window into one pace-windows.csv row
@@ -116,7 +124,7 @@ cmd_tune() {
   [ -s "$PWIN" ] || return 0
   local last t0 n hit under mg mw new what
   last=$(tail -n 1 "$PWIN" | cut -d, -f1); isnum "$last" || return 0
-  [ "$(tv PACE_TUNED_WINDOW)" = "$last" ] && return 0     # one change per window
+  tv PACE_TUNED_WINDOW; [ "$TVV" = "$last" ] && return 0     # one change per window
   read -r n hit under <<EOT
 $(tail -n 10 "$PWIN" | awk -F, '$1 ~ /^[0-9]+$/ { n++; if ($3 != "" && $3 + 0 < 270) hit++; if ($2 + 0 < 90 && $4 + 0 > 0) under++ } END { print n + 0, hit + 0, under + 0 }')
 EOT
@@ -146,12 +154,12 @@ cmd_log() {
     if [ "$d" -gt 300 ] && [ "$now" -ge $(( sr5 - 300 )) ]; then
       close_window $(( sr5 - WIN5 )) "$sr5" "${smg:-$PACE_MARGIN}" "${smw:-$MAX_WORKERS}"
       rm -f "$PCUR"; cmd_tune >/dev/null
-      v=$(tv PACE_MARGIN) && PACE_MARGIN=$v; v=$(tv MAX_WORKERS) && MAX_WORKERS=$v
+      tv PACE_MARGIN && PACE_MARGIN=$TVV; tv MAX_WORKERS && MAX_WORKERS=$TVV
     fi
   fi
   [ -f "$PCUR" ] || { [ "$cur" -gt "$now" ] && echo "$cur $PACE_MARGIN $MAX_WORKERS" > "$PCUR"; }
   # at most one row per minute (the status line and the supervisor both tick)
-  row=$(tail -n 1 "$PLOG" | cut -d, -f1)
+  row=$(tail -n 1 "$PLOG"); row=${row%%,*}
   if ! { isnum "$row" && [ $(( now - row )) -lt 60 ]; }; then
     echo "$now,$u5,${e5},$u7,${e7},$ag,$state,$rdy" >> "$PLOG"
   fi
@@ -169,6 +177,10 @@ cmd_report() {
     printf '%-18s %6s %-8s %10s %9s %s\n' "$a" "${p5:-?}%" "${ps:--}" "${fw:--}" "${im:--}" "$([ "$ag" -ge 3600 ] && echo "$((ag / 3600))h old" || echo "$((ag / 60))m old")"
   done
 }
+cmd_statewin() {   # state, then lastwin (one line each)
+  compute; echo "$state"; [ -s "$PWIN" ] && tail -n 1 "$PWIN" | awk -F, '$1 ~ /^[0-9]+$/ { print $2, $4 }'; return 0
+}
+[ -n "${HIVE_PACE_LIB:-}" ] && return 0
 case ${1:-state} in
   state) compute; echo "$state";;
   start) hive_guard worker-start || exit 1; compute; echo "$state";;
@@ -177,7 +189,8 @@ case ${1:-state} in
   max) echo "$MAX_WORKERS";;
   log) shift; cmd_log "$@";;
   tune) cmd_tune;;
+  statewin) cmd_statewin;;   # state, then lastwin: one call for the beacon (issue #338)
   lastwin) [ -s "$PWIN" ] && tail -n 1 "$PWIN" | awk -F, '$1 ~ /^[0-9]+$/ { print $2, $4 }';;
   report) cmd_report;;
-  *) echo "usage: hive-pace.sh [state|start|target|explain|max|log <agents> [ready]|tune|lastwin|report]" >&2; exit 2;;
+  *) echo "usage: hive-pace.sh [state|start|target|explain|max|log <agents> [ready]|tune|lastwin|statewin|report]" >&2; exit 2;;
 esac

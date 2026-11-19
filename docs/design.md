@@ -639,7 +639,9 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   profile existed, otherwise goes straight into a raid with the free kit. Esc on the stash screen opens the pause menu. There is
   no quit-save; the flag is the whole mechanism, and the missing flag = false.
 - **Raid summary (#139)**: when a raid ends, `RaidSummary` (`scripts/raid/raid_summary.gd`) replaces the old text
-  overlay. It only displays a `RaidStats` (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
+  overlay. One Continue button leaves it; Enter, Space, Esc and plain R also continue, and so do Start, A and B on a
+  pad, with the hint under the button following the active device (#344). The summary only displays a `RaidStats`
+  (`scripts/raid/raid_stats.gd`, `Raid.stats`), which `Raid` fills in the
   simulation from `register_kill(xp, mob)`, the player's `damaged`/`died` and `_end`; all numbers and wording live in
   `RaidStats`. **Extract**: EXTRACTED, raid time, kills by mob type, "Exited via <zone>, <kind>, with mm:ss left"
   (`record_exit`; it replaces the old `Raid.result_detail()`), XP gained and "Level up! Now Lvl N", then the items brought
@@ -996,7 +998,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 One map, 4–8 players, 3 guns, 1 boss, raid → extract → stash → hub end to end. Placeholder or asset-pack art until the
 loop is fun. Movement and shooting feel come first.
 
-- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the keyboard bindings (Heal, Throw and Use item are listed as "hold: pick", #182).
+- Pause and settings menu (#108): Esc opens a menu (Resume, Settings, Controls, Quit to desktop) in a raid and on the stash screen. Raids are live, so the menu does not pause them: the simulation keeps running under it and the menu says "raid continues"; opening it releases the mouse and closing it recaptures it. Esc in a loot panel or bag closes that first. A debug build adds a "Freeze game" toggle that truly pauses. Settings: master, SFX and Ambience volume sliders (the Ambience bus is created in code if missing), fullscreen, integer-scale lock, screen-shake intensity 0-100%, show damage numbers. They are saved to `user://settings.cfg` (the `Settings` autoload) and applied on boot; the SFX slider is the same state as the - / = keys, and F8/F9 still work. The Controls page is a read-only list of the active device's bindings (Heal, Throw and Use item are listed as "hold: pick", #182).
 - Discoverable quit (#186): the stash screen (the first screen after boot, so also the title-screen quit) has a **Quit** button at the bottom right and a small dim "Esc: menu" hint above it. Quit saves the profile and then runs the Esc menu's `quit_to_desktop` (the stash screen holds its PauseMenu as `pause_menu`, which tests swap for a spy). The raid HUD shows the same "Esc: menu" hint under the controls hints, gated like them (debug build with the debug gate on). No confirmation dialog and no real title screen.
 - Controls: Esc releases the mouse cursor (shows it, hides the crosshair, no firing; the game does not pause); a left click in the window recaptures it and that click does not fire. Focus loss also releases it. The mouse is also released (OS cursor visible) when a raid ends (extract, death or MIA result screen) and on the boot and stash screens; entering a raid captures it again.
 
@@ -1026,6 +1028,25 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - **Atomic:** the fit check runs after the inputs are taken out, so freed cells count. If the output still doesn't fit, nothing
   is consumed and the button is disabled. A successful craft saves the profile.
 - Not in slice 1: crafting in a raid, ship modules, crafting timers.
+
+### Blueprints (#378, grill Q55/Q62)
+
+Blueprints are loot items (`Blueprints.DEFS` in `scripts/meta/blueprints.gd`, one 1x1 item each, registered in `ItemRegistry`)
+that teach a workbench recipe beyond the five built-in ones.
+
+- **Sources:** *common* blueprints (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit) drop from any
+  crate and any body (crate, mob, scavenger, crawler, spitter, brute: a 6% chance, `LootTable.COMMON_BLUEPRINTS`). *Rare*
+  blueprints (Plate Carrier: 2 alien alloy -> 1 plate carrier) drop only from the captain's body (35%) and vault crates (25% each)
+  (`LootTable.RARE_BLUEPRINTS`), never from a normal source (asserted in `tests/test_blueprints.gd`). The blueprint is each
+  fill's last roll, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger planets" source
+  of Q62 waits for planets to have a danger level.
+- **Learn or keep:** at the Workbench panel an unlearned blueprint in the stash shows a **Learn** row. Learning stores the recipe
+  on the profile (`Profile.learned`, saved as `learned`, no version bump) and consumes one blueprint. A learned recipe is permanent:
+  it survives death and is never wiped. Keeping the blueprint unlearned leaves it a stash item that sells to the trader at the
+  usual 40% of its value (or trades to another player). A duplicate of a learned blueprint cannot be learned and stays sellable.
+- Learned recipes join the panel after the five built-in ones and follow the same balance rule and unlock levels. Learning is a
+  meta/profile-layer action like crafting; a client mirror never learns.
+- Attachment blueprints (suppressor, scope, extended mag) arrive with the attachment items (#380): one `Blueprints.DEFS` entry each.
 ## Overworld slice 1 (#157)
 
 - One sector (4000x3000 px) with the hub station and 2 derelicts as dock points. Top-down flight: W thrusts, A/D turn,
@@ -1040,7 +1061,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   stick moves (up/down need a firm 0.5 push, since up also jumps and down crouches); A jumps; B crouches / drops
   through; X interacts; Y reloads; RB fires; LB throws a grenade (hold: pick the throwable); LT uses an item (#182); d-pad left / up / right pick weapons 1 / 2 / 3
   (the d-pad does not move); d-pad down uses a med (hold: pick the med, right stick aims the wheel); right-stick click toggles the flashlight; Back opens the bag;
-  Start is the menu button (closes panels, continues from the raid result screen). In menus A accepts and B backs out.
+  Start is the menu button (closes panels, continues from the raid result screen, as do A and B, #344). In menus A accepts and B backs out.
 - Last-used device: a pad button or a stick past 0.25 makes the pad active; a key, a mouse click or mouse movement
   makes keyboard/mouse active. The active device picks the aim source, the button hints and whether pad UI focus exists.
 - Right-stick aim: past a 0.25 deadzone the stick aims, the crosshair sits 80 px out along it (also the grenade
@@ -1050,8 +1071,9 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 - Button prompts follow the active device (#152): `InputGlyphs.label(action)` returns the key or mouse button (keyboard/mouse) or the
   pad button (pad), read from the InputMap, and `fill("{interact} open")` swaps tokens in a template. Pad names are Xbox-style
   (default, text only): A/B/X/Y, LB/RB, LT/RT, L3/R3, D-Up/D-Down/D-Left/D-Right, View (Back), Menu (Start), L Stick / R Stick. Pseudo-actions
-  `move`, `climb`, `dpad` and `menu` (Esc / Menu) cover prompts that are not one binding. Every player-facing prompt uses it (loot/interact,
-  extract, tutorial, pause-menu controls page, quick-key bar, map footers, HUD and stash hints) and re-words on
+  `move`, `climb`, `dpad`, `menu` (Esc / Menu), `jets` and `continue` (Enter / Space / Esc / R, A / B / Menu) cover prompts that are not one
+  binding. Every player-facing prompt uses it (loot/interact, extract, tutorial, pause-menu controls page, quick-key bar, map footers, HUD,
+  stash and raid result hints) and re-words on
   `InputDevice.hub.device_changed` without reopening the screen. Out of scope: icons, PlayStation names, remapping.
 - Pad buttons never release the mouse (only Esc does); a pad button press recaptures it.
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
@@ -1060,6 +1082,7 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
   the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
   as before, since a key press takes the pad focus away.
   The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
+  The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "unbound" for Minimap and Swap battery until they get pad buttons (#347).
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
   The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
 

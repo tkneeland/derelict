@@ -4,6 +4,8 @@
 #  - Keeps going past a failing file, so one run reports every failure.
 #  - A file fails on a non-zero exit OR any "SCRIPT ERROR|Parse Error|FAIL:" line in its output
 #    (Godot exits 0 on a parse error, so the output is grepped).
+#  - A non-zero exit with none of those lines gets a "FAIL: <file> exited with code N" line appended, so every
+#    failing file shows a FAIL: line in the output (#358).
 #  - Prints a one-line PASS/FAIL summary per file first, then every file's full output.
 #  - A test_*.gd file runs under godot; a test_*.sh file runs under bash (same PASS/FAIL rule).
 #  - Only test_*.gd and test_*.sh run: capture_*.gd, perf_*.gd and other manual scripts are never picked up.
@@ -29,6 +31,9 @@ summary=""
 
 # check <label> <output-file> <exit-code>: record PASS/FAIL for one step
 check() {
+  if [ "$3" -ne 0 ] && ! grep -qE "$bad_pattern" "$2"; then # a crash, signal or quit(1) that printed nothing (#358)
+    echo "FAIL: $1 exited with code $3 and printed no FAIL:/SCRIPT ERROR line (crash, signal or silent quit)" >>"$2"
+  fi
   if [ "$3" -ne 0 ] || grep -qE "$bad_pattern" "$2"; then
     summary="${summary}FAIL $1
 "

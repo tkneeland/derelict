@@ -34,7 +34,18 @@ send() { bash "$AG/hive-msg.sh" send "$@" 2>/dev/null; }
 sends() { grep -c "^curl " "$HIVE_TEST_LOG"; }
 sent_type() { grep -c "alice $1 " "$HIVE_TEST_LOG"; }
 export HIVE_NOW=$base
+# The file runs one part so each stays under the watchdog on Git Bash, where a process spawn costs ~10x (issue #338):
+#   msg-quota.sh [core]  sections 1-4 (budget, 429, quota marker, access token)
+#   msg-quota.sh beacon  sections 5-8 (USAGE gate, HELLO, peer-silent, locks); the msg-beacon.sh wrapper runs it under all.sh
+#   msg-quota.sh volume1|volume2|volume3  section 9 (24 h of steady-state sends in three 8 h slices); the msg-volume<N>.sh wrappers run them under all.sh
+part=${1:-core}
+case $part in core|beacon|volume[123]) ;; *) echo "usage: msg-quota.sh [core|beacon|volume1|volume2|volume3]" >&2; exit 2;; esac
+snap() {  # snap <5h> <7d> <5h reset epoch>
+  echo "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":$1,\"resets_at\":$3},\"seven_day\":{\"used_percentage\":$2,\"resets_at\":$((base + 4 * 86400))}}}" > "$S/usage-snapshot.json"; }
+beacon() { HIVE_NOW=$((base + $1 * 60)) bash "$AG/hive-beacon.sh"; }   # beacon <minutes after base>
+r5=$((base + 3 * 3600))
 
+if [ "$part" = core ]; then
 # 1 budget: with HIVE_MSG_DAILY_MAX=10, USAGE/HELLO/INFO stop at 7 sent today; priority types still go out
 reset; export HIVE_MSG_DAILY_MAX=10
 for i in 1 2 3 4 5 6 7; do send INFO "note $i"; done
@@ -102,11 +113,9 @@ check "leakcheck: token found" "$(bash "$AG/hive-msg-leakcheck.sh" "$T/repo" >/d
 git -C "$T/repo" rm -q --cached leak.txt; rm -f "$T/repo/leak.txt"
 echo "HIVE_MSG_TOPIC=hive-testtopic" > "$S/msg.conf"
 
+fi
+if [ "$part" = beacon ]; then
 # 5 USAGE only on change (hive-beacon.sh): 5 points on 5h or 7d, a new 5h reset, else hourly; never within 10 min
-snap() {  # snap <5h> <7d> <5h reset epoch>
-  echo "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":$1,\"resets_at\":$3},\"seven_day\":{\"used_percentage\":$2,\"resets_at\":$((base + 4 * 86400))}}}" > "$S/usage-snapshot.json"; }
-beacon() { HIVE_NOW=$((base + $1 * 60)) bash "$AG/hive-beacon.sh"; }   # beacon <minutes after base>
-r5=$((base + 3 * 3600))
 reset; snap 10 20 $r5
 beacon 0; check "usage: first beacon sent" "$(sent_type USAGE)" 1
 beacon 5; check "usage: unchanged at +5 min exits 0" "$?" 0
@@ -159,15 +168,19 @@ hive_kill_tree $lp; wait $lp 2>/dev/null
 check "lock: released on exit" "$([ -f "$S/msg-listen.pid" ] && echo held || echo gone)" gone
 rm -f "$S/msg-run.pid"
 
-# 9 steady-state volume: 24 h of unchanged usage, the beacon and the heartbeat every 10 min: <= 60 sends
+fi
+case $part in volume?)
+# 9 steady-state volume: 24 h of unchanged usage, the beacon and the heartbeat every 10 min: <= 60 sends. Run as three 8 h slices
+# (volume1..3, each its own file under all.sh and so its own watchdog), each <= 20 sends, so the three together stay <= 60.
 reset; snap 10 20 $r5
-# every iteration starts two bash scripts; a Windows process spawn is ~10x slower, so Git Bash samples every 30 min (still <= 60)
+# every iteration starts two bash scripts; a Windows process spawn is ~10x slower, so Git Bash samples every 30 min (still <= 20)
 step=10; [ "$HIVE_TEST_WIN" = 1 ] && step=30
-m=0; while [ $m -lt 1440 ]; do
+k=${part#volume}; m=$(( (k - 1) * 480 )); end=$(( k * 480 ))
+while [ $m -lt $end ]; do
   HIVE_NOW=$((base + m * 60)) bash "$AG/hive-beacon.sh"
   HIVE_NOW=$((base + m * 60)) bash "$AG/hive-msg.sh" heartbeat >/dev/null
   m=$((m + step))
 done
-n=$(sends); check "volume: at most 60 sends a day (got $n)" "$([ "$n" -le 60 ] && echo ok)" ok
-
-echo "msg-quota: $pass passed, $fail failed"; [ "$fail" = 0 ]
+n=$(sends); check "volume: at most 20 sends in 8 h slice $k (got $n)" "$([ "$n" -le 20 ] && echo ok)" ok
+;; esac
+echo "msg-quota${1:+ $1}: $pass passed, $fail failed"; [ "$fail" = 0 ]

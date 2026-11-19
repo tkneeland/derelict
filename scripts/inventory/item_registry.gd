@@ -73,3 +73,11 @@ static func _ensure() -> void:
 		var d: ItemDef = _defs[id]
 		d.short = META[id][0]
 		d.description = META[id][1]
+	var names := {}
+	for id: StringName in _defs:
+		names[id] = _defs[id].name
+	for b in Blueprints.DEFS: # blueprints (#378): one 1x1 item per learnable recipe
+		var d := ItemDef.make(b.id, b.name, Vector2i(1, 1), 0.05, 1, b.value)
+		d.short = b.short
+		d.description = Blueprints.description(b.id, names)
+		_defs[d.id] = d
