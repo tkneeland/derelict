@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await test_trader_pad_reachable()
 	await test_workbench_and_replay_pad_reachable()
 	await test_bag_pad_focus_only_while_pad_active()
+	await test_pad_a_mounts_an_attachment_on_the_gun_in_focus()
 	_cleanup()
 	Sfx.sink = null
 	print("pad tests: %d checks, %d failed" % [_checks, _failures])
@@ -565,4 +566,31 @@ func test_bag_pad_focus_only_while_pad_active() -> void:
 	pad_tap(JOY_BUTTON_B)
 	await frames(1)
 	check(not lt.bag_open and MouseCapture.captured, "B closes the bag without releasing the mouse")
+	await teardown(w)
+
+
+## #380 O2: A on an attachment in the bag grid mounts it on the gun in focus (the one the pad cursor last rested on).
+func test_pad_a_mounts_an_attachment_on_the_gun_in_focus() -> void:
+	await frames(2)
+	var w := make_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var panel: LootPanel = w.panel
+	var rifle := ItemStack.new(ItemRegistry.get_def(&"rifle"))
+	var scope := ItemStack.new(ItemRegistry.get_def(&"scope"))
+	var junk := ItemStack.new(ItemRegistry.get_def(&"suppressor"))
+	p.inventory.place(rifle, Vector2i.ZERO)
+	p.inventory.place(scope, Vector2i(8, 3))
+	p.inventory.place(junk, Vector2i(9, 3))
+	await frames(10)
+	use_pad()
+	lt.open_bag()
+	await process_frame
+	pad_tap(JOY_BUTTON_DPAD_LEFT) # the cursor stays on the rifle's cell and the rifle comes into focus
+	check(panel.focus_gun() == rifle, "the pad cursor resting on a gun puts it in focus")
+	panel.pad_cursor = scope.pos
+	pad_tap(JOY_BUTTON_A)
+	# Checked before a physics frame runs: the A tap also reads as just_pressed(jump) on the next one (the same as armor, #394).
+	check(p.attaching and not lt.bag_open, "A on a scope starts the mount swap and closes the bag")
+	check(panel.focus_gun() == rifle and scope.owner_inventory == p.inventory, "the scope stays in the bag until the swap ends")
 	await teardown(w)

@@ -53,6 +53,11 @@ static func cell_count_text(count: int) -> String:
 ## Icon plus the "60" count in the bottom-right corner (hidden for a single item), inside the rect.
 static func draw_stack(ci: CanvasItem, stack: ItemStack, rect: Rect2, font_size := 8) -> void:
 	draw(ci, stack.def, rect)
+	var k := 0
+	for slot in Attachments.SLOTS: # #380: one 1 px dot per mounted attachment, along the cell's top edge
+		if Attachments.mounted(stack, slot) != null:
+			ci.draw_rect(Rect2(rect.end.x - 3.0 - 2.0 * k, rect.position.y + 1.0, 1, 1), Color(1, 0.85, 0.3))
+			k += 1
 	if stack.count > 1:
 		var font := ThemeDB.fallback_font
 		var t := cell_count_text(stack.count)

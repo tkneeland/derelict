@@ -670,8 +670,22 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   the trader at levels 5, 6 and 7.
 - **Saving.** A gun row gains `"att": ["scope", "ext_mag"]` (slot order). Older rows have none and load bare; an id
   that is unknown, for a slot the gun lacks, or for a slot already filled is dropped. No profile version bump.
-- The bag and stash-screen boxes and gestures, and the networked intent and sight changes, are described in the
-  paragraphs that follow (UI and Networking).
+- **UI (#380).** Three 24 px boxes, **MUZ, OPT, MAG**, show the **gun in focus**: the last gun the mouse or pad cursor
+  hovered in the bag (the stash screen: in any of its grids), otherwise the gun in hand (the stash: the first gun in the
+  loadout). The raid bag draws them under the four armor boxes; the stash screen beside the worn-armor slots. A slot the
+  gun lacks is drawn **crossed out** (the pistol's OPT box). A gun's cell draws a 1 px dot per mounted attachment, and
+  its tooltip lists "Muzzle: Suppressor" and so on. **Mount** by dropping a held attachment on its box or on the gun's
+  cell, or by shift-clicking an attachment (it goes to the gun in focus, into its own slot; one that fits nowhere
+  quick-moves as before). A drop on the wrong box or on a gun without that slot is refused and the hand keeps the
+  attachment. **Remove** by clicking a filled box with an empty hand. In a raid each gesture sends ATTACH, so it is the
+  3 s swap and a started swap closes the bag, as armor does; on the stash screen it is instant
+  (`Profile.attach` / `detach`; a removal with no room says "No room: make space first"). **Pad:** A on an attachment in
+  the bag grid mounts it on the gun in focus (the cursor resting on a gun focuses it); removing by pad is deferred, as it
+  is for armor. The bag and stash hints gain "drop on gun: attach". **A fitted gun can't be sold or salvaged:** the trader
+  sell path toasts "Remove attachments first" and the grid cell shows ATT instead of a price; the Workbench salvage row is
+  disabled and reads "Remove attachments first" (`Workbench.HAS_ATTACHMENTS`). The trader's 11 stock rows use a 19 px
+  pitch and the repair section lists 3 rows, so everything stays on the 640x360 screen.
+- The networked intent and sight changes are described in the paragraph that follows (Networking).
 
 ## Risk and progression
 
