@@ -544,8 +544,12 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
 - **Saving**: armor stacks save `perk`, `dur` and `max_dur` in their grid rows, and the profile saves the worn
   pieces under `armor` (slot → row). These are optional fields: older files load with nothing worn and armor at full
   durability with no perk, so the profile version is unchanged.
-- **Changing armor in a raid** (#180): allowed. Ctrl-click armor in the open bag to start wearing it
-  (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
+- **Changing armor in a raid** (#180, slots #309): allowed, and only through the four armor slots. The open bag shows
+  head, chest, legs and boots stacked vertically left of the bag grid (Minecraft style). Equip by picking armor up and
+  dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in the bag, then the swap starts),
+  or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
+  Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
+  replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
   only on completion: the new piece is worn and the replaced one goes into the bag, so soak and weight update then.
   A swap whose old piece cannot fit back in the bag is refused up front (and again at completion if the bag filled
@@ -628,7 +632,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
+  (pistol, rifle, smg) in the loadout a **scav kit** (#335, see Scav run under Risk and progression) is issued when the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
@@ -725,6 +729,13 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+  Built (#335): `Profile.begin_raid(seed)` issues one random kit from the table in `scripts/meta/scav_kits.gd` (pistol + 24
+  ammo; pistol + 12 ammo + bandage; pistol + 24 ammo + battery; each worth under 200 cr at the trader's sell price) when the
+  loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
+  seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
+  (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
+  text is a separate ticket. The pick is seeded by the caller, never the global RNG.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
 - **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
@@ -732,7 +743,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   is swapped into the hand; the same item merges up to its stack limit and the rest stays held). **Right click** picks
   up half the stack, rounded up, or places one item from the held stack (onto an empty cell or a same-item stack with
   room); a 1-item stack or a non-stackable item behaves exactly like a left click. **Shift-click** quick-moves the stack
-  (stash <-> loadout, wearing armor; pouch -> stash; in a raid bag <-> pouch, container <-> you); **ctrl-click** in the
+  (stash <-> loadout, wearing armor; pouch -> stash; in a raid bag <-> pouch, or wears armor into its slot (#309); container <-> you); **ctrl-click** in the
   stash moves it to the pouch; in the bag **shift+right-click** drops it. **Drag-painting** with a held stack: left-drag
   spreads it evenly over the empty or same-item cells crossed (the remainder stays held), right-drag drops one in each;
   cells holding another item are skipped. Every gesture is a `StackCursor` call (`scripts/inventory/stack_cursor.gd`)
@@ -1141,7 +1152,7 @@ management** (deciding what each peer may know).
   actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
   builds each intent from what the player pointed at and applies it through the same validator, so single-player and
   the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
-  bag and pouch), drop to a pile, wear armor, a cursor click or drag (#179), release the hand (never refused, so a held
+  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309), a cursor click or drag (#179), release the hand (never refused, so a held
   stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
   quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), and since #326 `BATTERY` (no
   fields; swap a spare battery from the bag into the flashlight, B: STATE when swapping or not low, NOT_USABLE with no
