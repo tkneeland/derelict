@@ -6,6 +6,15 @@ var _checks := 0
 var _failures := 0
 
 
+## Stands in for GodotSteam's `Steam` singleton: getAuthSessionTicket returns whatever `reply` holds.
+class StubSteam:
+	extends Object
+	var reply: Variant = null
+
+	func getAuthSessionTicket() -> Variant:
+		return reply
+
+
 func _initialize() -> void:
 	test_log_result_sink()
 	test_steam_ticket()
@@ -50,6 +59,25 @@ func test_steam_ticket() -> void:
 		return
 	var t := SteamTicket.fetch()
 	check(t is PackedByteArray and t.is_empty(), "SteamTicket.fetch is empty without the Steam singleton")
+	var stub := StubSteam.new()
+	Engine.register_singleton("Steam", stub)
+	# size 4 of a 6-byte buffer: trimmed to the first 4 bytes
+	stub.reply = {"id": 1, "buffer": PackedByteArray([1, 2, 3, 4, 9, 9]), "size": 4}
+	check(SteamTicket.fetch() == PackedByteArray([1, 2, 3, 4]), "SteamTicket.fetch trims the buffer to size")
+	stub.reply = {"id": 1, "buffer": PackedByteArray([5, 6, 7]), "size": 3}
+	check(SteamTicket.fetch() == PackedByteArray([5, 6, 7]), "SteamTicket.fetch returns an exact-size ticket as is")
+	stub.reply = {"id": 1, "buffer": PackedByteArray()}
+	check(SteamTicket.fetch().is_empty(), "SteamTicket.fetch is empty for an empty buffer")
+	var big := PackedByteArray()
+	big.resize(NetAuth.MAX_TICKET_BYTES + 1)
+	big.fill(1)
+	stub.reply = {"id": 1, "buffer": big, "size": big.size()}
+	check(SteamTicket.fetch().is_empty(), "SteamTicket.fetch is empty for a ticket over MAX_TICKET_BYTES")
+	stub.reply = "garbage"
+	check(SteamTicket.fetch().is_empty(), "SteamTicket.fetch is empty for a non-dictionary reply")
+	Engine.unregister_singleton("Steam")
+	stub.free()
+	check(SteamTicket.fetch().is_empty(), "SteamTicket.fetch is empty again after the stub is unregistered")
 
 
 func test_net_raid_hud() -> void:
