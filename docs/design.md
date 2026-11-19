@@ -632,7 +632,7 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **free kit** (pistol + 24 ammo, stand-in for the scav run) is issued. The stash
+  (pistol, rifle, smg) in the loadout a **scav kit** (#335, see Scav run under Risk and progression) is issued when the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
@@ -729,6 +729,13 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
 - **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+  Built (#335): `Profile.begin_raid(seed)` issues one random kit from the table in `scripts/meta/scav_kits.gd` (pistol + 24
+  ammo; pistol + 12 ammo + bandage; pistol + 24 ammo + battery; each worth under 200 cr at the trader's sell price) when the
+  loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
+  seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
+  (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
+  text is a separate ticket. The pick is seeded by the caller, never the global RNG.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
 - **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
