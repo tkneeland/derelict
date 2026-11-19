@@ -650,11 +650,17 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
 - **The raid swap.** Mounting, removing or replacing takes **3 s** (`Player.ATTACH_TIME`, `start_attach`), built like
   the armor equip: no shooting, reload, med or throw while it runs, and it can't start during a reload, med, armor equip
   or another swap. A fresh fire press, a jump or up press, damage or death cancels it with nothing changed; fire already
-  held when it started does not. No movement penalty. On completion it checks everything again (the gun and the
-  attachment still in the bag, room for what comes off) and applies in one step, or plays the cancel sound and changes
-  nothing. The attachment comes from the bag or the secure pouch; a replaced one goes to the bag. Removing an extended
-  mag puts the rounds above the smaller magazine in the bag as ammo; with no room for them the removal is refused
-  rather than lose a round. The HUD shows the equip ring (`attach_progress`) and the sounds are the med ones.
+  held when it started does not, and neither does a jump or up press in its first 0.15 s (`Player.ATTACH_JUMP_GRACE`:
+  pad A starts the swap and is also jump, and online that jump can reach the server a tick or two after the intent). No
+  movement penalty. On completion it checks everything again (the gun still in the bag, the attachment still in the very
+  grid it started in, room for what comes off) and applies in one step, or plays the cancel sound and changes nothing.
+  The attachment comes from the bag or the player's own secure pouch; one that has moved to any other grid by the end
+  (online, perhaps another player's pouch) is never pulled out of it. A replaced one goes to the bag. Removing an
+  extended mag from a gun whose magazine count is known puts the rounds above the smaller magazine in the bag as ammo;
+  with no room for them the removal is refused rather than lose a round. A magazine that still reads full (never fired
+  since it was loaded; the count is not saved, so every gun loads that way) spills nothing and stays full of the smaller
+  magazine, so remounting and reloading can never mint rounds. The HUD shows the equip ring (`attach_progress`) and the
+  sounds are the med ones.
 - **The raid intent.** The swap is `RaidIntents.ATTACH` `{gun, item, slot}` (item 0 = remove what is in the slot),
   sent by `Looting.attach` with the bag open. It refuses a gun not in the bag (`NOT_OWNED`), a slot the gun lacks or an
   attachment for another slot (`NOT_ATTACHABLE`), an empty slot to remove from or a busy actor (`STATE`), and a dead one.

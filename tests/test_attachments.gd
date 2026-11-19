@@ -24,6 +24,7 @@ func _initialize() -> void:
 	await process_frame
 	test_slot_rules()
 	test_profile_attach_and_detach()
+	test_full_mag_detach_mints_no_ammo()
 	test_effective_stats()
 	await test_player_stats_follow_the_mount()
 	await test_suppressor_hearing()
@@ -36,8 +37,10 @@ func _initialize() -> void:
 	await test_swap_timing()
 	await test_swap_blocks_firing()
 	await test_swap_cancels()
+	await test_swap_jump_grace()
 	await test_swap_busy_rules()
 	await test_replace_and_remove_in_a_raid()
+	await test_swap_pins_the_attachment_source()
 	await test_attach_intent()
 	await test_no_durability()
 	test_trader_and_blueprints()
@@ -215,6 +218,27 @@ func test_profile_attach_and_detach() -> void:
 	check(not mirror.attach(g, s) and g.attachments.is_empty(), "a client mirror never mounts")
 	var loose := stack(&"smg")
 	check(not p.attach(loose, stack(&"suppressor")), "a gun outside the profile's grids is refused")
+
+
+## A gun's magazine count is not saved, so every gun loads reading "full" (-1). Removing an extended mag from such a gun
+## spills no "spare" rounds: they might never have existed, and remount, save, reload, remove would mint 15 SMG rounds
+## a cycle. The gun stays full, of the smaller magazine.
+func test_full_mag_detach_mints_no_ammo() -> void:
+	var p := Profile.new()
+	var smg := stack(&"smg")
+	p.loadout.auto_place(smg)
+	p.loadout.auto_place(stack(&"ext_mag"))
+	for cycle in 2:
+		var ext: ItemStack = p.loadout.items().filter(func(s: ItemStack) -> bool: return s.def.id == &"ext_mag")[0]
+		check(p.attach(smg, ext), "[cycle %d] fixture: the extended mag mounts through Profile.attach" % cycle)
+		p = Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict()))) # a save and a reload
+		smg = p.loadout.items().filter(func(s: ItemStack) -> bool: return s.def.id == &"smg")[0]
+		check(smg.mag == -1 and Attachments.key(smg) == "ext_mag", "[cycle %d] fixture: reloaded, the fitted SMG reads full (-1)" % cycle)
+		check(p.detach(smg, Attachments.MAG), "[cycle %d] the extended mag comes off" % cycle)
+		var ammo := p.stash.count_of(&"ammo") + p.loadout.count_of(&"ammo") + p.pouch.count_of(&"ammo")
+		check(ammo == 0, "[cycle %d] no ammo appears from a magazine that only read full (%d rounds)" % [cycle, ammo])
+		check(smg.mag == -1 and smg.attachments.is_empty() and p.loadout.count_of(&"ext_mag") == 1,
+				"[cycle %d] the SMG still reads full (of its 30-round magazine) and the extended mag is loose" % cycle)
 
 
 # --- AC2: stat effects -----------------------------------------------------------------------------------------------
@@ -530,6 +554,33 @@ func test_swap_cancels() -> void:
 		await teardown(w)
 
 
+## Pad A starts a swap and is also jump; online its jump can reach the server a tick or two after the ATTACH. So a jump
+## or up press in the first ATTACH_JUMP_GRACE (0.15 s) never cancels, one after it does, and a fresh fire press cancels
+## at once.
+func test_swap_jump_grace() -> void:
+	check(Player.ATTACH_JUMP_GRACE == 0.15, "the jump grace is 0.15 s")
+	var tick_60 := 1.0 / 60.0
+	var w := await make_world([&"smg"])
+	var p: Player = w.player
+	var smg: ItemStack = w.guns[&"smg"]
+	var sup := stack(&"suppressor")
+	p.inventory.auto_place(sup)
+	p.start_attach(smg, sup, Attachments.MUZZLE, frame(0))
+	p.step_combat(frame(NetInput.JUMP_PRESSED), tick_60)
+	p.step_combat(frame(NetInput.JUMP_PRESSED), tick_60)
+	p.step_combat(frame(NetInput.UP_PRESSED), tick_60)
+	check(p.attaching, "a jump on the first two server ticks and an up press on the third do not cancel the swap")
+	tick(p, 0.2)
+	p.step_combat(frame(NetInput.JUMP_PRESSED), tick_60)
+	check(not p.attaching and smg.attachments.is_empty(), "a jump after the grace cancels it")
+	p.start_attach(smg, sup, Attachments.MUZZLE, frame(0))
+	p.step_combat(frame(NetInput.FIRE_HELD | NetInput.FIRE_PRESSED), tick_60)
+	check(not p.attaching, "a fresh fire press on the first tick still cancels at once")
+	tick(p, 3.0)
+	check(smg.attachments.is_empty() and sup.owner_inventory == p.inventory, "nothing changed")
+	await teardown(w)
+
+
 func test_swap_busy_rules() -> void:
 	var w := await make_world([&"smg"])
 	var p: Player = w.player
@@ -577,14 +628,21 @@ func test_replace_and_remove_in_a_raid() -> void:
 	var smg: ItemStack = w.guns[&"smg"]
 	smg.attachments[Attachments.MUZZLE] = def(&"suppressor")
 	p.sync_guns(Main.carried_guns(p.inventory))
+	var looting := Looting.new() # the player's own pouch is its Looting session's
+	looting.setup(p)
+	looting.pouch = Inventory.secure_pouch(2, 2)
+	looting.hold = StackCursor.new()
+	(w.root as Node).add_child(looting)
+	var pouch := looting.pouch
 	var second := stack(&"suppressor")
-	var pouch := Inventory.secure_pouch(2, 2)
 	pouch.auto_place(second)
-	check(p.start_attach(smg, second, Attachments.MUZZLE), "a replacement starts from the pouch")
+	looting.open_bag()
+	check(looting.attach(smg, second, Attachments.MUZZLE) and p.attaching, "a replacement starts from the player's own pouch")
 	tick(p, 3.0)
 	check(second.owner_inventory == null and p.inventory.count_of(&"suppressor") == 1 and pouch.items().is_empty(),
 			"replacing puts the old one in the bag")
 	check(world_count(&"suppressor", [p.inventory, pouch]) == 2, "two suppressors, no copy and none lost")
+	looting.close_bag()
 	# An extended mag full of rounds: removing it puts the rounds above 30 in the bag.
 	var ext := stack(&"ext_mag")
 	p.inventory.auto_place(ext)
@@ -605,11 +663,35 @@ func test_replace_and_remove_in_a_raid() -> void:
 	q.inventory.auto_place(pistol) # 1x2
 	q.inventory.auto_place(stack(&"frag")) # fills the bag but one cell
 	q.equip([GunRegistry.get_def(&"pistol")])
-	check(q.ammo == 18, "fixture: a full 18-round pistol magazine")
+	q.ammo = 18 # a known count (only a known count has spare rounds; a "full" -1 spills none)
+	check(q.ammo == 18 and pistol.mag == 18, "fixture: a full 18-round pistol magazine, its count known")
 	check(not q.can_attach(pistol, null, Attachments.MAG), "removal refused: the mag fits the last cell but its 6 spare rounds don't")
 	check(not q.start_attach(pistol, null, Attachments.MAG) and pistol.attachments.has(Attachments.MAG), "nothing starts, nothing changes")
 	await teardown(w2)
 	await teardown(w)
+
+
+## The swap is pinned to the grid its attachment started in: one moved mid-swap into another secure grid (online,
+## another player's pouch) is never pulled out of it, whether it started in the bag or in the player's own pouch.
+func test_swap_pins_the_attachment_source() -> void:
+	for from_pouch in [false, true]:
+		var w := await make_world([&"smg"])
+		var p: Player = w.player
+		var smg: ItemStack = w.guns[&"smg"]
+		var own_pouch := Inventory.secure_pouch(2, 2)
+		var sup := stack(&"suppressor")
+		(own_pouch if from_pouch else p.inventory).auto_place(sup)
+		var label := "own pouch" if from_pouch else "bag"
+		check(p.start_attach(smg, sup, Attachments.MUZZLE, frame(0)), "[%s] fixture: the mount starts" % label)
+		tick(p, 1.0)
+		var other := Inventory.secure_pouch(2, 2) # another player's pouch
+		sup.owner_inventory.remove(sup)
+		check(other.auto_place(sup), "[%s] fixture: mid-swap the suppressor moves into another secure grid" % label)
+		tick(p, 2.0)
+		check(not p.attaching and smg.attachments.is_empty(), "[%s] the swap ends with nothing mounted" % label)
+		check(sup.owner_inventory == other and world_count(&"suppressor", [p.inventory, own_pouch, other]) == 1,
+				"[%s] the suppressor is still in the other grid, never pulled out of it" % label)
+		await teardown(w)
 
 
 func test_attach_intent() -> void:

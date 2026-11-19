@@ -196,17 +196,19 @@ static func can_detach(gun: ItemStack, slot: StringName, dest: Inventory) -> Str
 	return OK if _fits_all(dest, _detach_outputs(gun, slot)) else FULL
 
 
-## Takes what is in `slot` off `gun` into `dest` as a fresh stack. Removing an extended mag puts the rounds above the
-## smaller magazine into `dest` as ammo; the room for them is checked first, so the removal is refused rather than lose
-## a round. Returns OK, or why not with nothing changed.
+## Takes what is in `slot` off `gun` into `dest` as a fresh stack. Removing an extended mag from a gun whose magazine
+## count is known (mag >= 0) puts the rounds above the smaller magazine into `dest` as ammo; the room for them is
+## checked first, so the removal is refused rather than lose a round. A magazine that reads "full" (-1: never fired
+## since it was loaded, which is every gun after a save and reload, as `mag` is not saved) spills nothing and stays
+## full, of the smaller magazine: its "spare" rounds may never have existed. Returns OK, or why not with nothing changed.
 static func detach(gun: ItemStack, slot: StringName, dest: Inventory) -> StringName:
 	var why := can_detach(gun, slot, dest)
 	if why != OK:
 		return why
 	var outs := _detach_outputs(gun, slot)
-	var loaded := _loaded(gun)
+	var loaded := _known_rounds(gun)
 	gun.attachments.erase(slot)
-	if loaded >= 0:
+	if loaded >= 0: # a "full" (-1) magazine stays -1: full of the smaller magazine
 		gun.mag = mini(loaded, _capacity(gun))
 	for s in outs:
 		dest.auto_place(s) # the dry run found room for all of them
@@ -242,11 +244,12 @@ static func _capacity(gun: ItemStack) -> int:
 	return effective(base, gun).magazine_size if base != null else 0
 
 
-## Rounds in the gun's magazine: its remembered count, or its capacity when it reads "full" (-1). -1 for a non-gun.
-static func _loaded(gun: ItemStack) -> int:
+## Rounds in the gun's magazine when its count is known (mag >= 0); -1 when it reads "full" (-1), or for a non-gun.
+## A "full" magazine never counts as the current capacity here: that would spill spare rounds that never existed.
+static func _known_rounds(gun: ItemStack) -> int:
 	if GunRegistry.get_def(gun.def.id) == null:
 		return -1
-	return gun.mag if gun.mag >= 0 else _capacity(gun)
+	return gun.mag
 
 
 static func _fix_full_mag(gun: ItemStack) -> void:
@@ -254,10 +257,11 @@ static func _fix_full_mag(gun: ItemStack) -> void:
 		gun.mag = _capacity(gun)
 
 
-## The fresh stacks a detach puts into the bag: the attachment, then any rounds above the smaller magazine.
+## The fresh stacks a detach puts into the bag: the attachment, then any rounds of a known count above the smaller
+## magazine (none from a magazine that reads "full").
 static func _detach_outputs(gun: ItemStack, slot: StringName) -> Array[ItemStack]:
 	var out: Array[ItemStack] = [ItemStack.new(mounted(gun, slot))]
-	var loaded := _loaded(gun)
+	var loaded := _known_rounds(gun)
 	if loaded < 0:
 		return out
 	var after := gun.attachments.duplicate()

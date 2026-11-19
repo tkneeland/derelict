@@ -1290,21 +1290,26 @@ func _update_equip(delta: float, frame: NetInput = null) -> void:
 
 ## Seconds one swap takes: mount, remove or replace.
 const ATTACH_TIME := 3.0
+## Seconds at the start of a swap in which a jump or up press does not cancel it: pad A starts the swap and is also
+## jump, and online that jump can reach the server a tick or two after the ATTACH intent (they travel on separate
+## channels). A fresh fire press still cancels at once.
+const ATTACH_JUMP_GRACE := 0.15
 
 var attaching := false
 var attach_progress := 0.0 # 0..1 while attaching
 var _attach_gun: ItemStack
 var _attach_item: ItemStack ## null = a removal
+var _attach_src: Inventory ## the grid _attach_item was in at the start: the completion requires it still there
 var _attach_slot: StringName = &""
 var _attach_timer := 0.0
 var _attach_fire_held := false ## fire was already down when the swap began: ignore it until released
-var _attach_grace := false ## the first tick after a start: the press that started the swap (pad A is also jump) never cancels it
 var _att_keys: Array[String] = [] ## per held gun: the Attachments.key its stats were built with
 
 
-## True if the swap could be done right now: `gun` is in the bag; `item` (an attachment in the bag or the secure pouch)
+## True if the swap could be done right now: `gun` is in the bag; `item` (an attachment in the bag or a secure pouch)
 ## fits `slot` on it, a mounted one going to the bag; or, with `item` null, `slot` holds something and the bag has room
-## for it (and an extended mag's spare rounds).
+## for it (and an extended mag's spare rounds). That the pouch is the actor's own is RaidIntents' check when the swap
+## starts; the completion also requires the attachment still in the grid it started in (_attach_src).
 func can_attach(gun: ItemStack, item: ItemStack, slot: StringName) -> bool:
 	if hp <= 0.0 or inventory == null or gun == null or not inventory.items().has(gun):
 		return false
@@ -1326,10 +1331,10 @@ func start_attach(gun: ItemStack, item: ItemStack, slot: StringName, frame: NetI
 	_attach_gun = gun
 	_attach_item = item
 	_attach_slot = slot
+	_attach_src = item.owner_inventory if item != null else null
 	_attach_timer = ATTACH_TIME
 	_attach_fire_held = _combat_frame(frame).fire_held()
 	attaching = true
-	_attach_grace = true
 	attach_progress = 0.0
 	Sfx.play(&"med_start")
 	return true
@@ -1348,12 +1353,14 @@ func _end_attach() -> void:
 	attach_progress = 0.0
 	_attach_gun = null
 	_attach_item = null
+	_attach_src = null
 	_attach_slot = &""
 
 
-## The swap on one tick of `frame` (default: see _combat_frame): a new fire press, or a jump or up press, cancels it.
-## On completion everything is checked again (the gun and the attachment still here, room for what comes off); then
-## the swap applies in one step, or nothing changes.
+## The swap on one tick of `frame` (default: see _combat_frame): a new fire press cancels it, and so does a jump or up
+## press after the first ATTACH_JUMP_GRACE s. On completion everything is checked again (the gun still in the bag, the
+## attachment still in the very grid it started in, room for what comes off); then the swap applies in one step, or
+## nothing changes.
 func _update_attach(delta: float, frame: NetInput = null) -> void:
 	if not attaching:
 		return
@@ -1361,8 +1368,7 @@ func _update_attach(delta: float, frame: NetInput = null) -> void:
 	var fire := f.fire_held()
 	if not fire:
 		_attach_fire_held = false
-	var grace := _attach_grace # pad A started it and also reads as jump on this tick
-	_attach_grace = false
+	var grace := ATTACH_TIME - _attach_timer < ATTACH_JUMP_GRACE # the pad A that started it may also read as jump
 	if (fire and not _attach_fire_held) or ((f.jump_pressed() or f.up_pressed()) and not grace):
 		cancel_attach()
 		return
@@ -1373,8 +1379,10 @@ func _update_attach(delta: float, frame: NetInput = null) -> void:
 	var g := _attach_gun
 	var item := _attach_item
 	var slot := _attach_slot
+	var src := _attach_src
 	_end_attach()
-	if not can_attach(g, item, slot): # the bag changed mid-swap
+	# The bag changed mid-swap, or the attachment left the grid it started in (online: maybe into another player's pouch).
+	if (item != null and item.owner_inventory != src) or not can_attach(g, item, slot):
 		Sfx.play(&"med_cancel")
 		return
 	if item == null:
