@@ -548,8 +548,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   head, chest, legs and boots stacked vertically left of the bag grid (Minecraft style). Equip by picking armor up and
   dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in the bag, then the swap starts),
   or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
-  On a pad, A on bag-grid armor does the same (#394): the timed swap starts and the bag closes. Offline a refused swap
-  keeps the bag open; networked the bag still closes on a refusal, on the mouse path too (#434).
+  On a pad, A on bag-grid armor does the same (#394): the timed swap starts and the bag closes. A refused swap keeps
+  the bag open, offline and networked: the server closes the bag only when the swap starts (#434).
   Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
   replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
@@ -1215,8 +1215,8 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
   a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy; Start Raid only while it is shown, otherwise Undock is the way down) and Y
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
-  the item (in the bag, A on bag-grid armor wears it instead: timed swap, closes the bag; offline a refused swap keeps
-  it open, networked see #434; pouch armor and other items still quick-move, #394), Y drops it (bag; in a
+  the item (in the bag, A on bag-grid armor wears it instead: timed swap, closes the bag; a refused swap keeps it
+  open, offline and networked, #434; pouch armor and other items still quick-move, #394), Y drops it (bag; in a
   container-only panel Y is still the panel's and does nothing, never a reload), B / Back / X close it. A pad A or Y the
   open panel uses never reaches the game as a jump, up or reload, offline or networked, because the client strips that
   press from its input frame (`NetInput.consume_press`, #394, #433). Offline, `Player._pad_in_panel` also gates jump and
