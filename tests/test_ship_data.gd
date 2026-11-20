@@ -31,7 +31,7 @@ func _initialize() -> void:
 	s.place(Vector2(2000, 1500), 0.0)
 	var h0 := s.heading
 	s.step(DT, 0.0, 1.0)
-	check(not is_equal_approx(s.heading, h0), "the interceptor turns under step()")
+	check(s.scheme == ShipData.SCHEME_ROTATE_THRUST and not is_equal_approx(s.heading, h0), "the interceptor takes rotate_thrust and turns under step()")
 	s.free()
 	var ticks := {}
 	for d in [st, gu]:

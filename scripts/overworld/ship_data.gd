@@ -1,8 +1,8 @@
 class_name ShipData
 extends RefCounted
 ## Ship types (#201). Each ship names its flight control scheme in its data, so the scheme is chosen per ship and
-## never by a player setting: the starter ship flies with four jets (SCHEME_FOUR_JET), and a later fast interceptor
-## will use rotate-and-thrust with sharp turning (SCHEME_ROTATE_THRUST, still supported by ShipState.step).
+## never by a player setting: the starter ship flies with four jets (SCHEME_FOUR_JET), and the fast interceptor
+## uses rotate-and-thrust with sharp turning (SCHEME_ROTATE_THRUST, still supported by ShipState.step).
 ## ShipState (and later the dedicated server) reads these numbers.
 
 const STARTER := &"starter"
