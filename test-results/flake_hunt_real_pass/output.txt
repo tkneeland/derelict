@@ -1,3 +1,0 @@
-[354-godot] free 5388864 KB, no Godot running: starting
-shadow_budget: 0/3 failed
-EXIT 0

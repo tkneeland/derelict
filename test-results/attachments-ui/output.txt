@@ -1,0 +1,7 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 581.95 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce GTX 1650 Ti
+
+saved C:/Users/agage/code/derelict/.claude/worktrees/agent-a0d09a2a64c123cdf/test-results/attachments-ui/bag-rifle.png (640x360)
+saved C:/Users/agage/code/derelict/.claude/worktrees/agent-a0d09a2a64c123cdf/test-results/attachments-ui/bag-pistol-opt-crossed-out.png (640x360)
+saved C:/Users/agage/code/derelict/.claude/worktrees/agent-a0d09a2a64c123cdf/test-results/attachments-ui/stash-rifle.png (640x360)
+saved C:/Users/agage/code/derelict/.claude/worktrees/agent-a0d09a2a64c123cdf/test-results/attachments-ui/stash-pistol-opt-crossed-out.png (640x360)

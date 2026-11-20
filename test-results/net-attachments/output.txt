@@ -1,0 +1,77 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+-- units
+PASS: protocol 16 (a stack entry carries its mounted attachments; BUSY_ATTACH; 16)
+PASS: a stack entry has 7 fields
+PASS: a stack entry's seventh field lists the mounted attachment ids as Strings, muzzle, optic, mag ([1, "smg", 1, -1, -1, false, ["suppressor", "scope"]])
+PASS: a stack with nothing mounted carries an empty list
+PASS: the mirror of that entry carries the same attachments in the same slots
+PASS: mirror: a pistol's optic is dropped (it has no optic slot) (["scope", "suppressor"] -> "suppressor")
+PASS: mirror: a second id for one slot is dropped (["scope", "scope"] -> "scope")
+PASS: mirror: a non-attachment and an unknown id are dropped (["bandage", "no_such_item", "ext_mag"] -> "ext_mag")
+PASS: mirror: a non-gun keeps nothing (["scope"] -> "")
+PASS: 7 malformed stack entries are refused (accepted: [])
+PASS: three ids are a valid stack entry
+PASS: BUSY_ATTACH is 4, set while Player.attaching
+PASS: an own state carries BUSY_ATTACH and the bag's mounted attachments
+PASS: an ATTACH survives the raid intent packet, its slot a StringName
+PASS: an ATTACH with a slot that is not a String, an extra field or a missing field decodes to nothing
+PASS: a sell intent for a gun with attachments is refused and changes nothing
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:32127 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 800413563 (debug)
+NET: joined as peer 800413563 seed 4242
+NET: login accepted for peer 756150140 (debug)
+NET: joined as peer 756150140 seed 4242
+-- arming
+PASS: fixture: A holds its bare SMG (server and predicted avatar) and carries ammo, a scope, a suppressor and an extended mag
+-- AC8 a swap is a server intent
+PASS: AC8: A's ATTACH reached the server and started a timed swap there; nothing has moved yet
+PASS: AC8: the server applied the scope 179 ticks after the swap started (ATTACH_TIME is 180 ticks)
+PASS: AC8: A's client got BUSY_ATTACH from OWN, and while it was set its mirror showed the SMG bare and the scope in the bag
+PASS: AC8: A's own-bag mirror showed the scope only after the server applied it, from an OWN built then (applied 238, mirrored 238, OWN tick 238)
+PASS: the scope is on the server's SMG and gone from the server bag and A's mirror
+PASS: after the swap: neither side busy; the server avatar and A's predicted avatar both lead 160 px (the scope)
+-- N13 scoped sight
+PASS: N13: A's scoped SMG grows its server sight rect to 640x360 + (32 + 160) px on each side ([P: (-328.0, 24.0), S: (1024.0, 744.0)])
+PASS: N13: B's pistol (no scope) keeps the 640x360 + (32 + 80) px rect ([P: (-248.0, 104.0), S: (864.0, 584.0)])
+-- AC8 no shot during a swap, server or predicted
+PASS: fixture: fire held with the bag open fires nothing (the bag is open)
+PASS: AC8 forged: a second ATTACH while a swap runs (a busy actor) is rejected (state), counted, and changes nothing
+PASS: AC8: fire held for 175 ticks of the swap, bag closed: the server fired 0 and A's client predicted 0 (none)
+PASS: control: once the swap is over, the same held fire shoots on the server (4) and is predicted on A's client (5)
+PASS: the suppressor went on on the server, and A's mirror shows both
+-- AC8 forged ATTACH intents
+PASS: AC8 forged: an ATTACH naming B's pistol is rejected (not_owned), counted, and changes nothing
+PASS: AC8 forged: an extended mag into the optic slot is rejected (not_attachable), counted, and changes nothing
+PASS: AC8 forged: a slot the gun does not have is rejected (not_attachable), counted, and changes nothing
+PASS: AC8 forged: ammo (not an attachment) into the mag slot is rejected (not_attachable), counted, and changes nothing
+PASS: AC8 forged: a removal from the empty mag slot is rejected (state), counted, and changes nothing
+PASS: AC8 forged: an ATTACH with the bag closed is rejected (state), counted, and changes nothing
+-- AC8 a removal is a server intent
+PASS: AC8: A's removal ATTACH (item 0) reached the server and started a timed swap; the scope is still on the SMG
+PASS: AC8: the server took the scope off 179 ticks after the removal started (ATTACH_TIME is 180 ticks)
+PASS: AC8: A's own-bag mirror showed the scope off only after the server applied it, from an OWN built then (applied 668, mirrored 668, OWN tick 668)
+PASS: the scope is loose in A's server bag, once, and the suppressor stays on
+-- AC8 a mount from A's own pouch
+PASS: AC8: the mount from A's own pouch started on the server; the scope is still in the pouch
+PASS: AC8: the server mounted the pouch's scope, and A's mirrors (bag and pouch) followed only after (applied 851, mirrored 851)
+PASS: the scope is on the SMG, gone from A's server pouch, and loose nowhere
+-- AC8 an extended mag's spare rounds come back through the server's bag
+PASS: fixture: A's server SMG holds 45 of 45 with the extended mag (a known count, 45)
+PASS: while the removal runs no round has moved
+PASS: AC8: the server took the extended mag off into A's bag with the 15 spare rounds (60 -> 75 ammo), the SMG at 30 of 30 (30)
+PASS: A's own-bag mirror shows the 15 spare rounds and the extended mag loose, from the server's bag
+-- AC3 a body's contents and the looter's bag carry the attachments
+PASS: A's body holds its SMG with the suppressor and scope on it
+NET: raid result KILLED IN ACTION, extract -, 4 item lines (368 cr), 0 XP, 0 kills
+NET: my result KILLED IN ACTION, extract -, killer Unknown
+PASS: AC8: a dead actor's ATTACH (remove the scope) is ignored, never queued, and changes nothing
+PASS: AC3: the body's CONTENTS to B carry the SMG's suppressor and scope
+PASS: AC3: B took the SMG with its attachments: on B's server bag and in B's own-bag mirror, gone from the body
+PASS: no attachment is duplicated: the scope and suppressor only on the one SMG, the unused extended mag loose once
+PASS: N13: a scope in B's bag (not on the gun in hand) grows nothing
+net attachments tests: 56 checks, 0 failed

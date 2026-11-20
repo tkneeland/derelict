@@ -27,6 +27,10 @@ var _owner_ref: WeakRef
 ## loaded stack gets a fresh id. A split makes a new id; a stack merged away keeps its id and is simply gone.
 var uid := 0
 static var _next_uid := 0
+## A gun item (#380): what is mounted on it, slot (Attachments.MUZZLE / OPTIC / MAG) -> attachment ItemDef. A mounted
+## attachment is in no grid; it moves with this stack (drops, death, looting) and is saved in the gun's row ("att").
+## Only Attachments.attach / detach change it.
+var attachments := {}
 
 
 func _init(p_def: ItemDef = null, p_count := 1) -> void:
@@ -60,8 +64,17 @@ func footprint(p_rotated: bool = rotated) -> Vector2i:
 	return Vector2i(s.y, s.x) if p_rotated else s
 
 
+## Kg of the stack, plus anything mounted on it (#380).
 func total_weight() -> float:
-	return def.weight * count
+	var w := def.weight * count
+	for d: ItemDef in attachments.values():
+		w += d.weight
+	return w
+
+
+## Trader value (credits) of everything mounted on this gun (#380); 0 for a bare stack.
+func attachment_value() -> int:
+	return Attachments.value_of(self)
 
 
 ## False for a null or degenerate def or a count outside 1..max_stack.
@@ -83,6 +96,7 @@ func split(n: int) -> ItemStack:
 	out.perk = perk
 	out.durability = durability
 	out.max_durability = max_durability
+	out.attachments = attachments.duplicate() # guns never stack, so this only keeps a copy honest
 	count -= n
 	return out
 

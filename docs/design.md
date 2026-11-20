@@ -625,6 +625,89 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
 - **Saving**: guns write `dur` and `max_dur` in their grid rows like armor. Older saves have none and load at full
   durability, so the profile version is unchanged.
 
+## Weapon attachments (#380, grill Q61/Q65/Q71/Q72/Q74)
+
+Guns take attachments in up to three slots: **muzzle**, **optic** and **magazine**. The pistol has muzzle and
+magazine only; the SMG and rifle have all three (`ItemDef.attach_slots`). Each attachment is a 1x1 item made for one
+slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS` (`scripts/weapons/attachments.gd`):
+
+| Item | Slot | kg, value | Effect while mounted | Trader | Blueprint |
+|---|---|---|---|---|---|
+| Extended Mag (`ext_mag`) | magazine | 0.3, 200 | magazine x1.5 rounded up (pistol 18, SMG 45, rifle 8); reload x1.15 | Lvl 5 | rare, 7 scrap |
+| Scope (`scope`) | optic | 0.3, 250 | camera lead 0.22 -> 0.40 of the cursor offset, cap 80 -> 160 px; stick aim point 80 -> 140 px | Lvl 6 | rare, 9 scrap |
+| Suppressor (`suppressor`) | muzzle | 0.4, 350 | mobs hear the shot at x0.5 range (scavenger 240, stalker 280, moth 200); damage x0.9; your own shot sound -8 dB | Lvl 7 | rare, 12 scrap |
+
+- **Stays on the gun.** A mounted attachment is recorded on the gun's stack (`ItemStack.attachments`, slot -> def) and
+  is in no grid; it adds its weight to the gun and its value to the extract XP (`Profile.bag_value`). Death, drops,
+  piles and looting move the gun itself, so a looter gets the gun with its attachments. Taking one off is a manual
+  action. Mounting takes the attachment out of its grid and removing makes a fresh item in one; `Attachments.attach` /
+  `detach` are the only places either happens, after a dry-run fit check, so an attachment always has exactly one owner
+  (a grid cell or a gun) and is never duplicated.
+- **Effective stats.** The gun in hand fights with `Attachments.effective(base, stack)`: `Player.equip` and `sync_guns`
+  rebuild a held gun when its attachments change and keep its magazine count. A bigger magazine never fills itself (a
+  "full" magazine is fixed at the old size first). Mob hearing reads `Player.shot_noise_mult()` and the camera reads
+  `Player.look_ahead_factor()` / `look_ahead_cap()`, all from the gun in hand. Grenades, footsteps and melee are unchanged.
+- **The raid swap.** Mounting, removing or replacing takes **3 s** (`Player.ATTACH_TIME`, `start_attach`), built like
+  the armor equip: no shooting, reload, med or throw while it runs, and it can't start during a reload, med, armor equip
+  or another swap. A fresh fire press, a jump or up press, damage or death cancels it with nothing changed; fire already
+  held when it started does not, and neither does a jump or up press in its first 0.15 s (`Player.ATTACH_JUMP_GRACE`:
+  pad A starts the swap and is also jump, and online that jump can reach the server a tick or two after the intent). No
+  movement penalty. On completion it checks everything again (the gun still in the bag, the attachment still in the very
+  grid it started in, room for what comes off) and applies in one step, or plays the cancel sound and changes nothing.
+  The attachment comes from the bag or the player's own secure pouch; one that has moved to any other grid by the end
+  (online, perhaps another player's pouch) is never pulled out of it. A replaced one goes to the bag. Removing an
+  extended mag from a gun whose magazine count is known puts the rounds above the smaller magazine in the bag as ammo;
+  with no room for them the removal is refused rather than lose a round. A magazine that still reads full (never fired
+  since it was loaded; the count is not saved, so every gun loads that way) spills nothing and stays full of the smaller
+  magazine, so remounting and reloading can never mint rounds. The HUD shows the equip ring (`attach_progress`) and the
+  sounds are the med ones.
+- **The raid intent.** The swap is `RaidIntents.ATTACH` `{gun, item, slot}` (item 0 = remove what is in the slot),
+  sent by `Looting.attach` with the bag open. It refuses a gun not in the bag (`NOT_OWNED`), a slot the gun lacks or an
+  attachment for another slot (`NOT_ATTACHABLE`), an empty slot to remove from or a busy actor (`STATE`), and a dead one.
+- **Online** the swap is a server-validated intent: the client sends `ATTACH` as input only; the server validates it on
+  its own avatar's session (`RaidIntents`, the same rules), runs and times the swap, rebuilds the gun's stats, and alone
+  decides what a suppressed shot lets mobs hear and how far a scope widens that avatar's sight (Networking, N13). The
+  client learns the swap from `OWN`: its busy bits gain `BUSY_ATTACH`, so its predicted avatar predicts no shot the
+  server would refuse (a fresh fire, jump or up press cancels the swap there, as on the server), and its bag mirror
+  shows the attachment mounted only once the server has applied it. The swap's progress is not mirrored, so there is no
+  ring online (as with the armor equip). Every stack entry carries the gun's mounted attachment ids, so a body's
+  `CONTENTS` and the own-bag mirror show them (protocol 16).
+- **Out of a raid** the stash screen mounts and removes **instantly** (`Profile.attach(gun, att)` /
+  `Profile.detach(gun, slot)`) on any profile grid, and saves. A removed attachment goes to the gun's own grid, else the
+  stash. Like crafting, these are not networked; a client mirror never calls them.
+- **No durability** (Q74): attachments never wear; only guns and armor do.
+- **Sell and salvage.** The trader and the workbench refuse a gun with anything mounted ("remove attachments first",
+  `Workbench.HAS_ATTACHMENTS`). Attachments themselves sell at 40% and salvage through their recipe (3, 4 and 6 scrap).
+- **Sources** (Q65): raid loot (each crate rolls a 4% chance, each vault crate and the captain's body 20%, from
+  `LootTable.ATTACHMENTS` weighted extended mag 3, scope 2, suppressor 1, the fill's last roll (after a vault crate's blueprint
+  roll) so every earlier seeded roll is unchanged; mob and scavenger guns never carry any), the three rare blueprints (Blueprints below) and
+  the trader at levels 5, 6 and 7.
+- **Saving.** A gun row gains `"att": ["scope", "ext_mag"]` (slot order). Older rows have none and load bare; an id
+  that is unknown, for a slot the gun lacks, or for a slot already filled is dropped. No profile version bump.
+- **UI (#380).** Three 24 px boxes, **MUZ, OPT, MAG**, show the **gun in focus**: the last gun the mouse or pad cursor
+  hovered in the bag (the stash screen: in any of its grids), otherwise the gun in hand (the stash: the first gun in the
+  loadout). The raid bag draws them under the four armor boxes; the stash screen beside the worn-armor slots. A slot the
+  gun lacks is drawn **crossed out** (the pistol's OPT box). A gun's cell draws a 1 px dot per mounted attachment, and
+  its tooltip lists "Muzzle: Suppressor" and so on. **Mount** by dropping a held attachment on its box or on the gun's
+  cell, or by shift-clicking an attachment (it goes to the gun in focus, into its own slot; one that fits nowhere
+  quick-moves as before). A drop on the wrong box or on a gun without that slot is refused and the hand keeps the
+  attachment. In the raid bag a drop that does fit puts the attachment back in its grid before ATTACH is sent, so a
+  swap that is then refused (a busy player, no room for the one it replaces; online the server's refusal arrives later)
+  leaves the attachment in the bag or pouch, not in the hand. **Remove** by clicking a filled box with an empty hand. In
+  a raid each gesture sends ATTACH, so it is the 3 s swap and a started swap closes the bag, as armor does; on the stash
+  screen it is instant (`Profile.attach` / `detach`; a removal with no room says "No room: make space first").
+  **Pad, raid bag:** A on an attachment in the bag grid mounts it on the gun in focus (the cursor resting on a gun
+  focuses it). Left off the bag grid's first column moves the cursor onto the three boxes; Up and Down walk them, and
+  Right or B returns to the grid. A on a filled box starts the removal swap and closes the bag, as a click does; A on an
+  empty box does nothing. **Pad, stash screen:** the three boxes take focus like the armor boxes (right of the last
+  armor box, left of the pouch, Down to the exit). A on a filled box removes instantly; A on an attachment in a grid
+  mounts it on the gun in focus, as shift-click does (one that fits no gun in focus moves as before). The bag hints
+  gain "attach" ("drop on gun: attach", pad "pouch/attach"); the stash hints gain "On gun: attach" (keyboard) and
+  "move, wear, attach" (pad). **A fitted gun can't be sold or salvaged:** the trader
+  sell path toasts "Remove attachments first" and the grid cell shows ATT instead of a price; the Workbench salvage row is
+  disabled and reads "Remove attachments first" (`Workbench.HAS_ATTACHMENTS`). The trader's 11 stock rows use a 19 px
+  pitch and the repair section lists 3 rows, so everything stays on the 640x360 screen.
+
 ## Risk and progression
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
@@ -911,7 +994,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   - **Levels**: level N needs 100 x N XP to reach level N+1; no level cap (#158: the number keeps climbing, so a player can show off a big level). Rewards stop at level 20 (`Profile.REWARD_MAX_LEVEL`, `reward_level()`); past it a level is only the number, never fair-fight power. Old saves clamped at the former cap of 10 keep their XP and level. Stored XP is bounded at the level-9999 threshold (`Profile.MAX_XP`, a sanity bound against corrupt saves, not a design cap); `level_for_xp` is closed form.
     Saved in the profile as `xp`. **Old-save migration (#100)**: profile version 3; loading a v1 or v2 save grants XP equal to 10% of its stash value (never lowering existing XP), saved at once so it happens once.
   - **Unlocks**: each level unlocks trader stock tiers. Level 1: pistol, ammo, bandage, battery. Level 2: SMG, frag. Level 3:
-    medkit. Level 4: rifle. Levels 5 and up only show progress for now (unlock checks use `reward_level()`, held at 20). `Profile.buy` refuses a locked item; the stash screen
+    medkit. Level 4: rifle. Level 5: extended mag. Level 6: scope. Level 7: suppressor (#380; the attachment levels live in `Attachments.DEFS`). Levels 8 and up only show progress for now (unlock checks use `reward_level()`, held at 20). `Profile.buy` refuses a locked item; the stash screen
     shows the level, an XP bar and greys out locked stock with "Lvl N". No max-HP or reload-speed bonuses.
   - The raid result screen shows the XP earned and a level-up banner.
 
@@ -1061,10 +1144,11 @@ that teach a workbench recipe beyond the five built-in ones.
 
 - **Sources (#397, owner override of Q62, grill round 28):** blueprints are the rarest loot. They never drop from ordinary
   crates, mob/scavenger/crawler/spitter/brute bodies or the captain. On the colony ship they come **only** from the locked loot
-  room: each vault strongroom crate (behind the locked `K` door) has a 12% chance of one blueprint, 30% of those the rare Plate
-  Carrier (2 alien alloy -> 1 plate carrier), the rest common (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages
-  -> 1 medkit); `LootTable.COMMON_BLUEPRINTS` / `RARE_BLUEPRINTS`, asserted in `tests/test_blueprints.gd`. The roll is the vault
-  fill's last, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger
+  room: each vault strongroom crate (behind the locked `K` door) has a 12% chance of one blueprint, 30% of those rare (the Plate
+  Carrier: 2 alien alloy -> 1 plate carrier; or one of the three attachment blueprints below, #380), the rest common (Ammo Cache:
+  1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit); `LootTable.COMMON_BLUEPRINTS` / `RARE_BLUEPRINTS`,
+  asserted in `tests/test_blueprints.gd`. The blueprint roll comes after the vault's item rolls, so every existing seeded layout
+  is unchanged (the #380 attachment roll comes after it); a roll that does not fit the container is dropped. The "high-danger
   planets" source of Q62 waits for planets to have a danger level.
 - **Learn or keep:** at the Workbench panel an unlearned blueprint in the stash shows a **Learn** row. Learning stores the recipe
   on the profile (`Profile.learned`, saved as `learned`, no version bump) and consumes one blueprint. A learned recipe is permanent:
@@ -1072,7 +1156,10 @@ that teach a workbench recipe beyond the five built-in ones.
   usual 40% of its value (or trades to another player). A duplicate of a learned blueprint cannot be learned and stays sellable.
 - Learned recipes join the panel after the five built-in ones and follow the same balance rule and unlock levels. Learning is a
   meta/profile-layer action like crafting; a client mirror never learns.
-- Attachment blueprints (suppressor, scope, extended mag) arrive with the attachment items (#380): one `Blueprints.DEFS` entry each.
+- Attachment blueprints (#380), one rare `Blueprints.DEFS` entry each, scrap only: Extended Mag Blueprint (250 cr: 7 scrap -> 1
+  extended mag), Scope Blueprint (300 cr: 9 scrap -> 1 scope), Suppressor Blueprint (400 cr: 12 scrap -> 1 suppressor). Each
+  passes the balance rule (84 < 200 <= 210, 108 < 250 <= 270, 144 < 350 <= 360). A recipe with alien alloy would salvage
+  back an alloy worth more than the attachment, so none uses it. Their recipes unlock at the attachment's trader level (5, 6, 7).
 
 ### Salvage (#379, grill Q56)
 
@@ -1314,6 +1401,11 @@ management** (deciding what each peer may know).
     flaky). An avatar is relevant while its shoulder eye or body centre is in sight. A viewer always sees itself; a KIA
     avatar is nobody's, and a KIA viewer sees nobody else (see "Death (KIA)").
   - Deviation from the #36 plan: the N13 rect is centred on the avatar's shoulder eye (the fog's eye), not its position.
+  - **Scoped avatars (#380, O8).** The rect grows per avatar by its own camera lead cap, `Player.look_ahead_cap()`: 80 px
+    (`NetServer.LOOK_AHEAD`, the unscoped base), or 160 px while the gun in its hand has a scope (1024x744). The server
+    reads it from its own copy of that avatar's bag, so a client can never claim a scope. Each viewer's rect is read with
+    its eye, once per snapshot tick, and cached beside it (a killed viewer keeps both); the client fog's clamp
+    (`NetServer.sight_rect` on the predicted avatar, whose bag mirror carries the attachments) grows the same way.
   - Each viewer's eye is read at most once per snapshot tick (after every avatar has moved on it) and cached until the
     next; snapshots, bullet spawns and the bullets' entry and leave checks all cast from the cached eye. Shots fired
     during the avatar loop are announced (spawn, sound cue) after it, once that tick's cache is current; no sight
@@ -1428,7 +1520,10 @@ management** (deciding what each peer may know).
   a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
   new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 14 (#326) the
   combat own-state's battery charge and swap progress (a seventh and eighth field) (and, until #347 removed it, a `BATTERY` raid intent): a
-  protocol-13 peer would refuse the own-state, so the bump refuses it at the hello.
+  protocol-13 peer would refuse the own-state, so the bump refuses it at the hello; 15 (#364) the `raid_info`'s eighth
+  field (the rooms the layout avoided); 16 (#380) a seventh field on every loot stack entry (the attachment ids mounted
+  on a gun, in slot order: `NetLoot.stack_entry`) and `BUSY_ATTACH` (4) in `OWN`'s busy bits, with the `ATTACH` raid
+  intent: shapes a protocol-15 peer would refuse as malformed, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing

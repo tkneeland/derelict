@@ -324,10 +324,12 @@ func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _at: Vector2 = Vect
 	hp = maxf(hp - amount, 0.0)
 	cancel_med()
 	cancel_equip() # a hit interrupts an armor swap too (#180)
+	cancel_attach() # and an attachment swap (#380)
 	Sfx.play(&"player_death" if hp <= 0.0 else &"player_hurt")
 	damaged.emit(amount)
 	if hp <= 0.0:
 		cancel_equip() # no armor swap (or HUD ring) on a dead player
+		cancel_attach()
 		died.emit()
 
 
@@ -418,6 +420,7 @@ func _physics_process(delta: float) -> void:
 	_update_melee(delta, input)
 	_update_med(delta, input)
 	_update_equip(delta, input)
+	_update_attach(delta, input)
 	_tick_battery(delta)
 	_update_quick_keys(delta)
 	if on_ladder:
@@ -475,11 +478,39 @@ func update_local_aim() -> void:
 	_update_aim()
 
 
-## Where the aim points: the cursor, or a point PAD_AIM_RADIUS out along a stick aim.
+## Where the aim points: the cursor, or a point pad_aim_radius() out along a stick aim.
 func aim_target() -> Vector2:
 	if pad_aiming:
-		return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * PAD_AIM_RADIUS
+		return global_position + shoulder_local() + Vector2.from_angle(aim_angle) * pad_aim_radius()
 	return get_global_mouse_position()
+
+
+## How far out the right-stick aim point sits: PAD_AIM_RADIUS, further with a scope on the gun in hand (#380).
+func pad_aim_radius() -> float:
+	return Attachments.pad_aim_radius(gun_stack(), PAD_AIM_RADIUS)
+
+
+## The camera's base cursor lead (GameCamera's defaults): the fraction of the cursor offset and its cap in px. A scope on
+## the gun in hand raises both (#380); GameCamera and, online, the server's sight rect read look_ahead_cap().
+const LOOK_AHEAD_FACTOR := 0.22
+const LOOK_AHEAD_CAP := 80.0
+
+
+## The camera's cursor lead fraction with the gun in hand: LOOK_AHEAD_FACTOR, or a scope's larger one (#380).
+func look_ahead_factor() -> float:
+	return Attachments.look_factor(gun_stack(), LOOK_AHEAD_FACTOR)
+
+
+## The camera's cursor lead cap in px with the gun in hand: LOOK_AHEAD_CAP, or a scope's larger one (#380). Online the
+## server grows this avatar's sight rect by it (NetServer.sight_rect).
+func look_ahead_cap() -> float:
+	return Attachments.look_cap(gun_stack(), LOOK_AHEAD_CAP)
+
+
+## How far mobs hear this player's next shot, as a multiplier on their gunfire range: a suppressor on the gun in hand
+## halves it (#380). Mob._on_candidate_shot reads it; on a server it is the server avatar's own gun, never a client's word.
+func shot_noise_mult() -> float:
+	return Attachments.noise_mult(gun_stack())
 
 
 ## A pad user in a loot panel or the bag (#102): A and Y drive the panel, so they don't jump or reload.
@@ -712,6 +743,7 @@ func step_combat(frame: NetInput, delta: float) -> void:
 	_update_melee(delta, frame)
 	_update_med(delta, frame)
 	_update_equip(delta, frame)
+	_update_attach(delta, frame)
 	_tick_battery(delta)
 	_update_gun(delta, frame)
 
@@ -829,13 +861,17 @@ func decay_draw_offset(delta: float) -> void:
 # --- gun ------------------------------------------------------------------
 
 ## Equip up to MAX_SLOTS guns (copied, so tuning one player's gun never touches the registry); each magazine starts from its item's remembered count (full if never fired).
+## Each gun's stats include what its carried item has mounted (#380, Attachments.effective).
 func equip(defs: Array) -> void:
 	guns.clear()
 	_mags.clear()
+	_att_keys.clear()
 	for d in defs.slice(0, MAX_SLOTS):
-		var g := (d as GunDef).duplicate() as GunDef
+		var st := _gun_stack((d as GunDef).id)
+		var g := Attachments.effective(d as GunDef, st)
 		guns.append(g)
 		_mags.append(_carried_mag(g))
+		_att_keys.append(Attachments.key(st))
 	slot = 0
 	reloading = false
 	reload_progress = 0.0
@@ -845,24 +881,36 @@ func equip(defs: Array) -> void:
 ## Mid-raid re-equip (#47): `defs` is the full gun list now carried, in slot order. Guns still held (by id) keep their
 ## magazine, new guns start from their item's remembered magazine (full if never fired), and the gun in hand stays selected if still carried, else slot 0. A reload is
 ## cancelled only when the gun in hand changes.
+## A held gun whose mounted attachments changed (#380: a mount or removal emits inventory.changed) is rebuilt from `defs`
+## with the new stats (Attachments.effective) and keeps its magazine count, cut to a smaller magazine (Attachments.detach
+## already put the spare rounds in the bag).
 func sync_guns(defs: Array) -> void:
 	var old_id: StringName = gun.id if gun != null else &""
 	var held := {}
 	for i in guns.size():
-		held[guns[i].id] = [guns[i], _mags[i]]
+		held[guns[i].id] = [guns[i], _mags[i], _att_keys[i] if i < _att_keys.size() else ""]
 	var new_guns: Array[GunDef] = []
 	var new_mags: Array[int] = []
+	var new_keys: Array[String] = []
 	for d in defs.slice(0, MAX_SLOTS):
 		var def := d as GunDef
-		if held.has(def.id):
+		var st := _gun_stack(def.id)
+		var k := Attachments.key(st)
+		if held.has(def.id) and held[def.id][2] == k:
 			new_guns.append(held[def.id][0])
 			new_mags.append(held[def.id][1])
+		elif held.has(def.id):
+			var g := Attachments.effective(def, st)
+			new_guns.append(g)
+			new_mags.append(clampi(held[def.id][1], 0, g.magazine_size))
 		else:
-			var g := def.duplicate() as GunDef
+			var g := Attachments.effective(def, st)
 			new_guns.append(g)
 			new_mags.append(_carried_mag(g))
+		new_keys.append(k)
 	guns = new_guns
 	_mags = new_mags
+	_att_keys = new_keys
 	slot = 0
 	for i in guns.size():
 		if guns[i].id == old_id:
@@ -942,7 +990,7 @@ func _take_reserve(n: int) -> void:
 	
 
 func _can_reload() -> bool:
-	return gun != null and not equipping and ammo < gun.magazine_size and (reserve_ammo() > 0 or _debug_reserve())
+	return gun != null and not equipping and not attaching and ammo < gun.magazine_size and (reserve_ammo() > 0 or _debug_reserve())
 
 
 ## Debug builds keep an infinite reserve offline only: a network avatar's reloads always come out of its carried ammo.
@@ -964,9 +1012,9 @@ func _finish_reload() -> void:
 ## The gun on one tick of `frame` (default: see _combat_frame).
 func _update_gun(delta: float, frame: NetInput = null) -> void:
 	var f := _combat_frame(frame)
-	if med_using or equipping or quick.is_open():
+	if med_using or equipping or attaching or quick.is_open():
 		_prev_fire = f.fire_held()
-		return # no shooting while using a med (a fire press cancels it in _update_med)
+		return # no shooting while using a med or swapping (a fresh fire press cancels those in their own update)
 	var down := f.fire_held()
 	if down and not _prev_fire:
 		_semi_pending = true
@@ -1056,7 +1104,7 @@ func _fire() -> void:
 	_flash = 0.04
 	if net_role != NetRole.SERVER: # a dedicated server draws nothing
 		CombatFeedback.eject_casing(get_parent(), global_position + shoulder_local(), -1.0 if absf(aim_angle) > PI / 2.0 else 1.0)
-	Sfx.play(&"shot", 0.0, gun.shot_pitch)
+	Sfx.play(&"shot", Attachments.shot_db(worn), gun.shot_pitch) # a suppressor quietens it (#380)
 	shot_fired.emit(dir)
 
 
@@ -1093,7 +1141,7 @@ func best_med() -> ItemStack:
 ## Start using `stack` (default: the best med). Refused at full HP, dead, mid-use, mid-reload, with no meds, or for
 ## a stack that is not a med in the bag (#182: the quick-use selection is only intent; this re-checks it).
 func start_med(stack: ItemStack = null) -> bool:
-	if med_using or equipping or reloading or hp <= 0.0 or hp >= max_hp:
+	if med_using or equipping or attaching or reloading or hp <= 0.0 or hp >= max_hp:
 		return false
 	var m := stack if stack != null else best_med()
 	if m == null or inventory == null or not inventory.items().has(m) or m.def.heal <= 0.0 or m.def.use_time <= 0.0:
@@ -1182,7 +1230,7 @@ func can_equip(stack: ItemStack) -> bool:
 ## Start wearing `stack` from the bag. Refused when dead, busy (med, equip, reload) or when can_equip is false (full bag).
 ## `frame` (default: see _combat_frame) says whether fire is already down, so that press does not cancel the equip.
 func start_equip(stack: ItemStack, frame: NetInput = null) -> bool:
-	if equipping or med_using or reloading or not can_equip(stack):
+	if equipping or attaching or med_using or reloading or not can_equip(stack):
 		return false
 	_equip_stack = stack
 	_equip_timer = EQUIP_TIME
@@ -1231,6 +1279,134 @@ func _update_equip(delta: float, frame: NetInput = null) -> void:
 		inventory.auto_place(old) # can_equip guaranteed the room
 	armor.wear(s) # changed -> _sync_weight, so soak and weight update now
 	Sfx.play(&"med_done")
+
+
+# --- attachment swap in a raid (#380) -----------------------------------
+# Built like the armor equip: simulation-side, the swap happens here when the timer runs out. While it runs the gun
+# does not fire, no reload, med or throw starts; a fresh fire press, a jump or up press, damage or death cancels it with
+# no change (fire already held when it started does not). No movement penalty. The HUD reads attaching / attach_progress.
+# Offline the bag UI sends RaidIntents.ATTACH (Looting.attach), which validates and calls start_attach; a networked
+# server applies the same intent on its avatar. Out of a raid the stash screen uses Profile.attach / detach (instant).
+
+## Seconds one swap takes: mount, remove or replace.
+const ATTACH_TIME := 3.0
+## Seconds at the start of a swap in which a jump or up press does not cancel it: pad A starts the swap and is also
+## jump, and online that jump can reach the server a tick or two after the ATTACH intent (they travel on separate
+## channels). A fresh fire press still cancels at once.
+const ATTACH_JUMP_GRACE := 0.15
+
+var attaching := false
+var attach_progress := 0.0 # 0..1 while attaching
+var _attach_gun: ItemStack
+var _attach_item: ItemStack ## null = a removal
+var _attach_src: Inventory ## the grid _attach_item was in at the start: the completion requires it still there
+var _attach_slot: StringName = &""
+var _attach_timer := 0.0
+var _attach_fire_held := false ## fire was already down when the swap began: ignore it until released
+var _att_keys: Array[String] = [] ## per held gun: the Attachments.key its stats were built with
+
+
+## True if the swap could be done right now: `gun` is in the bag; `item` (an attachment in the bag or a secure pouch)
+## fits `slot` on it, a mounted one going to the bag; or, with `item` null, `slot` holds something and the bag has room
+## for it (and an extended mag's spare rounds). That the pouch is the actor's own is RaidIntents' check when the swap
+## starts; the completion also requires the attachment still in the grid it started in (_attach_src).
+func can_attach(gun: ItemStack, item: ItemStack, slot: StringName) -> bool:
+	if hp <= 0.0 or inventory == null or gun == null or not inventory.items().has(gun):
+		return false
+	if item == null:
+		return Attachments.can_detach(gun, slot, inventory) == Attachments.OK
+	var src := item.owner_inventory
+	if src == null or not (src == inventory or src.secure):
+		return false
+	return Attachments.can_attach(gun, item, slot, inventory) == Attachments.OK
+
+
+## Starts a timed swap on `gun` (a stack in the bag): mount `item` in `slot`, or with `item` null remove what is there.
+## Refused when dead, busy (a reload, med, armor equip or another swap) or when can_attach is false. `frame` (default:
+## see _combat_frame) says whether fire is already down, so that press does not cancel the swap. The API the bag UI
+## (through Looting.attach / RaidIntents.ATTACH) and a networked server call.
+func start_attach(gun: ItemStack, item: ItemStack, slot: StringName, frame: NetInput = null) -> bool:
+	if attaching or equipping or med_using or reloading or not can_attach(gun, item, slot):
+		return false
+	_attach_gun = gun
+	_attach_item = item
+	_attach_slot = slot
+	_attach_src = item.owner_inventory if item != null else null
+	_attach_timer = ATTACH_TIME
+	_attach_fire_held = _combat_frame(frame).fire_held()
+	attaching = true
+	attach_progress = 0.0
+	Sfx.play(&"med_start")
+	return true
+
+
+## Abort the swap; the gun and the attachment stay as they were.
+func cancel_attach() -> void:
+	if not attaching:
+		return
+	_end_attach()
+	Sfx.play(&"med_cancel")
+
+
+func _end_attach() -> void:
+	attaching = false
+	attach_progress = 0.0
+	_attach_gun = null
+	_attach_item = null
+	_attach_src = null
+	_attach_slot = &""
+
+
+## The swap on one tick of `frame` (default: see _combat_frame): a new fire press cancels it, and so does a jump or up
+## press after the first ATTACH_JUMP_GRACE s. On completion everything is checked again (the gun still in the bag, the
+## attachment still in the very grid it started in, room for what comes off); then the swap applies in one step, or
+## nothing changes.
+func _update_attach(delta: float, frame: NetInput = null) -> void:
+	if not attaching:
+		return
+	var f := _combat_frame(frame)
+	var fire := f.fire_held()
+	if not fire:
+		_attach_fire_held = false
+	var grace := ATTACH_TIME - _attach_timer < ATTACH_JUMP_GRACE # the pad A that started it may also read as jump
+	if (fire and not _attach_fire_held) or ((f.jump_pressed() or f.up_pressed()) and not grace):
+		cancel_attach()
+		return
+	_attach_timer -= delta
+	attach_progress = clampf(1.0 - _attach_timer / ATTACH_TIME, 0.0, 1.0)
+	if _attach_timer > 0.0001: # float ticks: 30 x 0.1 s is the full 3 s
+		return
+	var g := _attach_gun
+	var item := _attach_item
+	var slot := _attach_slot
+	var src := _attach_src
+	_end_attach()
+	# The bag changed mid-swap, or the attachment left the grid it started in (online: maybe into another player's pouch).
+	if (item != null and item.owner_inventory != src) or not can_attach(g, item, slot):
+		Sfx.play(&"med_cancel")
+		return
+	if item == null:
+		Attachments.detach(g, slot, inventory)
+	else:
+		Attachments.attach(g, item, slot, inventory)
+	_refresh_gun_stats()
+	Sfx.play(&"med_done")
+
+
+## Rebuilds any held gun whose mounted attachments changed (the same rule as sync_guns, for a player with no
+## inventory.changed hook): new stats, the magazine count kept and cut to a smaller magazine.
+func _refresh_gun_stats() -> void:
+	for i in guns.size():
+		var st := _gun_stack(guns[i].id)
+		var k := Attachments.key(st)
+		var base := GunRegistry.get_def(guns[i].id)
+		if base == null or (i < _att_keys.size() and _att_keys[i] == k):
+			continue
+		guns[i] = Attachments.effective(base, st)
+		_mags[i] = clampi(_mags[i], 0, guns[i].magazine_size)
+		while _att_keys.size() <= i:
+			_att_keys.append("")
+		_att_keys[i] = k
 
 
 # --- grenades (#42) -----------------------------------------------------
@@ -1293,7 +1469,7 @@ func use_quick(cat: StringName) -> bool:
 
 ## True while a throw could not start or continue (the same states throw_grenade refuses): a charge in progress is cancelled.
 func throw_blocked() -> bool:
-	return hp <= 0.0 or looting or med_using or equipping or reloading
+	return hp <= 0.0 or looting or med_using or equipping or attaching or reloading
 
 
 ## The Throw key's charge, 0..1 (the HUD bar).

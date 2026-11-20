@@ -11,7 +11,9 @@ const MIGRATION_XP_PERCENT := 10
 ## Percent of an item's value the trader pays when you sell it.
 const SELL_PERCENT := 40
 ## Trader stock, fixed, sold at full value. Ammo comes as one stack of its max_stack (60 rounds); the rest singly.
-const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag", &"battery"]
+## The weapon attachments (#380) come last, at a higher tier: their unlock levels live in Attachments.DEFS ("trader").
+const TRADER_STOCK: Array[StringName] = [&"pistol", &"smg", &"rifle", &"ammo", &"bandage", &"medkit", &"frag", &"battery",
+		&"ext_mag", &"scope", &"suppressor"]
 ## XP and levels (#53). Level N needs 100 * N XP to reach level N + 1. There is no level cap (#158): the number keeps
 ## climbing, but rewards (trader tiers, small flat perks) stop at REWARD_MAX_LEVEL; past it a level is only the number.
 ## Levels unlock trader stock only, never raw HP or damage (docs/design.md, Risk and progression).
@@ -268,13 +270,14 @@ static func level_for_xp(total_xp: int) -> int:
 	return n + 1
 
 
-## Total trader-item value of a bag (credits, value * count).
+## Total trader-item value of a bag (credits, value * count), counting what is mounted on its guns (#380), so mounting
+## an attachment never lowers the extract XP.
 static func bag_value(inv: Inventory) -> int:
 	var v := 0
 	if inv == null:
 		return 0 # a raid with no inventory attached (tests)
 	for s in inv.items():
-		v += s.def.value * s.count
+		v += s.def.value * s.count + s.attachment_value()
 	return v
 
 
@@ -298,8 +301,11 @@ func level_progress() -> Vector2i:
 	return Vector2i(xp - xp_for_level(l), XP_PER_LEVEL * l)
 
 
-## Level a trader item unlocks at.
+## Level a trader item unlocks at (an attachment's comes from Attachments.DEFS, #380).
 static func unlock_level(item_id: StringName) -> int:
+	var att := Attachments.entry(item_id)
+	if not att.is_empty():
+		return int(att.trader)
 	return int(UNLOCK_LEVEL.get(item_id, 1))
 
 
@@ -474,10 +480,10 @@ static func buy_price(item_id: StringName) -> int:
 
 
 ## Sells a whole stack from the stash or the pouch. Returns the credits paid, 0 (and no change) if the stack is
-## not in either.
+## not in either, or is a gun with anything mounted (#380: remove the attachments first).
 func sell(stack: ItemStack) -> int:
 	var src := stack.owner_inventory
-	if src == null or (src != stash and src != pouch):
+	if src == null or (src != stash and src != pouch) or not stack.attachments.is_empty():
 		return 0
 	var price := sell_price(stack)
 	src.remove(stack)
@@ -509,6 +515,41 @@ func buy(item_id: StringName) -> bool:
 	return true
 
 
+# --- weapon attachments (#380) ------------------------------------------------
+# Out of a raid, mounting and removing are instant (the 3 s swap is a raid rule: Player.start_attach). Not networked:
+# like crafting and salvage, a client mirror never calls these (read_only refuses).
+
+## Mounts attachment `att` on `gun` in the slot it is made for. Both must be in this profile's stash, loadout or pouch.
+## An attachment already in that slot comes off into the grid `att` came from (its cell is free now). Saves. False,
+## with no change, for a slot the gun lacks (a pistol takes no optic), anything outside these grids, or a client mirror.
+func attach(gun: ItemStack, att: ItemStack) -> bool:
+	if read_only or gun == null or att == null or att.def == null or not _is_mine(gun) or not _is_mine(att):
+		return false
+	if Attachments.attach(gun, att, att.def.attach_slot, att.owner_inventory) != Attachments.OK:
+		return false
+	save()
+	return true
+
+
+## Removes whatever is in `slot` on `gun` (a stack in the stash, loadout or pouch). It goes to the gun's own grid, else
+## the stash (an extended mag's spare rounds go with it). Saves. False, with no change, for an empty slot, no room in
+## either grid, a gun outside these grids, or a client mirror.
+func detach(gun: ItemStack, slot: StringName) -> bool:
+	if read_only or gun == null or not _is_mine(gun):
+		return false
+	for dest in [gun.owner_inventory, stash]:
+		if Attachments.detach(gun, slot, dest) == Attachments.OK:
+			save()
+			return true
+	return false
+
+
+## True when `stack` is in this profile's stash, loadout or pouch.
+func _is_mine(stack: ItemStack) -> bool:
+	var inv := stack.owner_inventory
+	return inv != null and (inv == stash or inv == loadout or inv == pouch)
+
+
 ## The raid's inventory becomes the loadout; any previous loadout contents go to the stash first.
 func _adopt(raid_inventory: Inventory) -> void:
 	if raid_inventory == null or raid_inventory == loadout:
@@ -527,6 +568,7 @@ static func _write_grid(inv: Inventory) -> Array:
 	for s in inv.items():
 		var row := {"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated}
 		_write_armor_fields(s, row)
+		_write_attachments(s, row)
 		out.append(row)
 	return out
 
@@ -544,6 +586,7 @@ static func _read_grid(inv: Inventory, rows) -> bool:
 		if not s.is_valid():
 			continue
 		_read_armor_fields(s, r)
+		_read_attachments(s, r)
 		var pos := Vector2i(int(r.get("x", -1)), int(r.get("y", -1)))
 		if not inv.place(s, pos, bool(r.get("rot", false))):
 			inv.auto_place(s)
@@ -647,6 +690,31 @@ static func _write_armor_fields(s: ItemStack, row: Dictionary) -> void:
 			row["perk"] = str(s.perk)
 		row["dur"] = s.durability
 		row["max_dur"] = s.max_durability
+
+
+## A gun's mounted attachments (#380), as "att": ids in slot order; written only when something is mounted.
+static func _write_attachments(s: ItemStack, row: Dictionary) -> void:
+	if s.attachments.is_empty():
+		return
+	var ids := []
+	for slot in Attachments.SLOTS:
+		var d := Attachments.mounted(s, slot)
+		if d != null:
+			ids.append(str(d.id))
+	row["att"] = ids
+
+
+## Reads "att" (missing in older saves = nothing mounted, no version bump). An id that is unknown, not an attachment,
+## for a slot this gun lacks, or for a slot already filled is dropped.
+static func _read_attachments(s: ItemStack, row: Dictionary) -> void:
+	var ids = row.get("att", [])
+	if typeof(ids) != TYPE_ARRAY:
+		return
+	for id in ids:
+		var d := ItemRegistry.get_def(StringName(str(id)))
+		if d == null or not Attachments.fits(s, d, d.attach_slot) or s.attachments.has(d.attach_slot):
+			continue
+		s.attachments[d.attach_slot] = d
 
 
 static func _read_armor_fields(s: ItemStack, row: Dictionary) -> void:

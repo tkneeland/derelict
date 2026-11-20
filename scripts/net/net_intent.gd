@@ -197,8 +197,8 @@ static func apply(profile: Profile, intent: Dictionary) -> bool:
 			var s := _stack(profile, intent["inv"], intent["cell"])
 			if s == null:
 				return false
-			profile.sell(s) # a stack found in the stash or pouch always sells (a worthless one pays 0)
-			return true
+			profile.sell(s) # a worthless stack sells for 0; a gun with attachments mounted is refused (#380), and stays
+			return s.owner_inventory == null
 		"move":
 			var s := _stack(profile, intent["inv"], intent["cell"])
 			return s != null and profile.quick_move(s, intent["pouch"])
