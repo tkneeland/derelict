@@ -9,7 +9,7 @@ extends Control
 const MAP_RECT := Rect2(300, 56, 320, 240)
 const LIST_X := 16.0
 const LIST_Y := 64.0
-const ROW_H := 36.0
+const ROW_H := 40.0
 const ROW_W := 260.0
 ## Footer template; footer_text() fills in the active device's buttons (#152).
 const FOOTER := "{sector_map} / {menu}: close"
