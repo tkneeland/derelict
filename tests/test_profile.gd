@@ -24,6 +24,7 @@ func _initialize() -> void:
 	test_scav_round_trip()
 	test_scav_kits_vary_by_seed_and_are_cheap()
 	test_scav_kit_that_does_not_fit_changes_nothing()
+	test_scav_only_for_a_broke_player()
 	test_quick_move()
 	test_bad_files_give_fresh_profile()
 	test_carried_guns_are_equipped()
@@ -139,6 +140,7 @@ func test_overflow_stays_in_loadout() -> void:
 func test_free_kit_when_no_gun() -> void:
 	_cleanup()
 	var p := Profile.new()
+	p.credits = 0
 	p.loadout.place(stack(&"scrap"), Vector2i(0, 0))
 	check(p.begin_raid(), "free kit issued with no gun")
 	check(count_id(p.loadout, &"pistol") == 1 and count_id(p.loadout, &"ammo") >= 12,"kit is a pistol and ammo")
@@ -194,6 +196,7 @@ func test_carried_guns_are_equipped() -> void:
 
 func _scav_profile(clock: Array) -> Profile:
 	var p := Profile.new()
+	p.credits = 0 # broke (#419): the kit is only for a broke player
 	p.now_fn = func() -> float: return clock[0]
 	return p
 
@@ -287,3 +290,37 @@ func test_scav_kit_that_does_not_fit_changes_nothing() -> void:
 	var before := p.loadout.items().size()
 	check(not p.begin_raid(0), "full loadout: no kit")
 	check(p.loadout.items().size() == before and p.scav_ready_at == 0.0, "loadout unchanged, no cooldown")
+
+
+func test_scav_only_for_a_broke_player() -> void:
+	var price := Profile.cheapest_gun_price()
+	check(price == 200, "cheapest gun price comes from the buy table (pistol 200)")
+	# Gun in the stash: no kit, no cooldown.
+	_cleanup()
+	var clock := [1000.0]
+	var p := _scav_profile(clock)
+	p.stash.auto_place(stack(&"rifle"))
+	check(not p.begin_raid(1), "no kit with a gun in the stash")
+	check(p.scav_ready_at == 0.0 and not p.free_kit_issued, "stash gun: cooldown not started, flag false")
+	# Credits at the threshold: no kit. One below: kit.
+	p = _scav_profile(clock)
+	p.credits = price
+	check(not p.begin_raid(1), "no kit at credits == cheapest gun")
+	check(p.scav_ready_at == 0.0 and not p.free_kit_issued, "threshold credits: cooldown not started, flag false")
+	p.credits = price - 1
+	check(p.begin_raid(1) and p.free_kit_issued, "kit one credit below the cheapest gun")
+	check(p.scav_ready_at == 1000.0 + Profile.SCAV_COOLDOWN, "kit starts the cooldown")
+	# Empty stash but a gun in the loadout: no kit.
+	p = _scav_profile(clock)
+	p.loadout.auto_place(stack(&"pistol"))
+	check(not p.begin_raid(1), "no kit with a loadout gun and an empty stash")
+	# Tutorial not done: always a kit, even with credits and a pending cooldown.
+	p = _scav_profile(clock)
+	p.tutorial_done = false
+	p.credits = Profile.STARTING_CREDITS
+	p.scav_ready_at = 99999.0
+	check(p.begin_raid(2) and p.free_kit_issued, "first guided raid gets a kit despite credits")
+	# Broke but cooling down: no kit.
+	p = _scav_profile(clock)
+	p.scav_ready_at = 1500.0
+	check(not p.begin_raid(1), "broke player inside the cooldown gets no kit")

@@ -23,7 +23,9 @@ static func pick_index(seed_value: int) -> int:
 static func stacks(index: int) -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
 	for pair in KITS[index]["items"]:
-		out.append(ItemStack.new(ItemRegistry.get_def(pair[0]), pair[1]))
+		var s := ItemStack.new(ItemRegistry.get_def(pair[0]), pair[1])
+		s.scav = true # #420: scav issue, worthless to the trader and the workbench
+		out.append(s)
 	return out
 
 
@@ -31,5 +33,6 @@ static func stacks(index: int) -> Array[ItemStack]:
 static func value(index: int) -> int:
 	var total := 0
 	for s in stacks(index):
+		s.scav = false # the unmarked trader value, what the kit would be worth if it were ordinary stock (#420)
 		total += Profile.sell_price(s)
 	return total
