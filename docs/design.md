@@ -1059,12 +1059,13 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 Blueprints are loot items (`Blueprints.DEFS` in `scripts/meta/blueprints.gd`, one 1x1 item each, registered in `ItemRegistry`)
 that teach a workbench recipe beyond the five built-in ones.
 
-- **Sources:** *common* blueprints (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit) drop from any
-  crate and any body (crate, mob, scavenger, crawler, spitter, brute: a 6% chance, `LootTable.COMMON_BLUEPRINTS`). *Rare*
-  blueprints (Plate Carrier: 2 alien alloy -> 1 plate carrier) drop only from the captain's body (35%) and vault crates (25% each)
-  (`LootTable.RARE_BLUEPRINTS`), never from a normal source (asserted in `tests/test_blueprints.gd`). The blueprint is each
-  fill's last roll, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger planets" source
-  of Q62 waits for planets to have a danger level.
+- **Sources (#397, owner override of Q62, grill round 28):** blueprints are the rarest loot. They never drop from ordinary
+  crates, mob/scavenger/crawler/spitter/brute bodies or the captain. On the colony ship they come **only** from the locked loot
+  room: each vault strongroom crate (behind the locked `K` door) has a 12% chance of one blueprint, 30% of those the rare Plate
+  Carrier (2 alien alloy -> 1 plate carrier), the rest common (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages
+  -> 1 medkit); `LootTable.COMMON_BLUEPRINTS` / `RARE_BLUEPRINTS`, asserted in `tests/test_blueprints.gd`. The roll is the vault
+  fill's last, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger
+  planets" source of Q62 waits for planets to have a danger level.
 - **Learn or keep:** at the Workbench panel an unlearned blueprint in the stash shows a **Learn** row. Learning stores the recipe
   on the profile (`Profile.learned`, saved as `learned`, no version bump) and consumes one blueprint. A learned recipe is permanent:
   it survives death and is never wiped. Keeping the blueprint unlearned leaves it a stash item that sells to the trader at the

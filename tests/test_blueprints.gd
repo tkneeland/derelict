@@ -15,7 +15,7 @@ func _initialize() -> void:
 	test_recipes_balance()
 	test_drop_tables()
 	test_rare_never_from_normal_sources()
-	test_rare_from_boss_and_vault()
+	test_blueprints_only_from_locked_room()
 	test_learn_adds_recipe_and_consumes_item()
 	test_learn_refusals()
 	test_learned_survives_save_load_and_death()
@@ -98,39 +98,49 @@ func test_rare_never_from_normal_sources() -> void:
 			continue # the only tables a rare blueprint may be rolled from (as the separate last roll)
 		for e in _tables()[name]:
 			check(not (Blueprints.is_blueprint(e.id) and Blueprints.is_rare(e.id)), "%s has no rare blueprint (%s)" % [name, e.id])
-	var found_common := 0
 	var fills := {"crate": LootTable.fill_crate, "mob": LootTable.fill_mob, "crawler": LootTable.fill_crawler,
 			"spitter": LootTable.fill_spitter, "brute": LootTable.fill_brute}
+	var found := 0
 	for name in fills:
-		for seed in 600:
+		for seed in 3000:
 			var inv := Inventory.new(10, 6)
 			fills[name].call(inv, seed)
 			for id in inv_ids(inv):
-				if Blueprints.is_blueprint(id):
-					check(not Blueprints.is_rare(id), "%s seed %d holds no rare blueprint" % [name, seed])
-					found_common += 1
-	for seed in 600:
+				found += 1 if Blueprints.is_blueprint(id) else 0
+	for seed in 3000:
 		var inv := Inventory.new(10, 6)
 		LootTable.fill_scav(inv, seed, LootTable.scav_gun(seed))
-		for id in inv_ids(inv):
-			if Blueprints.is_blueprint(id):
-				check(not Blueprints.is_rare(id), "scav seed %d holds no rare blueprint" % seed)
-				found_common += 1
-	check(found_common > 0, "common blueprints do drop from crates and bodies (%d found)" % found_common)
+		found += 1 if inv_ids(inv).any(func(id): return Blueprints.is_blueprint(id)) else 0
+		var c := Inventory.new(10, 6)
+		LootTable.fill_captain(c, seed)
+		found += 1 if inv_ids(c).any(func(id): return Blueprints.is_blueprint(id)) else 0
+	check(found == 0, "no blueprint drops from an ordinary crate, a mob body or the captain (%d found)" % found)
 
 
-func test_rare_from_boss_and_vault() -> void:
-	var from_captain := 0
-	var from_vault := 0
-	for seed in 600:
-		var inv := Inventory.new(10, 6)
-		LootTable.fill_captain(inv, seed)
-		from_captain += 1 if inv_ids(inv).has(&"bp_plate_carrier") else 0
+func test_blueprints_only_from_locked_room() -> void:
+	var n := 4000
+	var any := 0
+	var rare := 0
+	var common := 0
+	for seed in n:
 		var v := Inventory.new(10, 6)
 		LootTable.fill_vault(v, seed)
-		from_vault += 1 if inv_ids(v).has(&"bp_plate_carrier") else 0
-	check(from_captain > 0, "the captain can drop the rare blueprint (%d of 600)" % from_captain)
-	check(from_vault > 0, "a vault crate can drop the rare blueprint (%d of 600)" % from_vault)
+		var ids := inv_ids(v)
+		var bps := ids.filter(func(id): return Blueprints.is_blueprint(id))
+		check(bps.size() <= 1, "a vault crate holds at most one blueprint (seed %d)" % seed)
+		any += 1 if bps.size() > 0 else 0
+		rare += 1 if ids.has(&"bp_plate_carrier") else 0
+		common += 1 if ids.has(&"bp_ammo_cache") or ids.has(&"bp_medkit_assembly") else 0
+	var rate := float(any) / n
+	check(rate >= 0.09 and rate <= 0.15, "a vault crate rolls a blueprint 9-15%% of the time (%.3f)" % rate)
+	check(rare > 0 and common > 0, "vault crates roll both rare (%d) and common (%d) blueprints" % [rare, common])
+	check(rare < common, "the rare blueprint is less likely than the common ones (%d vs %d)" % [rare, common])
+	var supply := 0
+	for seed in n:
+		var s := Inventory.new(10, 6)
+		LootTable.fill_vault(s, seed, false)
+		supply += inv_ids(s).filter(func(id): return Blueprints.is_blueprint(id)).size()
+	check(supply == 0, "a supply-drop crate (outside the locked room) holds no blueprint (%d found)" % supply)
 	var a := Inventory.new(10, 6)
 	var b := Inventory.new(10, 6)
 	LootTable.fill_vault(a, 77)
