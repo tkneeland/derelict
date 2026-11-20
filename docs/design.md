@@ -546,9 +546,10 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   durability with no perk, so the profile version is unchanged.
 - **Changing armor in a raid** (#180, slots #309): allowed, and only through the four armor slots. The open bag shows
   head, chest, legs and boots stacked vertically left of the bag grid (Minecraft style). Equip by picking armor up and
-  dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in its grid, bag or pouch, then
-  the swap starts, so pouch armor is worn too, #409),
-  or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
+  dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in its grid (bag or pouch), then
+  the swap starts from there, so pouch armor is worn too, #409; a pouch piece frees no bag room, so the replaced
+  piece needs a free bag spot, #409), or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot).
+  Ctrl-click no longer equips anything.
   Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
   replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens

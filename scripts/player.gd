@@ -1206,13 +1206,14 @@ const EQUIP_REFUSES_POCKETS := true
 var equipping := false
 var equip_progress := 0.0 # 0..1 while equipping
 var _equip_stack: ItemStack
-var _equip_src: Inventory ## the grid _equip_stack was in at the start (bag or pouch): the completion requires it still there
+var _equip_src: Inventory ## the grid _equip_stack started in (bag or pouch): completion needs it still there
 var _equip_timer := 0.0
 var _equip_fire_held := false ## fire was already down when the equip began (the ctrl-click): ignore it until released
 
 
-## True if `stack` (armor in the bag, or in a secure pouch: #409) could be worn right now: the replaced piece must fit in
-## the bag (once `stack` leaves it, when it is in the bag). That the pouch is the actor's own is RaidIntents' check.
+## True if `stack` (armor in the bag or in a secure pouch) could be worn right now: the replaced piece must fit in the
+## bag (for a bag piece, counting the room it frees; a pouch piece frees none, #409). That the pouch is the actor's own
+## is RaidIntents' check.
 func can_equip(stack: ItemStack) -> bool:
 	if hp <= 0.0 or armor == null or inventory == null or stack == null or not ArmorSet.fits(stack):
 		return false
@@ -1234,7 +1235,8 @@ func can_equip(stack: ItemStack) -> bool:
 	return fits
 
 
-## Start wearing `stack` from the bag. Refused when dead, busy (med, equip, reload) or when can_equip is false (full bag).
+## Start wearing `stack` from the bag or a secure pouch (#409). Refused when dead, busy (med, equip, attachment swap,
+## reload) or when can_equip is false (no bag room for the replaced piece).
 ## `frame` (default: see _combat_frame) says whether fire is already down, so that press does not cancel the equip.
 func start_equip(stack: ItemStack, frame: NetInput = null) -> bool:
 	if equipping or attaching or med_using or reloading or not can_equip(stack):
@@ -1256,6 +1258,7 @@ func cancel_equip() -> void:
 	equipping = false
 	equip_progress = 0.0
 	_equip_stack = null
+	_equip_src = null
 	Sfx.play(&"med_cancel")
 
 
@@ -1275,10 +1278,13 @@ func _update_equip(delta: float, frame: NetInput = null) -> void:
 	if _equip_timer > 0.0:
 		return
 	var s := _equip_stack
+	var src := _equip_src
 	equipping = false
 	equip_progress = 0.0
 	_equip_stack = null
-	if s.owner_inventory != _equip_src or not can_equip(s): # the grids changed mid-equip (item gone, no room for the old piece)
+	_equip_src = null
+	# The grids changed mid-equip (item gone or moved, no room for the old piece).
+	if s == null or s.owner_inventory != src or not can_equip(s):
 		Sfx.play(&"med_cancel")
 		return
 	var old := armor.take_off(s.def.armor_slot)
