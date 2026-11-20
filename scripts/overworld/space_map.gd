@@ -465,6 +465,7 @@ func buy_fuel() -> bool:
 func join_dev_server() -> void:
 	if not (OS.is_debug_build() and debug_build): # a release build never joins, whatever a caller set
 		return
+	Profile.get_current().begin_raid() # #408: a dev-join raid is a raid start too
 	persist()
 	NetLaunch.start_dev_join(get_tree(), _go, true)
 
