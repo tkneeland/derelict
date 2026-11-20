@@ -9,7 +9,7 @@
 #   hive.sh status --short    the compact form for posting (rule 21: "status" in the dev channel replies with it)
 #   hive.sh status --short --cached
 #                             prints the last --short result at once and refreshes it in the background (the
-#                             SessionStart hook, which has 4 s); exit 3 with nothing cached yet. The refresh runs only
+#                             SessionStart hook, which has 6 s); exit 3 with nothing cached yet. The refresh runs only
 #                             when the cache is 60 s old or more, one at a time (a lock). HIVE_DRY_RUN=1: no refresh
 # SINGLE_ACCOUNT (and PRIVATE) mode: there is no hive; exit 3.
 # Every run saves its --short form to $HIVE_STATE/hive-status-short.txt (kept as is when GitHub is down).
@@ -32,6 +32,7 @@ if [ -n "$cached" ]; then   # never waits on the network: prints the cache (exit
   if [ -z "${HIVE_DRY_RUN:-}" ] && [ "$age" -ge 60 ] && mkdir "$L" 2>/dev/null; then
     # detached from the caller's stdout/stderr too, so $(...) or a pipe never waits for the refresh
     (bash "$0" status --short; rmdir "$L") >/dev/null 2>&1 </dev/null &
+    [ -n "${HIVE_JOIN_KEEP:-}" ] && echo $! >> "$HIVE_JOIN_KEEP"   # hive-join's watchdog spares this refresh
   fi
   [ -s "$CACHE" ] || exit 3
   m=$((age / 60))
