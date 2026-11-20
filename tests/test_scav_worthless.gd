@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_round_trip_and_old_save()
 	test_never_merges()
 	test_tooltip()
+	test_panel_shows_scav_row_with_reason()
 	test_kit_value_still_unmarked()
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
@@ -141,3 +142,23 @@ func test_tooltip() -> void:
 func test_kit_value_still_unmarked() -> void:
 	for i in ScavKits.KITS.size():
 		check(ScavKits.value(i) > 0 and ScavKits.value(i) < ItemRegistry.get_def(&"pistol").value, "kit %d value is the unmarked trader value under 200" % i)
+
+
+func test_panel_shows_scav_row_with_reason() -> void:
+	var p := Profile.new()
+	var cap := plain(&"cap")
+	var kit_gun := marked(&"pistol")
+	p.stash.auto_place(kit_gun)
+	p.stash.auto_place(cap)
+	var panel := WorkbenchPanel.new()
+	panel.setup(p)
+	panel.set_salvage_mode(true)
+	check(panel._rows.size() == 2, "salvage mode lists the cap and the scav pistol (%d rows)" % panel._rows.size())
+	check(panel.row(0).text.begins_with("Salvage ") and not panel.row(0).disabled, "salvageable row unchanged and enabled: " + panel.row(0).text + str(panel.row(0).disabled))
+	check(panel.row(1).disabled, "the scav row is disabled")
+	check(panel.row(1).text.contains("Scav issue") and panel.row(1).text.contains("can't be salvaged"), "the scav row shows the reason: " + panel.row(1).text)
+	panel.craft(1) # a scripted or pad press that bypasses the disabled button
+	check(kit_gun.owner_inventory == p.stash and p.credits == Profile.STARTING_CREDITS, "pressing the scav row salvages nothing")
+	check(Workbench.salvage_status(p, kit_gun) == Workbench.NOT_SALVAGEABLE_REASON, "the reason is not_salvageable")
+	check(panel.row(1).text.contains("Scav issue"), "still listed after the press")
+	panel.free()

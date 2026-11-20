@@ -26,7 +26,16 @@ PASS: merge_from refuses across the mark
 PASS: two marked stacks still merge
 PASS: tooltip notes Scav issue
 PASS: no note on an ordinary stack
+PASS: salvage mode lists the cap and the scav pistol (2 rows)
+PASS: salvageable row unchanged and enabled: Salvage Padded Cap
+-> 2 Scrapfalse
+PASS: the scav row is disabled
+PASS: the scav row shows the reason: Pistol
+Scav issue: can't be salvaged
+PASS: pressing the scav row salvages nothing
+PASS: the reason is not_salvageable
+PASS: still listed after the press
 PASS: kit 0 value is the unmarked trader value under 200
 PASS: kit 1 value is the unmarked trader value under 200
 PASS: kit 2 value is the unmarked trader value under 200
-scav worthless tests: 29 checks, 0 failed
+scav worthless tests: 36 checks, 0 failed
