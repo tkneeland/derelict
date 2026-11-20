@@ -24,6 +24,9 @@ const TRANSFER := &"transfer" ## item: int, from: grid. Quick-move between the o
 const BAG_MOVE := &"bag_move" ## item: int, from: grid. Quick-move between the bag and the pouch (bag open).
 const DROP := &"drop" ## item: int, from: grid. Drop a bag or pouch stack at the actor's feet as a pile (bag open).
 const WEAR := &"wear" ## item: int, from: grid. Start wearing an armor piece from the bag or pouch (bag open).
+## held: int, slot: StringName. Drag the held armor piece onto its armor slot (bag open, #309): the hand puts it back,
+## then the timed swap starts from the bag (WEAR). Refused unless the hand holds armor made for that slot.
+const WEAR_HELD := &"wear_held"
 const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int. A click with the cursor (#179).
 const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
 const RELEASE := &"release" ## The held stack goes back (origin, bag, pouch), else to the floor. Always allowed.
@@ -32,8 +35,6 @@ const MED := &"med" ## item: int. Start using that med from the bag (0: the best
 ## item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed (the offline
 ## cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
 const THROW := &"throw"
-## No fields (#326). Swap a spare battery from the bag into the flashlight (B): the charge must be low, a swap not running.
-const BATTERY := &"battery"
 ## A networked server only (#268, #36 S6): raid-rule intents, applied by NetServer with the shared raid's rules (reach and
 ## sight checked there), never by a Looting session. POWER: flip the level's one power switch. PAY: zone: int, pay the
 ## smuggler at that zone (its 1-based index in the raid's extract zones, the level's extract order).
@@ -56,13 +57,13 @@ const FIELDS := {
 	BAG_MOVE: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
 	DROP: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
 	WEAR: {"item": TYPE_INT, "from": TYPE_STRING_NAME},
+	WEAR_HELD: {"held": TYPE_INT, "slot": TYPE_STRING_NAME},
 	CELL: {"grid": TYPE_STRING_NAME, "cell": TYPE_VECTOR2I, "right": TYPE_BOOL, "item": TYPE_INT, "held": TYPE_INT},
 	PAINT: {"targets": TYPE_ARRAY, "one_each": TYPE_BOOL, "held": TYPE_INT},
 	RELEASE: {},
 	DOOR: {"door": TYPE_INT, "open": TYPE_BOOL},
 	MED: {"item": TYPE_INT},
 	THROW: {"item": TYPE_INT, "speed": TYPE_FLOAT},
-	BATTERY: {},
 	POWER: {},
 	PAY: {"zone": TYPE_INT},
 }
@@ -161,6 +162,16 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return why
 			if a == WEAR and not ArmorSet.fits(_stack(actor, from, intent.item)):
 				return NOT_WEARABLE # the same armor test Player.can_equip starts with
+		WEAR_HELD:
+			if not alive:
+				return DEAD
+			if not actor.bag_open or actor.hold == null or intent.held == 0:
+				return STATE
+			var why := _holds(actor, intent.held)
+			if why != OK:
+				return why
+			if not ArmorSet.fits(actor.hold.held, intent.slot):
+				return NOT_WEARABLE
 		CELL:
 			if not alive:
 				return DEAD
@@ -240,13 +251,6 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 			if why != OK:
 				return why
 			if _stack(actor, GRID_BAG, intent.item).def.quick_category != ItemDef.QUICK_THROW:
-				return NOT_USABLE
-		BATTERY: # what FlashlightBattery.start_swap re-checks
-			if not alive:
-				return DEAD
-			if p.battery.swapping or not p.battery.is_low():
-				return STATE
-			if not p.battery.has_spare(p.inventory):
 				return NOT_USABLE
 		POWER, PAY: # the server's raid rules decide these (NetServer, #268); a Looting session never applies one
 			return STATE
@@ -380,6 +384,11 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 			return actor.last_drop != null
 		WEAR:
 			return actor.player.start_equip(_stack(actor, intent.from, intent.item))
+		WEAR_HELD:
+			var uid: int = intent.held
+			actor._release_hold() # the piece goes back into a grid first; the swap itself starts from the bag
+			var found := actor.player.inventory.with_uid(uid)
+			return not found.is_empty() and actor.player.start_equip(found[0])
 		CELL:
 			var inv := grid(actor, intent.grid)
 			return actor.hold.right(inv, intent.cell) if intent.right else actor.hold.left(inv, intent.cell)
@@ -403,8 +412,6 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 		THROW:
 			var speed := clampf(intent.speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED)
 			return actor.player.throw_grenade(speed, _stack(actor, GRID_BAG, intent.item)) != null
-		BATTERY:
-			return actor.player.battery.start_swap(actor.player.inventory)
 	return false
 
 

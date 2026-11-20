@@ -29,7 +29,8 @@ const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
 const GUN_IDS: Array[StringName] = [&"pistol", &"rifle", &"smg"]
-const FREE_AMMO := 24
+## Seconds between scav kits, measured from the moment one is issued (#335).
+const SCAV_COOLDOWN := 900.0
 
 ## Where the profile is saved. Tests redirect this so they never touch the real file.
 static var save_path := "user://profile.json"
@@ -45,6 +46,10 @@ var armor := ArmorSet.new()
 ## Trader currency, saved with the profile.
 var credits := STARTING_CREDITS
 var free_kit_issued := false
+## Unix seconds the next scav kit can be issued (#335). 0 = ready; missing in older saves = ready.
+var scav_ready_at := 0.0
+## Clock for the scav cooldown, in unix seconds. Tests inject a fake one.
+var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
 ## Account XP, saved with the profile (missing in older saves = 0). Capped at the level-10 threshold.
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
@@ -63,6 +68,8 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## Successful extracts per derelict dock id (#414, planet card slice); death and MIA never count. Missing in older saves = {}.
+var extracts := {}
 ## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
 ## static save_path, today's local behaviour.
 var path := ""
@@ -132,6 +139,11 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
 	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
+	var counts = data.get("extracts", {})
+	if typeof(counts) == TYPE_DICTIONARY:
+		for id in counts:
+			if typeof(counts[id]) in [TYPE_INT, TYPE_FLOAT] and int(counts[id]) > 0:
+				loaded.extracts[str(id)] = int(counts[id])
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
@@ -141,6 +153,7 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(seen) == TYPE_ARRAY:
 		for id in seen:
 			loaded.tutorial_seen.append(str(id))
+	loaded.scav_ready_at = maxf(0.0, float(data.get("scav_ready_at", 0.0))) # missing in older files = ready (#335)
 	var known = data.get("learned", []) # missing in older files = none; an id that is no blueprint any more is dropped
 	if typeof(known) == TYPE_ARRAY:
 		for id in known:
@@ -166,7 +179,9 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"extracts": extracts,
 		"learned": Array(learned),
+		"scav_ready_at": scav_ready_at,
 	}
 
 
@@ -305,9 +320,17 @@ func award_xp(amount: int) -> int:
 	return level() - before
 
 
-## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put.
-func apply_extract(raid_inventory: Inventory = null) -> void:
+## Successful extracts from derelict `id` (#414).
+func extract_count(id: StringName) -> int:
+	return int(extracts.get(str(id), 0))
+
+
+## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put. `dock_id` is the
+## derelict the raid was started from (#414): its extract count goes up by 1; empty (guided or debug start) counts nowhere.
+func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") -> void:
 	_adopt(raid_inventory)
+	if dock_id != &"":
+		extracts[str(dock_id)] = extract_count(dock_id) + 1
 	raid_in_progress = false
 	_move_all(loadout, stash)
 	_move_all(pouch, stash)
@@ -343,16 +366,38 @@ func resolve_abandoned_raid() -> bool:
 	return true
 
 
-## Called when a raid starts: issues the free kit if the loadout holds no gun. Returns true if issued.
-func begin_raid() -> bool:
+## Seconds until the next scav kit can be issued; 0 when ready. `now` < 0 reads the profile's clock.
+func scav_seconds_left(now := -1.0) -> float:
+	if now < 0.0:
+		now = float(now_fn.call())
+	return maxf(0.0, scav_ready_at - now)
+
+
+## Called when a raid starts: issues a scav kit (ScavKits) if the loadout holds no gun and the cooldown has run out; the
+## first raid of a new profile (the guided one, tutorial not done) ignores the cooldown. `seed_value` picks the kit
+## (default: the clock, never the global RNG). A kit that does not fit changes nothing. Returns true if issued.
+func begin_raid(seed_value := -1) -> bool:
 	free_kit_issued = false
 	for s in loadout.items():
 		if GUN_IDS.has(s.def.id):
 			save()
 			return false
-	var gun := ItemStack.new(ItemRegistry.get_def(&"pistol"))
-	var ammo := ItemStack.new(ItemRegistry.get_def(&"ammo"), FREE_AMMO)
-	free_kit_issued = loadout.auto_place(gun) and loadout.auto_place(ammo)
+	var now := float(now_fn.call())
+	if tutorial_done and scav_seconds_left(now) > 0.0:
+		save()
+		return false
+	var placed: Array[ItemStack] = []
+	free_kit_issued = true
+	for s in ScavKits.stacks(ScavKits.pick_index(int(now) if seed_value < 0 else seed_value)):
+		if not loadout.auto_place(s):
+			free_kit_issued = false
+			break
+		placed.append(s)
+	if free_kit_issued:
+		scav_ready_at = now + SCAV_COOLDOWN
+	else:
+		for s in placed: # no partial kit
+			loadout.remove(s)
 	save()
 	return free_kit_issued
 

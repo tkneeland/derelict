@@ -260,6 +260,7 @@ func undock_to_space() -> void:
 	if not release_held():
 		return
 	ShipState.raid_from_space = false
+	ShipState.raid_dock = &""
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
 
@@ -340,6 +341,7 @@ func join_dev_server() -> void:
 ## The raid hand-off; a seam so tests can spy on it without changing scene.
 func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
+	ShipState.raid_dock = &"" # #414: no dock id, no count
 	profile.begin_raid() # re-check: the gun may have been moved to the stash
 	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)

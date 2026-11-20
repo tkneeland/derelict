@@ -1,11 +1,9 @@
-[384-godot] waiting: free 4686852 KB (need 4718592), godot running=0 (check 1/9)
-[384-godot] free 4757024 KB, no Godot running: starting
+[354-godot] free 5452768 KB, no Godot running: starting
 PASS import
 PASS tests/test_ambience.gd
 PASS tests/test_armor.gd
 PASS tests/test_bag.gd
 PASS tests/test_battery.gd
-PASS tests/test_blueprints.gd
 PASS tests/test_boss.gd
 PASS tests/test_boss_music.gd
 PASS tests/test_brute.gd
@@ -23,6 +21,7 @@ PASS tests/test_equip_raid.gd
 PASS tests/test_events.gd
 PASS tests/test_extracts.gd
 PASS tests/test_feedback.gd
+PASS tests/test_flake_hunt_signals.sh
 PASS tests/test_flight.gd
 PASS tests/test_flow.gd
 PASS tests/test_fog.gd
@@ -74,7 +73,6 @@ PASS tests/test_net_small.gd
 PASS tests/test_overworld.gd
 PASS tests/test_overworld2.gd
 PASS tests/test_pad.gd
-PASS tests/test_pad_coverage.gd
 PASS tests/test_pause_pad.gd
 PASS tests/test_player.gd
 PASS tests/test_profile.gd
@@ -84,7 +82,6 @@ PASS tests/test_raid.gd
 PASS tests/test_raid_intents.gd
 PASS tests/test_raid_runs.gd
 PASS tests/test_raid_summary.gd
-PASS tests/test_resource_refs.gd
 PASS tests/test_result_screen.gd
 PASS tests/test_scav.gd
 PASS tests/test_settings.gd
@@ -102,7 +99,7 @@ PASS tests/test_vent_moth.gd
 PASS tests/test_weapon_bar.gd
 PASS tests/test_workbench.gd
 PASS tests/test_xp.gd
-ALL PASSED (101 test files)
+ALL PASSED (99 test files)
 === import ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -344,412 +341,6 @@ PASS: gauge: red when low
 PASS: gauge: swap progress mid-swap
 PASS: gauge sits beside the weapon bar, not on it
 battery tests: 64 checks, 0 failed
-=== tests/test_blueprints.gd ===
-Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
-
-PASS: bp_ammo_cache is a registered single-stack item with a value
-PASS: bp_ammo_cache describes learning it
-PASS: bp_ammo_cache has an icon
-PASS: short label BAC is unique
-PASS: bp_medkit_assembly is a registered single-stack item with a value
-PASS: bp_medkit_assembly describes learning it
-PASS: bp_medkit_assembly has an icon
-PASS: short label BMD is unique
-PASS: bp_plate_carrier is a registered single-stack item with a value
-PASS: bp_plate_carrier describes learning it
-PASS: bp_plate_carrier has an icon
-PASS: short label BPC is unique
-PASS: there are common and rare blueprints
-PASS: the plate carrier is rare, the ammo cache is common
-PASS: ammo is no blueprint
-PASS: bp_ammo_cache input alien_alloy exists
-PASS: bp_ammo_cache: output 300 <= input 600 (no credits created)
-PASS: bp_ammo_cache: output 300 > 40% of input 600
-PASS: bp_medkit_assembly input bandage exists
-PASS: bp_medkit_assembly: output 150 <= input 160 (no credits created)
-PASS: bp_medkit_assembly: output 150 > 40% of input 160
-PASS: bp_plate_carrier input alien_alloy exists
-PASS: bp_plate_carrier: output 1200 <= input 1200 (no credits created)
-PASS: bp_plate_carrier: output 1200 > 40% of input 1200
-PASS: CRATE entry ammo exists
-PASS: CRATE entry medkit exists
-PASS: CRATE entry bandage exists
-PASS: CRATE entry scrap exists
-PASS: CRATE entry alien_alloy exists
-PASS: CRATE entry frag exists
-PASS: CRATE entry battery exists
-PASS: CRATE entry pistol exists
-PASS: CRATE entry smg exists
-PASS: CRATE entry rifle exists
-PASS: CRATE entry cap exists
-PASS: CRATE entry helmet exists
-PASS: CRATE entry vest exists
-PASS: CRATE entry plate exists
-PASS: CRATE entry pants exists
-PASS: CRATE entry greaves exists
-PASS: CRATE entry runners exists
-PASS: CRATE entry combat_boots exists
-PASS: VAULT entry rifle exists
-PASS: VAULT entry medkit exists
-PASS: VAULT entry alien_alloy exists
-PASS: VAULT entry helmet exists
-PASS: VAULT entry plate exists
-PASS: VAULT entry greaves exists
-PASS: VAULT entry combat_boots exists
-PASS: CAPTAIN_HIGH entry rifle exists
-PASS: CAPTAIN_HIGH entry medkit exists
-PASS: CAPTAIN_HIGH entry alien_alloy exists
-PASS: CAPTAIN_HIGH entry helmet exists
-PASS: CAPTAIN_HIGH entry plate exists
-PASS: MOB_GUN entry pistol exists
-PASS: MOB_GUN entry smg exists
-PASS: MOB_GUN entry rifle exists
-PASS: MOB_ARMOR entry cap exists
-PASS: MOB_ARMOR entry helmet exists
-PASS: MOB_ARMOR entry vest exists
-PASS: MOB_ARMOR entry plate exists
-PASS: MOB_ARMOR entry pants exists
-PASS: MOB_ARMOR entry greaves exists
-PASS: MOB_ARMOR entry runners exists
-PASS: MOB_ARMOR entry combat_boots exists
-PASS: CRAWLER entry scrap exists
-PASS: CRAWLER entry alien_alloy exists
-PASS: SPITTER entry scrap exists
-PASS: SPITTER entry alien_alloy exists
-PASS: BRUTE entry alien_alloy exists
-PASS: BRUTE entry scrap exists
-PASS: BRUTE entry vest exists
-PASS: BRUTE entry plate exists
-PASS: SCAV entry bandage exists
-PASS: SCAV entry scrap exists
-PASS: SCAV entry medkit exists
-PASS: SCAV entry frag exists
-PASS: SCAV entry cap exists
-PASS: SCAV entry vest exists
-PASS: SCAV entry alien_alloy exists
-PASS: SCAV_GUN entry pistol exists
-PASS: SCAV_GUN entry smg exists
-PASS: COMMON_BLUEPRINTS entry bp_ammo_cache exists
-PASS: COMMON_BLUEPRINTS entry bp_medkit_assembly exists
-PASS: RARE_BLUEPRINTS entry bp_plate_carrier exists
-PASS: the common blueprint roll holds only common blueprints (bp_ammo_cache)
-PASS: the common blueprint roll holds only common blueprints (bp_medkit_assembly)
-PASS: the rare blueprint roll holds only rare blueprints (bp_plate_carrier)
-PASS: CRATE has no rare blueprint (ammo)
-PASS: CRATE has no rare blueprint (medkit)
-PASS: CRATE has no rare blueprint (bandage)
-PASS: CRATE has no rare blueprint (scrap)
-PASS: CRATE has no rare blueprint (alien_alloy)
-PASS: CRATE has no rare blueprint (frag)
-PASS: CRATE has no rare blueprint (battery)
-PASS: CRATE has no rare blueprint (pistol)
-PASS: CRATE has no rare blueprint (smg)
-PASS: CRATE has no rare blueprint (rifle)
-PASS: CRATE has no rare blueprint (cap)
-PASS: CRATE has no rare blueprint (helmet)
-PASS: CRATE has no rare blueprint (vest)
-PASS: CRATE has no rare blueprint (plate)
-PASS: CRATE has no rare blueprint (pants)
-PASS: CRATE has no rare blueprint (greaves)
-PASS: CRATE has no rare blueprint (runners)
-PASS: CRATE has no rare blueprint (combat_boots)
-PASS: MOB_GUN has no rare blueprint (pistol)
-PASS: MOB_GUN has no rare blueprint (smg)
-PASS: MOB_GUN has no rare blueprint (rifle)
-PASS: MOB_ARMOR has no rare blueprint (cap)
-PASS: MOB_ARMOR has no rare blueprint (helmet)
-PASS: MOB_ARMOR has no rare blueprint (vest)
-PASS: MOB_ARMOR has no rare blueprint (plate)
-PASS: MOB_ARMOR has no rare blueprint (pants)
-PASS: MOB_ARMOR has no rare blueprint (greaves)
-PASS: MOB_ARMOR has no rare blueprint (runners)
-PASS: MOB_ARMOR has no rare blueprint (combat_boots)
-PASS: CRAWLER has no rare blueprint (scrap)
-PASS: CRAWLER has no rare blueprint (alien_alloy)
-PASS: SPITTER has no rare blueprint (scrap)
-PASS: SPITTER has no rare blueprint (alien_alloy)
-PASS: BRUTE has no rare blueprint (alien_alloy)
-PASS: BRUTE has no rare blueprint (scrap)
-PASS: BRUTE has no rare blueprint (vest)
-PASS: BRUTE has no rare blueprint (plate)
-PASS: SCAV has no rare blueprint (bandage)
-PASS: SCAV has no rare blueprint (scrap)
-PASS: SCAV has no rare blueprint (medkit)
-PASS: SCAV has no rare blueprint (frag)
-PASS: SCAV has no rare blueprint (cap)
-PASS: SCAV has no rare blueprint (vest)
-PASS: SCAV has no rare blueprint (alien_alloy)
-PASS: SCAV_GUN has no rare blueprint (pistol)
-PASS: SCAV_GUN has no rare blueprint (smg)
-PASS: COMMON_BLUEPRINTS has no rare blueprint (bp_ammo_cache)
-PASS: COMMON_BLUEPRINTS has no rare blueprint (bp_medkit_assembly)
-PASS: crate seed 38 holds no rare blueprint
-PASS: crate seed 57 holds no rare blueprint
-PASS: crate seed 67 holds no rare blueprint
-PASS: crate seed 85 holds no rare blueprint
-PASS: crate seed 104 holds no rare blueprint
-PASS: crate seed 112 holds no rare blueprint
-PASS: crate seed 117 holds no rare blueprint
-PASS: crate seed 119 holds no rare blueprint
-PASS: crate seed 121 holds no rare blueprint
-PASS: crate seed 147 holds no rare blueprint
-PASS: crate seed 168 holds no rare blueprint
-PASS: crate seed 195 holds no rare blueprint
-PASS: crate seed 206 holds no rare blueprint
-PASS: crate seed 234 holds no rare blueprint
-PASS: crate seed 237 holds no rare blueprint
-PASS: crate seed 256 holds no rare blueprint
-PASS: crate seed 294 holds no rare blueprint
-PASS: crate seed 326 holds no rare blueprint
-PASS: crate seed 333 holds no rare blueprint
-PASS: crate seed 360 holds no rare blueprint
-PASS: crate seed 370 holds no rare blueprint
-PASS: crate seed 393 holds no rare blueprint
-PASS: crate seed 395 holds no rare blueprint
-PASS: crate seed 406 holds no rare blueprint
-PASS: crate seed 410 holds no rare blueprint
-PASS: crate seed 441 holds no rare blueprint
-PASS: crate seed 445 holds no rare blueprint
-PASS: crate seed 464 holds no rare blueprint
-PASS: crate seed 493 holds no rare blueprint
-PASS: crate seed 494 holds no rare blueprint
-PASS: crate seed 521 holds no rare blueprint
-PASS: crate seed 529 holds no rare blueprint
-PASS: crate seed 535 holds no rare blueprint
-PASS: crate seed 548 holds no rare blueprint
-PASS: crate seed 583 holds no rare blueprint
-PASS: crate seed 589 holds no rare blueprint
-PASS: crate seed 591 holds no rare blueprint
-PASS: mob seed 12 holds no rare blueprint
-PASS: mob seed 29 holds no rare blueprint
-PASS: mob seed 55 holds no rare blueprint
-PASS: mob seed 87 holds no rare blueprint
-PASS: mob seed 105 holds no rare blueprint
-PASS: mob seed 115 holds no rare blueprint
-PASS: mob seed 144 holds no rare blueprint
-PASS: mob seed 146 holds no rare blueprint
-PASS: mob seed 188 holds no rare blueprint
-PASS: mob seed 191 holds no rare blueprint
-PASS: mob seed 197 holds no rare blueprint
-PASS: mob seed 206 holds no rare blueprint
-PASS: mob seed 228 holds no rare blueprint
-PASS: mob seed 256 holds no rare blueprint
-PASS: mob seed 268 holds no rare blueprint
-PASS: mob seed 281 holds no rare blueprint
-PASS: mob seed 297 holds no rare blueprint
-PASS: mob seed 298 holds no rare blueprint
-PASS: mob seed 326 holds no rare blueprint
-PASS: mob seed 395 holds no rare blueprint
-PASS: mob seed 398 holds no rare blueprint
-PASS: mob seed 413 holds no rare blueprint
-PASS: mob seed 463 holds no rare blueprint
-PASS: mob seed 477 holds no rare blueprint
-PASS: mob seed 491 holds no rare blueprint
-PASS: mob seed 494 holds no rare blueprint
-PASS: mob seed 521 holds no rare blueprint
-PASS: mob seed 529 holds no rare blueprint
-PASS: mob seed 538 holds no rare blueprint
-PASS: mob seed 549 holds no rare blueprint
-PASS: mob seed 550 holds no rare blueprint
-PASS: mob seed 555 holds no rare blueprint
-PASS: mob seed 567 holds no rare blueprint
-PASS: mob seed 572 holds no rare blueprint
-PASS: mob seed 584 holds no rare blueprint
-PASS: mob seed 589 holds no rare blueprint
-PASS: crawler seed 26 holds no rare blueprint
-PASS: crawler seed 63 holds no rare blueprint
-PASS: crawler seed 73 holds no rare blueprint
-PASS: crawler seed 77 holds no rare blueprint
-PASS: crawler seed 118 holds no rare blueprint
-PASS: crawler seed 127 holds no rare blueprint
-PASS: crawler seed 135 holds no rare blueprint
-PASS: crawler seed 172 holds no rare blueprint
-PASS: crawler seed 189 holds no rare blueprint
-PASS: crawler seed 200 holds no rare blueprint
-PASS: crawler seed 221 holds no rare blueprint
-PASS: crawler seed 231 holds no rare blueprint
-PASS: crawler seed 233 holds no rare blueprint
-PASS: crawler seed 247 holds no rare blueprint
-PASS: crawler seed 278 holds no rare blueprint
-PASS: crawler seed 306 holds no rare blueprint
-PASS: crawler seed 307 holds no rare blueprint
-PASS: crawler seed 311 holds no rare blueprint
-PASS: crawler seed 337 holds no rare blueprint
-PASS: crawler seed 342 holds no rare blueprint
-PASS: crawler seed 351 holds no rare blueprint
-PASS: crawler seed 386 holds no rare blueprint
-PASS: crawler seed 395 holds no rare blueprint
-PASS: crawler seed 411 holds no rare blueprint
-PASS: crawler seed 428 holds no rare blueprint
-PASS: crawler seed 431 holds no rare blueprint
-PASS: crawler seed 433 holds no rare blueprint
-PASS: crawler seed 439 holds no rare blueprint
-PASS: crawler seed 440 holds no rare blueprint
-PASS: crawler seed 471 holds no rare blueprint
-PASS: crawler seed 480 holds no rare blueprint
-PASS: crawler seed 493 holds no rare blueprint
-PASS: crawler seed 520 holds no rare blueprint
-PASS: crawler seed 575 holds no rare blueprint
-PASS: crawler seed 582 holds no rare blueprint
-PASS: spitter seed 26 holds no rare blueprint
-PASS: spitter seed 63 holds no rare blueprint
-PASS: spitter seed 73 holds no rare blueprint
-PASS: spitter seed 77 holds no rare blueprint
-PASS: spitter seed 118 holds no rare blueprint
-PASS: spitter seed 127 holds no rare blueprint
-PASS: spitter seed 135 holds no rare blueprint
-PASS: spitter seed 172 holds no rare blueprint
-PASS: spitter seed 189 holds no rare blueprint
-PASS: spitter seed 200 holds no rare blueprint
-PASS: spitter seed 221 holds no rare blueprint
-PASS: spitter seed 231 holds no rare blueprint
-PASS: spitter seed 233 holds no rare blueprint
-PASS: spitter seed 247 holds no rare blueprint
-PASS: spitter seed 278 holds no rare blueprint
-PASS: spitter seed 306 holds no rare blueprint
-PASS: spitter seed 307 holds no rare blueprint
-PASS: spitter seed 311 holds no rare blueprint
-PASS: spitter seed 337 holds no rare blueprint
-PASS: spitter seed 342 holds no rare blueprint
-PASS: spitter seed 351 holds no rare blueprint
-PASS: spitter seed 386 holds no rare blueprint
-PASS: spitter seed 395 holds no rare blueprint
-PASS: spitter seed 411 holds no rare blueprint
-PASS: spitter seed 428 holds no rare blueprint
-PASS: spitter seed 431 holds no rare blueprint
-PASS: spitter seed 433 holds no rare blueprint
-PASS: spitter seed 439 holds no rare blueprint
-PASS: spitter seed 440 holds no rare blueprint
-PASS: spitter seed 471 holds no rare blueprint
-PASS: spitter seed 480 holds no rare blueprint
-PASS: spitter seed 493 holds no rare blueprint
-PASS: spitter seed 520 holds no rare blueprint
-PASS: spitter seed 575 holds no rare blueprint
-PASS: spitter seed 582 holds no rare blueprint
-PASS: brute seed 13 holds no rare blueprint
-PASS: brute seed 46 holds no rare blueprint
-PASS: brute seed 58 holds no rare blueprint
-PASS: brute seed 60 holds no rare blueprint
-PASS: brute seed 81 holds no rare blueprint
-PASS: brute seed 147 holds no rare blueprint
-PASS: brute seed 163 holds no rare blueprint
-PASS: brute seed 168 holds no rare blueprint
-PASS: brute seed 169 holds no rare blueprint
-PASS: brute seed 178 holds no rare blueprint
-PASS: brute seed 187 holds no rare blueprint
-PASS: brute seed 204 holds no rare blueprint
-PASS: brute seed 280 holds no rare blueprint
-PASS: brute seed 294 holds no rare blueprint
-PASS: brute seed 296 holds no rare blueprint
-PASS: brute seed 303 holds no rare blueprint
-PASS: brute seed 332 holds no rare blueprint
-PASS: brute seed 336 holds no rare blueprint
-PASS: brute seed 339 holds no rare blueprint
-PASS: brute seed 361 holds no rare blueprint
-PASS: brute seed 370 holds no rare blueprint
-PASS: brute seed 393 holds no rare blueprint
-PASS: brute seed 419 holds no rare blueprint
-PASS: brute seed 428 holds no rare blueprint
-PASS: brute seed 451 holds no rare blueprint
-PASS: brute seed 453 holds no rare blueprint
-PASS: brute seed 473 holds no rare blueprint
-PASS: brute seed 482 holds no rare blueprint
-PASS: brute seed 491 holds no rare blueprint
-PASS: brute seed 497 holds no rare blueprint
-PASS: brute seed 511 holds no rare blueprint
-PASS: brute seed 535 holds no rare blueprint
-PASS: brute seed 545 holds no rare blueprint
-PASS: brute seed 548 holds no rare blueprint
-PASS: brute seed 566 holds no rare blueprint
-PASS: brute seed 572 holds no rare blueprint
-PASS: brute seed 583 holds no rare blueprint
-PASS: brute seed 588 holds no rare blueprint
-PASS: brute seed 595 holds no rare blueprint
-PASS: scav seed 12 holds no rare blueprint
-PASS: scav seed 18 holds no rare blueprint
-PASS: scav seed 23 holds no rare blueprint
-PASS: scav seed 26 holds no rare blueprint
-PASS: scav seed 63 holds no rare blueprint
-PASS: scav seed 73 holds no rare blueprint
-PASS: scav seed 113 holds no rare blueprint
-PASS: scav seed 127 holds no rare blueprint
-PASS: scav seed 135 holds no rare blueprint
-PASS: scav seed 145 holds no rare blueprint
-PASS: scav seed 156 holds no rare blueprint
-PASS: scav seed 165 holds no rare blueprint
-PASS: scav seed 172 holds no rare blueprint
-PASS: scav seed 190 holds no rare blueprint
-PASS: scav seed 220 holds no rare blueprint
-PASS: scav seed 231 holds no rare blueprint
-PASS: scav seed 233 holds no rare blueprint
-PASS: scav seed 246 holds no rare blueprint
-PASS: scav seed 247 holds no rare blueprint
-PASS: scav seed 261 holds no rare blueprint
-PASS: scav seed 337 holds no rare blueprint
-PASS: scav seed 367 holds no rare blueprint
-PASS: scav seed 377 holds no rare blueprint
-PASS: scav seed 395 holds no rare blueprint
-PASS: scav seed 404 holds no rare blueprint
-PASS: scav seed 422 holds no rare blueprint
-PASS: scav seed 439 holds no rare blueprint
-PASS: scav seed 445 holds no rare blueprint
-PASS: scav seed 471 holds no rare blueprint
-PASS: scav seed 476 holds no rare blueprint
-PASS: scav seed 493 holds no rare blueprint
-PASS: scav seed 501 holds no rare blueprint
-PASS: scav seed 527 holds no rare blueprint
-PASS: scav seed 550 holds no rare blueprint
-PASS: scav seed 551 holds no rare blueprint
-PASS: scav seed 572 holds no rare blueprint
-PASS: scav seed 575 holds no rare blueprint
-PASS: scav seed 584 holds no rare blueprint
-PASS: scav seed 597 holds no rare blueprint
-PASS: common blueprints do drop from crates and bodies (221 found)
-PASS: the captain can drop the rare blueprint (219 of 600)
-PASS: a vault crate can drop the rare blueprint (146 of 600)
-PASS: the same seed gives the same vault contents
-PASS: an unlearned blueprint in the stash is learnable
-PASS: no extra recipe before learning
-PASS: learning succeeds
-PASS: the recipe is learned
-PASS: the blueprint item is consumed
-PASS: the recipe joins the workbench list
-PASS: it sits after the built-in ones
-PASS: nothing left to learn
-PASS: learning one leaves the other blueprint
-PASS: no blueprint in the stash: nothing to learn
-PASS: a stack that is in no inventory cannot be learned
-PASS: a blueprint in the loadout is not learned (the stash only)
-PASS: a non-blueprint is not learned
-PASS: a duplicate of a learned blueprint is not consumed
-PASS: the duplicate stays as a stash item to sell or trade
-PASS: a client mirror never learns
-PASS: a learned recipe is saved and loaded
-PASS: the consumed blueprint stays consumed after load
-PASS: a learned recipe survives death
-PASS: and is still saved after death
-PASS: a save from before blueprints loads with none learned
-PASS: an unknown or duplicate id in a save is dropped
-PASS: a malformed learned list is ignored
-PASS: the learned recipe needs its inputs
-PASS: crafting it yields 300 ammo for 1 alloy
-PASS: the rare blueprint's recipe crafts a plate carrier
-PASS: an unlearned blueprint sells to the trader at 40% of its value (320)
-PASS: selling removes it and learns nothing
-PASS: a Learn row per blueprint in the stash
-PASS: the panel with learn rows is on screen
-PASS: learn row 5 stays inside the panel
-PASS: learn row line fits: "Learn Ammo Cache"
-PASS: learn row line fits: "new recipe: 5.56 Ammo"
-PASS: learn row font is a multiple of 8
-PASS: learn row 6 stays inside the panel
-PASS: learn row line fits: "Learn Plate Carrier"
-PASS: learn row line fits: "new recipe: Plate Carrier"
-PASS: learn row font is a multiple of 8
-PASS: pressing a learn row learns it and consumes the item
-PASS: the new recipe row replaces the learn row
-PASS: the other blueprint still has its learn row
-blueprint tests: 402 checks, 0 failed
 === tests/test_boss.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -875,7 +466,7 @@ PASS: the captain's body always holds exactly one ID card (50 seeds)
 PASS: and one guaranteed high-tier roll (50 seeds)
 PASS: the high-tier table is rifle- and medkit-tier ([&"rifle", &"medkit", &"alien_alloy", &"helmet", &"plate"])
 PASS: a dead captain stays down as one lootable body
-PASS: its body holds the captain's ID card ([&"captain_id", &"medkit", &"ammo", &"bp_plate_carrier"])
+PASS: its body holds the captain's ID card ([&"captain_id", &"medkit", &"ammo"])
 PASS: every raid spawns one captain (got 1)
 PASS: the captain is in its lair
 PASS: the captain stands on the lair floor in phase 1
@@ -883,7 +474,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (44)
+PASS: lights elsewhere on the map are untouched (39)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -999,9 +590,9 @@ PASS: brutes are rare but real: 26 of 40 maps have some, 14 have none
 PASS: gunner, crawler, scavenger, spitter, crate and door picks are the same with or without brute markers
 PASS: the guided first raid clears every brute spawn
 PASS: main spawns one brute per Level.brute_spawns (2)
-PASS: brute at (1986.503, 271.9253) stands on a walkable floor
+PASS: brute at (2002.503, 127.9253) stands on a walkable floor
 PASS: spawned brute hunts the player
-PASS: brute at (946.4993, 415.9253) stands on a walkable floor
+PASS: brute at (306.5002, 415.9253) stands on a walkable floor
 PASS: spawned brute hunts the player
 brute tests: 64 checks, 0 failed
 === tests/test_camera.gd ===
@@ -1495,7 +1086,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(0, 0), (3, 0)])
+PASS: the raid map has empty hull cells ([(5, 0)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -1574,14 +1165,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (324.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (324.0005, 271.9253) is below the top floor
+PASS: crawler at (1668.0, 271.9253) stands on a walkable floor
+PASS: crawler at (1668.0, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (996.0005, 415.9253) stands on a walkable floor
-PASS: crawler at (996.0005, 415.9253) is below the top floor
+PASS: crawler at (324.0005, 415.9253) stands on a walkable floor
+PASS: crawler at (324.0005, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (771.9997, 559.924) stands on a walkable floor
-PASS: crawler at (771.9997, 559.924) is below the top floor
+PASS: crawler at (324.0005, 559.9252) stands on a walkable floor
+PASS: crawler at (324.0005, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 === tests/test_dark.gd ===
@@ -1730,7 +1321,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 3 of 3)
+PASS: main spawns the level's doors (got 11 of 11)
 door tests: 35 checks, 0 failed
 === tests/test_durability.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -1952,7 +1543,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1185.975, 328.0667))
+PASS: it stays in world space over the target ((1185.047, 327.9006))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -1976,6 +1567,21 @@ PASS: [video] screen_shake is saved as false
 PASS: load_settings restores shake off
 PASS: toggling back on persists too
 feedback tests: 41 checks, 0 failed
+=== tests/test_flake_hunt_signals.sh ===
+PASS: INT mid-hunt exits 130
+PASS: INT mid-hunt leaves no stand-in running
+PASS: INT mid-hunt removes temp dir
+PASS: double INT to process group, stand-ins ignore TERM exits 130
+PASS: double INT to process group, stand-ins ignore TERM leaves no stand-in running
+PASS: double INT to process group, stand-ins ignore TERM removes temp dir
+PASS: TERM mid-hunt exits 143
+PASS: TERM mid-hunt leaves no stand-in running
+PASS: TERM mid-hunt removes temp dir
+PASS: double TERM, stand-ins ignore TERM exits 143
+PASS: double TERM, stand-ins ignore TERM leaves no stand-in running
+PASS: double TERM, stand-ins ignore TERM removes temp dir
+PASS: all-pass hunt
+PASS: all-fail hunt
 === tests/test_flight.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -2147,7 +1753,7 @@ PASS: U5: lower west-face tile of the stair in front of the cover block is LIT
 PASS: U5: floor tile under the player is LIT
 PASS: U5: +12 px grow of the sight polygon is a single polygon
 PASS: U5: every tile with a corner in sight is LIT (387 tiles, 0 violations)
-PASS: U10: view rect [P: (-32.0, 696.0), S: (704.0, 424.0)] contains the clamped screen rect (0,728)-(640,1088)
+PASS: U10: view rect [P: (-32.0, 695.9999), S: (704.0, 424.0001)] contains the clamped screen rect (0,728)-(640,1088)
 PASS: U10: view rect contains the eye
 PASS: U10: open-air point at x=600 on the ground storey is visible
 PASS: U10: tile in LOS near the top screen edge is LIT
@@ -2179,9 +1785,9 @@ PASS: U11c: and stay visible
 PASS: U11d: the first world is gone
 PASS: U11d: hiding is still active for the second world's fog
 PASS: U11d: hiding is inactive once every fog has left the tree
-U12: frames=120 ticks=917 beyond_view=37 below=0 jumps=0 away=0 late=0
-PASS: U12: 120 real frames and 917 fog ticks checked
-PASS: U12: the camera left the classified view rect on some frames (37)
+U12: frames=120 ticks=851 beyond_view=39 below=0 jumps=0 away=0 late=0
+PASS: U12: 120 real frames and 851 fog ticks checked
+PASS: U12: the camera left the classified view rect on some frames (39)
 PASS: U12: clear, remembered and opaque fog were all drawn
 PASS: U12: no non-LIT tile is drawn below min(target, previous alpha) (got 0)
 PASS: U12: no tile's alpha jumps more than one tick's step (got 0)
@@ -2464,102 +2070,52 @@ PASS: pause menu settings 'SFX volume' ends at x 281 (box x 313, bottom 129), in
 PASS: pause menu settings 'Master volume' ends at x 298 (box x 313, bottom 109), inside 640x360
 PASS: pause menu settings 'Settings' ends at x 266 (box x 417, bottom 92), inside 640x360
 PASS: pause menu settings has visible text to check
-PASS: the pause menu controls page panel [P: (243.5, 21.0), S: (153.0, 318.0)] is inside 640x360
-PASS: pause menu controls 'Back' ends at x 267 (box x 396, bottom 339), inside 640x360
-PASS: pause menu controls 'R' ends at x 363 (box x 363, bottom 318), inside 640x360
-PASS: pause menu controls 'Restart (result)' ends at x 327 (box x 353, bottom 318), inside 640x360
-PASS: pause menu controls 'Equal' ends at x 385 (box x 385, bottom 305), inside 640x360
-PASS: pause menu controls 'SFX volume up' ends at x 317 (box x 353, bottom 305), inside 640x360
-PASS: pause menu controls 'Minus' ends at x 386 (box x 386, bottom 292), inside 640x360
-PASS: pause menu controls 'SFX volume down' ends at x 331 (box x 353, bottom 292), inside 640x360
-PASS: pause menu controls 'F9' ends at x 368 (box x 368, bottom 279), inside 640x360
-PASS: pause menu controls 'Ambience' ends at x 288 (box x 353, bottom 279), inside 640x360
-PASS: pause menu controls 'F8' ends at x 368 (box x 368, bottom 266), inside 640x360
-PASS: pause menu controls 'Screen shake' ends at x 311 (box x 353, bottom 266), inside 640x360
-PASS: pause menu controls 'M' ends at x 364 (box x 364, bottom 253), inside 640x360
-PASS: pause menu controls 'Minimap' ends at x 282 (box x 353, bottom 253), inside 640x360
-PASS: pause menu controls 'B' ends at x 363 (box x 363, bottom 240), inside 640x360
-PASS: pause menu controls 'Swap battery' ends at x 312 (box x 353, bottom 240), inside 640x360
-PASS: pause menu controls 'V' ends at x 364 (box x 364, bottom 227), inside 640x360
-PASS: pause menu controls 'Flashlight' ends at x 296 (box x 353, bottom 227), inside 640x360
-PASS: pause menu controls 'Tab' ends at x 374 (box x 374, bottom 214), inside 640x360
-PASS: pause menu controls 'Inventory' ends at x 296 (box x 353, bottom 214), inside 640x360
-PASS: pause menu controls 'E' ends at x 362 (box x 362, bottom 201), inside 640x360
-PASS: pause menu controls 'Interact / loot' ends at x 321 (box x 353, bottom 201), inside 640x360
-PASS: pause menu controls 'X' ends at x 371 (box x 371, bottom 188), inside 640x360
-PASS: pause menu controls 'Use item (no items yet)' ends at x 360 (box x 360, bottom 188), inside 640x360
-PASS: pause menu controls 'Q' ends at x 363 (box x 363, bottom 175), inside 640x360
-PASS: pause menu controls 'Throw (hold: pick)' ends at x 336 (box x 353, bottom 175), inside 640x360
-PASS: pause menu controls 'F' ends at x 362 (box x 362, bottom 162), inside 640x360
-PASS: pause menu controls 'Heal (hold: pick)' ends at x 328 (box x 353, bottom 162), inside 640x360
-PASS: pause menu controls 'R' ends at x 363 (box x 363, bottom 149), inside 640x360
-PASS: pause menu controls 'Reload' ends at x 277 (box x 353, bottom 149), inside 640x360
+PASS: the pause menu controls page panel [P: (243.5, 5.5), S: (153.0, 349.0)] is inside 640x360
+PASS: pause menu controls 'Back' ends at x 267 (box x 396, bottom 354), inside 640x360
+PASS: pause menu controls 'R' ends at x 363 (box x 363, bottom 331), inside 640x360
+PASS: pause menu controls 'Restart (result)' ends at x 327 (box x 353, bottom 331), inside 640x360
+PASS: pause menu controls 'Equal' ends at x 385 (box x 385, bottom 316), inside 640x360
+PASS: pause menu controls 'SFX volume up' ends at x 317 (box x 353, bottom 316), inside 640x360
+PASS: pause menu controls 'Minus' ends at x 386 (box x 386, bottom 301), inside 640x360
+PASS: pause menu controls 'SFX volume down' ends at x 331 (box x 353, bottom 301), inside 640x360
+PASS: pause menu controls 'F9' ends at x 368 (box x 368, bottom 286), inside 640x360
+PASS: pause menu controls 'Ambience' ends at x 288 (box x 353, bottom 286), inside 640x360
+PASS: pause menu controls 'F8' ends at x 368 (box x 368, bottom 271), inside 640x360
+PASS: pause menu controls 'Screen shake' ends at x 311 (box x 353, bottom 271), inside 640x360
+PASS: pause menu controls 'M' ends at x 364 (box x 364, bottom 256), inside 640x360
+PASS: pause menu controls 'Minimap' ends at x 282 (box x 353, bottom 256), inside 640x360
+PASS: pause menu controls 'V' ends at x 364 (box x 364, bottom 241), inside 640x360
+PASS: pause menu controls 'Flashlight' ends at x 296 (box x 353, bottom 241), inside 640x360
+PASS: pause menu controls 'Tab' ends at x 374 (box x 374, bottom 226), inside 640x360
+PASS: pause menu controls 'Inventory' ends at x 296 (box x 353, bottom 226), inside 640x360
+PASS: pause menu controls 'E' ends at x 362 (box x 362, bottom 211), inside 640x360
+PASS: pause menu controls 'Interact / loot' ends at x 321 (box x 353, bottom 211), inside 640x360
+PASS: pause menu controls 'X' ends at x 371 (box x 371, bottom 196), inside 640x360
+PASS: pause menu controls 'Use item (no items yet)' ends at x 360 (box x 360, bottom 196), inside 640x360
+PASS: pause menu controls 'Q' ends at x 363 (box x 363, bottom 181), inside 640x360
+PASS: pause menu controls 'Throw (hold: pick)' ends at x 336 (box x 353, bottom 181), inside 640x360
+PASS: pause menu controls 'F' ends at x 362 (box x 362, bottom 166), inside 640x360
+PASS: pause menu controls 'Heal (hold: pick)' ends at x 328 (box x 353, bottom 166), inside 640x360
+PASS: pause menu controls 'R' ends at x 363 (box x 363, bottom 151), inside 640x360
+PASS: pause menu controls 'Reload' ends at x 277 (box x 353, bottom 151), inside 640x360
 PASS: pause menu controls 'C' ends at x 363 (box x 363, bottom 136), inside 640x360
 PASS: pause menu controls 'Melee' ends at x 270 (box x 353, bottom 136), inside 640x360
-PASS: pause menu controls 'Mouse L' ends at x 396 (box x 396, bottom 123), inside 640x360
-PASS: pause menu controls 'Fire' ends at x 262 (box x 353, bottom 123), inside 640x360
-PASS: pause menu controls 'Space' ends at x 386 (box x 386, bottom 110), inside 640x360
-PASS: pause menu controls 'Jump' ends at x 268 (box x 353, bottom 110), inside 640x360
-PASS: pause menu controls 'S' ends at x 363 (box x 363, bottom 97), inside 640x360
-PASS: pause menu controls 'Move down (ladder)' ends at x 344 (box x 353, bottom 97), inside 640x360
-PASS: pause menu controls 'W' ends at x 364 (box x 364, bottom 84), inside 640x360
-PASS: pause menu controls 'Move up (ladder)' ends at x 330 (box x 353, bottom 84), inside 640x360
-PASS: pause menu controls 'D' ends at x 363 (box x 363, bottom 71), inside 640x360
-PASS: pause menu controls 'Move right' ends at x 298 (box x 353, bottom 71), inside 640x360
-PASS: pause menu controls 'A' ends at x 363 (box x 363, bottom 58), inside 640x360
-PASS: pause menu controls 'Move left' ends at x 292 (box x 353, bottom 58), inside 640x360
-PASS: pause menu controls 'Esc' ends at x 374 (box x 374, bottom 45), inside 640x360
-PASS: pause menu controls 'Menu / release mouse' ends at x 353 (box x 353, bottom 45), inside 640x360
-PASS: pause menu controls 'Controls' ends at x 290 (box x 396, bottom 32), inside 640x360
+PASS: pause menu controls 'Mouse L' ends at x 396 (box x 396, bottom 121), inside 640x360
+PASS: pause menu controls 'Fire' ends at x 262 (box x 353, bottom 121), inside 640x360
+PASS: pause menu controls 'Space' ends at x 386 (box x 386, bottom 106), inside 640x360
+PASS: pause menu controls 'Jump' ends at x 268 (box x 353, bottom 106), inside 640x360
+PASS: pause menu controls 'S' ends at x 363 (box x 363, bottom 91), inside 640x360
+PASS: pause menu controls 'Move down (ladder)' ends at x 344 (box x 353, bottom 91), inside 640x360
+PASS: pause menu controls 'W' ends at x 364 (box x 364, bottom 76), inside 640x360
+PASS: pause menu controls 'Move up (ladder)' ends at x 330 (box x 353, bottom 76), inside 640x360
+PASS: pause menu controls 'D' ends at x 363 (box x 363, bottom 61), inside 640x360
+PASS: pause menu controls 'Move right' ends at x 298 (box x 353, bottom 61), inside 640x360
+PASS: pause menu controls 'A' ends at x 363 (box x 363, bottom 46), inside 640x360
+PASS: pause menu controls 'Move left' ends at x 292 (box x 353, bottom 46), inside 640x360
+PASS: pause menu controls 'Esc' ends at x 374 (box x 374, bottom 31), inside 640x360
+PASS: pause menu controls 'Menu / release mouse' ends at x 353 (box x 353, bottom 31), inside 640x360
+PASS: pause menu controls 'Controls' ends at x 290 (box x 396, bottom 16), inside 640x360
 PASS: pause menu controls has visible text to check
-PASS: the pause menu controls page (pad) panel [P: (195.5, 21.0), S: (249.0, 318.0)] is inside 640x360
-PASS: pause menu controls (pad) 'Back' ends at x 219 (box x 444, bottom 339), inside 640x360
-PASS: pause menu controls (pad) 'Menu' ends at x 334 (box x 334, bottom 318), inside 640x360
-PASS: pause menu controls (pad) 'Restart (result)' ends at x 279 (box x 305, bottom 318), inside 640x360
-PASS: pause menu controls (pad) 'Settings: SFX volume' ends at x 417 (box x 417, bottom 305), inside 640x360
-PASS: pause menu controls (pad) 'SFX volume up' ends at x 269 (box x 305, bottom 305), inside 640x360
-PASS: pause menu controls (pad) 'Settings: SFX volume' ends at x 417 (box x 417, bottom 292), inside 640x360
-PASS: pause menu controls (pad) 'SFX volume down' ends at x 283 (box x 305, bottom 292), inside 640x360
-PASS: pause menu controls (pad) 'Settings: Ambience volume' ends at x 444 (box x 444, bottom 279), inside 640x360
-PASS: pause menu controls (pad) 'Ambience' ends at x 240 (box x 305, bottom 279), inside 640x360
-PASS: pause menu controls (pad) 'Settings: Screen shake' ends at x 427 (box x 427, bottom 266), inside 640x360
-PASS: pause menu controls (pad) 'Screen shake' ends at x 263 (box x 305, bottom 266), inside 640x360
-PASS: pause menu controls (pad) 'unbound' ends at x 353 (box x 353, bottom 253), inside 640x360
-PASS: pause menu controls (pad) 'Minimap' ends at x 234 (box x 305, bottom 253), inside 640x360
-PASS: pause menu controls (pad) 'unbound' ends at x 353 (box x 353, bottom 240), inside 640x360
-PASS: pause menu controls (pad) 'Swap battery' ends at x 264 (box x 305, bottom 240), inside 640x360
-PASS: pause menu controls (pad) 'R3' ends at x 321 (box x 321, bottom 227), inside 640x360
-PASS: pause menu controls (pad) 'Flashlight' ends at x 248 (box x 305, bottom 227), inside 640x360
-PASS: pause menu controls (pad) 'View' ends at x 331 (box x 331, bottom 214), inside 640x360
-PASS: pause menu controls (pad) 'Inventory' ends at x 248 (box x 305, bottom 214), inside 640x360
-PASS: pause menu controls (pad) 'X' ends at x 316 (box x 316, bottom 201), inside 640x360
-PASS: pause menu controls (pad) 'Interact / loot' ends at x 273 (box x 305, bottom 201), inside 640x360
-PASS: pause menu controls (pad) 'LT' ends at x 326 (box x 326, bottom 188), inside 640x360
-PASS: pause menu controls (pad) 'Use item (no items yet)' ends at x 312 (box x 312, bottom 188), inside 640x360
-PASS: pause menu controls (pad) 'LB' ends at x 320 (box x 320, bottom 175), inside 640x360
-PASS: pause menu controls (pad) 'Throw (hold: pick)' ends at x 288 (box x 305, bottom 175), inside 640x360
-PASS: pause menu controls (pad) 'D-Down' ends at x 346 (box x 346, bottom 162), inside 640x360
-PASS: pause menu controls (pad) 'Heal (hold: pick)' ends at x 280 (box x 305, bottom 162), inside 640x360
-PASS: pause menu controls (pad) 'Y' ends at x 316 (box x 316, bottom 149), inside 640x360
-PASS: pause menu controls (pad) 'Reload' ends at x 229 (box x 305, bottom 149), inside 640x360
-PASS: pause menu controls (pad) 'RT' ends at x 320 (box x 320, bottom 136), inside 640x360
-PASS: pause menu controls (pad) 'Melee' ends at x 222 (box x 305, bottom 136), inside 640x360
-PASS: pause menu controls (pad) 'RB' ends at x 321 (box x 321, bottom 123), inside 640x360
-PASS: pause menu controls (pad) 'Fire' ends at x 214 (box x 305, bottom 123), inside 640x360
-PASS: pause menu controls (pad) 'A' ends at x 315 (box x 315, bottom 110), inside 640x360
-PASS: pause menu controls (pad) 'Jump' ends at x 220 (box x 305, bottom 110), inside 640x360
-PASS: pause menu controls (pad) 'L Stick / B' ends at x 363 (box x 363, bottom 97), inside 640x360
-PASS: pause menu controls (pad) 'Move down (ladder)' ends at x 296 (box x 305, bottom 97), inside 640x360
-PASS: pause menu controls (pad) 'L Stick' ends at x 344 (box x 344, bottom 84), inside 640x360
-PASS: pause menu controls (pad) 'Move up (ladder)' ends at x 282 (box x 305, bottom 84), inside 640x360
-PASS: pause menu controls (pad) 'L Stick' ends at x 344 (box x 344, bottom 71), inside 640x360
-PASS: pause menu controls (pad) 'Move right' ends at x 250 (box x 305, bottom 71), inside 640x360
-PASS: pause menu controls (pad) 'L Stick' ends at x 344 (box x 344, bottom 58), inside 640x360
-PASS: pause menu controls (pad) 'Move left' ends at x 244 (box x 305, bottom 58), inside 640x360
-PASS: pause menu controls (pad) 'Menu' ends at x 334 (box x 334, bottom 45), inside 640x360
-PASS: pause menu controls (pad) 'Menu / release mouse' ends at x 305 (box x 305, bottom 45), inside 640x360
-PASS: pause menu controls (pad) 'Controls' ends at x 242 (box x 444, bottom 32), inside 640x360
-PASS: pause menu controls (pad) has visible text to check
 PASS: tutorial prompt 'move' (pad false) is 154 px wide (with outline), inside 640
 PASS: tutorial prompt 'move' (pad true) is 141 px wide (with outline), inside 640
 PASS: tutorial prompt 'ladder' (pad false) is 129 px wide (with outline), inside 640
@@ -2589,7 +2145,7 @@ PASS: every sector map list row (with its [WP] tag) stays left of the map panel
 PASS: every dock label on the sector map stays inside the map panel and the viewport
 PASS: a dock's world label is fully inside 640x360 whenever it is drawn there
 PASS: the raid minimap draws no text, so no location name can clip there
-font tests: 354 checks, 0 failed
+font tests: 304 checks, 0 failed
 === tests/test_footsteps.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -2739,7 +2295,7 @@ PASS: ship_fire has a pad label
 WARNING: InputGlyphs: no keyboard label for action 'no_such_action'
    at: push_warning (core/variant/variant_utility.cpp:1034)
    GDScript backtrace (most recent call first):
-       [0] label_for (res://scripts/input_glyphs.gd:39)
+       [0] label_for (res://scripts/input_glyphs.gd:38)
        [1] test_labels_for_every_bound_action (res://tests/test_glyphs.gd:75)
        [2] _initialize (res://tests/test_glyphs.gd:24)
 PASS: an unknown action reads ?
@@ -2756,8 +2312,6 @@ PASS: fill swaps keyboard labels
 PASS: fill swaps pad labels
 PASS: menu is Esc / Menu
 PASS: move is A / D / L Stick
-PASS: continue is the key list (#344)
-PASS: continue is the pad list (#344)
 PASS: text without tokens is unchanged
 PASS: melee is bound to the right trigger
 PASS: no other action uses the right trigger
@@ -2802,7 +2356,7 @@ PASS: a full RT pull fires melee and switches to pad mode
 PASS: the melee deadzone (0.50) is at least STICK_WAKE
 PASS: the keyboard Trader hint shows the sell percent
 PASS: the pad Trader hint shows the sell percent
-PASS: the scan found the prompt tokens (24)
+PASS: the scan found the prompt tokens (23)
 PASS: {menu} (res://scripts/loot/loot_panel.gd) resolves for keyboard
 PASS: {menu} (res://scripts/loot/loot_panel.gd) resolves for pad
 PASS: {move} (res://scripts/tutorial/tutorial_prompts.gd) resolves for keyboard
@@ -2829,8 +2383,6 @@ PASS: {use_item} (res://scripts/hud.gd) resolves for keyboard
 PASS: {use_item} (res://scripts/hud.gd) resolves for pad
 PASS: {inventory} (res://scripts/loot/loot_panel.gd) resolves for keyboard
 PASS: {inventory} (res://scripts/loot/loot_panel.gd) resolves for pad
-PASS: {continue} (res://scripts/raid/raid_summary.gd) resolves for keyboard
-PASS: {continue} (res://scripts/raid/raid_summary.gd) resolves for pad
 PASS: {sector_map} (res://scripts/overworld/nav_map.gd) resolves for keyboard
 PASS: {sector_map} (res://scripts/overworld/nav_map.gd) resolves for pad
 PASS: {ui_accept} (res://scripts/loot/loot_panel.gd) resolves for keyboard
@@ -2851,7 +2403,7 @@ PASS: {dpad} (res://scripts/meta/stash_screen.gd) resolves for keyboard
 PASS: {dpad} (res://scripts/meta/stash_screen.gd) resolves for pad
 PASS: {ui_cancel} (res://scripts/loot/loot_panel.gd) resolves for keyboard
 PASS: {ui_cancel} (res://scripts/loot/loot_panel.gd) resolves for pad
-glyph tests: 225 checks, 0 failed
+glyph tests: 221 checks, 0 failed
 === tests/test_grenades.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -2971,7 +2523,7 @@ PASS: the session line is written once per log path per process, before the firs
 PASS: line carries frame ms
 PASS: line carries scene and events
 PASS: line carries the newest event
-PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-19T15:29:37 frame=450.0ms scene=none run=3388:script tests/test_hitch.gd phases=[] win=[focus=1 draw=0 mode=minimized screen=-1 hz=-1 vsync=1] class=unknown mon=[nodes=6 objects=1590 draw_calls=0 vmem=0MB] events=[ev2@788, ev3@788, ev4@788, ev5@788, ev6@788, ev7@788, ev8@788, ev9@788])
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-19T13:02:40 frame=450.0ms scene=none run=2280:script tests/test_hitch.gd phases=[] win=[focus=1 draw=0 mode=minimized screen=-1 hz=-1 vsync=1] class=unknown mon=[nodes=6 objects=1589 draw_calls=0 vmem=0MB] events=[ev2@498, ev3@498, ev4@498, ev5@498, ev6@498, ev7@498, ev8@498, ev9@498])
 PASS: line carries engine monitors
 PASS: line carries win=[...] and class=
 PASS: win and class come before mon (phases=[ and events=[ parsers keep working)
@@ -2987,7 +2539,7 @@ PASS: empty phases are unknown
 PASS: headless never classifies no-draw (uses the dominant phase)
 PASS: record_frame with two arguments still works
 PASS: record_frame accepts a window state
-PASS: given window state is written (got 2026-11-19T15:29:37 frame=300.0ms scene=none run=3388:script tests/test_hitch.gd phases=[process=900.0, render=0.0, os=0.0, physics=1.0] win=[focus=1 draw=1 drawn=1] class=process mon=[nodes=7 objects=1591 draw_calls=0 vmem=0MB] events=[])
+PASS: given window state is written (got 2026-11-19T13:02:40 frame=300.0ms scene=none run=2280:script tests/test_hitch.gd phases=[process=900.0, render=0.0, os=0.0, physics=1.0] win=[focus=1 draw=1 drawn=1] class=process mon=[nodes=7 objects=1590 draw_calls=0 vmem=0MB] events=[])
 PASS: window_state has focus
 PASS: window_state has draw
 PASS: window_state has mode
@@ -2995,14 +2547,14 @@ PASS: window_state has screen
 PASS: window_state has hz
 PASS: window_state has vsync
 PASS: last_frame has ms, phases, win, class
-PASS: last_frame ms is the frame just closed (got 500.007)
-PASS: last_frame phases are populated before the reset (got { "process": 500.007, "render": 0.0, "os": 0.0, "physics": 0.0 })
+PASS: last_frame ms is the frame just closed (got 500.009)
+PASS: last_frame phases are populated before the reset (got { "process": 500.009, "render": 0.0, "os": 0.0, "physics": 0.0 })
 PASS: phase_ms() is reset after the frame
 PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
 PASS: a 150 ms stall in process is logged with phases
-PASS: a stall in process is attributed to process (got { "process": 150.8, "render": 0.0, "os": 0.0, "physics": 0.0 })
+PASS: a stall in process is attributed to process (got { "process": 150.5, "render": 0.0, "os": 0.0, "physics": 0.0 })
 PASS: a 150 ms stall in physics is logged with phases
-PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.5 })
+PASS: a stall in physics is attributed to physics (got { "process": 6.9, "render": 0.0, "os": 0.0, "physics": 150.9 })
 phase checks ran for: process, physics (headless)
 hitch tests: 0 failed
 === tests/test_hud.gd ===
@@ -3025,7 +2577,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: ESCAPE POD, CARGO HATCH)
+PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, SERVICE HATCH)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -3046,7 +2598,7 @@ hud tests: 34 checks, 0 failed
 === tests/test_inventory.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-inventory tests: 152 checks, 0 failed
+inventory tests: 149 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
    at: cleanup (core/object/object.cpp:2641)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
@@ -3213,12 +2765,12 @@ PASS: stash screen (trader): 42 controls measured
 PASS: stash screen (workbench): ProgressBar '@ProgressBar@150' [P: (130.0, 332.0), S: (120.0, 25.0)] is inside 640x360
 PASS: stash screen (workbench): Label '@Label@149' [P: (130.0, 320.0), S: (89.0, 11.0)] is inside 640x360
 PASS: stash screen (workbench): Control '@Control@119' [P: (470.0, 44.0), S: (168.0, 154.0)] is inside 640x360
-PASS: stash screen (workbench): Button '@Button@127' [P: (470.0, 160.0), S: (168.0, 30.0)] is inside 640x360
-PASS: stash screen (workbench): Button '@Button@126' [P: (470.0, 134.0), S: (168.0, 30.0)] is inside 640x360
-PASS: stash screen (workbench): Button '@Button@125' [P: (470.0, 108.0), S: (168.0, 30.0)] is inside 640x360
-PASS: stash screen (workbench): Button '@Button@124' [P: (470.0, 82.0), S: (168.0, 30.0)] is inside 640x360
-PASS: stash screen (workbench): Button '@Button@123' [P: (470.0, 56.0), S: (168.0, 30.0)] is inside 640x360
-PASS: stash screen (workbench): Label '@Label@122' [P: (470.0, 186.0), S: (1.0, 11.0)] is inside 640x360
+PASS: stash screen (workbench): Label '@Label@127' [P: (470.0, 186.0), S: (1.0, 11.0)] is inside 640x360
+PASS: stash screen (workbench): Button '@Button@126' [P: (470.0, 160.0), S: (168.0, 30.0)] is inside 640x360
+PASS: stash screen (workbench): Button '@Button@125' [P: (470.0, 134.0), S: (168.0, 30.0)] is inside 640x360
+PASS: stash screen (workbench): Button '@Button@124' [P: (470.0, 108.0), S: (168.0, 30.0)] is inside 640x360
+PASS: stash screen (workbench): Button '@Button@123' [P: (470.0, 82.0), S: (168.0, 30.0)] is inside 640x360
+PASS: stash screen (workbench): Button '@Button@122' [P: (470.0, 56.0), S: (168.0, 30.0)] is inside 640x360
 PASS: stash screen (workbench): Label '@Label@121' [P: (470.0, 44.0), S: (141.0, 11.0)] is inside 640x360
 PASS: stash screen (workbench): ColorRect '@ColorRect@120' [P: (470.0, 44.0), S: (168.0, 154.0)] is inside 640x360
 PASS: stash screen (workbench): Button '@Button@118' [P: (534.0, 22.0), S: (70.0, 19.0)] is inside 640x360
@@ -3324,18 +2876,6 @@ PASS: combat_boots has a dedicated icon
 PASS: combat_boots has a description
 PASS: combat_boots has a 2-3 letter short label (BOT)
 PASS: short label BOT is unique
-PASS: bp_ammo_cache has a dedicated icon
-PASS: bp_ammo_cache has a description
-PASS: bp_ammo_cache has a 2-3 letter short label (BAC)
-PASS: short label BAC is unique
-PASS: bp_medkit_assembly has a dedicated icon
-PASS: bp_medkit_assembly has a description
-PASS: bp_medkit_assembly has a 2-3 letter short label (BMD)
-PASS: short label BMD is unique
-PASS: bp_plate_carrier has a dedicated icon
-PASS: bp_plate_carrier has a description
-PASS: bp_plate_carrier has a 2-3 letter short label (BPC)
-PASS: short label BPC is unique
 PASS: gun tooltip starts with the full name
 PASS: gun tooltip has the description
 PASS: gun tooltip shows the value
@@ -3354,7 +2894,7 @@ PASS: no stack, no tooltip text
 PASS: a drawing probe exists per item
 PASS: no substr(0, 3) / left(3) naming in scripts ([])
 PASS: loot panel has no SHORT dict
-item tests: 106 checks, 0 failed
+item tests: 94 checks, 0 failed
 === tests/test_labels.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -4059,14 +3599,14 @@ PASS: the correction offset decays within 0.1 s
 PASS: sample_local aim equals _update_aim (-1.7920 vs -1.7920)
 PASS: sample_local aim equals _update_aim (-1.3938 vs -1.3938)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:35538 seed 4242
+NET: server listening on 127.0.0.1:28285 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1999970683 (debug)
-NET: joined as peer 1999970683 seed 4242
-NET: login accepted for peer 794551739 (debug)
-NET: joined as peer 794551739 seed 4242
+NET: login accepted for peer 354863413 (debug)
+NET: joined as peer 354863413 seed 4242
+NET: login accepted for peer 1301867248 (debug)
+NET: joined as peer 1301867248 seed 4242
 PASS: both clients built the server's map (seed 4242)
 PASS: fixture: 96 px of open floor each side of the spawn
 -- two_clients_see_each_other
@@ -4085,12 +3625,12 @@ PASS: (f) 60 frames after B stops, A sees B within 1.0 px (0.000)
 PASS: (f) B's prediction within 0.5 px of the server's B (0.000)
 PASS: (g) the server raid has no Mob or Projectile; its only containers are the level's 10 crates and its only doors the level's 4 ([])
 -- forged_position_ignored
-ERROR: Attempt to call RPC with unknown peer ID: 1999970683.
+ERROR: Attempt to call RPC with unknown peer ID: 354863413.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] scenario_forged_position_ignored (res://tests/test_net.gd:644)
        [1] _ticks (res://tests/test_net.gd:460)
-ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 794551739. Mode is "authority", authority is 1.
+ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 1301867248. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
 PASS: (1)-(3) the server's B stays at its spawn (moved 0.0000 px)
 PASS: (1)-(3) A's puppet of B never moves (worst 0.0000 px)
@@ -4100,7 +3640,7 @@ PASS: (4) move_x = 50 for 30 ticks moves B 60.86 px in 40 ticks (<= 87.7)
 PASS: (5) an 8-frame burst moves B 15.32 px, the one-per-tick control 15.32 px (within 2.2)
 -- hardening
 PASS: (1) the stale-version client starts
-NET: refused peer 1623059469 (protocol mismatch (client 999, server 14))
+NET: refused peer 1602142344 (protocol mismatch (client 999, server 14))
 NET: login failed: This game version does not match the server's.
 PASS: (1) the server spawned no avatar for the mismatched version (peers 2, avatars 2)
 PASS: (1) the mismatched client never got raid_info
@@ -4128,7 +3668,7 @@ PASS: (4) malformed raid_info #8 is refused without building anything
 PASS: (5) the puppet survives one snapshot without it
 PASS: (5) the same puppet node is still there once real snapshots list it again
 PASS: (4) malformed snapshots are rejected and not stored
-NET: peer 794551739 left mid-raid; its avatar stays in the raid
+NET: peer 1301867248 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: (5) a peer that disconnects mid-raid keeps its avatar in the raid (#268, Q23): A still draws it
 PASS: S2.7: the sentinel Profile.current is unchanged after the server ran
@@ -4217,9 +3757,9 @@ PASS: a validator with an app id and key is configured
 PASS: the request names the app and the hex ticket
 -- (a) a server without --allow-dev-login rejects the dev login
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:38991 seed 4242
+NET: server listening on 127.0.0.1:34509 seed 4242
 PASS: the dev-login client starts
-NET: refused peer 836986463 (dev login refused (dev_disabled))
+NET: refused peer 772228586 (dev login refused (dev_disabled))
 NET: login failed: This server does not allow the debug login.
 PASS: the client is told dev_disabled
 PASS: the client has a clear message to show
@@ -4229,66 +3769,66 @@ PASS: no profile was created for the refused name
 PASS: the failed client closed its connection (it returns to the title)
 -- (b) the debug login on a server that allows it
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:40095 seed 4242
+NET: server listening on 127.0.0.1:29392 seed 4242
 PASS: the dev client starts
-NET: login accepted for peer 693064522 (debug)
-NET: joined as peer 693064522 seed 4242
+NET: login accepted for peer 482758491 (debug)
+NET: joined as peer 482758491 seed 4242
 PASS: the server derived the id dev_t156_alice
 PASS: a client with a steam-looking dev name starts
-NET: login accepted for peer 2028593085 (debug)
-NET: joined as peer 2028593085 seed 4242
+NET: login accepted for peer 1504400308 (debug)
+NET: joined as peer 1504400308 seed 4242
 PASS: it is dev_steam_<id>, never steam_<id>
-NET: refused peer 1775536565 (player id in use)
+NET: refused peer 1249090353 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: the duplicate is refused (in_use) and gets no profile
 -- (c) stubbed Steam validation
-NET: server listening on 127.0.0.1:31890 seed 4242
+NET: server listening on 127.0.0.1:37167 seed 4242
 PASS: the client with an unknown ticket starts
-NET: refused peer 770262204 (steam login refused (invalid_ticket))
+NET: refused peer 1893591683 (steam login refused (invalid_ticket))
 NET: login failed: Steam did not accept your login. Restart Steam and try again.
 PASS: the invalid ticket is rejected with invalid_ticket
 PASS: no avatar, raid_info or profile for it
 PASS: the client with a valid ticket starts
-NET: login accepted for peer 145341497 (steam)
-NET: joined as peer 145341497 seed 4242
+NET: login accepted for peer 1145214292 (steam)
+NET: joined as peer 1145214292 seed 4242
 PASS: the valid ticket maps to the player id steam_76561198000000001
 PASS: the server stored the profile under the Steam id
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
 NET: raid finished (1 runs)
 NET: my result KILLED IN ACTION, extract -, killer Unknown
 NET: disconnected
-NET: refused peer 301077527 (player already had a run in this raid)
+NET: refused peer 2063721477 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: the same account cannot rejoin the raid it already played (played)
-NET: server listening on 127.0.0.1:29545 seed 4242
-NET: login accepted for peer 687264461 (steam)
-NET: joined as peer 687264461 seed 4242
+NET: server listening on 127.0.0.1:24543 seed 4242
+NET: login accepted for peer 1631460685 (steam)
+NET: joined as peer 1631460685 seed 4242
 PASS: a later session (another ticket, same account) is the same player id with the same stored profile
-NET: login accepted for peer 19458049 (steam)
-NET: joined as peer 19458049 seed 4242
+NET: login accepted for peer 1174751437 (steam)
+NET: joined as peer 1174751437 seed 4242
 PASS: another Steam account is another player id with a fresh profile
-NET: refused peer 336797630 (player id in use)
+NET: refused peer 156398521 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: the same account twice at once is refused (in_use)
-NET: refused peer 479811152 (dev login refused (dev_disabled))
+NET: refused peer 989888173 (dev login refused (dev_disabled))
 NET: login failed: This server does not allow the debug login.
 PASS: a dev login on a server without the flag is refused without asking Steam
 -- (d) no Steam validator / no credential
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:23358 seed 4242
+NET: server listening on 127.0.0.1:24871 seed 4242
 PASS: the default server validator is unconfigured without the environment
-NET: refused peer 531505727 (steam login refused (unavailable))
+NET: refused peer 1598105867 (steam login refused (unavailable))
 NET: login failed: The server cannot check Steam logins right now.
 PASS: an unconfigured server refuses every ticket as unavailable
 PASS: a client with no credential does not start
 NET: login failed: Steam is not running, so you cannot log in. Start Steam and try again.
 PASS: it reports no_steam and never connects (message: Steam is not running, so you cannot log in. Start Steam and try again.)
 -- (e) a peer that drops while Steam is being asked
-NET: server listening on 127.0.0.1:42660 seed 4242
+NET: server listening on 127.0.0.1:26167 seed 4242
 NET: disconnected
 PASS: no avatar appeared for the peer that left
-NET: login accepted for peer 165183438 (steam)
-NET: joined as peer 165183438 seed 4242
+NET: login accepted for peer 1393284778 (steam)
+NET: joined as peer 1393284778 seed 4242
 PASS: the server carried on
 net auth tests: 94 checks, 0 failed
 === tests/test_net_battery.gd ===
@@ -4300,14 +3840,14 @@ PASS: the combat own-state has 8 fields
 PASS: BATTERY is a raid intent with no fields
 PASS: own state [6] is the charge, [7] the swap progress (0 idle)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:32235 seed 4242
+NET: server listening on 127.0.0.1:43030 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1145837534 (debug)
-NET: joined as peer 1145837534 seed 4242
-NET: login accepted for peer 1465087661 (debug)
-NET: joined as peer 1465087661 seed 4242
+NET: login accepted for peer 1371362689 (debug)
+NET: joined as peer 1371362689 seed 4242
+NET: login accepted for peer 1249286323 (debug)
+NET: joined as peer 1249286323 seed 4242
 -- AC1 drain
 PASS: the server avatar's battery is fitted (dark raid), without the debug spare, light on
 PASS: the server drained over 120 ticks (0.008333)
@@ -4356,32 +3896,32 @@ net battery tests: 41 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:40091 seed 4242
+NET: server listening on 127.0.0.1:27607 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 552710199 (debug)
-NET: joined as peer 552710199 seed 4242
-NET: login accepted for peer 1167417608 (debug)
-NET: joined as peer 1167417608 seed 4242
+NET: login accepted for peer 1433303865 (debug)
+NET: joined as peer 1433303865 seed 4242
+NET: login accepted for peer 367871113 (debug)
+NET: joined as peer 367871113 seed 4242
 PASS: client 3 starts
 PASS: client 4 starts
 PASS: client 5 starts
 PASS: client 6 starts
 PASS: client 7 starts
 PASS: client 8 starts
-NET: login accepted for peer 1912821202 (debug)
-NET: joined as peer 1912821202 seed 4242
-NET: login accepted for peer 773947346 (debug)
-NET: joined as peer 773947346 seed 4242
-NET: login accepted for peer 2037749151 (debug)
-NET: joined as peer 2037749151 seed 4242
-NET: login accepted for peer 1627630614 (debug)
-NET: joined as peer 1627630614 seed 4242
-NET: login accepted for peer 2024613387 (debug)
-NET: joined as peer 2024613387 seed 4242
-NET: login accepted for peer 855744502 (debug)
-NET: joined as peer 855744502 seed 4242
+NET: login accepted for peer 1156268341 (debug)
+NET: joined as peer 1156268341 seed 4242
+NET: login accepted for peer 289532632 (debug)
+NET: joined as peer 289532632 seed 4242
+NET: login accepted for peer 1402438660 (debug)
+NET: joined as peer 1402438660 seed 4242
+NET: login accepted for peer 483323114 (debug)
+NET: joined as peer 483323114 seed 4242
+NET: login accepted for peer 560028956 (debug)
+NET: joined as peer 560028956 seed 4242
+NET: login accepted for peer 1129206940 (debug)
+NET: joined as peer 1129206940 seed 4242
 PASS: 8 clients joined through the real hello and dev login
 PASS: each of the 8 clients receives snapshots
 PASS: the server lists 8 peers
@@ -4415,43 +3955,43 @@ PASS: the roll changes with seq, peer id and raid seed
 PASS: each server draws its own 16-byte salt
 PASS: the N15 bag: a pistol, 36 rounds (3 pistol magazines of 12) in one ammo stack, one bandage ({ &"pistol": 1, &"ammo": 36, &"bandage": 1 })
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:35339 seed 4242
+NET: server listening on 127.0.0.1:39030 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1587324601 (debug)
-NET: joined as peer 1587324601 seed 4242
-NET: login accepted for peer 1782152377 (debug)
-NET: joined as peer 1782152377 seed 4242
-PASS: N15: peer 1587324601's server avatar holds only the pistol, magazine full (no default SMG)
-PASS: N15: peer 1587324601 carries the kit's bag
-PASS: N15: peer 1587324601 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
-PASS: PvP: peer 1587324601's bullets hit players too
-PASS: peer 1587324601's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
-PASS: N15: peer 1782152377's server avatar holds only the pistol, magazine full (no default SMG)
-PASS: N15: peer 1782152377 carries the kit's bag
-PASS: N15: peer 1782152377 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
-PASS: PvP: peer 1782152377's bullets hit players too
-PASS: peer 1782152377's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+NET: login accepted for peer 1509576184 (debug)
+NET: joined as peer 1509576184 seed 4242
+NET: login accepted for peer 1428593515 (debug)
+NET: joined as peer 1428593515 seed 4242
+PASS: N15: peer 1509576184's server avatar holds only the pistol, magazine full (no default SMG)
+PASS: N15: peer 1509576184 carries the kit's bag
+PASS: N15: peer 1509576184 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+PASS: PvP: peer 1509576184's bullets hit players too
+PASS: peer 1509576184's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+PASS: N15: peer 1428593515's server avatar holds only the pistol, magazine full (no default SMG)
+PASS: N15: peer 1428593515 carries the kit's bag
+PASS: N15: peer 1428593515 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+PASS: PvP: peer 1428593515's bullets hit players too
+PASS: peer 1428593515's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
 PASS: fixture: B stands 60.9 px right of A
 -- forged_aim_still_spreads
 PASS: fixture: A stands on the floor, pistol spread 1 degree
 PASS: shot 0 fired on the forged frame (seq 109, event seq 109)
-PASS: shot 0: the server's direction is the forged aim plus the salted roll (-0.000319 rad, salted -0.000319 rad)
+PASS: shot 0: the server's direction is the forged aim plus the salted roll (0.011021 rad, salted 0.011021 rad)
 PASS: shot 1 fired on the forged frame (seq 128, event seq 128)
-PASS: shot 1: the server's direction is the forged aim plus the salted roll (-0.002621 rad, salted -0.002621 rad)
+PASS: shot 1: the server's direction is the forged aim plus the salted roll (0.005336 rad, salted 0.005336 rad)
 PASS: shot 2 fired on the forged frame (seq 147, event seq 147)
-PASS: shot 2: the server's direction is the forged aim plus the salted roll (0.013809 rad, salted 0.013810 rad)
-PASS: the unsalted cancel fails: the shots miss the intended line by up to 0.012547 rad
+PASS: shot 2: the server's direction is the forged aim plus the salted roll (-0.010964 rad, salted -0.010965 rad)
+PASS: the unsalted cancel fails: the shots miss the intended line by up to 0.020988 rad
 -- forged_traffic
-ERROR: Attempt to call RPC with unknown peer ID: 1782152377.
+ERROR: Attempt to call RPC with unknown peer ID: 1428593515.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] scenario_forged_traffic (res://tests/test_net_combat.gd:303)
        [1] ticks (res://tests/net_harness.gd:132)
-ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1782152377. Mode is "authority", authority is 1.
+ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1428593515. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
-ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1587324601. Mode is "authority", authority is 1.
+ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1509576184. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
 PASS: the RPC config of NetRaid: _net_input is the only any_peer method; _net_event, _net_snapshot, _net_raid_info and _net_profile are authority ([&"_net_input", &"_net_raid_info", &"_net_profile", &"_net_snapshot", &"_net_event"])
 PASS: five damage/HP/kill-shaped input packets rejected (5)
@@ -4532,14 +4072,14 @@ PASS: leak checker (door namespace): another door's entry -> clean []
 PASS: leak checker (door namespace): a container GONE with X's number -> clean []
 PASS: leak checker (door namespace): X's position in another payload (a door's place is the shared level's) -> clean []
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:31781 seed 4242
+NET: server listening on 127.0.0.1:33570 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1643034193 (debug)
-NET: joined as peer 1643034193 seed 4242
-NET: login accepted for peer 252345974 (debug)
-NET: joined as peer 252345974 seed 4242
+NET: login accepted for peer 302406569 (debug)
+NET: joined as peer 302406569 seed 4242
+NET: login accepted for peer 878748903 (debug)
+NET: joined as peer 878748903 seed 4242
 -- the level's doors on the server and each client
 PASS: the server spawned the level's doors and vault door (4 of 4)
 PASS: every server door is in the server's level, closed, and simulated (not net-driven)
@@ -4585,14 +4125,14 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 -- hull breach, seed 4
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:27394 seed 4
+NET: server listening on 127.0.0.1:30785 seed 4
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 220915282 (debug)
-NET: joined as peer 220915282 seed 4
-NET: login accepted for peer 504912202 (debug)
-NET: joined as peer 504912202 seed 4
+NET: login accepted for peer 2027399484 (debug)
+NET: joined as peer 2027399484 seed 4
+NET: login accepted for peer 1747268984 (debug)
+NET: joined as peer 1747268984 seed 4
 PASS: the seed rolls a hull breach and the mobless server runs the event
 PASS: AC1: the server's breached zone (2) is breached and shut at the start (raid clock 0.27 s)
 PASS: AC1: exactly one zone is breached
@@ -4611,14 +4151,14 @@ PASS: AC1: B, in another open zone, extracted
 PASS: AC1: A stood in the breached zone for more than the 8 s extract time and was not extracted
 -- hull breach, seed 9
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:43736 seed 9
+NET: server listening on 127.0.0.1:29462 seed 9
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 943420384 (debug)
-NET: joined as peer 943420384 seed 9
-NET: login accepted for peer 2139006711 (debug)
-NET: joined as peer 2139006711 seed 9
+NET: login accepted for peer 1326491060 (debug)
+NET: joined as peer 1326491060 seed 9
+NET: login accepted for peer 936442916 (debug)
+NET: joined as peer 936442916 seed 9
 PASS: the seed rolls a hull breach and the mobless server runs the event
 PASS: AC1: the server's breached zone (1) is breached and shut at the start (raid clock 0.30 s)
 PASS: AC1: exactly one zone is breached
@@ -4629,14 +4169,14 @@ PASS: AC2: the client's minimap draws the breached zone (LOADING DOCK) shut
 PASS: AC2: building the client zones twice leaves 3 zones
 -- hull breach, seed 12
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:27269 seed 12
+NET: server listening on 127.0.0.1:24970 seed 12
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 791768875 (debug)
-NET: joined as peer 791768875 seed 12
-NET: login accepted for peer 1851531360 (debug)
-NET: joined as peer 1851531360 seed 12
+NET: login accepted for peer 1453435159 (debug)
+NET: joined as peer 1453435159 seed 12
+NET: login accepted for peer 396097480 (debug)
+NET: joined as peer 396097480 seed 12
 PASS: the seed rolls a hull breach and the mobless server runs the event
 PASS: AC1: the server's breached zone (2) is breached and shut at the start (raid clock 0.30 s)
 PASS: AC1: exactly one zone is breached
@@ -4647,25 +4187,25 @@ PASS: AC2: the client's minimap draws the breached zone (LOADING DOCK) shut
 PASS: AC2: building the client zones twice leaves 4 zones
 -- no event, seed 4242
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:43176 seed 4242
+NET: server listening on 127.0.0.1:41238 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 870970210 (debug)
-NET: joined as peer 870970210 seed 4242
-NET: login accepted for peer 1252073130 (debug)
-NET: joined as peer 1252073130 seed 4242
+NET: login accepted for peer 818279531 (debug)
+NET: joined as peer 818279531 seed 4242
+NET: login accepted for peer 822920879 (debug)
+NET: joined as peer 822920879 seed 4242
 PASS: AC2: a seed with no event breaches no zone, on the server or the client
 -- supply drop, seed 10
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:40038 seed 10
+NET: server listening on 127.0.0.1:32195 seed 10
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 190681178 (debug)
-NET: joined as peer 190681178 seed 10
-NET: login accepted for peer 561001612 (debug)
-NET: joined as peer 561001612 seed 10
+NET: login accepted for peer 1773194366 (debug)
+NET: joined as peer 1773194366 seed 10
+NET: login accepted for peer 496902728 (debug)
+NET: joined as peer 496902728 seed 10
 PASS: the seed rolls a supply drop at half the raid (25 s)
 PASS: AC3: no supply crate at the start (10 crates, the level's own)
 PASS: AC4: fixture: moving B before the drop changes neither the drop origin nor the drop spot
@@ -4692,14 +4232,14 @@ net events tests: 67 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:39036 seed 4242
+NET: server listening on 127.0.0.1:22988 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 556457771 (debug)
-NET: joined as peer 556457771 seed 4242
-NET: login accepted for peer 685185941 (debug)
-NET: joined as peer 685185941 seed 4242
+NET: login accepted for peer 727299839 (debug)
+NET: joined as peer 727299839 seed 4242
+NET: login accepted for peer 362598248 (debug)
+NET: joined as peer 362598248 seed 4242
 -- fog
 PASS: each client branch has exactly one FogOfWar
 PASS: the server branch has no FogOfWar
@@ -4715,70 +4255,70 @@ net fog tests: 12 checks, 0 failed
 === tests/test_net_full_raid_processes.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: server started (port 38483)
+PASS: server started (port 38628)
 PASS: the victim joined
 PASS: the hunter joined
 PASS: the server exited by itself after the raid
 PASS: the server's exit code is 0 (OS.get_process_exit_code: 0)
 PASS: all three children have exited
----- fullraid_server_7752_36135.log ----
+---- fullraid_server_164_41506.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:38483 seed 4242
-NET: login accepted for peer 662947368 (debug)
-NET: login accepted for peer 1125361617 (debug)
+NET: server listening on 127.0.0.1:38628 seed 4242
+NET: login accepted for peer 182523031 (debug)
+NET: login accepted for peer 84710122 (debug)
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
 NET: raid result EXTRACTED, extract SERVICE HATCH, 0 item lines (0 cr), 50 XP, 1 kills
 NET: raid finished (2 runs)
-ERROR: Attempt to call RPC with unknown peer ID: 662947368.
+ERROR: Attempt to call RPC with unknown peer ID: 182523031.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:526)
        [1] _physics_process (res://scripts/net/net_raid.gd:1136)
-ERROR: Attempt to call RPC with unknown peer ID: 662947368.
+ERROR: Attempt to call RPC with unknown peer ID: 182523031.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:526)
        [1] _physics_process (res://scripts/net/net_raid.gd:1136)
-ERROR: Attempt to call RPC with unknown peer ID: 662947368.
+ERROR: Attempt to call RPC with unknown peer ID: 182523031.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:526)
        [1] _physics_process (res://scripts/net/net_raid.gd:1136)
-ERROR: Attempt to call RPC with unknown peer ID: 662947368.
+ERROR: Attempt to call RPC with unknown peer ID: 182523031.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:526)
        [1] _physics_process (res://scripts/net/net_raid.gd:1136)
-ERROR: Attempt to call RPC with unknown peer ID: 662947368.
+ERROR: Attempt to call RPC with unknown peer ID: 182523031.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:526)
        [1] _physics_process (res://scripts/net/net_raid.gd:1136)
-ERROR: Attempt to call RPC with unknown peer ID: 662947368.
+ERROR: Attempt to call RPC with unknown peer ID: 182523031.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:526)
        [1] _physics_process (res://scripts/net/net_raid.gd:1136)
----- end fullraid_server_7752_36135.log ----
-PASS: fullraid_server_7752_36135.log has no script or parse errors
----- fullraid_hunter_7752_36135.log ----
+---- end fullraid_server_164_41506.log ----
+PASS: fullraid_server_164_41506.log has no script or parse errors
+---- fullraid_hunter_164_41506.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 1125361617 seed 4242
+NET: joined as peer 84710122 seed 4242
 NET: my result EXTRACTED, extract SERVICE HATCH, killer -
 NET: disconnected
----- end fullraid_hunter_7752_36135.log ----
-PASS: fullraid_hunter_7752_36135.log has no script or parse errors
----- fullraid_victim_7752_36135.log ----
+---- end fullraid_hunter_164_41506.log ----
+PASS: fullraid_hunter_164_41506.log has no script or parse errors
+---- fullraid_victim_164_41506.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 662947368 seed 4242
+NET: joined as peer 182523031 seed 4242
 NET: my result KILLED IN ACTION, extract -, killer another player
 NET: disconnected
----- end fullraid_victim_7752_36135.log ----
-PASS: fullraid_victim_7752_36135.log has no script or parse errors
+---- end fullraid_victim_164_41506.log ----
+PASS: fullraid_victim_164_41506.log has no script or parse errors
 PASS: the victim ended KIA, killed by another player (the server's damage rules)
 PASS: the hunter EXTRACTED at SERVICE HATCH (the server's 8 s rule)
 PASS: the server logged both results
@@ -4824,14 +4364,14 @@ PASS: 11 malformed GONE / BULLET_ENTER / SOUND events are all refused
 PASS: protocol 6 or later (S3 events and sight-filtered snapshots; 14)
 PASS: the N7a leak checker reports a leak of each clause (id, position, hitbox, attacker; and an unknown truth) in every leaf type (Vector2i, Rect2, packed arrays, float pairs), and passes a SOUND cue, a bare damage event and the end of a bullet X fired while seen
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:23066 seed 4242
+NET: server listening on 127.0.0.1:34777 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1319592917 (debug)
-NET: joined as peer 1319592917 seed 4242
-NET: login accepted for peer 8276627 (debug)
-NET: joined as peer 8276627 seed 4242
+NET: login accepted for peer 834577012 (debug)
+NET: joined as peer 834577012 seed 4242
+NET: login accepted for peer 1426301569 (debug)
+NET: joined as peer 1426301569 seed 4242
 PASS: N13: the server's sight rect is 640x360 grown by 32 + 80 px on each side, centred on the shoulder eye ([P: (-248.0, 104.0), S: (864.0, 584.0)])
 PASS: fixture: at the spawn A and B see each other and draw each other
 PASS: N7 (at the spawn): the server's segment cast agrees with the fog polygon at all 1189 grid points (95 in sight; disagree at [])
@@ -4862,27 +4402,27 @@ PASS: S3.2: B, out of A's sight, is still not drawn once the snapshots flow agai
 PASS: fixture: B (x 707) is outside A's sight and within 900 px of A
 PASS: S3.4: no BULLET_SPAWN for B's bullet 4 was sent to or reached A
 PASS: S3.4: A got exactly one BULLET_ENTER for it (1)
-PASS: S3.4: the entry is [kind, tick, bullet id, position, velocity]: no shooter id, no seq (A did not move: [7, 459, 4, (602.1004, 396.8877), (-899.9655, 7.883369)])
-PASS: S3.4: it enters at (602.1004, 396.8877), inside A's sight, one tick past the edge (from (617.0999, 396.7563); B at (707.0961, 415.9253))
-PASS: F2: the entry's position is the bullet's at the entry's tick on the spawn's timeline (spawn [453, (692.0971, 396.0995)]; entry tick 459 at (602.1004, 396.8877))
+PASS: S3.4: the entry is [kind, tick, bullet id, position, velocity]: no shooter id, no seq (A did not move: [7, 459, 4, (602.0997, 396.7823), (-899.9741, 6.827687)])
+PASS: S3.4: it enters at (602.0997, 396.7823), inside A's sight, one tick past the edge (from (617.0992, 396.6685); B at (707.0961, 415.9253))
+PASS: F2: the entry's position is the bullet's at the entry's tick on the spawn's timeline (spawn [453, (692.0971, 396.0995)]; entry tick 459 at (602.0997, 396.7823))
 PASS: S3.4: A's client drew it from the entry point (fast-forwarded 1 ticks), with no shooter, until the hit event
-PASS: S3.5: B's hit on A: A's HP 100 -> 82, and A got one DAMAGE [kind, tick, 18, direction (-0.999962, 0.008759)], nothing else
+PASS: S3.5: B's hit on A: A's HP 100 -> 82, and A got one DAMAGE [kind, tick, 18, direction (-0.999971, 0.007586)], nothing else
 PASS: S3.5: A heard the shot as a SOUND cue with no entity id
 PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in the viewer's outbox, ticks 373-493 (46 payloads, 4 events checked; 0 leaks)
 PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in what the viewer's client received, ticks 373-493 (44 snapshots and events; 0 leaks)
 -- muzzle_entry
 PASS: fixture: B (shoulder x 619.0) is outside A's sight; its muzzle (615.0, 395.9253), aimed at A, is inside A's sight and inside B's hitbox + 2 px [P: (612.0, 385.9253), S: (14.0, 32.0)]
 PASS: F1: no BULLET_ENTER of B's bullet 5 went to A within B's hitbox + 2 px (its muzzle (615.0, 395.9253) is inside; 1 entries, 0 near)
-PASS: F1: A got one BULLET_ENTER, at the first position clear of the margin, on the spawn's timeline ([[7, 506, 5, (600.001, 395.7484), (-899.9374, -10.60899)]])
+PASS: F1: A got one BULLET_ENTER, at the first position clear of the margin, on the spawn's timeline ([[7, 506, 5, (600.0005, 395.7984), (-899.9678, -7.613871)]])
 PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in the viewer's outbox, ticks 503-540 (18 payloads, 4 events checked; 0 leaks)
 PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in what the viewer's client received, ticks 503-540 (17 snapshots and events; 0 leaks)
 -- third_party_end
 PASS: client C starts
-NET: login accepted for peer 1298571208 (debug)
-NET: joined as peer 1298571208 seed 4242
+NET: login accepted for peer 1659958058 (debug)
+NET: joined as peer 1659958058 seed 4242
 PASS: fixture: C (x 184, crouched) sees A and not B (x 700)
 PASS: fixture: A's one bullet 6 hit B (B got the hit), and C, who sees A, got its spawn
-PASS: F4: C got no hit for bullet 6 and one BULLET_DESPAWN where it left C's sight (tick 594, at (618.9395, 403.2416); the hit on B at tick 600)
+PASS: F4: C got no hit for bullet 6 and one BULLET_DESPAWN where it left C's sight (tick 594, at (618.9858, 399.5007); the hit on B at tick 600)
 PASS: F4: the shooter A, who cannot see B either, got a despawn and no hit
 PASS: F9: C, who saw A fire, played the shot at its origin (198.999, 396.1722)
 PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in the viewer's outbox, ticks 551-606 (24 payloads, 2 events checked; 0 leaks)
@@ -4900,7 +4440,7 @@ PASS: fixture: A's sight (test-computed) reached B at tick 711
 PASS: S3.2: B entered A's sight at tick 711; the first snapshot after it (tick 711) lists B
 PASS: S3.3: that snapshot (built after the GONE at 372) reached A and re-created B's puppet
 -- disconnect_gone
-NET: peer 8276627 left mid-raid; its avatar stays in the raid
+NET: peer 1426301569 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: Q23 (#268): B's disconnect sends no GONE; its avatar stays in the raid and A still draws it
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (109 cr), 0 XP, 0 kills
@@ -4972,22 +4512,22 @@ PASS: leak checker (container namespace): another container's entry -> clean
 PASS: leak checker (container namespace): a mob body's GONE with X's number -> clean
 -- F1: each server rolls its loot seed
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:38355 seed 4242
+NET: server listening on 127.0.0.1:31611 seed 4242
 PASS: loot-seed server L1 starts
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:38614 seed 4242
+NET: server listening on 127.0.0.1:36153 seed 4242
 PASS: loot-seed server L2 starts
 PASS: fixture: both servers built the same 10 crates
 PASS: F1: two servers on one layout seed roll different loot seeds, so their crates hold different loot
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:28765 seed 4242
+NET: server listening on 127.0.0.1:37365 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1796336406 (debug)
-NET: joined as peer 1796336406 seed 4242
-NET: login accepted for peer 1252231088 (debug)
-NET: joined as peer 1252231088 seed 4242
+NET: login accepted for peer 699531032 (debug)
+NET: joined as peer 699531032 seed 4242
+NET: login accepted for peer 1499316843 (debug)
+NET: joined as peer 1499316843 seed 4242
 -- arming from the server profile
 PASS: A's avatar carries its server profile's own loadout, armor and pouch
 PASS: A's bag is its real loadout, not the kit ({ &"rifle": 1, &"ammo": 60, &"medkit": 1 })
@@ -5008,9 +4548,9 @@ PASS: S5.1: the smg is in A's server bag and gone from the crate
 PASS: S5.1: A's client shows it in its bag and not in the crate
 PASS: A's open and take were applied, none rejected
 -- S5.2 the same take from A and B in one tick
-PASS: both takes are queued before the server tick runs, the higher peer id's (1796336406) first
+PASS: both takes are queued before the server tick runs, the higher peer id's (1499316843) first
 PASS: one server tick ran
-PASS: S5.2: exactly the lower peer id (1252231088) got the battery
+PASS: S5.2: exactly the lower peer id (699531032) got the battery
 PASS: S5.2: the higher peer id's take is rejected and counted
 PASS: S5.2: no item uid exists twice across every server bag, pouch, hand, armor and container ([])
 PASS: S5.2: no uid twice in either client's mirrors, and the stack only in the winner's bag mirror
@@ -5055,10 +4595,10 @@ PASS: S5.6: no leak of the pile in B's received record ([])
 PASS: S5.6: no stack of A's bag, pouch, crate or pile in B's outbox
 PASS: S5.6: no stack of A's bag, pouch, crate or pile in B's received record
 -- S5.4 B loots A's body
-PASS: fixture: A carries its real loadout (rifle) and vest, a bandage in the pouch ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"vest": 1 })
-PASS: S5.4: A's body holds everything it carried and wore ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"vest": 1 })
+PASS: fixture: A carries its real loadout (rifle) and vest, a bandage in the pouch ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"battery": 2, &"vest": 1 })
+PASS: S5.4: A's body holds everything it carried and wore ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"battery": 2, &"vest": 1 })
 PASS: S5.4: the pouch stays out of the body, and it is A's loadout, not the kit
-NET: raid result KILLED IN ACTION, extract -, 5 item lines (544 cr), 0 XP, 0 kills
+NET: raid result KILLED IN ACTION, extract -, 6 item lines (584 cr), 0 XP, 0 kills
 NET: my result KILLED IN ACTION, extract -, killer Unknown
 PASS: truth: B cannot see A's body
 PASS: S5.6: the body's state reaches B in nothing while B cannot see it ([] [])
@@ -5070,7 +4610,7 @@ PASS: B can fight with the rifle it looted
 -- F3: B's prediction mirrors its armor and its med use
 PASS: fixture: B has 600 px of open floor to walk on while healing
 PASS: B's client mirrors its armor: the spring perk, the weight and the jump velocity match the server's
-PASS: fixture: B jumped on the server (70.9 px)
+PASS: fixture: B jumped on the server (71.4 px)
 PASS: F3: B's jump in spring boots needed no reconciliation correction (0)
 PASS: B's client sends its MED intent (the bandage)
 PASS: fixture: B walked 123 px while its bandage healed on the server
@@ -5078,7 +4618,7 @@ PASS: F3: walking while healing needed 2 reconciliation corrections (at most 4)
 -- F9: B disconnects holding a stack
 PASS: fixture: a bandage in B's server pouch, mid-raid
 PASS: B holds its pouch's bandage on the cursor, in no grid
-NET: peer 1252231088 left mid-raid; its avatar stays in the raid
+NET: peer 1499316843 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: F9: on the disconnect the held bandage went back to the pouch (B's avatar stays in the raid, #268), so the profile keeps it
 PASS: F1: the loot seed is in none of 575 outbox payloads (0 found)
@@ -5095,17 +4635,17 @@ PASS: EXPLOSION [kind, tick, id, position], the positional BLAST cue and REFUSED
 PASS: 15 malformed protocol-10 events are all refused
 PASS: protocol 10 or later (grenades, EXPLOSION, BLAST, REFUSED, MED and THROW; 14)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:41497 seed 4242
+NET: server listening on 127.0.0.1:41059 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 310237236 (debug)
-NET: joined as peer 310237236 seed 4242
-NET: login accepted for peer 1158574803 (debug)
-NET: joined as peer 1158574803 seed 4242
+NET: login accepted for peer 1655641113 (debug)
+NET: joined as peer 1655641113 seed 4242
+NET: login accepted for peer 1678284679 (debug)
+NET: joined as peer 1678284679 seed 4242
 PASS: client C starts
-NET: login accepted for peer 1600125809 (debug)
-NET: joined as peer 1600125809 seed 4242
+NET: login accepted for peer 547923969 (debug)
+NET: joined as peer 547923969 seed 4242
 PASS: a test builds A's loot UI (a networked Looting session and the real LootPanel); B, headless, and the server have none
 PASS: fixture: a crate with loot near the spawn and one far from it
 -- S5.1 through A's loot panel
@@ -5168,7 +4708,7 @@ PASS: B drew a cosmetic grenade from the entry and removed it at the explosion (
 PASS: N7a: nothing of the hidden thrower A reaches B (outbox [], received [])
 PASS: C gets the grenade as an entry with no thrower id, never its spawn
 PASS: C, in sight of the blast, gets the EXPLOSION and draws it
-PASS: C drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 571, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
+PASS: C drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 572, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
 PASS: N7a: nothing of the hidden thrower A reaches C (outbox [], received [])
 PASS: A, out of sight of the blast, gets no EXPLOSION, only a BLAST cue within hearing (1)
 -- F2: a grenade kill is its thrower's
@@ -5206,14 +4746,14 @@ PASS: N11 per namespace: a mob GONE hides mob 3 (body 3 stays), a snapshot built
 PASS: the N7a leak checker reports a mob's or a body's id in its own namespace (snapshot entry, GONE, mob spawn), its position, hitbox and bullets, and passes the same number in another namespace, a tick, a bullet id and a SOUND cue
 PASS: fixture: single player's Main built seed 4242 (got 4242)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:37919 seed 4242
+NET: server listening on 127.0.0.1:39702 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 156863198 (debug)
-NET: joined as peer 156863198 seed 4242
-NET: login accepted for peer 329495991 (debug)
-NET: joined as peer 329495991 seed 4242
+NET: login accepted for peer 1260910230 (debug)
+NET: joined as peer 1260910230 seed 4242
+NET: login accepted for peer 1478035438 (debug)
+NET: joined as peer 1478035438 seed 4242
 INFO: 6 roster gunners; A at (184.0, 416.0)
 INFO: seed 4242 regular roster offline: 27 mobs { "Mob": 6, "Crawler": 3, "Scavenger": 2, "Spitter": 3, "Brute": 2, "Crawler (swarm)": 8, "VentMoth": 3 }
 PASS: roster: the server spawned single player's regular-kind roster for seed 4242: 27 mobs, kinds, order and positions equal
@@ -5234,7 +4774,7 @@ PASS: S4.3: the killing hit was A's, and A's run got the kill and its 25 XP (kil
 PASS: S4.3: B's run got nothing (kill XP 0, kills 0)
 PASS: N1: the server's ENet peer for A has the throttle off as applied: deceleration 0 (0), acceleration 2, interval 5000 ms (ENet's defaults)
 PASS: N1: the server's ENet packet throttle toward A held at 32/32 through A's fire: no unreliable snapshot was dropped by the sender
-PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 294), and its body entry [id, GUNNER, position] from that snapshot on (first at 294; 8 snapshots, positions right)
+PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 291), and its body entry [id, GUNNER, position] from that snapshot on (first at 291; 8 snapshots, positions right)
 PASS: D2: after the GONE A draws no puppet for mob 1 and a static dead-look body puppet for body 1 at the body's position
 -- nearer_of_two
 PASS: fixture: B walked right to x 495
@@ -5244,30 +4784,30 @@ PASS: S4.1: B's client got 2 DAMAGE events (amount and direction only) and the g
 PASS: D2: B's client draws mob 2 as a GUNNER puppet at its server position (off by 0.00 px)
 PASS: D2: B's client drew 2 cosmetic bullets for the gunner's shots (a mob's spawn is never the own shot)
 -- hidden_shooter
-PASS: fixture: the gunner, moved out of A's sight, has not fired and is known to A no more (1 GONE before tick 433)
-PASS: fixture: the gunner (x 700, outside A's N13 rect at every one of 67 ticks) fired 3 shots at B, then died as body 2
+PASS: fixture: the gunner, moved out of A's sight, has not fired and is known to A no more (1 GONE before tick 431)
+PASS: fixture: the gunner (x 700, outside A's N13 rect at every one of 65 ticks) fired 3 shots at B, then died as body 2
 PASS: S4.3: B's killing hit credited B's run with 25 XP
 PASS: B, who sees the gunner, got its mob entries, a BULLET_SPAWN naming mob 3 for each of its 3 shots, one mob GONE at its death and its body entry
 PASS: S4.2: the hidden gunner's bullets reached A only as 3 BULLET_ENTERs [kind, tick, bullet id, position, velocity], never a spawn
 PASS: S4.2: A heard each of the 3 hidden shots as a GUNSHOT cue with no entity id (3 cues)
-PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 433-500 (32 payloads, 9 events checked; 0 leaks)
-PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 433-500 (31 snapshots and events; 0 leaks)
-PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 433-500 (32 payloads, 9 events checked; 0 leaks)
-PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 433-500 (31 snapshots and events; 0 leaks)
+PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 431-496 (32 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 431-496 (31 snapshots and events; 0 leaks)
+PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 431-496 (32 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 431-496 (31 snapshots and events; 0 leaks)
 INFO: N7a container contents: N/A in D1 (a body entry carries no contents; looting is S5)
 -- sight_boundary
   moved roster mob 14 away from x 616 (it stood at (623.4668, 415.9253))
 PASS: fixture: at x 618.0, 2 px past A's sight rect edge (x 616.0), the gunner's sample points are part in, part out of A's sight: [false, false, false, true, false]
 PASS: S4.2 (a): one sample point in A's sight (truth) makes the gunner relevant on the server (mob_relevant), and A got its entry
 PASS: S4.2 (a): 6 px past the edge every sample point is out of A's sight (truth) at all 45 ticks, the server agrees (not relevant), and A got one GONE in the mob namespace
-PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 517-561 (16 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 517-561 (15 snapshots and events; 0 leaks)
+PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 511-555 (16 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 511-555 (15 snapshots and events; 0 leaks)
 -- muzzle_rule
   moved roster mob 4 away from x 616 (it stood at (622.0, 415.0))
-PASS: fixture: the gunner (every sample point out of A's sight at all 67 ticks) fired 3 shots, each from a muzzle inside A's sight rect (first at (609.4703, 397.1153))
-PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 27.2 px from its position)
-PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 571-638 (32 payloads, 9 events checked; 0 leaks)
-PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 571-638 (31 snapshots and events; 0 leaks)
+PASS: fixture: the gunner (every sample point out of A's sight at all 67 ticks) fired 3 shots, each from a muzzle inside A's sight rect (first at (609.4168, 395.9261))
+PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 27.1 px from its position)
+PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 565-632 (32 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 565-632 (31 snapshots and events; 0 leaks)
 -- shot_timing
   moved roster mob 5 away from x 616 (it stood at (621.4167, 415.9826))
 PASS: fixture: the gunner, moved across A's sight boundary every frame before it fires, fired 4 shots: 3 stamped where it stood in A's sight, 1 out of it
@@ -5276,15 +4816,15 @@ PASS: N1: every one of its shots reached A as a spawn exactly when the server's 
 PASS: fixture: the spitter (x 700, out of A's sight at all 101 ticks) lobbed 1 globs at B
 PASS: S4.2 (c): the hidden spitter's globs reached A only as 1 BULLET_ENTERs [.., ACID, gravity 400], never a spawn, and A drew them under that gravity
 PASS: S4.2 (c): A heard each of the 1 hidden lobs as a positional ACID cue with no entity id (1 cues)
-PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 792-893 (38 payloads, 3 events checked; 0 leaks)
-PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 792-893 (37 snapshots and events; 0 leaks)
+PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 786-887 (38 payloads, 3 events checked; 0 leaks)
+PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 786-887 (37 snapshots and events; 0 leaks)
 PASS: S4.2 (c): in A's sight the spitter's 1 lobs reached A as spawns [.., mob 30, 0, origin, velocity, NS_MOB, ACID, gravity 400], drawn under that gravity
 -- body_of_hidden_mob
   moved roster mob 6 away from x 616 (it stood at (622.0, 415.0))
 PASS: fixture: the gunner (x 624.0, out of A's sight at all 22 ticks it lived) died as body 3, one of whose points is in A's sight
 PASS: S4.2 (e): A got body 3's entry, and never the mob's entry or a GONE for it
-PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1079-1101 (9 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1079-1101 (8 snapshots and events; 0 leaks)
+PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1073-1095 (9 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1073-1095 (8 snapshots and events; 0 leaks)
 -- captain_in_sight
 PASS: fixture: the server has a captain
 PASS: D3: the captain in A's sight reaches A as a CAPTAIN entry [id 28, bits, position] and A draws a CAPTAIN puppet there
@@ -5292,21 +4832,21 @@ PASS: D3: back in its lair, out of A's sight, the captain gets A a GONE in the m
 -- captain_vents
 PASS: D3: in phase 2 the captain's vents put out 2 crawlers, each a server mob with the next ids (32..33, mob namespace), drawn as a CRAWLER, with both avatars as candidates
 PASS: D3: the captain (out of A's sight at all 61 ticks) roared at phase 2, and A and B each got one map-wide cue [SOUND, tick, BOSS_ROAR], no position or id (A played it flat)
-PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1123-1184 (22 payloads, 1 events checked; 0 leaks)
-PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1123-1184 (21 snapshots and events; 0 leaks)
-PASS: fixture: vent crawler 32 was out of A's sight from its first recorded tick 1125 to 1184
-PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1125-1184 (21 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1125-1184 (20 snapshots and events; 0 leaks)
-PASS: fixture: vent crawler 33 was out of A's sight from its first recorded tick 1125 to 1184
-PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1125-1184 (21 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1125-1184 (20 snapshots and events; 0 leaks)
+PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1117-1178 (22 payloads, 1 events checked; 0 leaks)
+PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1117-1178 (21 snapshots and events; 0 leaks)
+PASS: fixture: vent crawler 32 was out of A's sight from its first recorded tick 1119 to 1178
+PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1119-1178 (21 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1119-1178 (20 snapshots and events; 0 leaks)
+PASS: fixture: vent crawler 33 was out of A's sight from its first recorded tick 1119 to 1178
+PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1119-1178 (21 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1119-1178 (20 snapshots and events; 0 leaks)
 -- stalker
 PASS: fixture: the server has the forced stalker
 PASS: D3: the server stalker's player_sees reads every live avatar's eye (a clear ray within 400 px): it sees (80.0, 396.0) only A sees and (744.5001, 395.9253) only B sees, and not (494.5001, -404.0747)
 PASS: fixture: the stalker starts at (1000.0, 415.0), out of A's sight and out of both avatars' reach, toward roam spot (1176.0, 560.0) on another storey
-PASS: D3: the stalker was in the vents at ticks 1186-1335, its sight points in A's sight at every one, and mob_relevant kept it from A
-PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1186-1335 (53 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1186-1335 (50 snapshots and events; 0 leaks)
+PASS: D3: the stalker was in the vents at ticks 1180-1329, its sight points in A's sight at every one, and mob_relevant kept it from A
+PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1180-1329 (53 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1180-1329 (50 snapshots and events; 0 leaks)
 PASS: D3: it came out of the vents at (1176.0, 560.0), out of A's sight
 PASS: D3: out of the vents and in A's sight, the stalker reaches A as a STALKER entry [id 29, bits, position] and A draws a STALKER puppet there
 PASS: D3: slipping into the vents in A's sight, the stalker gets A a GONE in the mob namespace and its puppet goes
@@ -5316,8 +4856,8 @@ INFO: surge around (184.0, 416.0): server [[(56.0, 416.0), 3769706793], [(408.0,
 PASS: D3: a forced surge spawned 3 crawlers on the server at single player's positions with its loot seeds, for the same origin (184.0, 416.0)
 PASS: D3: the surge's crawlers are server mobs (ids 34..36, mob namespace) with both avatars as candidates
 PASS: fixture: 1 of the 3 surge crawlers stayed out of A's sight (origin (184.0, 416.0): the first live avatar's)
-PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1534-1579 (16 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1534-1579 (15 snapshots and events; 0 leaks)
+PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1528-1573 (16 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1528-1573 (15 snapshots and events; 0 leaks)
 -- snapshot_cut
 PASS: R4: with 30 more gunners near A, A's 4 snapshots since stay within the 1200-byte budget (largest 1180), 184 entries dropped
 PASS: R4: the cut keeps the nearest (farthest listed 118.0 px, nearest left out 122.0 px): each far gunner A knew got A a GONE in the mob namespace and left its client
@@ -5326,25 +4866,25 @@ PASS: both clients accepted every mob entry and event and are still connected
 PASS: D2: A's branch has 9 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
 PASS: D2: B's branch has 11 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
 PASS: S2.7: the server never touched Profile.current
-INFO: S4.5 [networked run] snapshot bytes max 1180, p95 788 over 1070 snapshots (largest before the R4 cut 2084; 8 snapshots cut, 184 entries dropped)
+INFO: S4.5 [networked run] snapshot bytes max 1180, p95 788 over 1068 snapshots (largest before the R4 cut 2084; 8 snapshots cut, 184 entries dropped)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:42024 seed 4242
+NET: server listening on 127.0.0.1:22271 seed 4242
 PASS: perf server binds 127.0.0.1 on a random port
-INFO: S4.4 [spread] server tick (whole physics frame) p50 2.785 ms, p95 12.331 ms, max 16.768 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
-INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.807 ms, p95 9.165 ms
+INFO: S4.4 [spread] server tick (whole physics frame) p50 1.994 ms, p95 5.985 ms, max 7.253 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
+INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.593 ms, p95 4.605 ms
 INFO: S4.4 [spread] mean 3.7 mob and body entries per snapshot (1600 snapshots)
 INFO: S4.5 [S4.4 spread] snapshot bytes max 676, p95 676 over 1600 snapshots (largest before the R4 cut 676; 0 snapshots cut, 0 entries dropped)
 PASS: S4.4 [spread]: 600 ticks ran with 8 avatars (no network) and the full 28-mob roster
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:29980 seed 4242
+NET: server listening on 127.0.0.1:34342 seed 4242
 PASS: perf server binds 127.0.0.1 on a random port
-INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 3.769 ms, p95 13.505 ms, max 20.347 ms over 600 ticks (8 avatars, 36 mobs, 4 bodies, 421 bullets fired)
-INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.832 ms, p95 10.367 ms
+INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 2.829 ms, p95 8.108 ms, max 11.104 ms over 600 ticks (8 avatars, 36 mobs, 4 bodies, 421 bullets fired)
+INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.666 ms, p95 5.844 ms
 INFO: S4.4 [clustered, holding fire] mean 7.0 mob and body entries per snapshot (1600 snapshots)
 INFO: S4.5 [S4.4 clustered, holding fire] snapshot bytes max 1188, p95 1188 over 1600 snapshots (largest before the R4 cut 1652; 1600 snapshots cut, 19200 entries dropped)
 PASS: S4.4 [clustered, holding fire]: 600 ticks ran with 8 avatars (no network) and the full 28-mob roster, 8 swarm crawlers, 4 bodies, 421 bullets
-INFO: S4.5 snapshot bytes max 1188, p95 1188 (budget 1200) over 4270 snapshots in 3 runs; largest before the R4 cut 2084, 19384 entries dropped
-PASS: S4.5: every snapshot of every run (4270 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1188), the worst case kept within it by the R4 cut (19384 entries dropped)
+INFO: S4.5 snapshot bytes max 1188, p95 1188 (budget 1200) over 4268 snapshots in 3 runs; largest before the R4 cut 2084, 19384 entries dropped
+PASS: S4.5: every snapshot of every run (4268 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1188), the worst case kept within it by the R4 cut (19384 entries dropped)
 net mobs tests: 116 checks, 0 failed
 === tests/test_net_presentation.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -5357,14 +4897,14 @@ PASS: and carry it when on
 PASS: a snapshot with the 9- and 6-field forms is valid
 PASS: the protocol-12 forms and a flashlight field that is not a bool are malformed
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:40668 seed 4242
+NET: server listening on 127.0.0.1:43848 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 2010843983 (debug)
-NET: joined as peer 2010843983 seed 4242
-NET: login accepted for peer 705184711 (debug)
-NET: joined as peer 705184711 seed 4242
+NET: login accepted for peer 926078948 (debug)
+NET: joined as peer 926078948 seed 4242
+NET: login accepted for peer 1430629803 (debug)
+NET: joined as peer 1430629803 seed 4242
 -- build
 PASS: fixture: seed 4242 is a dark level with 49 emergency lights
 PASS: before: the headless client has no presentation
@@ -5398,7 +4938,7 @@ PASS: A's bullet ending in the floor (BULLET_HIT kind 2) gave no hit marker
 PASS: a body hit applied 4 ticks late, the cosmetic 60 px past B, still gave a marker
 PASS: a wall hit applied 4 ticks late gave no marker
 PASS: fixture: no vignette before B shoots
-PASS: B's bullet hurting A raised A's hurt vignette (alpha 0.35, A hp 82 of 100)
+PASS: B's bullet hurting A raised A's hurt vignette (alpha 0.34, A hp 82 of 100)
 PASS: A received the DAMAGE event (amount and direction, no attacker)
 -- pause_menu
 PASS: A has a PauseMenu in networked mode
@@ -5411,7 +4951,7 @@ PASS: and closes it
 PASS: Esc does nothing while the result screen is up
 -- refused
 PASS: the protocol-12 client starts
-NET: refused peer 470412645 (protocol mismatch (client 12, server 14))
+NET: refused peer 1919906953 (protocol mismatch (client 12, server 14))
 NET: login failed: This game version does not match the server's.
 PASS: the server refused the protocol-12 hello: no peer, no avatar, no raid_info
 PASS: the matching clients are unaffected
@@ -5419,32 +4959,32 @@ net presentation tests: 51 checks, 0 failed
 === tests/test_net_processes.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-PASS: server started (port 42577)
+PASS: server started (port 20515)
 PASS: all three children have exited
----- net_server_15984_16490.log ----
+---- net_server_22428_52535.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:42577 seed 4242
-NET: login accepted for peer 1747976072 (debug)
-NET: login accepted for peer 48967134 (debug)
----- end net_server_15984_16490.log ----
-PASS: net_server_15984_16490.log has no script or parse errors
----- net_a_15984_16490.log ----
+NET: server listening on 127.0.0.1:20515 seed 4242
+NET: login accepted for peer 2092786385 (debug)
+NET: login accepted for peer 1662869300 (debug)
+---- end net_server_22428_52535.log ----
+PASS: net_server_22428_52535.log has no script or parse errors
+---- net_a_22428_52535.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 48967134 seed 4242
----- end net_a_15984_16490.log ----
-PASS: net_a_15984_16490.log has no script or parse errors
----- net_b_15984_16490.log ----
+NET: joined as peer 1662869300 seed 4242
+---- end net_a_22428_52535.log ----
+PASS: net_a_22428_52535.log has no script or parse errors
+---- net_b_22428_52535.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 1747976072 seed 4242
----- end net_b_15984_16490.log ----
-PASS: net_b_15984_16490.log has no script or parse errors
-PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 234)
+NET: joined as peer 2092786385 seed 4242
+---- end net_b_22428_52535.log ----
+PASS: net_b_22428_52535.log has no script or parse errors
+PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 231)
 PASS: B saw A move 81.6 px right of where B first saw it (>= 32)
-PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 300)
+PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 297)
 net process tests: 8 checks, 0 failed
 === tests/test_net_profile.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -5482,13 +5022,13 @@ PASS: (f) offline saves still go to Profile.save_path
 PASS: an explicit-path profile saves to its own file and leaves save_path untouched
 PASS: no local profile file exists before the networked scenarios
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:36380 seed 4242
+NET: server listening on 127.0.0.1:39884 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: clients start
-NET: login accepted for peer 1157886547 (debug)
-NET: joined as peer 1157886547 seed 4242
-NET: login accepted for peer 1311100855 (debug)
-NET: joined as peer 1311100855 seed 4242
+NET: login accepted for peer 130060485 (debug)
+NET: joined as peer 130060485 seed 4242
+NET: login accepted for peer 151871827 (debug)
+NET: joined as peer 151871827 seed 4242
 -- mid-raid intents are rejected; a raid result ends the raid
 PASS: a peer is in the raid from the moment it is accepted
 PASS: mid-raid move (loadout to stash and stash to loadout), sell and buy are all rejected and counted
@@ -5542,39 +5082,39 @@ PASS: only processed intents were pushed back (10 pushes for 10 processed)
 PASS: the profile is consistent after the burst
 -- disconnect while in the raid
 PASS: the third client starts
-NET: login accepted for peer 105733658 (debug)
-NET: joined as peer 105733658 seed 4242
+NET: login accepted for peer 857560160 (debug)
+NET: joined as peer 857560160 seed 4242
 PASS: fixture: the loot is saved in the loadout and the peer is in the raid
-NET: peer 105733658 left mid-raid; its avatar stays in the raid
+NET: peer 857560160 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: a mid-raid disconnect applies no result (#268, Q23): the avatar stays in the raid, the saved loadout untouched
 PASS: the same id tries to reconnect
-NET: refused peer 1287937657 (player id in use)
+NET: refused peer 1583667342 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: no reconnect (#156): the id is in use while its avatar is in the raid
 NET: raid result KILLED IN ACTION, extract -, 4 item lines (390 cr), 0 XP, 0 kills
 PASS: killed after its disconnect, it is KIA: the loadout is lost and the file is saved
 PASS: the same id tries to join the same raid again after its result
-NET: refused peer 241565331 (player already had a run in this raid)
+NET: refused peer 436879403 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: one run per player per raid: the rejoin is refused (played), with no avatar, no kit and no profile
 PASS: the refused rejoin changed nothing in the saved profile
 PASS: a new raid process starts with no player marked as played
 -- (e) bad player ids
 PASS: the client with an id that has a space and ! starts
-NET: refused peer 13507342 (dev login refused (bad_name))
+NET: refused peer 2143185514 (dev login refused (bad_name))
 NET: login failed: That debug login name is not allowed.
 PASS: the id that has a space and ! is refused: no avatar, no raid_info, no profile
 PASS: the client with an id that is a path traversal starts
-NET: refused peer 1997648627 (dev login refused (bad_name))
+NET: refused peer 909295802 (dev login refused (bad_name))
 NET: login failed: That debug login name is not allowed.
 PASS: the id that is a path traversal is refused: no avatar, no raid_info, no profile
 PASS: the client with an id that is 29 characters starts
-NET: refused peer 204877525 (dev login refused (bad_name))
+NET: refused peer 1218830010 (dev login refused (bad_name))
 NET: login failed: That debug login name is not allowed.
 PASS: the id that is 29 characters is refused: no avatar, no raid_info, no profile
 PASS: the client with an id that is already in use starts
-NET: refused peer 745272573 (player id in use)
+NET: refused peer 1598694083 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: the id that is already in use is refused: no avatar, no raid_info, no profile
 PASS: no file escaped the profile directory
@@ -5590,19 +5130,19 @@ PASS: a raid state event is a valid event
 PASS: malformed raid state events (short, negative, NaN, int for float, number for text, long text) are refused
 PASS: a raid_info needs the clock: a finite non-negative float as its seventh field
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:27332 seed 4242
+NET: server listening on 127.0.0.1:25951 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1628358496 (debug)
-NET: joined as peer 1628358496 seed 4242
-NET: login accepted for peer 785877044 (debug)
-NET: joined as peer 785877044 seed 4242
+NET: login accepted for peer 1782241308 (debug)
+NET: joined as peer 1782241308 seed 4242
+NET: login accepted for peer 1438415248 (debug)
+NET: joined as peer 1438415248 seed 4242
 -- clock
 PASS: A's client holds the server's remaining time (37.7 s; the server says 37.7 s)
 PASS: A's client counts the clock down between updates (37.7 -> 36.7 s; the server says 36.7 s)
-NET: login accepted for peer 1102955966 (debug)
-NET: joined as peer 1102955966 seed 4242
+NET: login accepted for peer 1306201832 (debug)
+NET: joined as peer 1306201832 seed 4242
 PASS: a late joiner starts at the server's clock (36.7 s), not the full 40 s
 PASS: A's HUD shows the clock, and no extract bar outside a zone
 -- own extract progress
@@ -5645,21 +5185,21 @@ PASS: --net-raid-duration is read in a debug build only
 PASS: POWER (no fields) and PAY (a zone id) are raid intents that carry ids only
 PASS: a PAY or POWER carrying anything more (credits, an outcome) is malformed
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:22582 seed 4242
+NET: server listening on 127.0.0.1:22033 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 816107461 (debug)
-NET: joined as peer 816107461 seed 4242
-NET: login accepted for peer 502244278 (debug)
-NET: joined as peer 502244278 seed 4242
+NET: login accepted for peer 1737258591 (debug)
+NET: joined as peer 1737258591 seed 4242
+NET: login accepted for peer 505962796 (debug)
+NET: joined as peer 505962796 seed 4242
 PASS: the server runs one shared raid, its clock the test's short duration (80 s)
-NET: login accepted for peer 524031354 (debug)
-NET: joined as peer 524031354 seed 4242
-NET: login accepted for peer 912061332 (debug)
-NET: joined as peer 912061332 seed 4242
-NET: login accepted for peer 333198105 (debug)
-NET: joined as peer 333198105 seed 4242
+NET: login accepted for peer 846854905 (debug)
+NET: joined as peer 846854905 seed 4242
+NET: login accepted for peer 137705048 (debug)
+NET: joined as peer 137705048 seed 4242
+NET: login accepted for peer 1022508258 (debug)
+NET: joined as peer 1022508258 seed 4242
 PASS: each avatar has one RaidRun in the shared raid (5 runs)
 PASS: the server records the kit stacks it lent each empty loadout (B 3, C 3), none for A's real loadout
 PASS: the per-avatar N15 credits are gone: the smuggler is paid from the server profile
@@ -5692,14 +5232,14 @@ PASS: fixture: a captain's body holds the captain's ID
 PASS: carrying the looted captain's ID, D's DOOR intent opens the vault door
 -- S6.3 a disconnected avatar stays, is killed and looted
 PASS: fixture: C parked its kit bandage in the pouch
-NET: peer 524031354 left mid-raid; its avatar stays in the raid
-NET: peer 333198105 left mid-raid; its avatar stays in the raid
+NET: peer 846854905 left mid-raid; its avatar stays in the raid
+NET: peer 1022508258 left mid-raid; its avatar stays in the raid
 NET: disconnected
 NET: disconnected
 PASS: S6.3: C's avatar stays in the raid after its disconnect: in the world, damageable, its run open, no result
 PASS: C's server profile stays open
 PASS: C's avatar stands still with no input
-NET: refused peer 1973672373 (player id in use)
+NET: refused peer 504756512 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: no reconnect (#156): the same player id is refused while its avatar is in the raid
 PASS: S6.3: A killed the disconnected C with server bullets
@@ -5707,15 +5247,15 @@ PASS: S6.3: C's result is KIA, killed by "another player" (never a peer id or na
 PASS: C's saved profile lost its loadout (the death rule) and banked nothing
 PASS: loaner: the kit stack C parked in its pouch is gone from the saved KIA profile (and not in the body)
 PASS: after its result C's peer closed, and its body still holds everything it carried ({ &"pistol": 1, &"ammo": 36 })
-NET: refused peer 493353942 (player already had a run in this raid)
+NET: refused peer 783182482 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: T1: after its result C cannot log in to the same raid again (played): no avatar, no kit, its body untouched
 PASS: the kill is credited once to A's run ({ "Player": 1 })
 PASS: S6.3: A took C's pistol from the body after C's result was applied
 PASS: S6.3: no item uid exists twice across the server's inventories, bodies and C's saved profile ([])
 -- S6.1 + S6.5: A pays the smuggler and extracts with loot; loaner: B extracts with the kit
-PASS: peer 816107461 took a alien_alloy from a crate
-PASS: peer 502244278 took a scrap from a crate
+PASS: peer 1737258591 took a alien_alloy from a crate
+PASS: peer 505962796 took a scrap from a crate
 PASS: fixture: B merged 5 kit rounds into a looted ammo stack and split 3 into a new stack (36 lent)
 PASS: fixture: A holds 400 credits; the smuggler zone is closed
 NET: my result EXTRACTED, extract SHUTTLE DOCK, killer -
@@ -5723,7 +5263,7 @@ PASS: S6.5: A paid the smuggler from its server profile: 400 -> 150 credits, sav
 PASS: S6.5: a second payment is rejected (the zone is open) and counted, credits unchanged
 PASS: #310: the server extracted A through the paid smuggler at once (0.2 s after paying, under the 8 s stay) while B's regular extract is still timed
 NET: my result EXTRACTED, extract SERVICE HATCH, killer -
-  both extracted; 7.9 s after the payment
+  both extracted; 7.8 s after the payment
 PASS: S6.1: A's sink result is EXTRACTED via the smuggler zone SHUTTLE DOCK
 PASS: S6.1: A's result lists the looted Alien Alloy (["Rifle  279 cr", "Alien Alloy  240 cr", "Pistol  80 cr"])
 PASS: S6.1: A's client got its result event: EXTRACTED with the Alien Alloy
@@ -5736,10 +5276,10 @@ PASS: loaner: B's profile banked the Scrap and none of the 3 kit stacks it was l
 PASS: loaner (per item): B banked only the 7 looted ammo rounds; split and merged kit ammo did not escape (7 banked)
 PASS: S6.1: D is still in the raid, stepping, with no result
 -- F2: a PvP grenade kill; the loaner drawn down by use; own pouch stacks survive extract and death
-NET: login accepted for peer 1073714076 (debug)
-NET: joined as peer 1073714076 seed 4242
-NET: login accepted for peer 738716824 (debug)
-NET: joined as peer 738716824 seed 4242
+NET: login accepted for peer 70217958 (debug)
+NET: joined as peer 70217958 seed 4242
+NET: login accepted for peer 1378624050 (debug)
+NET: joined as peer 1378624050 seed 4242
 PASS: fixture: F and G each carry the kit (a loan) and a bandage of their own in the pouch
 PASS: fixture: G parked its kit ammo in the pouch, beside its own bandage
 PASS: fixture: F carries a frag
@@ -5769,7 +5309,7 @@ PASS: E's KIA result was saved and its peer closed
 PASS: T3: D's MIA result closed its raid session (the pile view, the hand)
 PASS: T3: a TRANSFER D sends (or had queued) after its MIA is not applied: the rifle stays in the pile
 PASS: T3: a profile move after D's MIA banks nothing from the raid
-NET: refused peer 339097998 (the raid is over)
+NET: refused peer 609657224 (the raid is over)
 NET: login failed: This raid has already ended. Join the next one.
 PASS: T4: a login after the clock ran out is refused (raid_over): no avatar, no run
 PASS: S6.2: every run ended exactly once (7 runs)
@@ -5778,7 +5318,7 @@ PASS: raid_finished went out once; under the harness the server neither quits no
 PASS: the server's raid rules never read or changed Profile.current
 -- N7a: results
 PASS: N7a: every result in an outbox is that peer's own and names no peer id ([])
-PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 816107461: 1, 502244278: 1, 1073714076: 1, 738716824: 1, 912061332: 1 })
+PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 1737258591: 1, 505962796: 1, 70217958: 1, 1378624050: 1, 137705048: 1 })
 PASS: each client received exactly one result, its own
 net raid rules tests: 101 checks, 0 failed
 === tests/test_net_route.gd ===
@@ -5786,14 +5326,14 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the route fixture loads: seed 4242, a zone name, waypoints
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:41710 seed 4242
+NET: server listening on 127.0.0.1:36103 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1700752427 (debug)
-NET: joined as peer 1700752427 seed 4242
-NET: login accepted for peer 1682131736 (debug)
-NET: joined as peer 1682131736 seed 4242
+NET: login accepted for peer 925589432 (debug)
+NET: joined as peer 925589432 seed 4242
+NET: login accepted for peer 1238349872 (debug)
+NET: joined as peer 1238349872 seed 4242
 PASS: the server's level has the extract SERVICE HATCH
 PASS: the server's doors start closed (4)
 PASS: A starts the route autopilot
@@ -6045,59 +5585,6 @@ PASS: a key press takes the pad focus away from the bag
 PASS: the pad becoming active again focuses the open bag
 PASS: B closes the bag without releasing the mouse
 pad tests: 96 checks, 0 failed
-=== tests/test_pad_coverage.gd ===
-Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
-
-PASS: InputMap has actions to walk (133)
-PASS: move_left has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: move_right has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: move_up has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: move_down has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: jump has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: fire has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: reload has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: use_med has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: throw_grenade has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: use_item has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: weapon_1 has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: weapon_2 has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: weapon_3 has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: interact has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: inventory has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: restart has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: sfx_volume_down is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)
-PASS: sfx_volume_up is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)
-PASS: toggle_minimap is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)
-PASS: toggle_shake is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)
-PASS: toggle_ambience is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)
-PASS: flashlight has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: aim_left has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: aim_right has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: aim_up has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: aim_down has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: melee has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: swap_battery is not a stale exemption: it is in PAD_EXEMPT, so it must have no pad binding (remove it from PAD_EXEMPT once bound)
-PASS: distress_beacon has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: sector_map has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: jet_up has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: jet_down has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: jet_left has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: jet_right has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: ship_boost has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: flight_assist has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: ship_fire has a pad binding (else bind it, or add it to PAD_EXEMPT with a reason)
-PASS: DEBUG_ONLY names a real action: debug_damage
-PASS: DEBUG_ONLY names a real action: debug_event
-PASS: DEBUG_ONLY names a real action: debug_short_timer
-PASS: DEBUG_ONLY names a real action: weight_down
-PASS: DEBUG_ONLY names a real action: weight_up
-PASS: PAD_EXEMPT names a real action: toggle_shake
-PASS: PAD_EXEMPT names a real action: toggle_ambience
-PASS: PAD_EXEMPT names a real action: sfx_volume_up
-PASS: PAD_EXEMPT names a real action: sfx_volume_down
-PASS: PAD_EXEMPT names a real action: swap_battery
-PASS: PAD_EXEMPT names a real action: toggle_minimap
-pad coverage tests: 49 checks, 0 failed
 === tests/test_pause_pad.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -6220,7 +5707,7 @@ PASS: missing file gives a fresh profile
 ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
-       [0] load_profile (res://scripts/meta/profile.gd:100)
+       [0] load_profile (res://scripts/meta/profile.gd:96)
        [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:168)
        [2] _initialize (res://tests/test_profile.gd:22)
 PASS: corrupt file gives a fresh profile
@@ -6659,27 +6146,7 @@ PASS: other keys do nothing
 PASS: plain R continues from the summary
 PASS: Shift+R (the debug restart) is not a continue
 PASS: R reaches the stash
-PASS: pad Menu released does nothing
-PASS: pad Menu continues
-PASS: pad Menu continues only once
-PASS: pad A released does nothing
-PASS: pad A continues
-PASS: pad A continues only once
-PASS: pad B released does nothing
-PASS: pad B continues
-PASS: pad B continues only once
-PASS: other pad buttons do nothing
-PASS: pad Start reaches the stash
-PASS: pad hint when opened on the pad (got 'A / B / Menu')
-PASS: the pad hint fits its 320 px label (63.0)
-PASS: the pad hint label is inside 640 px
-PASS: the pad hint line is inside 360 px
-PASS: the hint re-words for keys (got 'Enter / Space / Esc / R')
-PASS: the kbm hint fits its 320 px label (119.0)
-PASS: the kbm hint label is inside 640 px
-PASS: the kbm hint line is inside 360 px
-PASS: the hint flips back to the pad (got 'A / B / Menu')
-PASS: fixture: more item types than fit (22)
+PASS: fixture: more item types than fit (19)
 PASS: the text ends above Continue (bottom 300.000000, button 312.000000)
 PASS: the XP and level-up lines are still there
 PASS: MIA shows the full duration exactly (want 20:00, got 20:00)
@@ -6698,170 +6165,7 @@ PASS: Continue routes on from the boot summary (space map)
 PASS: headless boot shows no summary
 PASS: but the abandoned raid is still resolved
 PASS: and boot routes on (space map)
-raid summary tests: 97 checks, 0 failed
-=== tests/test_resource_refs.gd ===
-Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
-
-PASS: self-test: a fake missing path is reported
-PASS: self-test: an existing path is accepted
-PASS: self-test: a wrong-case path is reported even where the filesystem is case-insensitive
-PASS: self-test: a wrong-case directory is reported
-PASS: self-test: a %s template is not a path
-PASS: found scenes to instantiate
-PASS: res://scenes/boot.tscn loads, instantiates and enters the tree
-PASS: res://scenes/brute.tscn loads, instantiates and enters the tree
-PASS: res://scenes/captain.tscn loads, instantiates and enters the tree
-PASS: res://scenes/crawler.tscn loads, instantiates and enters the tree
-PASS: res://scenes/dummy.tscn loads, instantiates and enters the tree
-PASS: res://scenes/login_failed.tscn loads, instantiates and enters the tree
-PASS: res://scenes/main.tscn loads, instantiates and enters the tree
-PASS: res://scenes/mob.tscn loads, instantiates and enters the tree
-PASS: res://scenes/net_raid.tscn loads, instantiates and enters the tree
-PASS: res://scenes/player.tscn loads, instantiates and enters the tree
-PASS: res://scenes/scavenger.tscn loads, instantiates and enters the tree
-PASS: res://scenes/space_map.tscn loads, instantiates and enters the tree
-PASS: res://scenes/spitter.tscn loads, instantiates and enters the tree
-PASS: res://scenes/stalker.tscn loads, instantiates and enters the tree
-PASS: res://scenes/stash_screen.tscn loads, instantiates and enters the tree
-PASS: res://scenes/vent_moth.tscn loads, instantiates and enters the tree
-PASS: res://scripts/debug.gd: every res:// reference exists
-PASS: res://scripts/debug_gate.gd: every res:// reference exists
-PASS: res://scripts/door.gd: every res:// reference exists
-PASS: res://scripts/dummy.gd: every res:// reference exists
-PASS: res://scripts/fx.gd: every res:// reference exists
-PASS: res://scripts/game_camera.gd: every res:// reference exists
-PASS: res://scripts/hud.gd: every res:// reference exists
-PASS: res://scripts/input_device.gd: every res:// reference exists
-PASS: res://scripts/input_glyphs.gd: every res:// reference exists
-PASS: res://scripts/layers.gd: every res:// reference exists
-PASS: res://scripts/level.gd: every res:// reference exists
-PASS: res://scripts/main.gd: every res:// reference exists
-PASS: res://scripts/mouse_capture.gd: every res:// reference exists
-PASS: res://scripts/pause_menu.gd: every res:// reference exists
-PASS: res://scripts/player.gd: every res:// reference exists
-PASS: res://scripts/projectile.gd: every res:// reference exists
-PASS: res://scripts/settings.gd: every res:// reference exists
-PASS: res://scripts/sfx.gd: every res:// reference exists
-PASS: res://scripts/vault_door.gd: every res:// reference exists
-PASS: res://scripts/debug/hitch_log.gd: every res:// reference exists
-PASS: res://scripts/debug/hitch_logger.gd: every res:// reference exists
-PASS: res://scripts/fog/fog_of_war.gd: every res:// reference exists
-PASS: res://scripts/fog/line_of_sight.gd: every res:// reference exists
-PASS: res://scripts/fx/ambience.gd: every res:// reference exists
-PASS: res://scripts/fx/boss_music.gd: every res:// reference exists
-PASS: res://scripts/fx/casing.gd: every res:// reference exists
-PASS: res://scripts/fx/combat_feedback.gd: every res:// reference exists
-PASS: res://scripts/fx/world_label.gd: every res:// reference exists
-PASS: res://scripts/hud/battery_gauge.gd: every res:// reference exists
-PASS: res://scripts/hud/health_bar.gd: every res:// reference exists
-PASS: res://scripts/hud/hint_feed.gd: every res:// reference exists
-PASS: res://scripts/hud/minimap.gd: every res:// reference exists
-PASS: res://scripts/hud/quick_key_bar.gd: every res:// reference exists
-PASS: res://scripts/hud/quick_wheel.gd: every res:// reference exists
-PASS: res://scripts/hud/weapon_bar.gd: every res:// reference exists
-PASS: res://scripts/inventory/armor_set.gd: every res:// reference exists
-PASS: res://scripts/inventory/inventory.gd: every res:// reference exists
-PASS: res://scripts/inventory/item_def.gd: every res:// reference exists
-PASS: res://scripts/inventory/item_icons.gd: every res:// reference exists
-PASS: res://scripts/inventory/item_registry.gd: every res:// reference exists
-PASS: res://scripts/inventory/item_stack.gd: every res:// reference exists
-PASS: res://scripts/inventory/item_tooltip.gd: every res:// reference exists
-PASS: res://scripts/inventory/quick_slots.gd: every res:// reference exists
-PASS: res://scripts/inventory/stack_cursor.gd: every res:// reference exists
-PASS: res://scripts/light/darkness.gd: every res:// reference exists
-PASS: res://scripts/light/flashlight.gd: every res:// reference exists
-PASS: res://scripts/light/flashlight_battery.gd: every res:// reference exists
-PASS: res://scripts/light/headlamp.gd: every res:// reference exists
-PASS: res://scripts/light/lair_lights.gd: every res:// reference exists
-PASS: res://scripts/light/light_tuning.gd: every res:// reference exists
-PASS: res://scripts/light/shadow_budget.gd: every res:// reference exists
-PASS: res://scripts/loot/loot_container.gd: every res:// reference exists
-PASS: res://scripts/loot/loot_panel.gd: every res:// reference exists
-PASS: res://scripts/loot/loot_table.gd: every res:// reference exists
-PASS: res://scripts/loot/looting.gd: every res:// reference exists
-PASS: res://scripts/loot/raid_intents.gd: every res:// reference exists
-PASS: res://scripts/meta/blueprints.gd: every res:// reference exists
-PASS: res://scripts/meta/boot.gd: every res:// reference exists
-PASS: res://scripts/meta/login_failed.gd: every res:// reference exists
-PASS: res://scripts/meta/profile.gd: every res:// reference exists
-PASS: res://scripts/meta/stash_screen.gd: every res:// reference exists
-PASS: res://scripts/meta/workbench.gd: every res:// reference exists
-PASS: res://scripts/meta/workbench_panel.gd: every res:// reference exists
-PASS: res://scripts/mob/acid_spit.gd: every res:// reference exists
-PASS: res://scripts/mob/brute.gd: every res:// reference exists
-PASS: res://scripts/mob/captain.gd: every res:// reference exists
-PASS: res://scripts/mob/crawler.gd: every res:// reference exists
-PASS: res://scripts/mob/mob.gd: every res:// reference exists
-PASS: res://scripts/mob/mob_spawner.gd: every res:// reference exists
-PASS: res://scripts/mob/scavenger.gd: every res:// reference exists
-PASS: res://scripts/mob/spitter.gd: every res:// reference exists
-PASS: res://scripts/mob/stalker.gd: every res:// reference exists
-PASS: res://scripts/mob/stalker_dread.gd: every res:// reference exists
-PASS: res://scripts/mob/vent_moth.gd: every res:// reference exists
-PASS: res://scripts/net/auth_validator.gd: every res:// reference exists
-PASS: res://scripts/net/cosmetic_bullet.gd: every res:// reference exists
-PASS: res://scripts/net/cosmetic_grenade.gd: every res:// reference exists
-PASS: res://scripts/net/log_result_sink.gd: every res:// reference exists
-PASS: res://scripts/net/mob_puppet.gd: every res:// reference exists
-PASS: res://scripts/net/net_auth.gd: every res:// reference exists
-PASS: res://scripts/net/net_autopilot.gd: every res:// reference exists
-PASS: res://scripts/net/net_client.gd: every res:// reference exists
-PASS: res://scripts/net/net_doors.gd: every res:// reference exists
-PASS: res://scripts/net/net_event.gd: every res:// reference exists
-PASS: res://scripts/net/net_input.gd: every res:// reference exists
-PASS: res://scripts/net/net_intent.gd: every res:// reference exists
-PASS: res://scripts/net/net_launch.gd: every res:// reference exists
-PASS: res://scripts/net/net_loot.gd: every res:// reference exists
-PASS: res://scripts/net/net_mobs.gd: every res:// reference exists
-PASS: res://scripts/net/net_raid.gd: every res:// reference exists
-PASS: res://scripts/net/net_raid_hud.gd: every res:// reference exists
-PASS: res://scripts/net/net_server.gd: every res:// reference exists
-PASS: res://scripts/net/profile_store.gd: every res:// reference exists
-PASS: res://scripts/net/raid_result_sink.gd: every res:// reference exists
-PASS: res://scripts/net/steam_ticket.gd: every res:// reference exists
-PASS: res://scripts/net/steam_web_validator.gd: every res:// reference exists
-PASS: res://scripts/overworld/nav_info.gd: every res:// reference exists
-PASS: res://scripts/overworld/nav_map.gd: every res:// reference exists
-PASS: res://scripts/overworld/nav_markers.gd: every res:// reference exists
-PASS: res://scripts/overworld/sector.gd: every res:// reference exists
-PASS: res://scripts/overworld/ship_data.gd: every res:// reference exists
-PASS: res://scripts/overworld/ship_state.gd: every res:// reference exists
-PASS: res://scripts/overworld/space_map.gd: every res:// reference exists
-PASS: res://scripts/raid/extract_zone.gd: every res:// reference exists
-PASS: res://scripts/raid/power_switch.gd: every res:// reference exists
-PASS: res://scripts/raid/raid.gd: every res:// reference exists
-PASS: res://scripts/raid/raid_events.gd: every res:// reference exists
-PASS: res://scripts/raid/raid_run.gd: every res:// reference exists
-PASS: res://scripts/raid/raid_stats.gd: every res:// reference exists
-PASS: res://scripts/raid/raid_summary.gd: every res:// reference exists
-PASS: res://scripts/rooms/room_chunk.gd: every res:// reference exists
-PASS: res://scripts/rooms/room_history.gd: every res:// reference exists
-PASS: res://scripts/rooms/room_layout.gd: every res:// reference exists
-PASS: res://scripts/rooms/room_library.gd: every res:// reference exists
-PASS: res://scripts/tutorial/guided_raid.gd: every res:// reference exists
-PASS: res://scripts/tutorial/tutorial_prompts.gd: every res:// reference exists
-PASS: res://scripts/weapons/grenade.gd: every res:// reference exists
-PASS: res://scripts/weapons/gun_def.gd: every res:// reference exists
-PASS: res://scripts/weapons/gun_registry.gd: every res:// reference exists
-PASS: res://scenes/boot.tscn: every res:// reference exists
-PASS: res://scenes/brute.tscn: every res:// reference exists
-PASS: res://scenes/captain.tscn: every res:// reference exists
-PASS: res://scenes/crawler.tscn: every res:// reference exists
-PASS: res://scenes/dummy.tscn: every res:// reference exists
-PASS: res://scenes/login_failed.tscn: every res:// reference exists
-PASS: res://scenes/main.tscn: every res:// reference exists
-PASS: res://scenes/mob.tscn: every res:// reference exists
-PASS: res://scenes/net_raid.tscn: every res:// reference exists
-PASS: res://scenes/player.tscn: every res:// reference exists
-PASS: res://scenes/scavenger.tscn: every res:// reference exists
-PASS: res://scenes/space_map.tscn: every res:// reference exists
-PASS: res://scenes/spitter.tscn: every res:// reference exists
-PASS: res://scenes/stalker.tscn: every res:// reference exists
-PASS: res://scenes/stash_screen.tscn: every res:// reference exists
-PASS: res://scenes/vent_moth.tscn: every res:// reference exists
-PASS: res://default_bus_layout.tres: every res:// reference exists
-PASS: res://project.godot: every res:// reference exists
-resource ref tests: 159 checks, 0 failed
+raid summary tests: 77 checks, 0 failed
 === tests/test_result_screen.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -6961,7 +6265,7 @@ PASS: it does not fire from cover
 PASS: it peeks out and fires
 PASS: it fires from a spot where it sees the player
 PASS: after a burst it ducks back into cover
-PASS: its bullets hurt the player (4 shots fired)
+PASS: its bullets hurt the player (2 shots fired)
 PASS: it fires its last round (got 1 shots)
 PASS: an empty magazine sends it to reload (tactic RELOAD)
 PASS: it retreats away from the player to reload (1386 -> 1399)
@@ -7002,9 +6306,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (855.1662, 527.9252) stands on a floor
+PASS: scavenger at (633.4993, 335.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1353.501, 415.9253) stands on a floor
+PASS: scavenger at (873.4995, 127.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 === tests/test_settings.gd ===
@@ -7038,70 +6342,9 @@ PASS: a damage number appears when the toggle is on (fog may hide it)
 PASS: lock off gives fractional stretch
 PASS: lock on gives integer stretch
 PASS: save keeps sections it does not own
-PASS: the controls page lists the bindings (got 22)
+PASS: the controls page lists the bindings (got 21)
 PASS: Esc is listed
 PASS: fire and reload are listed
-PASS: the controls page tightens its rows
-PASS: leaving the controls page restores the row spacing
-PASS: pad row Screen shake reads Settings (got Settings: Screen shake)
-PASS: pad row Screen shake points at a real Settings control 'Screen shake'
-PASS: pad row Ambience reads Settings (got Settings: Ambience volume)
-PASS: pad row Ambience points at a real Settings control 'Ambience volume'
-PASS: pad row SFX volume down reads Settings (got Settings: SFX volume)
-PASS: pad row SFX volume down points at a real Settings control 'SFX volume'
-PASS: pad row SFX volume up reads Settings (got Settings: SFX volume)
-PASS: pad row SFX volume up points at a real Settings control 'SFX volume'
-PASS: pad row Menu / release mouse is not a Settings row
-PASS: pad row Move left is not a Settings row
-PASS: pad row Move right is not a Settings row
-PASS: pad row Move up (ladder) is not a Settings row
-PASS: pad row Move down (ladder) is not a Settings row
-PASS: pad row Jump is not a Settings row
-PASS: pad row Fire is not a Settings row
-PASS: pad row Melee is not a Settings row
-PASS: pad row Reload is not a Settings row
-PASS: pad row Heal (hold: pick) is not a Settings row
-PASS: pad row Throw (hold: pick) is not a Settings row
-PASS: pad row Use item (no items yet) is not a Settings row
-PASS: pad row Interact / loot is not a Settings row
-PASS: pad row Inventory is not a Settings row
-PASS: pad row Flashlight is not a Settings row
-PASS: pad row Swap battery is not a Settings row
-PASS: pad row Minimap is not a Settings row
-PASS: pad row Restart (result) is not a Settings row
-PASS: pad Jump still shows a pad button
-PASS: pad Fire still shows a pad button
-PASS: pad row Minimap reads unbound
-PASS: pad row Swap battery reads unbound
-PASS: keyboard row Menu / release mouse shows a key (Esc)
-PASS: keyboard row Move left shows a key (A)
-PASS: keyboard row Move right shows a key (D)
-PASS: keyboard row Move up (ladder) shows a key (W)
-PASS: keyboard row Move down (ladder) shows a key (S)
-PASS: keyboard row Jump shows a key (Space)
-PASS: keyboard row Fire shows a key (Mouse L)
-PASS: keyboard row Melee shows a key (C)
-PASS: keyboard row Reload shows a key (R)
-PASS: keyboard row Heal (hold: pick) shows a key (F)
-PASS: keyboard row Throw (hold: pick) shows a key (Q)
-PASS: keyboard row Use item (no items yet) shows a key (X)
-PASS: keyboard row Interact / loot shows a key (E)
-PASS: keyboard row Inventory shows a key (Tab)
-PASS: keyboard row Flashlight shows a key (V)
-PASS: keyboard row Swap battery shows a key (B)
-PASS: keyboard row Minimap shows a key (M)
-PASS: keyboard row Screen shake shows a key (F8)
-PASS: keyboard row Ambience shows a key (F9)
-PASS: keyboard row SFX volume down shows a key (Minus)
-PASS: keyboard row SFX volume up shows a key (Equal)
-PASS: keyboard row Restart (result) shows a key (R)
-PASS: keyboard row Screen shake shows a key (F8)
-PASS: keyboard row Ambience shows a key (F9)
-PASS: keyboard row SFX volume down shows a key (Minus)
-PASS: keyboard row SFX volume up shows a key (Equal)
-PASS: keyboard row Minimap shows a key (M)
-PASS: keyboard row Swap battery shows a key (B)
-PASS: keyboard Swap battery is B
 PASS: the menu starts closed
 PASS: Esc opens the menu
 PASS: opening releases the mouse
@@ -7119,7 +6362,7 @@ PASS: Esc closes it again
 PASS: the master slider drives Settings
 PASS: the shake slider drives Settings
 PASS: slider changes are saved
-settings tests: 109 checks, 0 failed
+settings tests: 48 checks, 0 failed
 === tests/test_sfx.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -7225,7 +6468,7 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (145)
+PASS: voices were really started on the audio driver (205)
 sfx tests: 103 checks, 0 failed
 === tests/test_shadow_budget.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -7306,9 +6549,9 @@ PASS: gunner, crawler, scavenger, crate and door picks are the same with or with
 PASS: main spawns 3 spitters (got 3)
 PASS: spitter at (422.0002, 127.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (1958.0, 271.9253) stands on a walkable floor
+PASS: spitter at (1910.0, 271.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (166.0002, 559.9252) stands on a walkable floor
+PASS: spitter at (934.0002, 415.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
 spitter tests: 49 checks, 0 failed
 === tests/test_stack_split.gd ===
@@ -7545,7 +6788,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((1248.533, 127.9253))
+PASS: main's stalker starts outside the start room ((112.8668, 191.9253))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -7639,7 +6882,7 @@ PASS: swarms are common enough: 26 of 40 maps have one
 PASS: every other pick is the same with or without swarm markers
 PASS: found a seed whose map has a swarm
 PASS: Level carries a feet position and a count per swarm
-PASS: main spawns every swarm crawler (6 of 6)
+PASS: main spawns every swarm crawler (12 of 12)
 swarm tests: 50 checks, 0 failed
 === tests/test_trader.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -7663,9 +6906,6 @@ PASS: pants has a value (100)
 PASS: greaves has a value (380)
 PASS: runners has a value (60)
 PASS: combat_boots has a value (220)
-PASS: bp_ammo_cache has a value (120)
-PASS: bp_medkit_assembly has a value (120)
-PASS: bp_plate_carrier has a value (800)
 PASS: stock item pistol exists
 PASS: stock item smg exists
 PASS: stock item rifle exists
@@ -7704,7 +6944,7 @@ PASS: v1 profile migrates with 500 credits
 PASS: v1 stash is kept
 PASS: re-saved file carries the current version
 PASS: credits survive save and load
-trader tests: 60 checks, 0 failed
+trader tests: 57 checks, 0 failed
 === tests/test_tutorial.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -7889,7 +7129,7 @@ PASS: Level carries a perch position per moth
 PASS: a moth perch is not a floor spot (not in all_mob_spawns)
 PASS: main spawns one moth per Level.moth_spawns (1)
 PASS: a spawned moth hunts the player
-PASS: a spawned moth at (1623.813, 165.0) hangs under a ceiling tile
+PASS: a spawned moth at (1223.474, 21.0) hangs under a ceiling tile
 vent moth tests: 78 checks, 0 failed
 === tests/test_weapon_bar.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org

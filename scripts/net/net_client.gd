@@ -740,14 +740,12 @@ func use_quick(cat: StringName) -> bool:
 
 
 ## A client with a display, once per tick: the quick keys (QuickSlots: taps, and the wheel over the mirrored bag) send
-## their intents, and B (`swap_battery`) sends the BATTERY intent (#326).
+## their intents.
 func tick_quick_keys(delta: float) -> void:
 	if bag == null or local == null:
 		return
 	for cat in local.quick.tick(delta, local, QuickSlots.sample_keys(), bag):
 		use_quick(cat)
-	if Input.is_action_just_pressed("swap_battery") and raid != null:
-		raid.send_raid_intent({"action": RaidIntents.BATTERY}) # #326: B; the server decides, nothing is predicted
 
 
 func _free_puppet(from: Dictionary, id: int) -> void:

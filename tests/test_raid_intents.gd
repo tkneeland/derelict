@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await test_out_of_reach_intents_are_rejected()
 	await test_not_owned_intents_are_rejected()
 	await test_non_armor_wear_and_foreign_hand_are_rejected()
+	await test_wear_held_needs_armor_for_that_slot()
 	await test_duplicate_ids_are_rejected()
 	await test_double_applied_intents_are_rejected()
 	await test_malformed_intents_are_rejected()
@@ -278,6 +279,25 @@ func test_non_armor_wear_and_foreign_hand_are_rejected() -> void:
 	check(fresh.hold == foreign, "the owner registers the hand explicitly")
 	fresh.free()
 	check(a.intents_rejected == rejected, "refusing a foreign hand is not an intent")
+	await teardown(w)
+
+
+func test_wear_held_needs_armor_for_that_slot() -> void: # #309
+	var w := await make_world()
+	var a: Looting = w.a
+	a.player.armor = ArmorSet.new()
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag")
+	var vest := stack(&"vest")
+	check(a.player.inventory.auto_place(vest), "fixture: A holds a vest")
+	var bandage := a.player.inventory.item_at(Vector2i(0, 0))
+	var wh := func(held: ItemStack, slot: StringName) -> Dictionary:
+		return {"action": RaidIntents.WEAR_HELD, "held": held.uid, "slot": slot}
+	expect_rejected(w, a, wh.call(vest, &"chest"), RaidIntents.STATE, "an empty hand")
+	check(a.hold.left(a.player.inventory, vest.pos), "fixture: the vest is in the hand")
+	expect_rejected(w, a, wh.call(vest, &"head"), RaidIntents.NOT_WEARABLE, "a chest piece on the head slot")
+	expect_rejected(w, a, wh.call(bandage, &"chest"), RaidIntents.STATE, "naming a stack that is not the one in hand")
+	check(a.wear_held(a.hold, &"chest") and a.player.equipping, "the right slot starts the timed swap")
+	check(not a.hold.is_holding() and vest.owner_inventory == a.player.inventory, "the hand put the vest back in the bag")
 	await teardown(w)
 
 
