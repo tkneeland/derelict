@@ -24,6 +24,9 @@ func _initialize() -> void:
 	await test_not_owned_intents_are_rejected()
 	await test_non_armor_wear_and_foreign_hand_are_rejected()
 	await test_wear_held_needs_armor_for_that_slot()
+	await test_wear_held_from_the_pouch_starts_the_swap()
+	await test_wear_held_from_the_pouch_needs_the_bag_open()
+	await test_wear_from_the_pouch_starts_the_swap()
 	await test_a_started_swap_closes_the_bag_and_a_refused_one_keeps_it_open()
 	await test_duplicate_ids_are_rejected()
 	await test_double_applied_intents_are_rejected()
@@ -300,6 +303,49 @@ func test_wear_held_needs_armor_for_that_slot() -> void: # #309
 	expect_rejected(w, a, wh.call(bandage, &"chest"), RaidIntents.STATE, "naming a stack that is not the one in hand")
 	check(a.wear_held(a.hold, &"chest") and a.player.equipping, "the right slot starts the timed swap")
 	check(not a.hold.is_holding() and vest.owner_inventory == a.player.inventory, "the hand put the vest back in the bag")
+	await teardown(w)
+
+
+func test_wear_held_from_the_pouch_starts_the_swap() -> void: # #409
+	var w := await make_world()
+	var a: Looting = w.a
+	a.player.armor = ArmorSet.new()
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag")
+	var vest := stack(&"vest")
+	check(a.pouch.auto_place(vest), "fixture: A's pouch holds a vest")
+	var wh := func(held: ItemStack, slot: StringName) -> Dictionary:
+		return {"action": RaidIntents.WEAR_HELD, "held": held.uid, "slot": slot}
+	check(a.hold.left(a.pouch, vest.pos) and a.hold.held == vest, "fixture: the pouch vest is in the hand")
+	expect_rejected(w, a, wh.call(vest, &"head"), RaidIntents.NOT_WEARABLE, "pouch armor on the wrong slot")
+	check(not a.player.equipping, "the wrong slot starts no swap")
+	check(a.wear_held(a.hold, &"chest") and a.player.equipping, "pouch armor on its slot starts the timed swap")
+	check(not a.hold.is_holding() and vest.owner_inventory == a.pouch, "the hand put the vest back in the pouch")
+	await teardown(w)
+
+
+func test_wear_held_from_the_pouch_needs_the_bag_open() -> void: # #409
+	var w := await make_world()
+	var c: Looting = w.a
+	c.player.armor = ArmorSet.new()
+	var vest2 := stack(&"vest")
+	check(c.pouch.auto_place(vest2), "fixture: the pouch holds a vest")
+	check(c.hold.left(c.pouch, vest2.pos) and c.hold.held == vest2, "fixture: the vest is in the hand")
+	expect_rejected(w, c, {"action": RaidIntents.WEAR_HELD, "held": vest2.uid, "slot": &"chest"}, RaidIntents.STATE,
+		"with the bag closed nothing equips")
+	check(not c.player.equipping, "no swap started")
+	await teardown(w)
+
+
+func test_wear_from_the_pouch_starts_the_swap() -> void: # #409
+	var w := await make_world()
+	var a: Looting = w.a
+	a.player.armor = ArmorSet.new()
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag")
+	var vest := stack(&"vest")
+	check(a.pouch.auto_place(vest), "fixture: A's pouch holds a vest")
+	check(RaidIntents.apply(a, item_intent(RaidIntents.WEAR, vest, RaidIntents.GRID_POUCH)) and a.player.equipping,
+		"WEAR from the pouch starts the timed swap")
+	check(vest.owner_inventory == a.pouch, "the vest stays in the pouch until the swap completes")
 	await teardown(w)
 
 

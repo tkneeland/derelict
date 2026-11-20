@@ -26,9 +26,9 @@ const DROP := &"drop" ## item: int, from: grid. Drop a bag or pouch stack at the
 ## item: int, from: grid. Start wearing an armor piece from the bag or pouch (bag open). A started swap closes the bag
 ## (#434).
 const WEAR := &"wear"
-## held: int, slot: StringName. Drag the held armor piece onto its armor slot (bag open, #309): the hand puts it back,
-## then the timed swap starts from the bag (WEAR). Refused unless the hand holds armor made for that slot. A started
-## swap closes the bag (#434).
+## held: int, slot: StringName. Drag the held armor piece onto its armor slot (bag open, #309): the hand puts it back
+## in its grid (bag or pouch), then the timed swap starts from there (WEAR, #409). Refused unless the hand holds
+## armor made for that slot. A started swap closes the bag (#434).
 const WEAR_HELD := &"wear_held"
 const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int. A click with the cursor (#179).
 const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
@@ -429,8 +429,10 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 			return actor.player.start_equip(_stack(actor, intent.from, intent.item))
 		WEAR_HELD:
 			var uid: int = intent.held
-			actor._release_hold() # the piece goes back into a grid first; the swap itself starts from the bag
+			actor._release_hold() # the piece goes back into a grid first; the swap starts from it (#409)
 			var found := actor.player.inventory.with_uid(uid)
+			if found.is_empty() and actor.pouch != null:
+				found = actor.pouch.with_uid(uid)
 			return not found.is_empty() and actor.player.start_equip(found[0])
 		CELL:
 			var inv := grid(actor, intent.grid)

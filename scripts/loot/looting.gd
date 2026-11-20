@@ -215,8 +215,9 @@ func wear(stack: ItemStack) -> bool:
 	return stack != null and _intent(_item_intent(RaidIntents.WEAR, stack))
 
 
-## Drop the cursor's armor piece onto its armor slot in the open bag (#309): it goes back into the bag and the timed
-## swap starts (the same path as `wear`). False when the hand holds no armor for `slot` or the swap is refused.
+## Drop the cursor's armor piece onto its armor slot in the open bag (#309): it goes back to its grid (bag or pouch)
+## and the timed swap starts from there (the same path as `wear`, #409). False when the hand holds no armor for
+## `slot` or the swap is refused.
 ## A started swap closes the bag (`RaidIntents.apply`, #434); a networked client gets true when the intent is sent.
 func wear_held(cursor: StackCursor, slot: StringName) -> bool:
 	if not _is_hand(cursor) or not cursor.is_holding():
