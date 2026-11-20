@@ -217,10 +217,10 @@ PASS: bp_suppressor makes one suppressor from scrap only
 PASS: bp_suppressor is in the rare blueprint pool
 PASS: the suppressor blueprint is learned
 PASS: 12 scrap craft one suppressor
-PASS: attachments drop from crate loot (30 of 600 seeds)
-PASS: attachments drop from vault loot (118 of 600 seeds)
-PASS: attachments drop from captain loot (144 of 600 seeds)
-PASS: vault crates drop them more often than crates (118 vs 30)
+PASS: attachments drop from crate loot (23 of 600 seeds)
+PASS: attachments drop from vault loot (110 of 600 seeds)
+PASS: attachments drop from captain loot (135 of 600 seeds)
+PASS: vault crates drop them more often than crates (110 vs 23)
 PASS: an attachment is always a fill's last roll, so every earlier seeded roll is unchanged
 PASS: the same seed gives the same crate
 PASS: mob and scavenger guns never spawn with attachments, nor do their bodies hold any

@@ -207,6 +207,7 @@ PASS: salvage mode lists the rifle and the cap, not the scrap (2 rows)
 PASS: row shows the item and its yield: Salvage Rifle
 -> 11 Scrap
 PASS: rifle (700 cr) needs a confirm, cap (120 cr) does not
+PASS: a cheap piece with a rolled perk still needs a confirm
 PASS: first press only arms: Sure? Rifle
 -> 11 Scrap
 PASS: closing the panel disarms it: Salvage Rifle
@@ -216,7 +217,15 @@ PASS: the rifle is disarmed again: Salvage Rifle
 -> 11 Scrap
 PASS: two presses salvage the rifle (+11 scrap)
 PASS: nothing left to salvage
+PASS: the last salvage keeps its feedback: Salvaged Rifle
+PASS: entering with an empty list says so: Nothing to salvage in the stash
 PASS: back to the recipes
+PASS: perked arm prompt: Press again to salvage Padded Cap (loses its perk)
+PASS: reopening drops the stale armed prompt: 
+PASS: a single press after reopening only re-arms, it does not salvage
+PASS: an unperked piece has no perk warning: Press again to salvage Rifle
+PASS: salvaging the rifle keeps the perked cap
+PASS: the last row's feedback survives the empty list: Salvaged Padded Cap
 PASS: salvage row line fits: "Salvage 5.56 Ammo x60" is 119 px of 160
 PASS: salvage row line fits: "-> 1 Scrap" is 53 px of 160
 PASS: salvage row line fits: "Sure? 5.56 Ammo x60" is 107 px of 160
@@ -293,6 +302,23 @@ PASS: salvage row line fits: "Salvage Suppressor" is 104 px of 160
 PASS: salvage row line fits: "-> 6 Scrap" is 54 px of 160
 PASS: salvage row line fits: "Sure? Suppressor" is 92 px of 160
 PASS: salvage row line fits: "-> 6 Scrap" is 54 px of 160
+PASS: perk prompt for Bandage wraps within two lines (252 px)
+PASS: perk prompt for Medkit wraps within two lines (242 px)
+PASS: perk prompt for Frag Grenade wraps within two lines (278 px)
+PASS: perk prompt for Pistol wraps within two lines (241 px)
+PASS: perk prompt for SMG wraps within two lines (229 px)
+PASS: perk prompt for Rifle wraps within two lines (234 px)
+PASS: perk prompt for Padded Cap wraps within two lines (267 px)
+PASS: perk prompt for Riot Helmet wraps within two lines (267 px)
+PASS: perk prompt for Kevlar Vest wraps within two lines (272 px)
+PASS: perk prompt for Plate Carrier wraps within two lines (279 px)
+PASS: perk prompt for Cargo Pants wraps within two lines (274 px)
+PASS: perk prompt for Greaves wraps within two lines (251 px)
+PASS: perk prompt for Runners wraps within two lines (253 px)
+PASS: perk prompt for Combat Boots wraps within two lines (279 px)
+PASS: perk prompt for Extended Mag wraps within two lines (279 px)
+PASS: perk prompt for Scope wraps within two lines (239 px)
+PASS: perk prompt for Suppressor wraps within two lines (269 px)
 PASS: panel starts closed
 PASS: Workbench button opens the panel
 PASS: panel overlaps no grid or armor slot (Control)
@@ -326,4 +352,4 @@ PASS: row 4 line fits: "alien_alloy 0/1" is 81 px of 168
 PASS: row 4 text has two lines
 PASS: opening Trader closes the Workbench
 PASS: opening Workbench closes the Trader
-workbench tests: 319 checks, 0 failed
+workbench tests: 345 checks, 0 failed

@@ -18,14 +18,14 @@ PASS: an ATTACH survives the raid intent packet, its slot a StringName
 PASS: an ATTACH with a slot that is not a String, an extra field or a missing field decodes to nothing
 PASS: a sell intent for a gun with attachments is refused and changes nothing
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:29101 seed 4242
+NET: server listening on 127.0.0.1:41767 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1909197177 (debug)
-NET: joined as peer 1909197177 seed 4242
-NET: login accepted for peer 1322771036 (debug)
-NET: joined as peer 1322771036 seed 4242
+NET: login accepted for peer 1256164269 (debug)
+NET: joined as peer 1256164269 seed 4242
+NET: login accepted for peer 143640592 (debug)
+NET: joined as peer 143640592 seed 4242
 -- arming
 PASS: fixture: A holds its bare SMG (server and predicted avatar) and carries ammo, a scope, a suppressor and an extended mag
 -- AC8 a swap is a server intent
