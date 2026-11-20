@@ -1,6 +1,6 @@
 # Technical plan: #380 Weapon attachments: muzzle/optic/mag slots, stay on the gun, swap mid-raid
 
-Status: **draft, unapproved** (rev 1). Red team: not run. `docs/agents/planning.md` has two rules that disagree here.
+Status: **approved by /atlas-implement and built** (rev 1; O1-O8 built as their defaults, except O2: pad removal was built too, per the team rule to finish known gaps). Red team: not run. `docs/agents/planning.md` has two rules that disagree here.
 Its confirmed team-policy row for `needs-plan` tickets (hive.md rule 14) says to run `/atlas-red-team` only when the
 owner asks. Its generic "Red-team policy" line requires a review for plans that change save data or networking, and
 this plan changes both. Confirmed team policy wins, so the review is the owner's call (see section 9).

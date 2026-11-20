@@ -1,0 +1,280 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a pistol has muzzle and magazine slots only
+PASS: smg has all three slots
+PASS: rifle has all three slots
+PASS: a pistol can't take an optic
+PASS: a pistol takes a suppressor and an extended mag
+PASS: smg takes all three attachments
+PASS: rifle takes all three attachments
+PASS: suppressor is made for the muzzle slot
+PASS: the optic slot rejects a suppressor
+PASS: the mag slot rejects a suppressor
+PASS: scope is made for the optic slot
+PASS: the muzzle slot rejects a scope
+PASS: the mag slot rejects a scope
+PASS: ext_mag is made for the mag slot
+PASS: the muzzle slot rejects a ext_mag
+PASS: the optic slot rejects a ext_mag
+PASS: ammo has no slots
+PASS: ammo is no attachment
+PASS: mounting a scope on a pistol is refused
+PASS: and nothing changed
+PASS: Profile.attach refuses a scope on a pistol
+PASS: the refused mount changed nothing
+PASS: a scope mounts on a rifle in the loadout from the stash, instantly
+PASS: the scope is on the rifle and in no grid
+PASS: and the mount is saved
+PASS: a second scope replaces the first
+PASS: the replaced scope comes off into the grid the new one left (the pouch); two scopes, no copy
+PASS: Profile.detach takes it off
+PASS: it goes to the gun's own grid
+PASS: removing from an empty slot is refused
+PASS: a client mirror never mounts
+PASS: a gun outside the profile's grids is refused
+PASS: [cycle 0] fixture: the extended mag mounts through Profile.attach
+PASS: [cycle 0] fixture: reloaded, the fitted SMG reads full (-1)
+PASS: [cycle 0] the extended mag comes off
+PASS: [cycle 0] no ammo appears from a magazine that only read full (0 rounds)
+PASS: [cycle 0] the SMG still reads full (of its 30-round magazine) and the extended mag is loose
+PASS: [cycle 1] fixture: the extended mag mounts through Profile.attach
+PASS: [cycle 1] fixture: reloaded, the fitted SMG reads full (-1)
+PASS: [cycle 1] the extended mag comes off
+PASS: [cycle 1] no ammo appears from a magazine that only read full (0 rounds)
+PASS: [cycle 1] the SMG still reads full (of its 30-round magazine) and the extended mag is loose
+PASS: pistol bare: a copy, unchanged
+PASS: pistol with an extended mag holds 18 (x1.5 rounded up), got 18
+PASS: pistol with an extended mag reloads x1.15 slower (1.035 s)
+PASS: pistol suppressed deals x0.9 damage (16.20)
+PASS: pistol: a suppressor leaves the magazine alone
+PASS: smg bare: a copy, unchanged
+PASS: smg with an extended mag holds 45 (x1.5 rounded up), got 45
+PASS: smg with an extended mag reloads x1.15 slower (1.380 s)
+PASS: smg suppressed deals x0.9 damage (10.80)
+PASS: smg: a suppressor leaves the magazine alone
+PASS: rifle bare: a copy, unchanged
+PASS: rifle with an extended mag holds 8 (x1.5 rounded up), got 8
+PASS: rifle with an extended mag reloads x1.15 slower (2.300 s)
+PASS: rifle suppressed deals x0.9 damage (49.50)
+PASS: rifle: a suppressor leaves the magazine alone
+PASS: the registry's own def is never modified
+PASS: a scope changes no gun number (it is reach)
+PASS: mobs hear a suppressed shot at x0.5 range
+PASS: the shooter's own suppressed shot plays 8 dB quieter
+PASS: fixture: a bare SMG, 30 rounds
+PASS: the swap starts
+PASS: the SMG in hand now holds 45 (45)
+PASS: the magazine kept its 30 rounds: a bigger magazine never fills itself (30)
+PASS: and reloads x1.15 slower
+PASS: a fitted rifle brought into the raid starts with 8 of 8
+PASS: [bare, 300 px] fixture: the scavenger has not noticed
+PASS: [bare, 300 px] the scavenger hears the shot (heard range 480)
+PASS: [suppressed, 300 px] fixture: the scavenger has not noticed
+PASS: [suppressed, 300 px] the scavenger does not hear the shot (heard range 240)
+PASS: [suppressed, 200 px] fixture: the scavenger has not noticed
+PASS: [suppressed, 200 px] the scavenger hears the shot (heard range 240)
+PASS: [bare] one bullet fired
+PASS: [bare] the bullet deals 18.0 (18.0)
+PASS: [bare] the shot sound plays at 0 dB
+PASS: [suppressed] one bullet fired
+PASS: [suppressed] the bullet deals 16.2 (16.2)
+PASS: [suppressed] the shot sound plays at -8 dB
+PASS: unscoped, the camera leads at most 80 px
+PASS: unscoped, the stick aim point sits 80 px out
+PASS: the scope is mounted
+PASS: scoped, the camera leads up to 160 px (160)
+PASS: scoped, it leads 0.40 of the cursor offset (40.0 of 100)
+PASS: scoped, the stick aim point sits 140 px out
+PASS: the camera's vertical margin covers the scoped lead
+PASS: the unscoped lead base agrees: Player.LOOK_AHEAD_CAP == NetServer.LOOK_AHEAD == GameCamera's default cap, and LOOK_AHEAD_FACTOR == its default fraction
+PASS: the scope's tooltip names both reaches (Camera reach 160 px, stick aim 140 px)
+PASS: the gun row saves its attachments in slot order (["scope", "ext_mag"])
+PASS: a loose attachment's row has no att and no dur
+PASS: loaded: the rifle keeps its scope and extended mag (scope,ext_mag)
+PASS: loaded: one of each, no copy
+PASS: no profile version bump
+PASS: an older save (no att) loads its gun bare
+PASS: a save with bad att still loads
+PASS: only the good id is kept: no optic on a pistol, no unknown id, no repeat (suppressor)
+PASS: an att that is not a list is ignored
+PASS: the fitted SMG quick-moves to the loadout
+PASS: with its attachments
+PASS: and back to the stash with them
+PASS: an extract brings it home fitted
+PASS: a fitted gun weighs its attachments too (2.70 kg)
+PASS: extract XP counts the mounted value (bag value 1050)
+PASS: a fitted rifle drops to a pile
+PASS: the scope stays on it on the floor
+PASS: the pile opens
+PASS: picking it back up
+PASS: still one scope, still on the rifle
+PASS: the body holds the gun with its attachments
+PASS: the looter opens the body
+PASS: and takes the gun
+PASS: the looter gets the gun with its attachments
+PASS: one of each in the world, never duplicated
+PASS: a swap starts from the bag
+PASS: attaching
+PASS: no movement penalty while attaching
+PASS: at 2.9 s nothing has changed
+PASS: the progress reads ~0.97 (0.97)
+PASS: done at 3.0 s
+PASS: the suppressor is mounted at 3.0 s
+PASS: a swap takes 3 s
+PASS: fire held from before the start does not cancel the swap
+PASS: fire held for the whole swap fires no projectile (0 shots)
+PASS: and spends no round
+PASS: the swap completes with fire held throughout
+PASS: a fresh fire press cancels the swap
+PASS: a fresh fire press: nothing changed
+PASS: the fresh press fires the gun normally (1 shots)
+PASS: a jump cancels the swap
+PASS: a jump: nothing changed
+PASS: an up press cancels the swap
+PASS: an up press: nothing changed
+PASS: damage cancels the swap
+PASS: damage: the suppressor stays in the bag, nothing duplicated
+PASS: death cancels the swap
+PASS: death: the suppressor stays in the bag, nothing duplicated
+PASS: a dead player can't start a swap
+PASS: the jump grace is 0.15 s
+PASS: a jump on the first two server ticks and an up press on the third do not cancel the swap
+PASS: a jump after the grace cancels it
+PASS: a fresh fire press on the first tick still cancels at once
+PASS: nothing changed
+PASS: fixture: a swap runs
+PASS: a second swap can't start during one
+PASS: no med during a swap
+PASS: no armor equip during a swap
+PASS: no throw during a swap
+PASS: no reload start during a swap
+PASS: fixture: a reload runs
+PASS: no swap during a reload
+PASS: fixture: the reload ended
+PASS: fixture: a med runs
+PASS: no swap during a med
+PASS: fixture: an armor equip runs
+PASS: no swap during an armor equip
+PASS: a gun not in the bag is refused
+PASS: an attachment for another slot is refused
+PASS: removing from an empty slot is refused
+PASS: a replacement starts from the player's own pouch
+PASS: replacing puts the old one in the bag
+PASS: two suppressors, no copy and none lost
+PASS: removing the extended mag starts
+PASS: the extended mag is back in the bag
+PASS: the magazine is 30 again, holding 30 (30)
+PASS: the 15 spare rounds went into the bag (60 -> 75)
+PASS: fixture: a full 18-round pistol magazine, its count known
+PASS: removal refused: the mag fits the last cell but its 6 spare rounds don't
+PASS: nothing starts, nothing changes
+PASS: [bag] fixture: the mount starts
+PASS: [bag] fixture: mid-swap the suppressor moves into another secure grid
+PASS: [bag] the swap ends with nothing mounted
+PASS: [bag] the suppressor is still in the other grid, never pulled out of it
+PASS: [own pouch] fixture: the mount starts
+PASS: [own pouch] fixture: mid-swap the suppressor moves into another secure grid
+PASS: [own pouch] the swap ends with nothing mounted
+PASS: [own pouch] the suppressor is still in the other grid, never pulled out of it
+PASS: refused with the bag shut
+PASS: a pistol + scope intent is NOT_ATTACHABLE
+PASS: a scope for the muzzle slot is NOT_ATTACHABLE
+PASS: removing from an empty slot is STATE
+PASS: a gun not in the bag is NOT_OWNED
+PASS: a slot sent as a String is MALFORMED
+PASS: a suppressor from the pouch: the swap starts
+PASS: a busy actor is STATE
+PASS: applied by the swap
+PASS: a removal intent (item 0) starts a swap
+PASS: the suppressor is back in the bag
+PASS: a dead actor is refused
+PASS: ext_mag has no durability
+PASS: scope has no durability
+PASS: suppressor has no durability
+PASS: fixture: 100 shots fired (100)
+PASS: the gun wore (700 of 800)
+PASS: the attachments are all still mounted, unworn
+PASS: the trader stocks ext_mag
+PASS: ext_mag unlocks at level 5
+PASS: ext_mag is refused at level 4
+PASS: ext_mag is sold at level 5
+PASS: the trader stocks scope
+PASS: scope unlocks at level 6
+PASS: scope is refused at level 5
+PASS: scope is sold at level 6
+PASS: the trader stocks suppressor
+PASS: suppressor unlocks at level 7
+PASS: suppressor is refused at level 6
+PASS: suppressor is sold at level 7
+PASS: bp_ext_mag is a rare blueprint
+PASS: bp_ext_mag makes one ext_mag from scrap only
+PASS: bp_ext_mag is in the rare blueprint pool
+PASS: bp_scope is a rare blueprint
+PASS: bp_scope makes one scope from scrap only
+PASS: bp_scope is in the rare blueprint pool
+PASS: bp_suppressor is a rare blueprint
+PASS: bp_suppressor makes one suppressor from scrap only
+PASS: bp_suppressor is in the rare blueprint pool
+PASS: the suppressor blueprint is learned
+PASS: 12 scrap craft one suppressor
+PASS: attachments drop from crate loot (23 of 600 seeds)
+PASS: attachments drop from vault loot (110 of 600 seeds)
+PASS: attachments drop from captain loot (135 of 600 seeds)
+PASS: vault crates drop them more often than crates (110 vs 23)
+PASS: an attachment is always a fill's last roll, so every earlier seeded roll is unchanged
+PASS: the same seed gives the same crate
+PASS: mob and scavenger guns never spawn with attachments, nor do their bodies hold any
+PASS: the trader refuses a gun with an attachment
+PASS: salvage says: remove the attachments first
+PASS: salvage refuses it and nothing changes
+PASS: once removed
+PASS: the bare rifle sells
+PASS: an attachment sells at 40% (100 of 250)
+PASS: an extended mag salvages through its recipe: 3 of 7 scrap ([[&"scrap", 3]])
+PASS: and it salvages
+PASS: with nothing hovered the boxes show the gun in hand
+PASS: hovering a gun in the bag puts it in focus
+PASS: the pistol's OPT box is crossed out, MUZ and MAG are not
+PASS: the rifle takes all three
+PASS: hovering empty space keeps the last gun
+PASS: hovering a filled box shows that attachment's tooltip
+PASS: the boxes sit under the four armor boxes
+PASS: the boxes and the panel stay on the 640x360 screen
+PASS: the bag hint names the gesture (click: hold  right: half  shift-click: pouch/wear/attach  drop on gun: attach  Shift+right: drop)
+PASS: shift-click a scope with the pistol in focus: refused, nothing starts (it goes to the pouch)
+PASS: shift-click a scope with the rifle in focus starts the 3 s swap and closes the bag
+PASS: the swap mounts it on the rifle
+PASS: a plain click holds the extended mag
+PASS: dropping it on the MUZ box is refused; the hand keeps it
+PASS: dropping it on the rifle's cell starts the swap, closes the bag and puts the stack back in the bag until it ends
+PASS: the swap mounts the mag
+PASS: a held scope dropped on the pistol is refused; the hand keeps it
+PASS: with the rifle hovered again, the OPT box takes a scope: a replacement swap starts
+PASS: the replaced scope went to the bag; none lost or copied
+PASS: click a filled MAG box with an empty hand: the removal swap starts and the bag closes
+PASS: the extended mag is back in the bag
+PASS: clicking an empty box does nothing
+PASS: the stash boxes show the last touched gun; the pistol's OPT box is crossed out
+PASS: shift-click a scope with the pistol in focus is not mounted (it quick-moves instead)
+PASS: shift-click a suppressor mounts it on the rifle in focus, instantly
+PASS: a plain click holds the extended mag
+PASS: dropping it on the OPT box is refused; the hand keeps it
+PASS: dropping it on the rifle's cell mounts it at once
+PASS: a held scope on the pistol is refused
+PASS: the pistol has no optic box to drop on
+PASS: a held scope on the rifle's OPT box mounts it
+PASS: clicking a filled MUZ box removes it into the stash
+PASS: the stash hint names the gesture, its items two spaces apart (Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Enter: raid)
+PASS: the keyboard stash hint (raid true: 431 px) stops before the credits label at x=470
+PASS: the stash hint names the gesture, its items two spaces apart (Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Undock: leave)
+PASS: the keyboard stash hint (raid false: 447 px) stops before the credits label at x=470
+PASS: docked, the hint says "Undock: leave"
+PASS: the trader sell path says: Remove attachments first (Remove attachments first)
+PASS: the grid cell shows ATT, not a price, while the trader is open
+PASS: the Workbench salvage row for a fitted gun is disabled and says why (Rifle
+Remove attachments first)
+PASS: once the scope is off the row is live again
+PASS: the trader lists 11 stock rows
+PASS: every stock row is on the 640x360 screen and below the one above (last row ends at y 277)
+PASS: the repair section starts below the last stock row
+attachments tests: 276 checks, 0 failed

@@ -1,0 +1,409 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: project setting gui/theme/custom_font is res://assets/fonts/silkscreen.res
+PASS: ThemeDB.fallback_font is the bundled pixel font (got res://assets/fonts/silkscreen.res)
+PASS: the font loads as a FontFile
+PASS: antialiasing is off
+PASS: hinting is off
+PASS: subpixel positioning is off
+PASS: no MSDF (it would smooth glyph edges)
+PASS: no mipmaps
+PASS: no system font fallback (a fallback glyph would come from a smooth system font)
+PASS: every printable ASCII glyph is in the font (missing: '')
+PASS: the em dash used by the vault door label is in the font
+PASS: every character in the scripts' string literals has a glyph (missing: {  })
+PASS: size 8: glyphs rasterize (821 lit pixels)
+PASS: size 8: no partial (antialiased) glyph pixels (got 0)
+PASS: size 16: glyphs rasterize (3284 lit pixels)
+PASS: size 16: no partial (antialiased) glyph pixels (got 0)
+PASS: control: the same font with antialiasing on does leave partial pixels (47)
+PASS: a Label uses the pixel font
+PASS: a Button uses the pixel font
+PASS: the theme default font is the pixel font
+PASS: text draw calls found (50)
+PASS: every text draw uses ThemeDB.fallback_font (the pixel font) and no other font is loaded or set []
+PASS: every UI font size is a multiple of 8 []
+PASS: viewport is 640x360
+PASS: stretch mode is viewport (text is drawn at 640x360, then upscaled)
+PASS: stretch scale mode is integer (no fractional scale in fullscreen)
+PASS: the default window is an exact 2x (1280x720)
+PASS: default canvas texture filter is nearest
+PASS: the root window renders through a 640x360 viewport
+PASS: the root window stretches by whole factors
+PASS: the root content size is 640x360
+PASS: the HUD readout wraps
+PASS: the HUD readout ends at x 496, left of the minimap (504) and the raid timer (578)
+PASS: the stash help and credits labels exist
+PASS: the stash help line ends at x 459, before the credits at x 470
+PASS: the OFL 1.1 license text sits next to the font
+PASS: the font is a saved FontFile resource (res://assets/fonts/silkscreen.res)
+PASS: the font has no .import file (nothing to import first)
+PASS: the TTF source folder is ignored by Godot (never imported)
+PASS: the font resource embeds the TTF data
+PASS: some item stacks (the check is not empty)
+PASS: the widest stack count '20' (12 px + 1 px outline) fits the 16 px item rect
+PASS: the tooltip still prints x60
+PASS: trader tab 'Level 1  0/100 XP' ends at x 219 (box x 219, bottom 331), inside 640x360
+PASS: trader tab 'Suppressor  350  Lvl 7' ends at x 590 (box x 620, bottom 277), inside 640x360
+PASS: trader tab 'Scope  250  Lvl 6' ends at x 560 (box x 620, bottom 258), inside 640x360
+PASS: trader tab 'Extended Mag  200  Lvl 5' ends at x 600 (box x 620, bottom 239), inside 640x360
+PASS: trader tab 'Battery  50' ends at x 530 (box x 620, bottom 220), inside 640x360
+PASS: trader tab 'Frag Grenade  80  Lvl 2' ends at x 593 (box x 620, bottom 201), inside 640x360
+PASS: trader tab 'Medkit  150  Lvl 3' ends at x 562 (box x 620, bottom 182), inside 640x360
+PASS: trader tab 'Bandage  40' ends at x 532 (box x 620, bottom 163), inside 640x360
+PASS: trader tab '5.56 Ammo x60  60' ends at x 564 (box x 620, bottom 144), inside 640x360
+PASS: trader tab 'Rifle  700  Lvl 4' ends at x 555 (box x 620, bottom 125), inside 640x360
+PASS: trader tab 'SMG  450  Lvl 2' ends at x 550 (box x 620, bottom 106), inside 640x360
+PASS: trader tab 'Pistol  200' ends at x 527 (box x 620, bottom 87), inside 640x360
+PASS: trader tab 'Repair: nothing worn' ends at x 579 (box x 579, bottom 292), inside 640x360
+PASS: trader tab 'Click item: sell (40%) / Click below: buy' ends at x 579 (box x 579, bottom 69), inside 640x360
+PASS: trader tab 'Workbench' ends at x 589 (box x 604, bottom 41), inside 640x360
+PASS: trader tab 'Trader' ends at x 504 (box x 530, bottom 41), inside 640x360
+PASS: trader tab 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
+PASS: trader tab 'Quit' ends at x 592 (box x 624, bottom 355), inside 640x360
+PASS: trader tab 'Esc: menu' ends at x 621 (box x 621, bottom 331), inside 640x360
+PASS: trader tab 'Undock' ends at x 161 (box x 206, bottom 325), inside 640x360
+PASS: trader tab 'Replay tutorial' ends at x 97 (box x 116, bottom 315), inside 640x360
+PASS: trader tab 'Guns in your loadout are the guns you raid with.' ends at x 528 (box x 528, bottom 337), inside 640x360
+PASS: trader tab 'Join dev server' ends at x 307 (box x 324, bottom 320), inside 640x360
+PASS: trader tab '' ends at x 250 (box x 251, bottom 261), inside 640x360
+PASS: trader tab 'Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Undock: leave' ends at x 459 (box x 459, bottom 19), inside 640x360
+PASS: trader tab 'GUN' ends at x 231 (box x 231, bottom 213), inside 640x360
+PASS: trader tab 'ARMOR (lost on death)' ends at x 130 (box x 130, bottom 227), inside 640x360
+PASS: trader tab 'POUCH (kept on death)' ends at x 363 (box x 363, bottom 189), inside 640x360
+PASS: trader tab 'LOADOUT' ends at x 290 (box x 290, bottom 39), inside 640x360
+PASS: trader tab 'STASH' ends at x 45 (box x 45, bottom 39), inside 640x360
+PASS: trader tab has visible text to check
+PASS: stash level 9999 'Level 9999  0/999900 XP' ends at x 257 (box x 257, bottom 331), inside 640x360
+PASS: stash level 9999 'Workbench' ends at x 589 (box x 604, bottom 41), inside 640x360
+PASS: stash level 9999 'Trader' ends at x 504 (box x 530, bottom 41), inside 640x360
+PASS: stash level 9999 'Credits: 500' ends at x 532 (box x 532, bottom 19), inside 640x360
+PASS: stash level 9999 'Quit' ends at x 592 (box x 624, bottom 355), inside 640x360
+PASS: stash level 9999 'Esc: menu' ends at x 621 (box x 621, bottom 331), inside 640x360
+PASS: stash level 9999 'Undock' ends at x 161 (box x 206, bottom 325), inside 640x360
+PASS: stash level 9999 'Replay tutorial' ends at x 97 (box x 116, bottom 315), inside 640x360
+PASS: stash level 9999 'Guns in your loadout are the guns you raid with.' ends at x 528 (box x 528, bottom 337), inside 640x360
+PASS: stash level 9999 'Join dev server' ends at x 307 (box x 324, bottom 320), inside 640x360
+PASS: stash level 9999 '' ends at x 250 (box x 251, bottom 261), inside 640x360
+PASS: stash level 9999 'Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Undock: leave' ends at x 459 (box x 459, bottom 19), inside 640x360
+PASS: stash level 9999 'GUN' ends at x 231 (box x 231, bottom 213), inside 640x360
+PASS: stash level 9999 'ARMOR (lost on death)' ends at x 130 (box x 130, bottom 227), inside 640x360
+PASS: stash level 9999 'POUCH (kept on death)' ends at x 363 (box x 363, bottom 189), inside 640x360
+PASS: stash level 9999 'LOADOUT' ends at x 290 (box x 290, bottom 39), inside 640x360
+PASS: stash level 9999 'STASH' ends at x 45 (box x 45, bottom 39), inside 640x360
+PASS: stash level 9999 has visible text to check
+PASS: trader row 'Pistol  200' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Pistol  200' text ends at x 61, left of its icon at x 134
+PASS: trader row 'SMG  450  Lvl 2' keeps its 150x16 row (is 150x19)
+PASS: trader row 'SMG  450  Lvl 2' text ends at x 84, left of its icon at x 134
+PASS: trader row 'Rifle  700  Lvl 4' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Rifle  700  Lvl 4' text ends at x 89, left of its icon at x 134
+PASS: trader row '5.56 Ammo x60  60' keeps its 150x16 row (is 150x19)
+PASS: trader row '5.56 Ammo x60  60' text ends at x 98, left of its icon at x 134
+PASS: trader row 'Bandage  40' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Bandage  40' text ends at x 66, left of its icon at x 134
+PASS: trader row 'Medkit  150  Lvl 3' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Medkit  150  Lvl 3' text ends at x 96, left of its icon at x 134
+PASS: trader row 'Frag Grenade  80  Lvl 2' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Frag Grenade  80  Lvl 2' text ends at x 127, left of its icon at x 134
+PASS: trader row 'Battery  50' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Battery  50' text ends at x 64, left of its icon at x 134
+PASS: trader row 'Extended Mag  200  Lvl 5' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Extended Mag  200  Lvl 5' text ends at x 134, left of its icon at x 134
+PASS: trader row 'Scope  250  Lvl 6' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Scope  250  Lvl 6' text ends at x 94, left of its icon at x 134
+PASS: trader row 'Suppressor  350  Lvl 7' keeps its 150x16 row (is 150x19)
+PASS: trader row 'Suppressor  350  Lvl 7' text ends at x 124, left of its icon at x 134
+PASS: trader false: the stash screen has 6 visible buttons
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader false: 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader false: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader false: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: the stash screen has 17 visible buttons
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Suppressor  350  Lvl 7' [P: (470.0, 258.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Scope  250  Lvl 6' [P: (470.0, 239.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Extended Mag  200  Lvl 5' [P: (470.0, 220.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Battery  50' [P: (470.0, 201.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Frag Grenade  80  Lvl 2' [P: (470.0, 182.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Medkit  150  Lvl 3' [P: (470.0, 163.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Bandage  40' [P: (470.0, 144.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: '5.56 Ammo x60  60' [P: (470.0, 125.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Rifle  700  Lvl 4' [P: (470.0, 106.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'SMG  450  Lvl 2' [P: (470.0, 87.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] and 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Pistol  200' [P: (470.0, 68.0), S: (150.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Workbench' [P: (534.0, 22.0), S: (70.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Trader' [P: (470.0, 22.0), S: (60.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] and 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] do not intersect
+PASS: trader true: 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Quit' [P: (572.0, 336.0), S: (52.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] do not intersect
+PASS: trader true: 'Undock' [P: (124.0, 296.0), S: (82.0, 29.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: trader true: 'Replay tutorial' [P: (16.0, 296.0), S: (100.0, 19.0)] and 'Join dev server' [P: (224.0, 296.0), S: (100.0, 24.0)] do not intersect
+PASS: the pause menu main page panel [P: (276.5, 128.5), S: (87.0, 103.0)] is inside 640x360
+PASS: pause menu main 'Quit to desktop' ends at x 355 (box x 363, bottom 231), inside 640x360
+PASS: pause menu main 'Controls' ends at x 323 (box x 363, bottom 208), inside 640x360
+PASS: pause menu main 'Settings' ends at x 319 (box x 363, bottom 185), inside 640x360
+PASS: pause menu main 'Resume' ends at x 311 (box x 363, bottom 162), inside 640x360
+PASS: pause menu main 'Menu' ends at x 301 (box x 363, bottom 139), inside 640x360
+PASS: pause menu main has visible text to check
+PASS: the pause menu settings page panel [P: (223.0, 81.0), S: (194.0, 198.0)] is inside 640x360
+PASS: pause menu settings 'Back' ends at x 247 (box x 417, bottom 279), inside 640x360
+PASS: pause menu settings 'Show damage numbers' ends at x 335 (box x 417, bottom 256), inside 640x360
+PASS: pause menu settings 'Integer scale lock' ends at x 319 (box x 417, bottom 228), inside 640x360
+PASS: pause menu settings 'Fullscreen' ends at x 279 (box x 417, bottom 200), inside 640x360
+PASS: pause menu settings 'Screen shake' ends at x 291 (box x 313, bottom 169), inside 640x360
+PASS: pause menu settings 'Ambience volume' ends at x 308 (box x 313, bottom 149), inside 640x360
+PASS: pause menu settings 'SFX volume' ends at x 281 (box x 313, bottom 129), inside 640x360
+PASS: pause menu settings 'Master volume' ends at x 298 (box x 313, bottom 109), inside 640x360
+PASS: pause menu settings 'Settings' ends at x 266 (box x 417, bottom 92), inside 640x360
+PASS: pause menu settings has visible text to check
+PASS: the pause menu controls page panel [P: (243.5, 27.5), S: (153.0, 305.0)] is inside 640x360
+PASS: pause menu controls 'Back' ends at x 267 (box x 396, bottom 332), inside 640x360
+PASS: pause menu controls 'R' ends at x 363 (box x 363, bottom 311), inside 640x360
+PASS: pause menu controls 'Restart (result)' ends at x 327 (box x 353, bottom 311), inside 640x360
+PASS: pause menu controls 'Equal' ends at x 385 (box x 385, bottom 298), inside 640x360
+PASS: pause menu controls 'SFX volume up' ends at x 317 (box x 353, bottom 298), inside 640x360
+PASS: pause menu controls 'Minus' ends at x 386 (box x 386, bottom 285), inside 640x360
+PASS: pause menu controls 'SFX volume down' ends at x 331 (box x 353, bottom 285), inside 640x360
+PASS: pause menu controls 'F9' ends at x 368 (box x 368, bottom 272), inside 640x360
+PASS: pause menu controls 'Ambience' ends at x 288 (box x 353, bottom 272), inside 640x360
+PASS: pause menu controls 'F8' ends at x 368 (box x 368, bottom 259), inside 640x360
+PASS: pause menu controls 'Screen shake' ends at x 311 (box x 353, bottom 259), inside 640x360
+PASS: pause menu controls 'M' ends at x 364 (box x 364, bottom 246), inside 640x360
+PASS: pause menu controls 'Minimap' ends at x 282 (box x 353, bottom 246), inside 640x360
+PASS: pause menu controls 'V' ends at x 364 (box x 364, bottom 233), inside 640x360
+PASS: pause menu controls 'Flashlight' ends at x 296 (box x 353, bottom 233), inside 640x360
+PASS: pause menu controls 'Tab' ends at x 374 (box x 374, bottom 220), inside 640x360
+PASS: pause menu controls 'Inventory' ends at x 296 (box x 353, bottom 220), inside 640x360
+PASS: pause menu controls 'E' ends at x 362 (box x 362, bottom 207), inside 640x360
+PASS: pause menu controls 'Interact / loot' ends at x 321 (box x 353, bottom 207), inside 640x360
+PASS: pause menu controls 'X' ends at x 371 (box x 371, bottom 194), inside 640x360
+PASS: pause menu controls 'Use item (no items yet)' ends at x 360 (box x 360, bottom 194), inside 640x360
+PASS: pause menu controls 'Q' ends at x 363 (box x 363, bottom 181), inside 640x360
+PASS: pause menu controls 'Throw (hold: pick)' ends at x 336 (box x 353, bottom 181), inside 640x360
+PASS: pause menu controls 'F' ends at x 362 (box x 362, bottom 168), inside 640x360
+PASS: pause menu controls 'Heal (hold: pick)' ends at x 328 (box x 353, bottom 168), inside 640x360
+PASS: pause menu controls 'R' ends at x 363 (box x 363, bottom 155), inside 640x360
+PASS: pause menu controls 'Reload' ends at x 277 (box x 353, bottom 155), inside 640x360
+PASS: pause menu controls 'C' ends at x 363 (box x 363, bottom 142), inside 640x360
+PASS: pause menu controls 'Melee' ends at x 270 (box x 353, bottom 142), inside 640x360
+PASS: pause menu controls 'Mouse L' ends at x 396 (box x 396, bottom 129), inside 640x360
+PASS: pause menu controls 'Fire' ends at x 262 (box x 353, bottom 129), inside 640x360
+PASS: pause menu controls 'Space' ends at x 386 (box x 386, bottom 116), inside 640x360
+PASS: pause menu controls 'Jump' ends at x 268 (box x 353, bottom 116), inside 640x360
+PASS: pause menu controls 'S' ends at x 363 (box x 363, bottom 103), inside 640x360
+PASS: pause menu controls 'Move down (ladder)' ends at x 344 (box x 353, bottom 103), inside 640x360
+PASS: pause menu controls 'W' ends at x 364 (box x 364, bottom 90), inside 640x360
+PASS: pause menu controls 'Move up (ladder)' ends at x 330 (box x 353, bottom 90), inside 640x360
+PASS: pause menu controls 'D' ends at x 363 (box x 363, bottom 77), inside 640x360
+PASS: pause menu controls 'Move right' ends at x 298 (box x 353, bottom 77), inside 640x360
+PASS: pause menu controls 'A' ends at x 363 (box x 363, bottom 64), inside 640x360
+PASS: pause menu controls 'Move left' ends at x 292 (box x 353, bottom 64), inside 640x360
+PASS: pause menu controls 'Esc' ends at x 374 (box x 374, bottom 51), inside 640x360
+PASS: pause menu controls 'Menu / release mouse' ends at x 353 (box x 353, bottom 51), inside 640x360
+PASS: pause menu controls 'Controls' ends at x 290 (box x 396, bottom 38), inside 640x360
+PASS: pause menu controls has visible text to check
+PASS: the pause menu controls page (pad) panel [P: (195.5, 27.5), S: (249.0, 305.0)] is inside 640x360
+PASS: pause menu controls (pad) 'Back' ends at x 219 (box x 444, bottom 332), inside 640x360
+PASS: pause menu controls (pad) 'Menu' ends at x 334 (box x 334, bottom 311), inside 640x360
+PASS: pause menu controls (pad) 'Restart (result)' ends at x 279 (box x 305, bottom 311), inside 640x360
+PASS: pause menu controls (pad) 'Settings: SFX volume' ends at x 417 (box x 417, bottom 298), inside 640x360
+PASS: pause menu controls (pad) 'SFX volume up' ends at x 269 (box x 305, bottom 298), inside 640x360
+PASS: pause menu controls (pad) 'Settings: SFX volume' ends at x 417 (box x 417, bottom 285), inside 640x360
+PASS: pause menu controls (pad) 'SFX volume down' ends at x 283 (box x 305, bottom 285), inside 640x360
+PASS: pause menu controls (pad) 'Settings: Ambience volume' ends at x 444 (box x 444, bottom 272), inside 640x360
+PASS: pause menu controls (pad) 'Ambience' ends at x 240 (box x 305, bottom 272), inside 640x360
+PASS: pause menu controls (pad) 'Settings: Screen shake' ends at x 427 (box x 427, bottom 259), inside 640x360
+PASS: pause menu controls (pad) 'Screen shake' ends at x 263 (box x 305, bottom 259), inside 640x360
+PASS: pause menu controls (pad) 'Hold View' ends at x 358 (box x 358, bottom 246), inside 640x360
+PASS: pause menu controls (pad) 'Minimap' ends at x 234 (box x 305, bottom 246), inside 640x360
+PASS: pause menu controls (pad) 'R3' ends at x 321 (box x 321, bottom 233), inside 640x360
+PASS: pause menu controls (pad) 'Flashlight' ends at x 248 (box x 305, bottom 233), inside 640x360
+PASS: pause menu controls (pad) 'View' ends at x 331 (box x 331, bottom 220), inside 640x360
+PASS: pause menu controls (pad) 'Inventory' ends at x 248 (box x 305, bottom 220), inside 640x360
+PASS: pause menu controls (pad) 'X' ends at x 316 (box x 316, bottom 207), inside 640x360
+PASS: pause menu controls (pad) 'Interact / loot' ends at x 273 (box x 305, bottom 207), inside 640x360
+PASS: pause menu controls (pad) 'LT' ends at x 326 (box x 326, bottom 194), inside 640x360
+PASS: pause menu controls (pad) 'Use item (no items yet)' ends at x 312 (box x 312, bottom 194), inside 640x360
+PASS: pause menu controls (pad) 'LB' ends at x 320 (box x 320, bottom 181), inside 640x360
+PASS: pause menu controls (pad) 'Throw (hold: pick)' ends at x 288 (box x 305, bottom 181), inside 640x360
+PASS: pause menu controls (pad) 'D-Down' ends at x 346 (box x 346, bottom 168), inside 640x360
+PASS: pause menu controls (pad) 'Heal (hold: pick)' ends at x 280 (box x 305, bottom 168), inside 640x360
+PASS: pause menu controls (pad) 'Y' ends at x 316 (box x 316, bottom 155), inside 640x360
+PASS: pause menu controls (pad) 'Reload' ends at x 229 (box x 305, bottom 155), inside 640x360
+PASS: pause menu controls (pad) 'RT' ends at x 320 (box x 320, bottom 142), inside 640x360
+PASS: pause menu controls (pad) 'Melee' ends at x 222 (box x 305, bottom 142), inside 640x360
+PASS: pause menu controls (pad) 'RB' ends at x 321 (box x 321, bottom 129), inside 640x360
+PASS: pause menu controls (pad) 'Fire' ends at x 214 (box x 305, bottom 129), inside 640x360
+PASS: pause menu controls (pad) 'A' ends at x 315 (box x 315, bottom 116), inside 640x360
+PASS: pause menu controls (pad) 'Jump' ends at x 220 (box x 305, bottom 116), inside 640x360
+PASS: pause menu controls (pad) 'L Stick / B' ends at x 363 (box x 363, bottom 103), inside 640x360
+PASS: pause menu controls (pad) 'Move down (ladder)' ends at x 296 (box x 305, bottom 103), inside 640x360
+PASS: pause menu controls (pad) 'L Stick' ends at x 344 (box x 344, bottom 90), inside 640x360
+PASS: pause menu controls (pad) 'Move up (ladder)' ends at x 282 (box x 305, bottom 90), inside 640x360
+PASS: pause menu controls (pad) 'L Stick' ends at x 344 (box x 344, bottom 77), inside 640x360
+PASS: pause menu controls (pad) 'Move right' ends at x 250 (box x 305, bottom 77), inside 640x360
+PASS: pause menu controls (pad) 'L Stick' ends at x 344 (box x 344, bottom 64), inside 640x360
+PASS: pause menu controls (pad) 'Move left' ends at x 244 (box x 305, bottom 64), inside 640x360
+PASS: pause menu controls (pad) 'Menu' ends at x 334 (box x 334, bottom 51), inside 640x360
+PASS: pause menu controls (pad) 'Menu / release mouse' ends at x 305 (box x 305, bottom 51), inside 640x360
+PASS: pause menu controls (pad) 'Controls' ends at x 242 (box x 444, bottom 38), inside 640x360
+PASS: pause menu controls (pad) has visible text to check
+PASS: tutorial prompt 'move' (pad false) is 154 px wide (with outline), inside 640
+PASS: tutorial prompt 'move' (pad true) is 141 px wide (with outline), inside 640
+PASS: tutorial prompt 'ladder' (pad false) is 129 px wide (with outline), inside 640
+PASS: tutorial prompt 'ladder' (pad true) is 138 px wide (with outline), inside 640
+PASS: tutorial prompt 'crate' (pad false) is 195 px wide (with outline), inside 640
+PASS: tutorial prompt 'crate' (pad true) is 202 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy' (pad false) is 200 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy' (pad true) is 174 px wide (with outline), inside 640
+PASS: tutorial prompt 'low_hp' (pad false) is 124 px wide (with outline), inside 640
+PASS: tutorial prompt 'low_hp' (pad true) is 145 px wide (with outline), inside 640
+PASS: tutorial prompt 'extract' (pad false) is 154 px wide (with outline), inside 640
+PASS: tutorial prompt 'extract' (pad true) is 154 px wide (with outline), inside 640
+PASS: tutorial prompt 'goal' (pad false) is 354 px wide (with outline), inside 640
+PASS: tutorial prompt 'goal' (pad true) is 354 px wide (with outline), inside 640
+PASS: tutorial prompt 'weight' (pad false) is 332 px wide (with outline), inside 640
+PASS: tutorial prompt 'weight' (pad true) is 332 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy_armor' (pad false) is 285 px wide (with outline), inside 640
+PASS: tutorial prompt 'enemy_armor' (pad true) is 285 px wide (with outline), inside 640
+PASS: tutorial prompt 'durability' (pad false) is 306 px wide (with outline), inside 640
+PASS: tutorial prompt 'durability' (pad true) is 306 px wide (with outline), inside 640
+PASS: tutorial prompt 'loot_risk' (pad false) is 380 px wide (with outline), inside 640
+PASS: tutorial prompt 'loot_risk' (pad true) is 380 px wide (with outline), inside 640
+PASS: both 'Esc: menu' hints exist
+PASS: the stash 'Esc: menu' hint (49 px wide at x=572) fits 640 wide
+PASS: the HUD 'Esc: menu' hint (x=6) fits 640 wide
+PASS: every sector map list row (with its [WP] tag) stays left of the map panel
+PASS: every dock label on the sector map stays inside the map panel and the viewport
+PASS: a dock's world label is fully inside 640x360 whenever it is drawn there
+PASS: the raid minimap draws no text, so no location name can clip there
+font tests: 406 checks, 0 failed
