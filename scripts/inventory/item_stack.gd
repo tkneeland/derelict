@@ -14,6 +14,9 @@ var mag := -1
 ## rolled for the piece (&"" = none). Saved with the profile.
 var perk: StringName = &""
 var durability := 0.0
+## Scav issue (#420, Q85b): the stack came from a scav kit. It sells for 0, cannot be salvaged, and never merges with an
+## unmarked stack. Set only by ScavKits.stacks (server side); saved only when true.
+var scav := false
 var max_durability := 0.0
 ## Inventory currently holding this stack (null when loose). Held weakly to avoid a reference cycle.
 var owner_inventory: Inventory:
@@ -94,6 +97,7 @@ func split(n: int) -> ItemStack:
 	var out := ItemStack.new(def, n)
 	out.mag = mag
 	out.perk = perk
+	out.scav = scav
 	out.durability = durability
 	out.max_durability = max_durability
 	out.attachments = attachments.duplicate() # guns never stack, so this only keeps a copy honest
@@ -104,7 +108,7 @@ func split(n: int) -> ItemStack:
 ## Moves up to `limit` units (all of them when limit < 0) from `source` into this stack, never past the stack limit and
 ## only when both are the same stackable item. Returns the number moved. Does not notify (Inventory.merge_stacks does).
 func merge_from(source: ItemStack, limit := -1) -> int:
-	if source == null or source == self or def == null or source.def != def or not def.stackable:
+	if source == null or source == self or def == null or source.def != def or not def.stackable or source.scav != scav:
 		return 0
 	var n := mini(space_left(), source.count)
 	if limit >= 0:

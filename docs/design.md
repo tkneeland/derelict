@@ -825,6 +825,14 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   changes in the same frame, and the loadout shows the kit on arrival.
   A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
   text is a separate ticket. The pick is seeded by the caller, never the global RNG.
+  Scav issue (#420, Q85b): every stack a kit issues carries `ItemStack.scav`. A marked stack sells for 0 at the trader
+  (`Profile.sell_price`), cannot be salvaged (`Workbench.salvage_yield` is empty, so `salvage_status` says not salvageable
+  and `salvageable()` omits it), never merges with an unmarked stack of the same item, and keeps the mark through extract,
+  quick-move, splits and save/load (saved as `"scav": true` only when set; older saves load unmarked, no version bump).
+  Using it (firing, healing, battery) is unchanged. The tooltip adds "Scav issue" and shows Value 0. Only `ScavKits.stacks`
+  sets the mark, inside the server-side `Profile`; `ScavKits.value` still measures the unmarked trader value. The raid wire
+  (`NetLoot.stack_entry`) does not carry it, like perk and durability for non-armor: sell and salvage run on the server's
+  profile, and a client mirror never sells or salvages, so `PROTOCOL_VERSION` is unchanged. The future market board reuses the mark.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
 - **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
