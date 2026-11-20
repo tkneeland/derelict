@@ -1,0 +1,6 @@
+=== hive-failover.sh at be10d83 (derelict), 16:29:46
+hive-failover: 46 passed, 0 failed
+EXIT 0 secs=244
+=== hive-failover.sh at 2ec3b15 (base), 16:33:50
+hive-failover: 46 passed, 0 failed
+EXIT 0 secs=269
