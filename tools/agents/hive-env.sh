@@ -71,8 +71,8 @@ export HIVE_ACCOUNT HIVE_DIR
 . "$HIVE_CONF"
 [ -f "$HIVE_DIR/accounts/_shared.conf" ] && . "$HIVE_DIR/accounts/_shared.conf"
 . "$HIVE_DIR/accounts/$HIVE_ACCOUNT.conf"
-: "${HANDOFF_WEEKLY_USED:=85}" "${HANDOFF_HARD_WEEKLY_USED:=95}" "${RESET_GRACE_HOURS:=24}" "${DAY_AGENTS:=3}" "${NIGHT_AGENTS:=2}" "${FIVE_H_SLOW_USED:=70}" "${FIVE_H_STOP_USED:=90}"
-: "${PEER_QUEUE_MIN:=5}" "${BEACON_FRESH_HOURS:=6}" "${DIGEST_HOUR:=9}" "${NIGHT_START:=20}" "${NIGHT_END:=9}"
+: "${HANDOFF_WEEKLY_USED:=85}" "${HANDOFF_HARD_WEEKLY_USED:=95}" "${RESET_GRACE_HOURS:=24}" "${WORKER_TARGET:=${DAY_AGENTS:-3}}" "${PACE_SLACK:=10}" "${FIVE_H_SLOW_USED:=70}" "${FIVE_H_STOP_USED:=90}"
+: "${PEER_QUEUE_MIN:=5}" "${BEACON_FRESH_HOURS:=6}" "${DIGEST_HOUR:=9}" "${QUIET_START:=${NIGHT_START:-20}}" "${QUIET_END:=${NIGHT_END:-9}}"   # NIGHT_*/DAY_AGENTS: pre-pace confs
 : "${MAIN_BRANCH:=main}" "${MERGE_METHOD:=merge}" "${DISCORD:=0}" "${MIN_WEEKLY_REMAINING_FOR_TICKETS:=0}" "${SUCCESSION_RANK:=9}"
 : "${TRACKER:=github}" "${PRIVATE:=0}" "${SINGLE_ACCOUNT:=0}" "${SCOPE_FILTER:=}" "${WATCH_HOOKS:=}" "${CLOSEOUT_STATUS:=ready-for-human}"
 : "${PROJECT_NAME:=}" "${OWNER:=}" "${DECISIONS_ISSUE:=}" "${REQUIRE_REVIEW_PASS:=1}" "${TRUSTED_TICKET_AUTHORS:=}" "${RESERVE:=0}"
@@ -179,7 +179,7 @@ hive_mark_review() { # <repo-slug> <pr> passed|blocked|clear
 }
 hive_slug_of() { git -C "$1" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##'; }
 
-# ---- budget, day/night ----------------------------------------------------------------------------------
+# ---- budget, pace ----------------------------------------------------------------------------------------
 hive_weekly_used()  { jq -r '.rate_limits.seven_day.used_percentage // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
 hive_weekly_reset() { jq -r '.rate_limits.seven_day.resets_at // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
 # 0 when dispatching is allowed: under HANDOFF_WEEKLY_USED, or inside the last RESET_GRACE_HOURS before the weekly reset
@@ -215,18 +215,35 @@ hive_live_agents() {   # optional $1: the open issue numbers (space separated) w
   return 0
 }
 hive_five_h_used() { jq -r '.rate_limits.five_hour.used_percentage // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
-# worker target right now: the mode's DAY_AGENTS / NIGHT_AGENTS, 1 once the 5h window reaches FIVE_H_SLOW_USED,
+# prints "ahead" when weekly use is more than PACE_SLACK points above the on-pace line (the share of the 7-day window elapsed
+# x HANDOFF_WEEKLY_USED), else "on pace". No usage snapshot yet, or inside the last RESET_GRACE_HOURS: "on pace".
+hive_pace() {
+  local u r n; u=$(hive_weekly_used); r=$(hive_weekly_reset); n=$(date +%s)
+  [ "$r" -gt "$n" ] 2>/dev/null || { echo "on pace"; return; }
+  [ $(( r - n )) -le $(( RESET_GRACE_HOURS * 3600 )) ] && { echo "on pace"; return; }   # the reset grace window spends what is left
+  awk -v u="$u" -v r="$r" -v n="$n" -v h="$HANDOFF_WEEKLY_USED" -v s="$PACE_SLACK" \
+    'BEGIN{e=1-(r-n)/604800; if (e<0) e=0; print (u > e*h + s) ? "ahead" : "on pace"}'
+}
+# worker target right now: WORKER_TARGET while on pace, 1 while ahead of pace or once the 5h window reaches FIVE_H_SLOW_USED,
 # 0 at FIVE_H_STOP_USED or when the weekly budget says stop. Start workers only while running < target; never above it.
 hive_worker_target() {
   hive_budget_ok || { echo 0; return; }
   local f; f=$(hive_five_h_used)
   if [ "$f" -ge "$FIVE_H_STOP_USED" ]; then echo 0; elif [ "$f" -ge "$FIVE_H_SLOW_USED" ]; then echo 1
-  elif [ "$(hive_daynight)" = day ]; then echo "$DAY_AGENTS"; else echo "$NIGHT_AGENTS"; fi
+  elif [ "$(hive_pace)" = ahead ]; then echo 1; else echo "$WORKER_TARGET"; fi
 }
-# prints "day" or "night" (ignores MT mode)
-hive_daynight() {
-  h=$(date +%H); h=$((10#$h)); u=$(cat "$HIVE_STATE/day-until" 2>/dev/null || echo 0)
-  if [ "$(date +%s)" -lt "$u" ] || { [ "$h" -ge "$NIGHT_END" ] && [ "$h" -lt "$NIGHT_START" ]; }; then echo day; else echo night; fi
+# 0 inside an account's quiet hours (QUIET_START..QUIET_END in its TZ), when the hive pings that person only about p1. Work is
+# unaffected. Optional $1: another account's handle (its conf's TZ and hours; NIGHT_* in a pre-pace conf); default this account.
+hive_quiet() {
+  local tz=${TZ:-} qs=$QUIET_START qe=$QUIET_END h
+  if [ -n "${1:-}" ] && [ "$1" != "$HIVE_ACCOUNT" ]; then
+    tz=$(hive_conf_of "$1" TZ); tz=${tz:-${TZ:-}}
+    qs=$(hive_conf_of "$1" QUIET_START); qs=${qs:-$(hive_conf_of "$1" NIGHT_START)}; qs=${qs:-20}
+    qe=$(hive_conf_of "$1" QUIET_END); qe=${qe:-$(hive_conf_of "$1" NIGHT_END)}; qe=${qe:-9}
+  fi
+  h=$(TZ=$tz date +%H); h=$((10#$h))
+  if [ "$qs" -gt "$qe" ]; then [ "$h" -ge "$qs" ] || [ "$h" -lt "$qe" ]
+  else [ "$h" -ge "$qs" ] && [ "$h" -lt "$qe" ]; fi
 }
 
 # ---- repo helpers ---------------------------------------------------------------------------------------
@@ -424,4 +441,30 @@ hive_limit_stalled() {
   # directly in the project dir; subagent ones live under <session>/subagents/.
   local newest; newest=$(find "$d" -maxdepth 1 -name '*.jsonl' -mtime -2 -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1)
   [ -n "$newest" ] && tail -c 20000 "$newest" | grep -qE 'hit your (session|usage|weekly) limit|usage limit reached|"rate_limit"'
+}
+
+# hive_login_expired: true when the newest main transcript's last assistant entry is Claude Code's "Login reached
+# its time limit / Please run /login" notice. A long-running session's OAuth login can expire while the keychain
+# holds a fresh one (any other session refreshed it); the session then answers every nudge with that notice and
+# does nothing (2026-11-19, tommykneeland: logged out from 09:10 until a human looked). A restart picks the
+# fresh login up.
+hive_login_expired() {
+  local d; d=$(hive_project_dir); [ -d "$d" ] || return 1
+  local newest; newest=$(find "$d" -maxdepth 1 -name '*.jsonl' -mtime -2 -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1)
+  [ -n "$newest" ] || return 1
+  tail -c 200000 "$newest" | grep '"type":"assistant"' | tail -n 1 | grep -qE 'Please run /login|Login reached its time limit'
+}
+
+# hive_session_idle: true when AT mode is on, the worker target is above 0, and no transcript for ROOT (main or
+# subagent, so a running worker counts as activity) changed in IDLE_NUDGE_MINUTES. A session that ended its turn
+# with tickets or blocked PRs waiting otherwise sits idle until a human types (2026-11-13: two accounts idle all
+# night). Limit stalls are hive_limit_stalled's job, so a session parked on a limit is not "idle".
+: "${IDLE_NUDGE_MINUTES:=30}"
+hive_session_idle() {
+  [ "$(cat "$HIVE_STATE/at-mode" 2>/dev/null || echo AT)" = AT ] || return 1
+  local d; d=$(hive_project_dir); [ -d "$d" ] || return 1
+  [ -n "$(find "$d" -name '*.jsonl' -mmin -"$IDLE_NUDGE_MINUTES" 2>/dev/null | head -1)" ] && return 1
+  [ -n "$(find "$d" -name '*.jsonl' 2>/dev/null | head -1)" ] || return 1
+  hive_limit_stalled && return 1
+  [ "$(hive_worker_target 2>/dev/null || echo 0)" -gt 0 ]
 }
