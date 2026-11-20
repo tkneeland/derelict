@@ -23,9 +23,12 @@ const BAG := &"bag" ## open: bool. Open or close the actor's own bag (Tab).
 const TRANSFER := &"transfer" ## item: int, from: grid. Quick-move between the open container and the bag.
 const BAG_MOVE := &"bag_move" ## item: int, from: grid. Quick-move between the bag and the pouch (bag open).
 const DROP := &"drop" ## item: int, from: grid. Drop a bag or pouch stack at the actor's feet as a pile (bag open).
-const WEAR := &"wear" ## item: int, from: grid. Start wearing an armor piece from the bag or pouch (bag open).
+## item: int, from: grid. Start wearing an armor piece from the bag or pouch (bag open). A started swap closes the bag
+## (#434).
+const WEAR := &"wear"
 ## held: int, slot: StringName. Drag the held armor piece onto its armor slot (bag open, #309): the hand puts it back,
-## then the timed swap starts from the bag (WEAR). Refused unless the hand holds armor made for that slot.
+## then the timed swap starts from the bag (WEAR). Refused unless the hand holds armor made for that slot. A started
+## swap closes the bag (#434).
 const WEAR_HELD := &"wear_held"
 const CELL := &"cell" ## grid, cell: Vector2i, right: bool, item: int, held: int. A click with the cursor (#179).
 const PAINT := &"paint" ## targets: Array of [grid, Vector2i], one_each: bool, held: int. A drag with a held stack.
@@ -96,6 +99,7 @@ const NOT_ATTACHABLE := &"not_attachable"
 
 ## Validates `intent` for `actor` and applies it. False (and counted on the actor) when it is rejected; then nothing
 ## changed. An accepted intent returns what the action returns (a quick-move that only partly fits is false).
+## A started WEAR or WEAR_HELD also closes the bag (#434).
 static func apply(actor: Looting, intent: Variant) -> bool:
 	if actor == null:
 		return false
@@ -105,7 +109,12 @@ static func apply(actor: Looting, intent: Variant) -> bool:
 		actor.last_rejection = why
 		return false
 	actor.intents_applied += 1
-	return _apply(actor, intent)
+	var done := _apply(actor, intent)
+	# #434: this closes the bag only when the swap really started, so a refused one leaves it open (apply also runs
+	# offline, and the server runs it for a networked client).
+	if done and actor.bag_open and (intent.action == WEAR or intent.action == WEAR_HELD):
+		actor._leave_bag()
+	return done
 
 
 ## The rejection reason for `intent` (OK when it would be applied). Changes nothing.
