@@ -121,7 +121,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		_tip.hide_tip()
 		if mb.button_index == MOUSE_BUTTON_LEFT and cursor.is_holding():
-			looting.wear_held(cursor, slot) # the server closes the bag when the swap starts (#434)
+			looting.wear_held(cursor, slot) # RaidIntents.apply closes the bag when the swap starts (#434)
 		return
 	var aslot := att_slot_at(mb.position)
 	if aslot != &"": # #380: a held attachment on its box mounts it; an empty hand on a filled box removes it
@@ -158,7 +158,7 @@ func _gui_input(event: InputEvent) -> void:
 				return
 			# #309: shift-click armor swaps it into its slot (2.5 s, a hit cancels); the bag grid only, pouch armor moves out
 			if ArmorSet.fits(s) and hit.grid == RaidIntents.GRID_BAG:
-				looting.wear(s) # the server closes the bag when the swap starts (#434)
+				looting.wear(s) # RaidIntents.apply closes the bag when the swap starts (#434)
 			else:
 				looting.bag_move(s)
 		else:
@@ -565,7 +565,8 @@ func _pad_gui_input(event: InputEvent) -> bool:
 			if s.def.is_attachment() and s.owner_inventory == _bag() and _mount_on_focus(s): # #380
 				pass
 			elif ArmorSet.fits(s) and RaidIntents.grid_name(looting, s.owner_inventory) == RaidIntents.GRID_BAG:
-				looting.wear(s) # #394: A on bag-grid armor wears it (shift-click's path); the server closes the bag (#434)
+				# #394: A on bag-grid armor wears it (shift-click's path); RaidIntents.apply closes the bag (#434)
+				looting.wear(s)
 			else:
 				looting.bag_move(s)
 		elif s != null:

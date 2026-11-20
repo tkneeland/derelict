@@ -549,7 +549,8 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in the bag, then the swap starts),
   or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
   On a pad, A on bag-grid armor does the same (#394): the timed swap starts and the bag closes. A refused swap keeps
-  the bag open, offline and networked: the server closes the bag only when the swap starts (#434).
+  the bag open, offline and networked: `RaidIntents.apply` closes the bag only when the swap starts, and the panel
+  sends no close of its own (#434).
   Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
   replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
@@ -696,7 +697,8 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   attachment. In the raid bag a drop that does fit puts the attachment back in its grid before ATTACH is sent, so a
   swap that is then refused (a busy player, no room for the one it replaces; online the server's refusal arrives later)
   leaves the attachment in the bag or pouch, not in the hand. **Remove** by clicking a filled box with an empty hand. In
-  a raid each gesture sends ATTACH, so it is the 3 s swap and a started swap closes the bag, as armor does; on the stash
+  a raid each gesture sends ATTACH, so it is the 3 s swap. The attachment paths still close the bag on the client, so a
+  networked attachment swap the server refuses still closes it (unlike armor, #434; follow-up #444); on the stash
   screen it is instant (`Profile.attach` / `detach`; a removal with no room says "No room: make space first").
   **Pad, raid bag:** A on an attachment in the bag grid mounts it on the gun in focus (the cursor resting on a gun
   focuses it). Left off the bag grid's first column moves the cursor onto the three boxes; Up and Down walk them, and
@@ -1282,7 +1284,8 @@ management** (deciding what each peer may know).
   actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
   builds each intent from what the player pointed at and applies it through the same validator, so single-player and
   the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
-  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309), a cursor click or drag (#179), release the hand (never refused, so a held
+  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309; a
+  started swap closes the bag, #434), a cursor click or drag (#179), release the hand (never refused, so a held
   stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
   quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), (the #326 `BATTERY` intent was removed in #347:
   the server swaps a spare in by itself when the battery is empty).

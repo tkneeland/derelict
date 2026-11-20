@@ -4,13 +4,15 @@ extends SceneTree
 ## In process on tests/net_harness.gd (server S, clients A and B over real ENet on 127.0.0.1), seed 4242, no mobs. A
 ## logs in with a vest (a 2x2 chest piece) in its raid bag and the rest of the bag full of 1x1 cards, and the server
 ## puts a plate (2x3, also chest) on A's avatar: the vest's cells are too small for the plate, so swapping the vest in
-## has no room for the piece it replaces and is refused. A's client builds the real LootPanel and sends real input to it.
+## has no room for the piece it replaces and is refused. A's client builds the real LootPanel and sends real
+## input to it.
 ## The server closes the bag only when the swap starts (RaidIntents.apply); the panel sends no close of its own.
 ##   (a) shift-click on the vest in the bag grid, refused: the server avatar does not equip, the server's bag and then
 ##       A's mirrored bag stay open
 ##   (b) pad A on the vest, refused: the same
 ##   (c) the vest dropped on the chest slot with the mouse (WEAR_HELD), refused: the same
 ##   (d) with the plate off, a shift-click on the vest starts the equip, and the server's bag and A's close
+##   (e) the same plate-off swap by dropping the held vest on the chest slot with the mouse (WEAR_HELD)
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -37,6 +39,7 @@ func _initialize() -> void:
 		await scenario_pad_a_refused()
 		await scenario_drop_on_slot_refused()
 		await scenario_shift_click_accepted()
+		await scenario_drop_on_slot_accepted()
 	H.cleanup()
 	print("net armor swap tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
@@ -80,6 +83,7 @@ func _start() -> bool:
 
 # --- input ------------------------------------------------------------------------------------------------------------
 
+## A joypad button event, fed through the real Input pipeline.
 func _pad(b: JoyButton, pressed: bool) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
 	e.device = 0
@@ -90,6 +94,7 @@ func _pad(b: JoyButton, pressed: bool) -> InputEventJoypadButton:
 	return e
 
 
+## A left mouse button event straight into A's loot panel.
 func _mouse(pos: Vector2, pressed: bool, shift := false) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
@@ -99,6 +104,7 @@ func _mouse(pos: Vector2, pressed: bool, shift := false) -> void:
 	A.loot_panel._gui_input(e)
 
 
+## A press and release on a cell of A's bag grid.
 func _click_cell(cell: Vector2i, shift: bool) -> void:
 	var pos: Vector2 = A.loot_panel.grid_origin(0) + (Vector2(cell) + Vector2(0.5, 0.5)) * LootPanel.CELL
 	_mouse(pos, true, shift)
@@ -107,10 +113,12 @@ func _click_cell(cell: Vector2i, shift: bool) -> void:
 
 # --- helpers ----------------------------------------------------------------------------------------------------------
 
+## The server's Looting session for A (the intent actor).
 func _server_looting() -> Looting:
 	return (S.server.peers[a_id] as NetServer.Peer).looting
 
 
+## Opens A's bag and waits for the server and A to show it open.
 func _open_bag() -> bool:
 	A.looting.open_bag()
 	var open := func() -> bool:
@@ -152,6 +160,7 @@ func _actions() -> Array:
 	return sent.map(func(i: Dictionary) -> StringName: return i.action)
 
 
+## Closes A's bag and waits for the server and A to show it closed.
 func _close_bag() -> void:
 	A.looting.close_bag()
 	await H.wait(func() -> bool: return not A.looting.bag_open and not _server_looting().bag_open, "the bag to close")
@@ -226,8 +235,8 @@ func scenario_shift_click_accepted() -> void:
 	if not await _open_bag():
 		return
 	var vest := _vest()
-	if not check(vest != null and av.can_equip(av.inventory.with_uid(vest.uid)[0]),
-			"fixture: the server avatar can equip the vest"):
+	var held := av.inventory.with_uid(vest.uid) if vest != null else []
+	if not check(not held.is_empty() and av.can_equip(held[0]), "fixture: the server avatar can equip the vest"):
 		return
 	sent.clear()
 	_click_cell(vest.pos, true)
@@ -238,3 +247,30 @@ func scenario_shift_click_accepted() -> void:
 			"(d) the server's bag closes")
 	check(await H.wait(func() -> bool: return not A.looting.bag_open and not A.loot_panel.visible, "A's bag to close"),
 			"(d) A's bag closes with the server's")
+
+
+func scenario_drop_on_slot_accepted() -> void:
+	print("-- (e) the vest dropped on its slot with the mouse, accepted: the swap starts and the bag closes")
+	var av := H.avatar(a_id)
+	av.cancel_equip() # (d)'s swap is still running: abort it, the vest stays in the bag
+	if not await _open_bag():
+		return
+	var vest := _vest()
+	if not check(vest != null and not av.equipping, "fixture: the vest in A's bag mirror, the avatar idle"):
+		return
+	var uid := vest.uid
+	_click_cell(vest.pos, false) # picks the vest up
+	var holding := func() -> bool: return A.loot_panel.cursor.held != null and A.loot_panel.cursor.held.uid == uid
+	if not check(await H.wait(holding, "the vest in A's hand"), "fixture: the vest is in A's hand"):
+		return
+	var i := ArmorSet.SLOTS.find(&"chest")
+	sent.clear()
+	_mouse(A.loot_panel.slot_rect(i).get_center(), true)
+	_mouse(A.loot_panel.slot_rect(i).get_center(), false)
+	check(_actions() == [RaidIntents.WEAR_HELD], "(e) A's panel sent exactly the WEAR_HELD intent (%s)" % [_actions()])
+	check(await H.wait(func() -> bool: return av.equipping, "the server avatar to start equipping"),
+			"(e) the server avatar starts equipping the vest")
+	check(await H.wait(func() -> bool: return not _server_looting().bag_open, "the server's bag to close"),
+			"(e) the server's bag closes")
+	check(await H.wait(func() -> bool: return not A.looting.bag_open and not A.loot_panel.visible, "A's bag to close"),
+			"(e) A's bag closes with the server's")
