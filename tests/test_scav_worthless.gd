@@ -19,6 +19,7 @@ func _initialize() -> void:
 	test_tooltip()
 	test_panel_shows_scav_row_with_reason()
 	test_kit_value_still_unmarked()
+	test_dry_run_copy_keeps_mark()
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("scav worthless tests: %d checks, %d failed" % [_checks, _failures])
@@ -162,3 +163,16 @@ func test_panel_shows_scav_row_with_reason() -> void:
 	check(Workbench.salvage_status(p, kit_gun) == Workbench.NOT_SALVAGEABLE_REASON, "the reason is not_salvageable")
 	check(panel.row(1).text.contains("Scav issue"), "still listed after the press")
 	panel.free()
+
+
+## Attachments._copy backs the attach/detach dry runs; a copy that dropped the mark would merge a scav stack the real
+## grid never merges, and approve a move that then cannot place.
+func test_dry_run_copy_keeps_mark() -> void:
+	var inv := Inventory.new(4, 4)
+	inv.auto_place(marked(&"ammo", 5))
+	inv.auto_place(plain(&"ammo", 5))
+	var c := Attachments._copy(inv, null)
+	var marks := 0
+	for s in c.items():
+		marks += 1 if s.scav else 0
+	check(c.items().size() == 2 and marks == 1, "Attachments._copy keeps the scav mark (%d stacks, %d marked)" % [c.items().size(), marks])

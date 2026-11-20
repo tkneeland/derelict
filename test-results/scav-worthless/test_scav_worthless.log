@@ -38,4 +38,5 @@ PASS: still listed after the press
 PASS: kit 0 value is the unmarked trader value under 200
 PASS: kit 1 value is the unmarked trader value under 200
 PASS: kit 2 value is the unmarked trader value under 200
-scav worthless tests: 36 checks, 0 failed
+PASS: Attachments._copy keeps the scav mark (2 stacks, 1 marked)
+scav worthless tests: 37 checks, 0 failed

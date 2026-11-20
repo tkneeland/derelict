@@ -311,5 +311,7 @@ static func _copy(inv: Inventory, skip: ItemStack) -> Inventory:
 	var c := Inventory.new(inv.width, inv.height, inv.secure)
 	for s in inv.items():
 		if s != skip:
-			c.place(ItemStack.new(s.def, s.count), s.pos, s.rotated)
+			var d := ItemStack.new(s.def, s.count)
+			d.scav = s.scav # #420: a scav stack never merges, so the dry run must not merge it either
+			c.place(d, s.pos, s.rotated)
 	return c
