@@ -379,15 +379,39 @@ func scav_seconds_left(now := -1.0) -> float:
 	return maxf(0.0, scav_ready_at - now)
 
 
-## Called when a raid starts: issues a scav kit (ScavKits) if the loadout holds no gun and the cooldown has run out; the
-## first raid of a new profile (the guided one, tutorial not done) ignores the cooldown. `seed_value` picks the kit
+## Credits the trader charges for the cheapest gun, read from the buy table (#419).
+static func cheapest_gun_price() -> int:
+	var best := 0
+	for id in GUN_IDS:
+		if TRADER_STOCK.has(id):
+			var price := buy_price(id)
+			if price > 0 and (best == 0 or price < best):
+				best = price
+	return best
+
+
+## True when no gun is in the loadout or stash and credits are under the cheapest gun (#419, Q85b): a "truly broke" player.
+func is_broke() -> bool:
+	return not _holds_gun() and credits < cheapest_gun_price()
+
+
+func _holds_gun() -> bool:
+	for inv in [loadout, stash]:
+		for s in inv.items():
+			if GUN_IDS.has(s.def.id):
+				return true
+	return false
+
+
+## Called when a raid starts: issues a scav kit (ScavKits) only to a broke player (is_broke) once the cooldown has run
+## out (#419); the first raid of a new profile (the guided one, tutorial not done) ignores the cooldown. `seed_value` picks the kit
 ## (default: the clock, never the global RNG). A kit that does not fit changes nothing. Returns true if issued.
 func begin_raid(seed_value := -1) -> bool:
 	free_kit_issued = false
-	for s in loadout.items():
-		if GUN_IDS.has(s.def.id):
-			save()
-			return false
+	# The guided first raid (tutorial not done) always gets a kit unless a gun is already held; credits and cooldown are ignored.
+	if (_holds_gun() or (tutorial_done and credits >= cheapest_gun_price())):
+		save()
+		return false
 	var now := float(now_fn.call())
 	if tutorial_done and scav_seconds_left(now) > 0.0:
 		save()

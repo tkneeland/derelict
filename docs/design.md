@@ -718,8 +718,7 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
-  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **scav kit** (#335, see Scav run under Risk and progression) is issued when the scav cooldown has run out. The stash
+  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). A **scav kit** (#335, see Scav run under Risk and progression) is issued only to a broke player (#419: no gun (pistol, rifle, smg) in the loadout or stash, and credits under the cheapest gun's buy price) once the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
@@ -815,12 +814,15 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   the `Player` simulation.
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
-- **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+- **Scav run**: free random cheap loadout on a ~15 min cooldown, only for a truly broke player, so a broke player can always play.
   Built (#335): `Profile.begin_raid(seed)` issues one random kit from the table in `scripts/meta/scav_kits.gd` (pistol + 24
   ammo; pistol + 12 ammo + bandage; pistol + 24 ammo + battery; each worth under 200 cr at the trader's sell price) when the
-  loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
+  player is broke and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
   seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
   (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  Broke rule (#419, Q85b): broke = no gun (`GUN_IDS`) in the loadout or the stash AND `credits` below the cheapest gun's trader buy
+  price (`Profile.cheapest_gun_price()`, derived from the buy table, 200 cr today). A player with a stash gun or enough credits
+  gets no kit, the cooldown does not start and `free_kit_issued` stays false. The decision lives in `Profile.begin_raid`.
   Fix (#408): `begin_raid` runs only when a raid actually starts (Start Raid / Enter on the stash, docking at a derelict, the
   first-launch raid, and the #269 dev-join raid from the stash button or the space map F7), never when the stash screen
   opens, so looking at the stash and quitting costs no kit and no cooldown. There is no "Free kit issued" toast: the scene
