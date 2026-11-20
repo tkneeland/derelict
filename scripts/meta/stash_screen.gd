@@ -8,7 +8,6 @@ extends Control
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
-const FREE_KIT_NOTICE := "Free kit issued"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  {ui_accept}: raid" # #179
@@ -332,6 +331,7 @@ func dev_join_available() -> bool:
 func join_dev_server() -> void:
 	if not dev_join_available() or not release_held():
 		return
+	profile.begin_raid() # #408: a dev-join raid is a raid start too, so it gets the kit and the cooldown
 	profile.save()
 	HitchLog.note("scene change: dev join")
 	NetLaunch.start_dev_join(get_tree(), dev_join_changer, true)
@@ -341,8 +341,7 @@ func join_dev_server() -> void:
 func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	ShipState.raid_dock = &"" # #414: no dock id, no count
-	if profile.begin_raid(): # #408: the kit and its cooldown belong to the raid start, never to opening the screen
-		_toast(FREE_KIT_NOTICE)
+	profile.begin_raid() # #408: the kit and its cooldown belong to the raid start, never to opening the screen
 	_load_raid_scene()
 
 
