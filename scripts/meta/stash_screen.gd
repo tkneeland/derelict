@@ -8,6 +8,7 @@ extends Control
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+const FREE_KIT_NOTICE := "Free kit issued"
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 const KBM_HELP := "Click: hold/wear  Right-click: half  Shift: move  Ctrl: pouch  {ui_accept}: raid" # #179
@@ -75,8 +76,6 @@ func _ready() -> void:
 	_help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
-	if profile.begin_raid():
-		_notice.text = "Free kit issued"
 	if not ShipState.last_notice.is_empty(): # the hub dock's refuel result (#160)
 		_notice.text = ShipState.last_notice if _notice.text.is_empty() else _notice.text + "  |  " + ShipState.last_notice
 		ShipState.last_notice = ""
@@ -342,7 +341,13 @@ func join_dev_server() -> void:
 func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
 	ShipState.raid_dock = &"" # #414: no dock id, no count
-	profile.begin_raid() # re-check: the gun may have been moved to the stash
+	if profile.begin_raid(): # #408: the kit and its cooldown belong to the raid start, never to opening the screen
+		_toast(FREE_KIT_NOTICE)
+	_load_raid_scene()
+
+
+## The scene change itself; a seam so tests can run the real kit logic without leaving the screen.
+func _load_raid_scene() -> void:
 	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)
 

@@ -734,6 +734,9 @@ The first economy sink (#74). Guns and armor share one model: each `ItemStack` s
   loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
   seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
   (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  Fix (#408): `begin_raid` runs only when a raid actually starts (Start Raid / Enter on the stash, docking at a derelict, the
+  first-launch raid), never when the stash screen opens, so looking at the stash and quitting costs no kit and no cooldown;
+  the stash shows "Free kit issued" as the kit is issued at that start.
   A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
   text is a separate ticket. The pick is seeded by the caller, never the global RNG.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
