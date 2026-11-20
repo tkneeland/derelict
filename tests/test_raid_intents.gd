@@ -23,6 +23,7 @@ func _initialize() -> void:
 	await test_not_owned_intents_are_rejected()
 	await test_non_armor_wear_and_foreign_hand_are_rejected()
 	await test_wear_held_needs_armor_for_that_slot()
+	await test_wear_held_from_the_pouch_starts_the_swap()
 	await test_duplicate_ids_are_rejected()
 	await test_double_applied_intents_are_rejected()
 	await test_malformed_intents_are_rejected()
@@ -299,6 +300,32 @@ func test_wear_held_needs_armor_for_that_slot() -> void: # #309
 	check(a.wear_held(a.hold, &"chest") and a.player.equipping, "the right slot starts the timed swap")
 	check(not a.hold.is_holding() and vest.owner_inventory == a.player.inventory, "the hand put the vest back in the bag")
 	await teardown(w)
+
+
+func test_wear_held_from_the_pouch_starts_the_swap() -> void: # #409
+	var w := await make_world()
+	var a: Looting = w.a
+	a.player.armor = ArmorSet.new()
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag")
+	var vest := stack(&"vest")
+	check(a.pouch.auto_place(vest), "fixture: A's pouch holds a vest")
+	var wh := func(held: ItemStack, slot: StringName) -> Dictionary:
+		return {"action": RaidIntents.WEAR_HELD, "held": held.uid, "slot": slot}
+	check(a.hold.left(a.pouch, vest.pos) and a.hold.held == vest, "fixture: the vest from the pouch is in the hand")
+	expect_rejected(w, a, wh.call(vest, &"head"), RaidIntents.NOT_WEARABLE, "pouch armor on the wrong slot")
+	check(not a.player.equipping, "the wrong slot starts no swap")
+	check(a.wear_held(a.hold, &"chest") and a.player.equipping, "pouch armor on its slot starts the timed swap")
+	check(not a.hold.is_holding() and vest.owner_inventory == a.pouch, "the hand put the vest back in the pouch")
+	await teardown(w)
+	# Bag closed: still refused.
+	var w2 := await make_world()
+	var c: Looting = w2.a
+	c.player.armor = ArmorSet.new()
+	var vest2 := stack(&"vest")
+	check(c.pouch.auto_place(vest2), "fixture: the pouch holds a vest")
+	check(c.hold_click(c.hold, c.pouch, vest2.pos, false) or c.hold.left(c.pouch, vest2.pos), "fixture: the vest is in the hand")
+	check(not c.wear_held(c.hold, &"chest") and not c.player.equipping, "with the bag closed nothing equips")
+	await teardown(w2)
 
 
 func test_duplicate_ids_are_rejected() -> void:

@@ -1206,19 +1206,26 @@ const EQUIP_REFUSES_POCKETS := true
 var equipping := false
 var equip_progress := 0.0 # 0..1 while equipping
 var _equip_stack: ItemStack
+var _equip_src: Inventory ## the grid _equip_stack was in at the start (bag or pouch): the completion requires it still there
 var _equip_timer := 0.0
 var _equip_fire_held := false ## fire was already down when the equip began (the ctrl-click): ignore it until released
 
 
-## True if `stack` (armor in the bag) could be worn right now: the replaced piece must fit in the bag once `stack` leaves it.
+## True if `stack` (armor in the bag, or in a secure pouch: #409) could be worn right now: the replaced piece must fit in
+## the bag (once `stack` leaves it, when it is in the bag). That the pouch is the actor's own is RaidIntents' check.
 func can_equip(stack: ItemStack) -> bool:
-	if hp <= 0.0 or armor == null or inventory == null or not ArmorSet.fits(stack) or not inventory.items().has(stack):
+	if hp <= 0.0 or armor == null or inventory == null or stack == null or not ArmorSet.fits(stack):
+		return false
+	var src := stack.owner_inventory
+	if src == null or not (src == inventory or src.secure) or not src.items().has(stack):
 		return false
 	var old := armor.piece(stack.def.armor_slot)
 	if EQUIP_REFUSES_POCKETS and (stack.perk == &"pockets" or (old != null and old.perk == &"pockets")):
 		return false
 	if old == null:
 		return true
+	if src != inventory: # a pouch piece frees no bag room: the old piece needs a free spot as it is
+		return not inventory.find_fit(old).is_empty()
 	var pos := stack.pos
 	var rot := stack.rotated
 	inventory.remove(stack)
@@ -1233,6 +1240,7 @@ func start_equip(stack: ItemStack, frame: NetInput = null) -> bool:
 	if equipping or attaching or med_using or reloading or not can_equip(stack):
 		return false
 	_equip_stack = stack
+	_equip_src = stack.owner_inventory
 	_equip_timer = EQUIP_TIME
 	_equip_fire_held = _combat_frame(frame).fire_held()
 	equipping = true
@@ -1270,11 +1278,11 @@ func _update_equip(delta: float, frame: NetInput = null) -> void:
 	equipping = false
 	equip_progress = 0.0
 	_equip_stack = null
-	if not can_equip(s): # the bag changed mid-equip (item gone, no room for the old piece)
+	if s.owner_inventory != _equip_src or not can_equip(s): # the grids changed mid-equip (item gone, no room for the old piece)
 		Sfx.play(&"med_cancel")
 		return
 	var old := armor.take_off(s.def.armor_slot)
-	inventory.remove(s)
+	s.owner_inventory.remove(s)
 	if old != null:
 		inventory.auto_place(old) # can_equip guaranteed the room
 	armor.wear(s) # changed -> _sync_weight, so soak and weight update now
