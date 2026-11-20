@@ -19,6 +19,8 @@ func _initialize() -> void:
 	test_normal_boot_changes_nothing()
 	test_undock_hint_flag_round_trips()
 	await test_hub_no_raid_start()
+	await test_stash_open_issues_no_kit()
+	await test_dev_join_issues_kit()
 	_cleanup()
 	print("flow tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -133,6 +135,59 @@ class SpyStash extends StashScreen:
 
 	func _enter_raid() -> void:
 		raids += 1
+
+
+## Runs the real _enter_raid (kit logic) but only counts the scene change.
+class KitStash extends StashScreen:
+	var loads := 0
+
+	func _load_raid_scene() -> void:
+		loads += 1
+
+
+## #408: opening the stash issues no kit and starts no cooldown; the kit comes with the raid start, once.
+func test_stash_open_issues_no_kit() -> void:
+	var saved_profile := Profile.current
+	var p := Profile.new()
+	p.tutorial_done = false # the guided raid starts from the stash, so Start Raid is allowed
+	Profile.current = p
+	var s := KitStash.new()
+	s.debug_gate_override = 0
+	root.add_child(s)
+	await process_frame
+	check(p.scav_ready_at == 0.0 and p.loadout.items().is_empty() and not p.free_kit_issued, "opening the stash: cooldown 0, no kit")
+	check(s._notice.text.is_empty(), "opening the stash shows no free-kit notice")
+	s.start_raid()
+	check(s.loads == 1 and not p.loadout.items().is_empty() and p.scav_ready_at > 0.0, "raid start issues the kit and starts the cooldown")
+	var kit_ids := p.loadout.items().map(func(i: ItemStack) -> StringName: return i.def.id)
+	var ready_at := p.scav_ready_at
+	s.start_raid()
+	check(s.loads == 2 and p.loadout.items().map(func(i: ItemStack) -> StringName: return i.def.id) == kit_ids and p.scav_ready_at == ready_at,
+		"a second start with the kit in hand issues nothing and keeps the cooldown")
+	s.queue_free()
+	Profile.current = saved_profile
+
+
+## #408: the dev-join raid is a raid start too; it must issue the kit and start the cooldown.
+func test_dev_join_issues_kit() -> void:
+	var saved_profile := Profile.current
+	var p := Profile.new()
+	p.tutorial_done = false
+	Profile.current = p
+	var went := []
+	var s := KitStash.new()
+	s.debug_gate_override = 0
+	s.dev_join_override = -1
+	s.dev_join_changer = func(path: String) -> void: went.append(path)
+	root.add_child(s)
+	await process_frame
+	check(p.loadout.items().is_empty() and p.scav_ready_at == 0.0, "dev join: nothing issued before the join")
+	s.join_dev_server()
+	check(went.size() == 1, "dev join: the scene change ran")
+	check(not p.loadout.items().is_empty() and p.scav_ready_at > 0.0, "dev join issues the kit and starts the cooldown")
+	NetLaunch.pending = {}
+	s.queue_free()
+	Profile.current = saved_profile
 
 
 func _enter_event(code: Key) -> InputEventKey:

@@ -432,6 +432,7 @@ func dock() -> bool:
 		ship.place(d.position + Sector.UNDOCK_OFFSET, 0.0) # a raid result puts you back beside the derelict
 		persist()
 		ShipState.raid_from_space = true
+		ShipState.raid_dock = d.id
 		Profile.get_current().begin_raid()
 		_go(RAID_SCENE)
 	return true
@@ -464,6 +465,7 @@ func buy_fuel() -> bool:
 func join_dev_server() -> void:
 	if not (OS.is_debug_build() and debug_build): # a release build never joins, whatever a caller set
 		return
+	Profile.get_current().begin_raid() # #408: a dev-join raid is a raid start too
 	persist()
 	NetLaunch.start_dev_join(get_tree(), _go, true)
 

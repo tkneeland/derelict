@@ -70,6 +70,8 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## Successful extracts per derelict dock id (#414, planet card slice); death and MIA never count. Missing in older saves = {}.
+var extracts := {}
 ## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
 ## static save_path, today's local behaviour.
 var path := ""
@@ -139,6 +141,11 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
 	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
+	var counts = data.get("extracts", {})
+	if typeof(counts) == TYPE_DICTIONARY:
+		for id in counts:
+			if typeof(counts[id]) in [TYPE_INT, TYPE_FLOAT] and int(counts[id]) > 0:
+				loaded.extracts[str(id)] = int(counts[id])
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
@@ -174,6 +181,7 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"extracts": extracts,
 		"learned": Array(learned),
 		"scav_ready_at": scav_ready_at,
 	}
@@ -318,9 +326,17 @@ func award_xp(amount: int) -> int:
 	return level() - before
 
 
-## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put.
-func apply_extract(raid_inventory: Inventory = null) -> void:
+## Successful extracts from derelict `id` (#414).
+func extract_count(id: StringName) -> int:
+	return int(extracts.get(str(id), 0))
+
+
+## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put. `dock_id` is the
+## derelict the raid was started from (#414): its extract count goes up by 1; empty (guided or debug start) counts nowhere.
+func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") -> void:
 	_adopt(raid_inventory)
+	if dock_id != &"":
+		extracts[str(dock_id)] = extract_count(dock_id) + 1
 	raid_in_progress = false
 	_move_all(loadout, stash)
 	_move_all(pouch, stash)
@@ -363,15 +379,39 @@ func scav_seconds_left(now := -1.0) -> float:
 	return maxf(0.0, scav_ready_at - now)
 
 
-## Called when a raid starts: issues a scav kit (ScavKits) if the loadout holds no gun and the cooldown has run out; the
-## first raid of a new profile (the guided one, tutorial not done) ignores the cooldown. `seed_value` picks the kit
+## Credits the trader charges for the cheapest gun, read from the buy table (#419).
+static func cheapest_gun_price() -> int:
+	var best := 0
+	for id in GUN_IDS:
+		if TRADER_STOCK.has(id):
+			var price := buy_price(id)
+			if price > 0 and (best == 0 or price < best):
+				best = price
+	return best
+
+
+## True when no gun is in the loadout or stash and credits are under the cheapest gun (#419, Q85b): a "truly broke" player.
+func is_broke() -> bool:
+	return not _holds_gun() and credits < cheapest_gun_price()
+
+
+func _holds_gun() -> bool:
+	for inv in [loadout, stash]:
+		for s in inv.items():
+			if GUN_IDS.has(s.def.id):
+				return true
+	return false
+
+
+## Called when a raid starts: issues a scav kit (ScavKits) only to a broke player (is_broke) once the cooldown has run
+## out (#419); the first raid of a new profile (the guided one, tutorial not done) ignores the cooldown. `seed_value` picks the kit
 ## (default: the clock, never the global RNG). A kit that does not fit changes nothing. Returns true if issued.
 func begin_raid(seed_value := -1) -> bool:
 	free_kit_issued = false
-	for s in loadout.items():
-		if GUN_IDS.has(s.def.id):
-			save()
-			return false
+	# The guided first raid (tutorial not done) always gets a kit unless a gun is already held; credits and cooldown are ignored.
+	if (_holds_gun() or (tutorial_done and credits >= cheapest_gun_price())):
+		save()
+		return false
 	var now := float(now_fn.call())
 	if tutorial_done and scav_seconds_left(now) > 0.0:
 		save()
@@ -415,6 +455,8 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 ## Credits the trader pays for a stack: 40% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
 ## in proportion to its durability over the item's original max.
 static func sell_price(stack: ItemStack) -> int:
+	if stack.scav: # #420: scav issue sells for nothing
+		return 0
 	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)
 	if stack.def.has_durability(): # worn items sell for less (#99)
 		total = floori(total * float(stack.durability) / stack.def.max_durability)
@@ -553,6 +595,8 @@ static func _write_grid(inv: Inventory) -> Array:
 		var row := {"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated}
 		_write_armor_fields(s, row)
 		_write_attachments(s, row)
+		if s.scav:
+			row["scav"] = true # only when true: older saves load unmarked, no version bump (#420)
 		out.append(row)
 	return out
 
@@ -571,6 +615,7 @@ static func _read_grid(inv: Inventory, rows) -> bool:
 			continue
 		_read_armor_fields(s, r)
 		_read_attachments(s, r)
+		s.scav = r.get("scav", false) == true
 		var pos := Vector2i(int(r.get("x", -1)), int(r.get("y", -1)))
 		if not inv.place(s, pos, bool(r.get("rot", false))):
 			inv.auto_place(s)

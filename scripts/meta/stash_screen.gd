@@ -77,8 +77,6 @@ func _ready() -> void:
 	_help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
-	if profile.begin_raid():
-		_notice.text = "Free kit issued"
 	if not ShipState.last_notice.is_empty(): # the hub dock's refuel result (#160)
 		_notice.text = ShipState.last_notice if _notice.text.is_empty() else _notice.text + "  |  " + ShipState.last_notice
 		ShipState.last_notice = ""
@@ -271,6 +269,7 @@ func undock_to_space() -> void:
 	if not release_held():
 		return
 	ShipState.raid_from_space = false
+	ShipState.raid_dock = &""
 	get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 
 
@@ -344,6 +343,7 @@ func dev_join_available() -> bool:
 func join_dev_server() -> void:
 	if not dev_join_available() or not release_held():
 		return
+	profile.begin_raid() # #408: a dev-join raid is a raid start too, so it gets the kit and the cooldown
 	profile.save()
 	HitchLog.note("scene change: dev join")
 	NetLaunch.start_dev_join(get_tree(), dev_join_changer, true)
@@ -352,7 +352,13 @@ func join_dev_server() -> void:
 ## The raid hand-off; a seam so tests can spy on it without changing scene.
 func _enter_raid() -> void:
 	ShipState.raid_from_space = false # a raid from the stash returns to the stash
-	profile.begin_raid() # re-check: the gun may have been moved to the stash
+	ShipState.raid_dock = &"" # #414: no dock id, no count
+	profile.begin_raid() # #408: the kit and its cooldown belong to the raid start, never to opening the screen
+	_load_raid_scene()
+
+
+## The scene change itself; a seam so tests can run the real kit logic without leaving the screen.
+func _load_raid_scene() -> void:
 	HitchLog.note("scene change: raid")
 	get_tree().change_scene_to_file(MAIN_SCENE)
 

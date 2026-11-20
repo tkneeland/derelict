@@ -16,6 +16,9 @@ const PSEUDO := {
 	&"jets": ["W A S D", "L Stick"], # the four jets of the overworld ship (#201)
 	&"continue": ["Enter / Space / Esc / R", "A / B / Menu"], # the raid result screen's Continue (#344)
 }
+## Actions with no pad button of their own that a pad reaches by HOLDING another action's button (#347): action -> the
+## action whose pad button is held. The minimap is a hold of View (tap View stays the bag; Looting synthesises it).
+const PAD_HOLD := {&"toggle_minimap": &"inventory"}
 const PAD_BUTTONS := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
@@ -56,6 +59,9 @@ static func labels_for(action: StringName, pad: bool) -> Array[String]:
 		var n := event_name(e)
 		if n != "" and not out.has(n):
 			out.append(n)
+	if out.is_empty() and pad and PAD_HOLD.has(action):
+		for n in labels_for(PAD_HOLD[action], true):
+			out.append("Hold " + n)
 	return out
 
 

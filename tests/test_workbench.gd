@@ -30,6 +30,7 @@ func _initialize() -> void:
 	test_salvage_refusals()
 	test_salvage_mid_output_failure_rolls_back()
 	test_salvage_panel()
+	test_salvage_perk_prompt()
 	test_salvage_rows_fit()
 	await test_panel_layout()
 	_cleanup()
@@ -411,6 +412,9 @@ func test_salvage_panel() -> void:
 	check(panel.salvage_mode and panel._rows.size() == 2, "salvage mode lists the rifle and the cap, not the scrap (%d rows)" % panel._rows.size())
 	check(panel.row(0).text == "Salvage Rifle\n-> 11 Scrap", "row shows the item and its yield: " + panel.row(0).text)
 	check(Workbench.needs_confirm(rifle) and not Workbench.needs_confirm(cap), "rifle (700 cr) needs a confirm, cap (120 cr) does not")
+	var perked := stack(&"cap")
+	perked.perk = &"pockets"
+	check(Workbench.needs_confirm(perked), "a cheap piece with a rolled perk still needs a confirm")
 	panel.row(0).pressed.emit()
 	check(rifle.owner_inventory == p.stash and panel.row(0).text.begins_with("Sure? Rifle"), "first press only arms: " + panel.row(0).text)
 	root.add_child(panel)
@@ -426,8 +430,40 @@ func test_salvage_panel() -> void:
 	panel.row(0).pressed.emit()
 	check(rifle.owner_inventory == null and count(p, &"scrap") == 14, "two presses salvage the rifle (+11 scrap)")
 	check(panel._rows.is_empty(), "nothing left to salvage")
+	check(panel._status.text == "Salvaged Rifle", "the last salvage keeps its feedback: " + panel._status.text)
+	panel.set_salvage_mode(true)
+	check(panel._status.text == "Nothing to salvage in the stash", "entering with an empty list says so: " + panel._status.text)
 	panel.set_salvage_mode(false)
 	check(panel._rows.size() == Workbench.RECIPES.size(), "back to the recipes")
+	panel.free()
+
+
+func test_salvage_perk_prompt() -> void:
+	var p := Profile.new()
+	var perked := stack(&"cap")
+	perked.perk = &"pockets"
+	var plain := stack(&"rifle")
+	p.stash.auto_place(perked)
+	p.stash.auto_place(plain)
+	var panel := WorkbenchPanel.new()
+	panel.setup(p)
+	panel.set_salvage_mode(true)
+	panel.row(0).pressed.emit()
+	check(panel._status.text == "Press again to salvage Padded Cap (loses its perk)", "perked arm prompt: " + panel._status.text)
+	root.add_child(panel)
+	panel.visible = false
+	panel.visible = true
+	check(not panel._status.text.contains("Press again"), "reopening drops the stale armed prompt: " + panel._status.text)
+	panel.row(0).pressed.emit()
+	check(perked.owner_inventory == p.stash, "a single press after reopening only re-arms, it does not salvage")
+	root.remove_child(panel)
+	panel.row(1).pressed.emit()
+	check(panel._status.text == "Press again to salvage Rifle", "an unperked piece has no perk warning: " + panel._status.text)
+	panel.row(1).pressed.emit()
+	check(panel._status.text == "Salvaged Rifle" and perked.owner_inventory == p.stash, "salvaging the rifle keeps the perked cap")
+	panel.row(0).pressed.emit()
+	panel.row(0).pressed.emit()
+	check(panel._status.text == "Salvaged Padded Cap", "the last row's feedback survives the empty list: " + panel._status.text)
 	panel.free()
 
 
@@ -447,6 +483,12 @@ func test_salvage_rows_fit() -> void:
 			for line in panel.salvage_text(s).split("\n"):
 				var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 				check(w <= 168 - 8.0, "salvage row line fits: \"%s\" is %.0f px of 160" % [line, w])
+	for d0: ItemDef in ItemRegistry.all(): # the armed status prompt wraps to at most two lines of the panel width (#410)
+		if not Workbench.can_salvage(stack(d0.id)):
+			continue
+		var t := "Press again to salvage %s (loses its perk)" % d0.name
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		check(w <= 2 * (168 - 8.0), "perk prompt for %s wraps within two lines (%.0f px)" % [d0.name, w])
 	b.free()
 	panel.free()
 

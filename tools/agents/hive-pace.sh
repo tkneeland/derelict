@@ -6,7 +6,7 @@
 #       AHEAD   used5 > target + PACE_MARGIN (the tuned knob, 5..20, default 10; or the weekly guard below): start no new workers; prefer cheap work
 #       BEHIND  used5 < target - PACE_BEHIND_MARGIN (fixed, default 10), or no 5h window yet (r5 = 1970 / past): start another worker, up to MAX_WORKERS
 #       ON_PACE otherwise: keep the current number of workers
-#       Weekly guard (wins over the 5h pace): used7 > elapsed7 x 100 + 5, or 100 - used7 <= MIN_WEEKLY_REMAINING_FOR_TICKETS -> AHEAD.
+#       Weekly guard (wins over the 5h pace): used7 > elapsed7 x 100 + 5, or 100 - used7 <= MIN_WEEKLY_REMAINING_FOR_TICKETS outside the RESET_GRACE_HOURS before the reset -> AHEAD.
 #       Missing, unreadable or stale (> PACE_STALE_SECS, default 1800) snapshot -> ON_PACE (never start a burst on bad data).
 #   hive-pace.sh start     same output as state, but refused (exit 1) in a control-panel session (issue #300): run it before every worker start
 #   hive-pace.sh target    the 5h target percent now (elapsed5 x 100, rounded), empty when there is no window or no fresh snapshot
@@ -25,7 +25,7 @@
 #   hive-pace.sh statewin  `state` then `lastwin` (one line each) from one process; hive-beacon.sh calls it to save two spawns
 #   hive-pace.sh report    per-account table (5h used, pace, last window final used5 and idle minutes, beacon age) from the newest
 #                          USAGE line of each account in the channel inbox
-# Settings: PACE_MARGIN (default 10), MAX_WORKERS (default DAY_AGENTS), PACE_STALE_SECS. HIVE_NOW overrides now (tests).
+# Settings: PACE_MARGIN (default 10), MAX_WORKERS (default WORKER_TARGET), PACE_STALE_SECS. HIVE_NOW overrides now (tests).
 _s=$0; case $_s in */*) _s=${_s%/*}; [ -n "$_s" ] || _s=/;; *) _s=.;; esac
 # HIVE_PACE_LIB=1: sourced by hive-beacon.sh in a subshell (hive-env.sh is already loaded there): only the functions are defined, so
 # a beacon tick does not start two more bash processes (issue #338)
@@ -35,7 +35,7 @@ snap=$HIVE_STATE/usage-snapshot.json
 PLOG=$HIVE_STATE/pace-log.csv; PWIN=$HIVE_STATE/pace-windows.csv; PTUNE=$HIVE_STATE/pace-tuning.conf; PCUR=$HIVE_STATE/.pace-window
 WIN5=18000; WIN7=604800
 : "${PACE_MARGIN:=10}" "${PACE_BEHIND_MARGIN:=10}" "${PACE_STALE_SECS:=1800}"
-: "${MAX_WORKERS:=${DAY_AGENTS:-3}}"
+: "${MAX_WORKERS:=${WORKER_TARGET:-${DAY_AGENTS:-3}}}"
 isnum() { case $1 in ''|*[!0-9]*) return 1;; esac; return 0; }
 # the local tuning override: only the two known keys, numbers only (never sourced)
 # tv <KEY>: sets TVV to the key's last numeric value (no subshell, no sed|tail; issue #338); fails when there is none
@@ -45,7 +45,7 @@ tv() { local l; TVV=""
 tv PACE_MARGIN && PACE_MARGIN=$TVV
 tv MAX_WORKERS && MAX_WORKERS=$TVV
 isnum "$PACE_MARGIN" || PACE_MARGIN=10
-isnum "$MAX_WORKERS" || MAX_WORKERS=${DAY_AGENTS:-3}
+isnum "$MAX_WORKERS" || MAX_WORKERS=${WORKER_TARGET:-${DAY_AGENTS:-3}}
 [ "$MAX_WORKERS" -lt 1 ] && MAX_WORKERS=1; [ "$MAX_WORKERS" -gt 4 ] && MAX_WORKERS=4
 
 # read_snap: sets s_ok (1 = fresh and readable), u5 r5 u7 r7 (integers, empty when unknown) and s_age
@@ -89,7 +89,7 @@ EOT
   # weekly guard: the weekly pace wins over the 5h pace
   if [ -n "$u7" ]; then
     [ "$wk" = 1 ] && state=AHEAD
-    [ $(( 100 - u7 )) -le "${MIN_WEEKLY_REMAINING_FOR_TICKETS:-0}" ] && state=AHEAD
+    hive_weekly_capped "$u7" "$r7" "${MIN_WEEKLY_REMAINING_FOR_TICKETS:-0}" && state=AHEAD   # not in the reset grace window
   fi
   return 0
 }

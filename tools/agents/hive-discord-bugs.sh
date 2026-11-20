@@ -4,7 +4,8 @@
 # --dev first, the private dev channel (DISCORD_DEV_CHANNEL; a dev's report is already approved). Approvals:
 #   hive-discord-bugs.sh approvals      one line "<issue> <discord user>" per open needs-triage issue whose source
 #                                     message (the "Discord message: <id>" first line of a hive account's body) has a ✅ from a
-#                                     DISCORD_DEV_ROLE member; the bot's own reactions never count
+#                                     DISCORD_DEV_ROLE member (the bot's own reactions never count), or "<issue> hub" when a dev
+#                                     approved it in the hive hub (the issue has the approved label)
 #   hive-discord-bugs.sh check          exit 0 and print "N" when N messages from people (not bots) are not handled yet;
 #                                     exit 1 when there are none; exit 2 when not set up or Discord fails
 #   hive-discord-bugs.sh read           print those messages (id, time, author, text, attachment URLs), oldest first.
@@ -101,7 +102,7 @@ case "${1:-}" in
     # fails only if the hash matches the current token: after a rotation to another bot, approvals fail closed.
     tokhash=$( { printf '%s' "$HIVE_DISCORD_TOKEN" | sha256sum 2>/dev/null || printf '%s' "$HIVE_DISCORD_TOKEN" | shasum -a 256 2>/dev/null       || printf '%s' "$HIVE_DISCORD_TOKEN" | openssl dgst -sha256 2>/dev/null; } | grep -Eo '[0-9a-f]{64}' | head -1)
     cache=$HIVE_STATE/discord-bot-id
-    me=$(dcurl "/users/@me" | jq -r '.id // empty' 2>/dev/null | tr -d '')
+    me=$(dcurl "/users/@me" | jq -r '.id // empty' 2>/dev/null | tr -d '\r')
     case $me in
       ""|*[!0-9]*) me=; [ -n "$tokhash" ] && { read -r cid chash < "$cache" 2>/dev/null; [ "${chash:-}" = "$tokhash" ] && me=${cid:-}; } ;;
       *) [ -n "$tokhash" ] && { printf '%s %s
@@ -109,10 +110,11 @@ case "${1:-}" in
     esac
     case $me in ""|*[!0-9]*) echo "hive-discord-bugs: could not read the bot's own id from /users/@me (and no cached id for this token)" >&2; exit 2;; esac
     handles=" $(hive_handles | tr '\n' ' ') "
-    gh issue list -R "$REPO" --state open --label needs-triage -L 200 --json number,author,body \
-      -q '.[] | "\(.number) \(.author.login // "-") \((.body // "") | split("\n")[0] | rtrimstr("\r") | capture("^Discord message: (?<id>[0-9]+)$").id // "")"' 2>/dev/null | tr -d '\r' |   # jq.exe on Windows ends lines with CRLF
-    while read -r n author id; do
+    gh issue list -R "$REPO" --state open --label needs-triage -L 200 --json number,author,body,labels \
+      -q '.[] | "\(.number) \(.author.login // "-") \(if any((.labels // [])[]; .name == "approved") then "hub" else "-" end) \((.body // "") | split("\n")[0] | rtrimstr("\r") | capture("^Discord message: (?<id>[0-9]+)$").id // "")"' 2>/dev/null | tr -d '\r' |   # jq.exe on Windows ends lines with CRLF
+    while read -r n author hub id; do
       [ -n "$id" ] || continue
+      [ "$hub" = hub ] && { echo "$n hub"; continue; }
       case "$handles" in *" $author "*) ;; *) continue;; esac
       for u in $(dcurl "/channels/$HIVE_DISCORD_BUGS/messages/$id/reactions/%E2%9C%85?limit=100" | jq -r '.[]?.id' 2>/dev/null | tr -d '\r'); do
         [ "$u" = "$me" ] && continue

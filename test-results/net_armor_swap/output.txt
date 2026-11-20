@@ -1,0 +1,54 @@
+HEAD 32640f0 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-20T21:05:11Z
+$ godot --headless --path . -s tests/test_net_armor_swap.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:27631 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 1939627954 (debug)
+NET: joined as peer 1939627954 seed 4242
+NET: login accepted for peer 1854978028 (debug)
+NET: joined as peer 1854978028 seed 4242
+PASS: fixture: A has its loot UI, the plate on its server avatar's chest
+-- (a) shift-click on bag armor with no room for the replaced piece
+PASS: fixture: the server avatar cannot equip the vest (no room for the plate it replaces)
+PASS: fixture: the vest in A's bag mirror
+PASS: (a) A's panel sent exactly the WEAR intent ([&"wear"])
+PASS: (a): the server avatar does not start equipping
+PASS: (a): the server's bag is still open
+PASS: (a): A's bag is still open
+PASS: (a) the server took the WEAR intent
+-- (b) pad A on bag armor with no room for the replaced piece
+PASS: fixture: the server avatar cannot equip the vest (no room for the plate it replaces)
+PASS: fixture: the vest in A's bag mirror
+PASS: (b) A's panel used pad A and sent exactly WEAR ([&"wear"])
+PASS: (b): the server avatar does not start equipping
+PASS: (b): the server's bag is still open
+PASS: (b): A's bag is still open
+PASS: (b) the server took the WEAR intent
+-- (c) the vest dropped on its slot with the mouse, refused
+PASS: fixture: the server avatar cannot equip the vest (no room for the plate it replaces)
+PASS: fixture: the vest in A's bag mirror
+PASS: fixture: the vest is in A's hand
+PASS: (c) A's panel sent exactly the WEAR_HELD intent ([&"wear_held"])
+PASS: (c): the server avatar does not start equipping
+PASS: (c): the server's bag is still open
+PASS: (c): A's bag is still open
+PASS: (c) the server took the WEAR_HELD intent
+-- (d) shift-click on bag armor that fits: the swap starts and the bag closes
+PASS: fixture: the server avatar can equip the vest
+PASS: (d) A's panel sent exactly the WEAR intent ([&"wear"])
+PASS: (d) the server avatar starts equipping the vest
+PASS: (d) the server's bag closes
+PASS: (d) A's bag closes with the server's
+-- (e) the vest dropped on its slot with the mouse, accepted: the swap starts and the bag closes
+PASS: fixture: the vest in A's bag mirror, the avatar idle
+PASS: fixture: the vest is in A's hand
+PASS: (e) A's panel sent exactly the WEAR_HELD intent ([&"wear_held"])
+PASS: (e) the server avatar starts equipping the vest
+PASS: (e) the server's bag closes
+PASS: (e) A's bag closes with the server's
+net armor swap tests: 37 checks, 0 failed
+EXIT 0 secs=6

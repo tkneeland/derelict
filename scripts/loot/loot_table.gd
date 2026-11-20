@@ -113,9 +113,10 @@ const BRUTE_ROLLS_MIN := 2
 const BRUTE_ROLLS_MAX := 3
 
 
-## Blueprints (#378, grill Q62). Each source below rolls one extra blueprint chance as its LAST roll, so every earlier roll
-## (and every seeded layout) is unchanged. Common blueprints can drop from any crate or body; rare ones only from the captain
-## and the vault, never from a normal source. (High-danger planets wait for a planet danger level.)
+## Blueprints (#378, #397: owner override of grill Q62). Blueprints are the rarest loot: they never drop from ordinary
+## crates, mob or scavenger bodies or the captain. Only a crate in the locked loot room (the vault strongroom behind the
+## locked K door, fill_vault) rolls one, as that fill's LAST roll so every seeded layout is unchanged. Common and rare
+## blueprints both come only from there, the rare one less often. (High-danger planets wait for a planet danger level.)
 const COMMON_BLUEPRINTS := [
 	{"id": &"bp_ammo_cache", "weight": 1, "min": 1, "max": 1},
 	{"id": &"bp_medkit_assembly", "weight": 1, "min": 1, "max": 1},
@@ -126,13 +127,11 @@ const RARE_BLUEPRINTS := [
 	{"id": &"bp_scope", "weight": 1, "min": 1, "max": 1},
 	{"id": &"bp_suppressor", "weight": 1, "min": 1, "max": 1},
 ]
-const CRATE_BLUEPRINT_CHANCE := 0.06 ## per crate
-const BODY_BLUEPRINT_CHANCE := 0.06 ## per mob, scavenger, crawler, spitter or brute body
-const CAPTAIN_BLUEPRINT_CHANCE := 0.35 ## the captain's body (rare table)
-const VAULT_BLUEPRINT_CHANCE := 0.25 ## per vault crate (rare table)
+const VAULT_BLUEPRINT_CHANCE := 0.12 ## per locked-room (vault) crate: a blueprint of any kind
+const VAULT_RARE_SHARE := 0.3 ## of those, the share that is from RARE_BLUEPRINTS (the rest are common)
 
 ## Weapon attachments (#380) as raid loot: crates, vault crates and the captain's body each roll one extra chance from
-## this table, made after the blueprint roll (so it is the fill's last roll and every earlier roll is unchanged). Mob and
+## this table as the fill's last roll (after a vault crate's blueprint roll), so every earlier roll is unchanged. Mob and
 ## scavenger guns never spawn with attachments.
 const ATTACHMENTS := [
 	{"id": &"ext_mag", "weight": 3, "min": 1, "max": 1},
@@ -154,8 +153,7 @@ static func fill_crate(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(CRATE_ROLLS_MIN, CRATE_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRATE)))
-	_blueprint_roll(inv, rng, CRATE_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
-	_blueprint_roll(inv, rng, CRATE_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
+	_chance_roll(inv, rng, CRATE_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
 
 
 ## Fills `inv` with one gun from MOB_GUN and a stack of ammo.
@@ -165,16 +163,17 @@ static func fill_mob(inv: Inventory, seed: int) -> void:
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
 	if rng.randf() < MOB_ARMOR_CHANCE: # rolled after the gun and ammo, so those rolls are unchanged
 		inv.auto_place(_stack(rng, _pick(rng, MOB_ARMOR)))
-	_blueprint_roll(inv, rng, BODY_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
 
 
-## Fills `inv` with 3-4 rolls from VAULT.
-static func fill_vault(inv: Inventory, seed: int) -> void:
+## Fills `inv` with 3-4 rolls from VAULT. `blueprints` is false for a crate that is not in the locked room (the supply drop).
+static func fill_vault(inv: Inventory, seed: int, blueprints := true) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(VAULT_ROLLS_MIN, VAULT_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, VAULT)))
-	_blueprint_roll(inv, rng, VAULT_BLUEPRINT_CHANCE, RARE_BLUEPRINTS)
-	_blueprint_roll(inv, rng, VAULT_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
+	if blueprints and rng.randf() < VAULT_BLUEPRINT_CHANCE: # the only blueprint source (#397)
+		var table := RARE_BLUEPRINTS if rng.randf() < VAULT_RARE_SHARE else COMMON_BLUEPRINTS
+		inv.auto_place(_stack(rng, _pick(rng, table)))
+	_chance_roll(inv, rng, VAULT_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll (the supply drop's too)
 
 
 ## Fills `inv` with 1-2 rolls from CRAWLER (scrap or alien alloy).
@@ -182,7 +181,6 @@ static func fill_crawler(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(CRAWLER_ROLLS_MIN, CRAWLER_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, CRAWLER)))
-	_blueprint_roll(inv, rng, BODY_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
 
 
 ## Fills `inv` with 1-2 rolls from SPITTER (scrap or alien alloy).
@@ -190,7 +188,6 @@ static func fill_spitter(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(SPITTER_ROLLS_MIN, SPITTER_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, SPITTER)))
-	_blueprint_roll(inv, rng, BODY_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
 
 
 ## Fills `inv` with 2-3 rolls from BRUTE (#189).
@@ -198,7 +195,6 @@ static func fill_brute(inv: Inventory, seed: int) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(BRUTE_ROLLS_MIN, BRUTE_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, BRUTE)))
-	_blueprint_roll(inv, rng, BODY_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
 
 
 ## The gun a scavenger with this loot seed carries (&"pistol" or &"smg").
@@ -215,7 +211,6 @@ static func fill_scav(inv: Inventory, seed: int, gun_id: StringName) -> void:
 	inv.auto_place(g)
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(SCAV_AMMO_MIN, SCAV_AMMO_MAX)))
 	inv.auto_place(_stack(rng, _pick(rng, SCAV)))
-	_blueprint_roll(inv, rng, BODY_BLUEPRINT_CHANCE, COMMON_BLUEPRINTS)
 
 
 ## Fills `inv` with the captain's ID card (placed first, so it always fits), one CAPTAIN_HIGH roll and ammo.
@@ -224,12 +219,11 @@ static func fill_captain(inv: Inventory, seed: int) -> void:
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"captain_id"), 1))
 	inv.auto_place(_stack(rng, _pick(rng, CAPTAIN_HIGH)))
 	inv.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), rng.randi_range(MOB_AMMO_MIN, MOB_AMMO_MAX)))
-	_blueprint_roll(inv, rng, CAPTAIN_BLUEPRINT_CHANCE, RARE_BLUEPRINTS)
-	_blueprint_roll(inv, rng, CAPTAIN_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
+	_chance_roll(inv, rng, CAPTAIN_ATTACHMENT_CHANCE, ATTACHMENTS) # #380, the last roll
 
 
-## One item from `table` with probability `chance`, placed if it fits: a blueprint, or (#380) an attachment after it.
-static func _blueprint_roll(inv: Inventory, rng: RandomNumberGenerator, chance: float, table: Array) -> void:
+## One item from `table` with probability `chance`, placed if it fits (#380: an attachment).
+static func _chance_roll(inv: Inventory, rng: RandomNumberGenerator, chance: float, table: Array) -> void:
 	if rng.randf() < chance:
 		inv.auto_place(_stack(rng, _pick(rng, table)))
 

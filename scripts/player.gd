@@ -350,7 +350,7 @@ func _notification(what: int) -> void:
 ## Flashlight (#61): on at the start of a raid; V toggles it. Mobs notice a lit player from further away
 ## (Mob.notice_range_for). The light itself is the Flashlight node Main adds in a dark raid.
 var flashlight_on := true
-## Its battery (#143): drains while on, B swaps in a spare from the bag. An empty battery will not turn on.
+## Its battery (#143): drains while on; a spare from the bag swaps in by itself when it runs dry (#347). An empty battery will not turn on.
 var battery := FlashlightBattery.new()
 
 
@@ -388,9 +388,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("flashlight"):
 		toggle_flashlight()
-		return
-	if event.is_action_pressed("swap_battery"):
-		battery.start_swap(inventory)
 		return
 	for i in MAX_SLOTS:
 		if event.is_action_pressed("weapon_%d" % (i + 1)):
@@ -736,7 +733,7 @@ func _tick_battery(delta: float) -> void:
 ## from Input. An OFFLINE player runs these pieces from _physics_process on its sampled frame (its weapon keys and
 ## flashlight act as input events in _unhandled_input there). The battery drains here too (#326), as offline. Not
 ## stepped here: the quick keys, which offline still read Input through QuickSlots.sample_keys and on a networked server
-## arrive as MED and THROW raid intents (#267 D3, RaidIntents); the battery swap is the BATTERY raid intent.
+## arrive as MED and THROW raid intents (#267 D3, RaidIntents); the battery swap is the server tick's (#347).
 func step_combat(frame: NetInput, delta: float) -> void:
 	_tick_gun_timers(delta)
 	if frame.slot != slot:

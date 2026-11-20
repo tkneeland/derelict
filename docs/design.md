@@ -85,17 +85,17 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   raids never drain it); the headlamp is free. Below 20% the cone's range and energy fade linearly with the charge to
   60% at empty, and the beam drops out for 0.08 s now and then (about 0.6 times a second; presentation only, so mobs
   still read `flashlight_on`). At 0 the light switches off, and V will not turn it on: an `empty_click` plays instead.
-  **Swap: B** (`swap_battery`, its own action rather than reload-while-holding-V, which would fight the V toggle and the
-  gun reload). Allowed below 20% (or empty) with a `battery` in the bag; it takes 1 s (`reload_start` /
-  `reload_finish` clicks, no new sounds), then uses one battery and refills to full. A spare dropped mid-swap refills
-  nothing. Firing and moving are not blocked. The `battery` item is 1x1, stacks to 4, 0.2 kg, value 50; crates roll
+  **Swap: automatic** (#347, grill Q87: keep the controls simple; there is no manual swap action on keyboard or pad).
+  The moment a fitted battery is empty and a `battery` is in the bag, the swap starts by itself; it takes 1 s
+  (`reload_start` / `reload_finish` clicks, no new sounds), then uses one battery and refills to full. The light stays
+  off until V is pressed again. A low (not empty) battery never swaps by itself, and with no spare it stays empty.
+  A spare dropped mid-swap refills nothing. The server decides it in the battery tick (no client intent). Firing and moving are not blocked. The `battery` item is 1x1, stacks to 4, 0.2 kg, value 50; crates roll
   it at weight 10 (1-2), and the trader sells it singly from level 1. The HUD shows a small cell left of the weapon
   bar (`BatteryGauge`, same cell style): "LT" / "OFF" and a charge bar (green, yellow under 50%, red under 20%), "SWP"
   with the swap's progress mid-swap; hidden in lit raids. The charge is saved in the profile (`battery`, a 0..1 float;
   missing in older saves = full, no version bump) and carries over between raids whatever the outcome (the flashlight is
-  not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug** (offline; never on
-  a networked server): like reloads with an empty bag, a swap with no spare still refills, using nothing; the charge
-  still drains (no infinite battery), so the low and empty states stay playable in debug.
+  not loot). A networked server runs the same drain, swap and save for each avatar (#326). **Debug**: the charge still
+  drains and the auto-swap uses real spares only (no free spare), so the low and empty states stay playable in debug.
 - **Lit terrain** (#117): playtest said walls and floors were always black. Two causes: the 0.12 ambient, and the
   full-tile occluders from #96, which put every pixel of a solid tile behind its own front edge, so no light ever
   landed on terrain. Fix: **inset occluders on open faces.** Each solid cell gets one of 15 alternative tiles of
@@ -548,6 +548,9 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   head, chest, legs and boots stacked vertically left of the bag grid (Minecraft style). Equip by picking armor up and
   dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in the bag, then the swap starts),
   or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
+  On a pad, A on bag-grid armor does the same (#394): the timed swap starts and the bag closes. A refused swap keeps
+  the bag open, offline and networked: `RaidIntents.apply` closes the bag only when the swap starts, and the panel
+  sends no close of its own (#434).
   Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
   replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
@@ -679,8 +682,8 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
 - **Sell and salvage.** The trader and the workbench refuse a gun with anything mounted ("remove attachments first",
   `Workbench.HAS_ATTACHMENTS`). Attachments themselves sell at 40% and salvage through their recipe (3, 4 and 6 scrap).
 - **Sources** (Q65): raid loot (each crate rolls a 4% chance, each vault crate and the captain's body 20%, from
-  `LootTable.ATTACHMENTS` weighted extended mag 3, scope 2, suppressor 1, made after the blueprint roll so every earlier
-  seeded roll is unchanged; mob and scavenger guns never carry any), the three rare blueprints (Blueprints below) and
+  `LootTable.ATTACHMENTS` weighted extended mag 3, scope 2, suppressor 1, the fill's last roll (after a vault crate's blueprint
+  roll) so every earlier seeded roll is unchanged; mob and scavenger guns never carry any), the three rare blueprints (Blueprints below) and
   the trader at levels 5, 6 and 7.
 - **Saving.** A gun row gains `"att": ["scope", "ext_mag"]` (slot order). Older rows have none and load bare; an id
   that is unknown, for a slot the gun lacks, or for a slot already filled is dropped. No profile version bump.
@@ -694,7 +697,8 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   attachment. In the raid bag a drop that does fit puts the attachment back in its grid before ATTACH is sent, so a
   swap that is then refused (a busy player, no room for the one it replaces; online the server's refusal arrives later)
   leaves the attachment in the bag or pouch, not in the hand. **Remove** by clicking a filled box with an empty hand. In
-  a raid each gesture sends ATTACH, so it is the 3 s swap and a started swap closes the bag, as armor does; on the stash
+  a raid each gesture sends ATTACH, so it is the 3 s swap. The attachment paths still close the bag on the client, so a
+  networked attachment swap the server refuses still closes it (unlike armor, #434; follow-up #444); on the stash
   screen it is instant (`Profile.attach` / `detach`; a removal with no room says "No room: make space first").
   **Pad, raid bag:** A on an attachment in the bag grid mounts it on the gun in focus (the cursor resting on a gun
   focuses it). Left off the bag grid's first column moves the cursor onto the three boxes; Up and Down walk them, and
@@ -714,8 +718,7 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
-  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **scav kit** (#335, see Scav run under Risk and progression) is issued when the scav cooldown has run out. The stash
+  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). A **scav kit** (#335, see Scav run under Risk and progression) is issued only to a broke player (#419: no gun (pistol, rifle, smg) in the loadout or stash, and credits under the cheapest gun's buy price) once the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
@@ -811,14 +814,29 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   the `Player` simulation.
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
-- **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+- **Scav run**: free random cheap loadout on a ~15 min cooldown, only for a truly broke player, so a broke player can always play.
   Built (#335): `Profile.begin_raid(seed)` issues one random kit from the table in `scripts/meta/scav_kits.gd` (pistol + 24
   ammo; pistol + 12 ammo + bandage; pistol + 24 ammo + battery; each worth under 200 cr at the trader's sell price) when the
-  loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
+  player is broke and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
   seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
   (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  Broke rule (#419, Q85b): broke = no gun (`GUN_IDS`) in the loadout or the stash AND `credits` below the cheapest gun's trader buy
+  price (`Profile.cheapest_gun_price()`, derived from the buy table, 200 cr today). A player with a stash gun or enough credits
+  gets no kit, the cooldown does not start and `free_kit_issued` stays false. The decision lives in `Profile.begin_raid`.
+  Fix (#408): `begin_raid` runs only when a raid actually starts (Start Raid / Enter on the stash, docking at a derelict, the
+  first-launch raid, and the #269 dev-join raid from the stash button or the space map F7), never when the stash screen
+  opens, so looking at the stash and quitting costs no kit and no cooldown. There is no "Free kit issued" toast: the scene
+  changes in the same frame, and the loadout shows the kit on arrival.
   A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
   text is a separate ticket. The pick is seeded by the caller, never the global RNG.
+  Scav issue (#420, Q85b): every stack a kit issues carries `ItemStack.scav`. A marked stack sells for 0 at the trader
+  (`Profile.sell_price`), cannot be salvaged (`Workbench.salvage_yield` is empty, so `salvage_status` says not salvageable
+  and `salvageable()` omits it), never merges with an unmarked stack of the same item, and keeps the mark through extract,
+  quick-move, splits and save/load (saved as `"scav": true` only when set; older saves load unmarked, no version bump).
+  Using it (firing, healing, battery) is unchanged. The tooltip adds "Scav issue" and shows Value 0. Only `ScavKits.stacks`
+  sets the mark, inside the server-side `Profile`; `ScavKits.value` still measures the unmarked trader value. The raid wire
+  (`NetLoot.stack_entry`) does not carry it, like perk and durability for non-armor: sell and salvage run on the server's
+  profile, and a client mirror never sells or salvages, so `PROTOCOL_VERSION` is unchanged. The future market board reuses the mark.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
 - **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
@@ -836,7 +854,9 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   player's feet as a pile through `Looting.drop_loose`, never discarded). The hold is also released when the panel leaves
   the tree and on extraction or death (`Looting.release_hold`). In a raid every gesture goes through `Looting.hold_click` /
   `hold_paint`, which refuse grids the player cannot reach. Anything that saves the profile (quick-move, sell, buy,
-  repair, armor) releases the held stack first, so a saved file never lacks it. A plain click on armor still wears it. The pad keeps A = quick-move (controller slot management belongs to #82).
+  repair, armor) releases the held stack first, so a saved file never lacks it. A plain click on armor still wears it.
+  On the pad, A on bag-grid armor wears it (#394) and A = quick-move otherwise; the rest of controller slot management
+  belongs to #82.
 - Bulky **materials** are only usable at **hub benches** (gunsmith, armory, workshop; benches upgrade too). Gear has
   upgrade levels +1 to +5 and mod slots (scope, mag, barrel). Upgraded gear is lost on death like anything else.
 - **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.
@@ -878,6 +898,11 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Hull stats: hull/shield, hold grid, speed, hardpoints, fuel. Ships are bought with credits.
 - Modules go in typed slots by category (weapon, defense, utility, cargo, crew) and size, so a freighter can't mount big guns.
+- **Roster (#416, data only):** starter shuttle (4-jet, small hold, 2 module slots), hauler (4-jet, big hold, slow, 4
+  slots), interceptor (rotate_thrust, fast, tiny hold, 1 slot), gunship (4-jet, heavy, medium hold, 3 slots, 3 turret
+  seats including the pilot's). Hold size runs hauler > gunship > starter > interceptor; weight is above 1.0 for hauler
+  and gunship and below 1.0 for the interceptor. The numbers in `ShipData` (hold sizes, weights) are placeholders until
+  the owner sets them (#1); tests assert only the ordering and the slot counts.
 - Module ideas: crafting, passenger cabin, solar, fuel efficiency, shielded hold (hides contraband).
 
 ### Fuel
@@ -899,6 +924,11 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - **Length:** 8-15 min, hard cap near 20 (then MIA). Boss raids last 25-35 min.
 - **Planet card:** danger and faction, a time estimate, ships in orbit, contracts, your extract count, your own notes.
   Active events show here.
+  Slice 1 (#414): the sector map (M) lists, under each derelict, "Extracted N times" and "Raid: 8-15 min". The count
+  is saved per derelict dock id in `profile.json` (`extracts`, no version bump; older saves load with 0). An extract
+  from a raid started by docking at a derelict adds 1; death, MIA, the guided first raid and debug direct-starts do
+  not. The time is the design's 8-15 min for every derelict (a placeholder until per-planet values, #1). Danger,
+  faction, ships in orbit, contracts and notes are not built yet.
 - **Live instances:** about 6 players each. You join one with room and at least 8 min left, otherwise a new one starts.
   Late joiners land in a picked-over map with stirred-up mobs. Needs the server (#36).
 - **Extract kinds:** always-open, conditional, paid smuggler, and a shared one-shot. Some stay hidden until found.
@@ -1128,12 +1158,14 @@ the meta/profile layer (`Workbench.craft(profile, recipe)`), never inside a raid
 Blueprints are loot items (`Blueprints.DEFS` in `scripts/meta/blueprints.gd`, one 1x1 item each, registered in `ItemRegistry`)
 that teach a workbench recipe beyond the five built-in ones.
 
-- **Sources:** *common* blueprints (Ammo Cache: 1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit) drop from any
-  crate and any body (crate, mob, scavenger, crawler, spitter, brute: a 6% chance, `LootTable.COMMON_BLUEPRINTS`). *Rare*
-  blueprints (Plate Carrier: 2 alien alloy -> 1 plate carrier; the three attachment blueprints below) drop only from the captain's body (35%) and vault crates (25% each)
-  (`LootTable.RARE_BLUEPRINTS`), never from a normal source (asserted in `tests/test_blueprints.gd`). The blueprint is each
-  fill's last roll, so every existing seeded layout is unchanged; a roll that does not fit the container is dropped. The "high-danger planets" source
-  of Q62 waits for planets to have a danger level.
+- **Sources (#397, owner override of Q62, grill round 28):** blueprints are the rarest loot. They never drop from ordinary
+  crates, mob/scavenger/crawler/spitter/brute bodies or the captain. On the colony ship they come **only** from the locked loot
+  room: each vault strongroom crate (behind the locked `K` door) has a 12% chance of one blueprint, 30% of those rare (the Plate
+  Carrier: 2 alien alloy -> 1 plate carrier; or one of the three attachment blueprints below, #380), the rest common (Ammo Cache:
+  1 alien alloy -> 300 ammo; Medkit Assembly: 4 bandages -> 1 medkit); `LootTable.COMMON_BLUEPRINTS` / `RARE_BLUEPRINTS`,
+  asserted in `tests/test_blueprints.gd`. The blueprint roll comes after the vault's item rolls, so every existing seeded layout
+  is unchanged (the #380 attachment roll comes after it); a roll that does not fit the container is dropped. The "high-danger
+  planets" source of Q62 waits for planets to have a danger level.
 - **Learn or keep:** at the Workbench panel an unlearned blueprint in the stash shows a **Learn** row. Learning stores the recipe
   on the profile (`Profile.learned`, saved as `learned`, no version bump) and consumes one blueprint. A learned recipe is permanent:
   it survives death and is never wiped. Keeping the blueprint unlearned leaves it a stash item that sells to the trader at the
@@ -1159,8 +1191,8 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
   item's own, so crafting then salvaging can't create anything (asserted for every item and stack size in `tests/test_workbench.gd`).
 - **Broken gear still salvages**, at full yield (wear does not lower it).
 - **Never salvaged:** the materials themselves (scrap, alien alloy), blueprints (learn or sell them) and key items (the captain's ID).
-- **Confirm:** a stack worth more than 150 credits (value x count) needs a second press: the first press arms the row ("Sure?
-  ...") and pressing anything else disarms it, so a click never destroys good gear. Cheaper stacks salvage on one press.
+- **Confirm:** a stack worth more than 150 credits (value x count) or carrying a rolled armor perk needs a second press: the first press arms the row ("Sure?
+  ...") and pressing anything else disarms it, so a click never destroys good gear. A perked piece's prompt adds "(loses its perk)". Cheaper stacks salvage on one press. A gun's loaded rounds are lost, as when it is sold. An empty list says "Nothing to salvage in the stash" on entering salvage mode; salvaging the last row keeps its "Salvaged X" line instead.
 - **Atomic, stash only:** like crafting, it works on stash items only, checks on a dry run that the materials fit once the item's
   cells are freed (else nothing happens), removes the item and adds the materials in one step and saves. A client mirror never salvages.
 ## Overworld slice 1 (#157)
@@ -1195,10 +1227,15 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
   a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy; Start Raid only while it is shown, otherwise Undock is the way down) and Y
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
-  the item, Y drops it (bag), B / Back / X close it; A and Y there do not jump or reload. Keyboard Tab and Space behave
-  as before, since a key press takes the pad focus away.
+  the item (in the bag, A on bag-grid armor wears it instead: timed swap, closes the bag; a refused swap keeps it
+  open, offline and networked, #434; pouch armor and other items still quick-move, #394), Y drops it (bag; in a
+  container-only panel Y is still the panel's and does nothing, never a reload), B / Back / X close it. A pad A or Y the
+  open panel uses never reaches the game as a jump, up or reload, offline or networked, because the client strips that
+  press from its input frame (`NetInput.consume_press`, #394, #433). Offline, `Player._pad_in_panel` also gates jump and
+  reload while the panel is open; the strip covers the server and the tick after the bag closes. Keyboard Tab and
+  Space behave as before, since a key press takes the pad focus away.
   The pause menu does the same: with the pad active each page focuses its first control (Resume, first slider, Back), d-pad Up/Down walk the rows, Left/Right adjust sliders, A activates, B / Start goes back or closes.
-  The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "unbound" for Minimap and Swap battery until they get pad buttons (#347).
+  The pad Controls page reads "Settings: <control>" for actions with no pad button but a Settings page control (shake, Ambience, SFX volume) (#345), and "Hold View" for Minimap (#347): on a pad a tap of View is the bag (acted on at release) and holding it 0.4 s toggles the minimap (`Looting`, `InputGlyphs.PAD_HOLD`; keyboard M is unchanged). `toggle_minimap` stays in the pad coverage test's `PAD_EXEMPT` since a hold is not an InputMap binding.
   The Trader tab, its stock rows and the Repair rows are pad-reachable too (#298): d-pad Right from the loadout reaches the tab, A opens it, Down walks the stock then the repair rows, Left returns to the loadout.
   The Workbench toggle and the Replay tutorial button are pad-reachable too (#299): d-pad Right from the Trader tab reaches Workbench, A toggles it (closing the Trader), Down walks the header's Salvage button (#379: A switches to the salvage rows and back) and then the craftable recipe rows (locked, short or full rows are skipped), A crafts, Left or B returns to the toggle and Left from there to the tab; Down from the armor still lands on Start Raid / Undock, and Replay tutorial hangs off it as on screen (Left of Undock, Up from Start Raid), so a pad player never replays the tutorial by accident.
 
@@ -1257,11 +1294,11 @@ management** (deciding what each peer may know).
   actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
   builds each intent from what the player pointed at and applies it through the same validator, so single-player and
   the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
-  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309), a cursor click or drag (#179), release the hand (never refused, so a held
+  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309; a
+  started swap closes the bag, #434), a cursor click or drag (#179), release the hand (never refused, so a held
   stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
-  quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), and since #326 `BATTERY` (no
-  fields; swap a spare battery from the bag into the flashlight, B: STATE when swapping or not low, NOT_USABLE with no
-  spare in the bag).
+  quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), (the #326 `BATTERY` intent was removed in #347:
+  the server swaps a spare in by itself when the battery is empty).
   - **Item instance ids.** Every `ItemStack` gets a `uid` when it is made (a split makes a new one); containers and
     doors get one too. They are unique in the process, so within a raid, and never saved: the profile save format is
     unchanged and a loaded stack gets a fresh id. An intent whose stack id is held by more than one stack the actor can
@@ -1313,7 +1350,8 @@ management** (deciding what each peer may know).
   masks unknown bits). Clients send v3 (`NetClient` packs `encode_v3`) and the server decodes only v3
   (`NetInput.decode_packet`), so a v2 frame is now malformed; `encode` / `decode` stay as the v2 codec. A held repeat
   clears the new "pressed" edges and dropped frames fold them forward, like jump. A slot past the held guns selects
-  nothing (the server avatar keeps its gun).
+  nothing (the server avatar keeps its gun). A pad press the open panel used has its jump/up/reload edges stripped
+  before sending (`NetInput.consume_press`, #394, #433; see Pad UI).
   - Server: each tick a live avatar runs `step_movement` then `Player.step_combat` on the same frame, so the gun, its
     `fire_rate` cooldown, the magazine and the reload timer are the server's alone; a flood of fire presses never
     shoots faster. A server avatar's trigger ignores `MouseCapture`, and the debug build's infinite reserve is offline
@@ -1504,7 +1542,7 @@ management** (deciding what each peer may know).
   field, the server's remaining raid time) and the `RAID_STATE` event (see "The client's side of the rules"); 13 (#269 D2)
   a ninth field on the puppet entry (`flashlight on`) and a sixth on the combat own-state (see "Client presentation"):
   new shapes a protocol-12 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 14 (#326) the
-  combat own-state's battery charge and swap progress (a seventh and eighth field) and the `BATTERY` raid intent: a
+  combat own-state's battery charge and swap progress (a seventh and eighth field) (and, until #347 removed it, a `BATTERY` raid intent): a
   protocol-13 peer would refuse the own-state, so the bump refuses it at the hello; 15 (#364) the `raid_info`'s eighth
   field (the rooms the layout avoided); 16 (#380) a seventh field on every loot stack entry (the attachment ids mounted
   on a gun, in slot order: `NetLoot.stack_entry`) and `BUSY_ATTACH` (4) in `OWN`'s busy bits, with the `ATTACH` raid
@@ -1621,7 +1659,7 @@ management** (deciding what each peer may know).
   objects (aliases, not copies). A disconnect no longer applies anything at once (the avatar stays in the raid), and a
   result is applied only when the run ends: a KIA's body is built first by moving the stacks into the body's own
   inventory, so `apply_death` clearing the loadout in place empties nothing the body holds. Since #326 the server drains
-  the flashlight battery (fitted in a dark raid, never with the debug free spare), swaps it on the `BATTERY` intent, and
+  the flashlight battery (fitted in a dark raid, never with the debug free spare), swaps a spare in by itself when it is empty (#347), and
   saves the avatar's charge into the profile when its result is applied, as `Main` does offline.
 - **Death (KIA, #264).** At 0 HP a server avatar is killed in action: out of play (never stepped again, in nobody's
   snapshot, not damageable, no collision), the peer stays connected (it keeps getting its own snapshots at 0 HP) and
@@ -1720,8 +1758,7 @@ management** (deciding what each peer may know).
   `pouch`, `container`) and resolves them to the session's grids when it sends (#267 R1): a drag across a mirror update
   keeps its cells. Offline `Looting` is unchanged: with `net_send` unset it applies its intents through
   `RaidIntents.apply` as before.
-- **Quick-use intents (#267 D3).** Two `RaidIntents` actions beside the loot ones (`BATTERY`, #326, is described with
-  the Actions list above), ids only plus one control: `MED {item}` (a med stack's uid in the bag; 0 = the Heal key's
+- **Quick-use intents (#267 D3).** Two `RaidIntents` actions beside the loot ones (`BATTERY` was removed in #347), ids only plus one control: `MED {item}` (a med stack's uid in the bag; 0 = the Heal key's
   Auto, the server's `Player.best_med`) and `THROW {item, speed: float}` (a throwable's uid; the speed is the offline
   cursor-distance control, clamped to `Grenade.MIN_SPEED..MAX_SPEED`, the one non-id field: a recorded deviation from
   "ids only", since a dedicated server has no cursor). They are validated like the others (well-formed, ownership: the

@@ -138,7 +138,7 @@ static func recipe_for(id: StringName) -> Dictionary:
 ## What salvaging a stack yields: [material id, count] pairs (empty = nothing; the item can't be salvaged).
 static func salvage_yield(stack: ItemStack) -> Array:
 	var id := stack.def.id
-	if id in NOT_SALVAGEABLE or Blueprints.is_blueprint(id):
+	if stack.scav or id in NOT_SALVAGEABLE or Blueprints.is_blueprint(id): # scav issue is not salvageable (#420)
 		return []
 	var out := []
 	var r := recipe_for(id)
@@ -158,9 +158,10 @@ static func can_salvage(stack: ItemStack) -> bool:
 	return not salvage_yield(stack).is_empty()
 
 
-## True when the panel must ask before salvaging this stack (worth more than SALVAGE_CONFIRM_VALUE).
+## True when the panel must ask before salvaging this stack: worth more than SALVAGE_CONFIRM_VALUE, or a rolled armor
+## perk (a cheap perked piece is still good gear). A gun's loaded rounds are lost, as when it is sold.
 static func needs_confirm(stack: ItemStack) -> bool:
-	return stack.def.value * stack.count > SALVAGE_CONFIRM_VALUE
+	return stack.def.value * stack.count > SALVAGE_CONFIRM_VALUE or stack.perk != &""
 
 
 ## Stash stacks that can be salvaged, in stash order.
@@ -186,6 +187,7 @@ static func salvage_status(profile: Profile, stack: ItemStack) -> StringName:
 	for s in profile.stash.items():
 		if s != stack:
 			var d := ItemStack.new(s.def, s.count)
+			d.scav = s.scav
 			scratch.place(d, s.pos, s.rotated)
 	for o in _yield_stacks(y):
 		if not scratch.auto_place(o):
@@ -271,6 +273,7 @@ static func _copy(inv: Inventory) -> Inventory:
 		var d := ItemStack.new(s.def, s.count)
 		d.mag = s.mag
 		d.perk = s.perk
+		d.scav = s.scav
 		d.durability = s.durability
 		d.max_durability = s.max_durability
 		d.attachments = s.attachments.duplicate() # #380: the copy weighs and values like the real stack

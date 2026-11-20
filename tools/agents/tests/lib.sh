@@ -20,8 +20,8 @@ hive_fixture() {
 HANDOFF_WEEKLY_USED=85
 HANDOFF_HARD_WEEKLY_USED=95
 RESET_GRACE_HOURS=24
-DAY_AGENTS=3
-NIGHT_AGENTS=2
+WORKER_TARGET=3
+PACE_SLACK=10
 FIVE_H_SLOW_USED=70
 FIVE_H_STOP_USED=90
 PEER_QUEUE_MIN=5
@@ -29,7 +29,7 @@ BEACON_FRESH_HOURS=6
 DIGEST_HOUR=9
 EOF
   while read -r h r n res; do
-    printf 'ROLE=%s\nTZ=America/New_York\nNIGHT_START=20\nNIGHT_END=9\nSUCCESSION_RANK=%s\nDISPLAY_NAME="%s"\nRESERVE=%s\n' \
+    printf 'ROLE=%s\nTZ=America/New_York\nQUIET_START=20\nQUIET_END=9\nSUCCESSION_RANK=%s\nDISPLAY_NAME="%s"\nRESERVE=%s\n' \
       "$([ "$r" = 1 ] && echo triagemaster || echo dev)" "$r" "$n" "$res" > "$d/tools/agents/accounts/$h.conf"
   done <<EOF
 alice 1 Alice 0
@@ -62,7 +62,7 @@ EOF
 #  2 on Git Bash a Windows-style TMPDIR (C:\Users\..\Temp) becomes a POSIX path, because PATH="$T/bin:$PATH" splits on ':' and a
 #    drive letter silently drops the stub dir from PATH, so the REAL curl/gh ran (a live Discord error in discord-bugs.sh);
 #  3 hive_test_guard <seconds> arms a watchdog that kills the test (and its children) if it is still running, so a hang is a
-#    FAIL after HIVE_TEST_MAX s (default 240), never a stuck all.sh. `timeout` does not exist on Git Bash, so it is plain bash;
+#    FAIL after HIVE_TEST_MAX s (default 240; 900 on Git Bash, issue #412), never a stuck all.sh. `timeout` does not exist on Git Bash, so it is plain bash;
 #  4 hive_test_cleanup (the EXIT trap) kills every background job and child the test started, then removes the scratch dir.
 exec </dev/null
 # HIVE_OS and HIVE_GNU are probed here once and exported (hive-env.sh reuses them), so a test does not pay uname and `date --version`
@@ -70,11 +70,12 @@ exec </dev/null
 HIVE_OS=$(uname -s); if date --version >/dev/null 2>&1; then HIVE_GNU=1; else HIVE_GNU=0; fi; export HIVE_OS HIVE_GNU
 case $HIVE_OS in MINGW*|MSYS*|CYGWIN*) HIVE_TEST_WIN=1;; *) HIVE_TEST_WIN=0;; esac
 if [ "$HIVE_TEST_WIN" = 1 ] && [ -n "${TMPDIR:-}" ] && command -v cygpath >/dev/null 2>&1; then TMPDIR=$(cygpath -u "$TMPDIR"); export TMPDIR; fi
-# hive_kids <pid>: child pids (pgrep where it exists, else the Cygwin /proc ppid files; 2>/dev/null comes before the < so a process
-# that exits mid-scan does not print "/proc/<pid>/ppid: No such file", issue #338)
+# hive_kids <pid>: child pids. On Cygwin/MSYS (/proc/self/ppid exists) scan the /proc ppid files, so a test's pgrep stub on PATH
+# cannot blind it; elsewhere pgrep -P. 2>/dev/null comes before the < so a process that exits mid-scan does not print
+# "/proc/<pid>/ppid: No such file", issue #338
 hive_kids() { local c
-  if command -v pgrep >/dev/null 2>&1; then pgrep -P "$1" 2>/dev/null
-  else for c in /proc/[0-9]*; do [ "$(tr -d '\r[:space:]' 2>/dev/null < "$c/ppid")" = "$1" ] && echo "${c#/proc/}"; done; fi; return 0; }
+  if [ -e /proc/self/ppid ]; then for c in /proc/[0-9]*; do [ "$(tr -d '\r[:space:]' 2>/dev/null < "$c/ppid")" = "$1" ] && echo "${c#/proc/}"; done
+  else pgrep -P "$1" 2>/dev/null; fi; return 0; }
 # hive_kill_tree <pid>: the pid and everything below it (a `sleep` under a trapped bash would otherwise outlive it)
 hive_kill_tree() { local k; [ -n "$1" ] || return 0
   for k in $(hive_kids "$1"); do hive_kill_tree "$k"; done
@@ -86,7 +87,8 @@ hive_test_cleanup() { local p
   for p in $(jobs -p) $HIVE_TEST_PIDS; do hive_kill_tree "$p"; done
   [ -n "${T:-}" ] && rm -rf "$T"; return 0; }
 hive_test_guard() {  # hive_test_guard [seconds]: arm the watchdog and the traps
-  local parent=$$ max=${1:-${HIVE_TEST_MAX:-240}}
+  # default 240 s; 900 s on Git Bash (spawns are ~10x slower, hive-failover.sh alone takes 245-270 s on a loaded box, issue #412)
+  local parent=$$ max=${1:-${HIVE_TEST_MAX:-$([ "$HIVE_TEST_WIN" = 1 ] && echo 900 || echo 240)}}
   trap 'hive_test_cleanup' EXIT; trap 'exit 143' INT TERM
   ( i=0; while [ "$i" -lt "$max" ] && kill -0 "$parent" 2>/dev/null; do sleep 1; i=$((i+1)); done
     if kill -0 "$parent" 2>/dev/null; then echo "FAIL watchdog: ${0##*/} still running after ${max}s, killed" >&2; for k in $(hive_kids "$parent"); do [ "$k" = "$BASHPID" ] || hive_kill_tree "$k"; done   # a trap does not run under a foreground child: kill the children first

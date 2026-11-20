@@ -71,9 +71,10 @@ export HIVE_ACCOUNT HIVE_DIR
 . "$HIVE_CONF"
 [ -f "$HIVE_DIR/accounts/_shared.conf" ] && . "$HIVE_DIR/accounts/_shared.conf"
 . "$HIVE_DIR/accounts/$HIVE_ACCOUNT.conf"
-: "${HANDOFF_WEEKLY_USED:=85}" "${HANDOFF_HARD_WEEKLY_USED:=95}" "${RESET_GRACE_HOURS:=24}" "${DAY_AGENTS:=3}" "${NIGHT_AGENTS:=2}" "${FIVE_H_SLOW_USED:=70}" "${FIVE_H_STOP_USED:=90}"
-: "${PEER_QUEUE_MIN:=5}" "${BEACON_FRESH_HOURS:=6}" "${DIGEST_HOUR:=9}" "${NIGHT_START:=20}" "${NIGHT_END:=9}"
+: "${HANDOFF_WEEKLY_USED:=85}" "${HANDOFF_HARD_WEEKLY_USED:=95}" "${RESET_GRACE_HOURS:=24}" "${WORKER_TARGET:=${DAY_AGENTS:-3}}" "${PACE_SLACK:=10}" "${FIVE_H_SLOW_USED:=70}" "${FIVE_H_STOP_USED:=90}"
+: "${PEER_QUEUE_MIN:=5}" "${BEACON_FRESH_HOURS:=6}" "${DIGEST_HOUR:=9}" "${QUIET_START:=${NIGHT_START:-20}}" "${QUIET_END:=${NIGHT_END:-9}}"   # NIGHT_*/DAY_AGENTS: pre-pace confs
 : "${MAIN_BRANCH:=main}" "${MERGE_METHOD:=merge}" "${DISCORD:=0}" "${MIN_WEEKLY_REMAINING_FOR_TICKETS:=0}" "${SUCCESSION_RANK:=9}"
+: "${STUDIO_REPO:=}" "${HIVE_STUDIO_CACHE:=$HOME/.claude/hive/studio}"
 : "${TRACKER:=github}" "${PRIVATE:=0}" "${SINGLE_ACCOUNT:=0}" "${SCOPE_FILTER:=}" "${WATCH_HOOKS:=}" "${CLOSEOUT_STATUS:=ready-for-human}"
 : "${PROJECT_NAME:=}" "${OWNER:=}" "${DECISIONS_ISSUE:=}" "${REQUIRE_REVIEW_PASS:=1}" "${TRUSTED_TICKET_AUTHORS:=}" "${RESERVE:=0}"
 : "${DISCORD_BUGS_NAME:=change-requests}" "${DISCORD_DEV_NAME:=hive}" "${DISCORD_DEV_ROLE:=Dev}" "${TICKETMAKER_CHANNEL:=}"
@@ -111,6 +112,35 @@ if [ -z "${HIVE_STATE_DIR:-}" ] && [ ! -e "$HIVE_STATE" ] && [ -d "$HOME/.claude
   mkdir -p "${HIVE_STATE%/*}" && mv "$HOME/.claude/at/$HIVE_SLUG/$HIVE_ACCOUNT" "$HIVE_STATE" 2>/dev/null &&
     echo "hive-env: moved state ~/.claude/at/$HIVE_SLUG/$HIVE_ACCOUNT -> $HIVE_STATE" >&2
 fi
+# One-time import from the old pf-* hive (Pickfight, Match3). hive.conf LEGACY_STATE, written by install.sh from the old
+# pf-env.sh, names each account's old state dir relative to $HOME: space-separated "<handle>=<dir>" rules, then one bare
+# "<dir>" for every other handle, where {handle} stands for the handle. That dir can be ~/.claude itself (shared with
+# Claude Code and other projects), so only the known hive files are copied (never moved) under their hive names, private
+# (600), and the PF_ key prefix in the confs becomes HIVE_. Nothing is read aloud: the confs hold the channel topic and the
+# Discord token.
+hive_legacy_import() {
+  local r p="" src m f n c=0
+  for r in $LEGACY_STATE; do
+    case $r in *=*) [ "${r%%=*}" = "$HIVE_ACCOUNT" ] || continue; p=${r#*=};; *) p=$r;; esac; break
+  done
+  p=${p//\{handle\}/$HIVE_ACCOUNT}; src=$HOME/$p
+  [ -n "$p" ] && [ -d "$src" ] || return 0
+  mkdir -p "$HIVE_STATE" || return 0
+  for m in pf-msg.conf:msg.conf pf-discord.conf:discord.conf pf-triagemaster:triagemaster pf-ticketmaker:ticketmaker \
+           pf-takeover:takeover pf-at-mode:at-mode pf-stuck:stuck .pf-triage-seen:.triage-seen usage-snapshot.json \
+           msg-inbox.log .msg-last-id ask-open.txt reserve-last-launch "$src"/.discord-*-last "$src"/.discord-*-handled; do
+    f=${m%%:*}; f=${f##*/}; n=${m#*:}; n=${n##*/}
+    [ -e "$src/$f" ] || continue
+    case $f in
+      *.conf) ( umask 077; sed 's/^PF_/HIVE_/' "$src/$f" > "$HIVE_STATE/$n" );;
+      *) cp -Rp "$src/$f" "$HIVE_STATE/$n" || continue; [ -d "$HIVE_STATE/$n" ] || chmod 600 "$HIVE_STATE/$n";;
+    esac
+    c=$((c + 1))
+  done
+  [ $c -gt 0 ] && echo "hive-env: imported $c state files from ~/$p (the old pf-* hive; kept there) -> $HIVE_STATE" >&2
+  return 0
+}
+if [ -z "${HIVE_STATE_DIR:-}" ] && [ ! -e "$HIVE_STATE" ] && [ -n "${LEGACY_STATE:-}" ]; then hive_legacy_import; fi
 [ -d "$HIVE_STATE" ] || mkdir -p "$HIVE_STATE"; export HIVE_STATE ROOT HIVE_SLUG
 HIVE_OUTBOX=$HIVE_STATE/outbox.log
 
@@ -159,8 +189,13 @@ hive_review_blocked() { # <repo-slug> <pr>
 hive_review_passed() { # <repo-slug> <pr>
   [ "$REQUIRE_REVIEW_PASS" = 1 ] || return 0
   if [ "$PRIVATE" = 1 ]; then [ -f "$HIVE_STATE/review-passed/${1//\//__}-$2" ]; else gh pr view "$2" -R "$1" --json labels -q '.labels[].name' 2>/dev/null | grep -qx review-passed; fi; }
+# hive_grill_pr <repo-slug> <pr>: 0 only when the PR's changed files are exactly hive.conf GRILL_DOC and its author is this
+# account (the one review mark a control panel may set; docs/agents/hive.md "Grill results go to the repo at once").
+hive_grill_pr() {
+  [ "$PRIVATE" != 1 ] && [ -n "${GRILL_DOC:-}" ] && [ "$(gh pr view "$2" -R "$1" --json files,author -q '"\(.author.login) \([.files[].path] | join(","))"' 2>/dev/null)" = "$HIVE_ACCOUNT $GRILL_DOC" ]
+}
 hive_mark_review() { # <repo-slug> <pr> passed|blocked|clear
-  hive_guard mark-review || return 1
+  hive_grill_pr "$1" "$2" || hive_guard mark-review || return 1
   local k=${1//\//__}-$2 d
   if [ "$PRIVATE" = 1 ]; then
     rm -f "$HIVE_STATE/review-passed/$k" "$HIVE_STATE/review-blocked/$k"
@@ -174,7 +209,73 @@ hive_mark_review() { # <repo-slug> <pr> passed|blocked|clear
 }
 hive_slug_of() { git -C "$1" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##'; }
 
-# ---- budget, day/night ----------------------------------------------------------------------------------
+# ---- studio-wide settings (STUDIO_REPO, edited from the hive hub) ----------------------------------------
+# The cache is $HIVE_STUDIO_CACHE (~/.claude/hive/studio), shared by every game on this machine. Reads never call GitHub.
+HIVE_STUDIO_FILES="hive/account-limits.conf"
+# hive_studio_sync: refresh the cached studio files from GitHub at most every 5 min (hive-beacon.sh calls it). A failed
+# fetch keeps the last copy; a file the studio does not have is cached empty.
+hive_studio_sync() {
+  [ -n "$STUDIO_REPO" ] || return 0
+  local p f t m stamp=$HIVE_STUDIO_CACHE/.synced-at
+  mkdir -p "$HIVE_STUDIO_CACHE" || return 0
+  m=$(hive_mtime "$stamp" || echo 0)
+  [ $(( $(date +%s) - ${m:-0} )) -lt 300 ] && return 0
+  touch "$stamp"
+  for p in $HIVE_STUDIO_FILES; do
+    f=$HIVE_STUDIO_CACHE/${p##*/}
+    if t=$(gh api "repos/$STUDIO_REPO/contents/$p" -H "Accept: application/vnd.github.raw+json" 2>&1); then
+      printf '%s\n' "$t" > "$f.tmp.$$" && mv "$f.tmp.$$" "$f"
+    else
+      case $t in *"Not Found"*|*"HTTP 404"*) : > "$f";; esac
+    fi
+  done
+  return 0
+}
+# hive_limits <handle>: sets l_5h (FIVE_H_STOP_USED) and l_wmin (MIN_WEEKLY_REMAINING_FOR_TICKETS) for that account. The
+# hub's studio hive/account-limits.conf ("<handle> five_h=<used %> weekly=<used %>", either key optional) wins; then the
+# account conf, then _shared.conf, then 90 and 0. weekly=W is stored as l_wmin = 100 - W. No forks in the common case.
+hive_limits() {
+  local h k v kv rest f=$HIVE_STUDIO_CACHE/account-limits.conf; l_5h=""; l_wmin=""
+  if [ -n "$STUDIO_REPO" ] && [ -s "$f" ]; then
+    while read -r h rest; do
+      case $h in ''|'#'*) continue;; esac
+      [ "$h" = "$1" ] || continue   # the hub writes the roster spelling, which is the conf name
+      for kv in $rest; do
+        k=${kv%%=*}; v=${kv#*=}
+        case $v in ''|*[!0-9]*) continue;; esac
+        [ "$v" -ge 1 ] && [ "$v" -le 100 ] || continue
+        case $k in five_h) l_5h=$v;; weekly) l_wmin=$(( 100 - v ));; esac
+      done
+    done < "$f"
+  fi
+  if [ "$1" = "$HIVE_ACCOUNT" ]; then
+    [ -n "$l_5h" ] || l_5h=$FIVE_H_STOP_USED_CONF; [ -n "$l_wmin" ] || l_wmin=$MIN_WEEKLY_REMAINING_FOR_TICKETS_CONF
+    return 0
+  fi
+  for k in FIVE_H_STOP_USED MIN_WEEKLY_REMAINING_FOR_TICKETS; do
+    case $k in FIVE_H_STOP_USED) [ -n "$l_5h" ] && continue;; *) [ -n "$l_wmin" ] && continue;; esac
+    v=$(hive_conf_of "$1" "$k")
+    case $v in ''|*[!0-9]*) v=$(sed -n "s/^$k=//p" "$HIVE_DIR/accounts/_shared.conf" 2>/dev/null | sed 's/[[:space:]]*#.*//; s/^"//; s/"$//' | head -n 1);; esac
+    case $v in ''|*[!0-9]*) case $k in FIVE_H_STOP_USED) v=90;; *) v=0;; esac;; esac
+    case $k in FIVE_H_STOP_USED) l_5h=$v;; *) l_wmin=$v;; esac
+  done
+  return 0
+}
+# hive_weekly_capped <used7> <weekly reset epoch> <min remaining>: 0 when the account is at its weekly ticket limit, i.e. its
+# remaining weekly (100 - used7) is at or below <min remaining>, outside the last RESET_GRACE_HOURS before its weekly reset
+# (that window spends what is left). Unknown used7: not capped. Unknown reset: capped.
+hive_weekly_capped() {
+  case $1 in ''|*[!0-9]*) return 1;; esac
+  [ $(( 100 - $1 )) -le "${3:-0}" ] || return 1
+  case $2 in ''|*[!0-9]*|0) return 0;; esac
+  [ $(( $2 - $(date +%s) )) -gt $(( RESET_GRACE_HOURS * 3600 )) ]
+}
+# this account's own limits: the hub's values replace the conf's (a 5h slow-down above the stop is pulled down to it)
+FIVE_H_STOP_USED_CONF=$FIVE_H_STOP_USED MIN_WEEKLY_REMAINING_FOR_TICKETS_CONF=$MIN_WEEKLY_REMAINING_FOR_TICKETS
+hive_limits "$HIVE_ACCOUNT"; FIVE_H_STOP_USED=$l_5h MIN_WEEKLY_REMAINING_FOR_TICKETS=$l_wmin
+[ "$FIVE_H_SLOW_USED" -gt "$FIVE_H_STOP_USED" ] 2>/dev/null && FIVE_H_SLOW_USED=$FIVE_H_STOP_USED
+
+# ---- budget, pace ----------------------------------------------------------------------------------------
 hive_weekly_used()  { jq -r '.rate_limits.seven_day.used_percentage // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
 hive_weekly_reset() { jq -r '.rate_limits.seven_day.resets_at // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
 # 0 when dispatching is allowed: under HANDOFF_WEEKLY_USED, or inside the last RESET_GRACE_HOURS before the weekly reset
@@ -210,18 +311,35 @@ hive_live_agents() {   # optional $1: the open issue numbers (space separated) w
   return 0
 }
 hive_five_h_used() { jq -r '.rate_limits.five_hour.used_percentage // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
-# worker target right now: the mode's DAY_AGENTS / NIGHT_AGENTS, 1 once the 5h window reaches FIVE_H_SLOW_USED,
+# prints "ahead" when weekly use is more than PACE_SLACK points above the on-pace line (the share of the 7-day window elapsed
+# x HANDOFF_WEEKLY_USED), else "on pace". No usage snapshot yet, or inside the last RESET_GRACE_HOURS: "on pace".
+hive_pace() {
+  local u r n; u=$(hive_weekly_used); r=$(hive_weekly_reset); n=$(date +%s)
+  [ "$r" -gt "$n" ] 2>/dev/null || { echo "on pace"; return; }
+  [ $(( r - n )) -le $(( RESET_GRACE_HOURS * 3600 )) ] && { echo "on pace"; return; }   # the reset grace window spends what is left
+  awk -v u="$u" -v r="$r" -v n="$n" -v h="$HANDOFF_WEEKLY_USED" -v s="$PACE_SLACK" \
+    'BEGIN{e=1-(r-n)/604800; if (e<0) e=0; print (u > e*h + s) ? "ahead" : "on pace"}'
+}
+# worker target right now: WORKER_TARGET while on pace, 1 while ahead of pace or once the 5h window reaches FIVE_H_SLOW_USED,
 # 0 at FIVE_H_STOP_USED or when the weekly budget says stop. Start workers only while running < target; never above it.
 hive_worker_target() {
   hive_budget_ok || { echo 0; return; }
   local f; f=$(hive_five_h_used)
   if [ "$f" -ge "$FIVE_H_STOP_USED" ]; then echo 0; elif [ "$f" -ge "$FIVE_H_SLOW_USED" ]; then echo 1
-  elif [ "$(hive_daynight)" = day ]; then echo "$DAY_AGENTS"; else echo "$NIGHT_AGENTS"; fi
+  elif [ "$(hive_pace)" = ahead ]; then echo 1; else echo "$WORKER_TARGET"; fi
 }
-# prints "day" or "night" (ignores MT mode)
-hive_daynight() {
-  h=$(date +%H); h=$((10#$h)); u=$(cat "$HIVE_STATE/day-until" 2>/dev/null || echo 0)
-  if [ "$(date +%s)" -lt "$u" ] || { [ "$h" -ge "$NIGHT_END" ] && [ "$h" -lt "$NIGHT_START" ]; }; then echo day; else echo night; fi
+# 0 inside an account's quiet hours (QUIET_START..QUIET_END in its TZ), when the hive pings that person only about p1. Work is
+# unaffected. Optional $1: another account's handle (its conf's TZ and hours; NIGHT_* in a pre-pace conf); default this account.
+hive_quiet() {
+  local tz=${TZ:-} qs=$QUIET_START qe=$QUIET_END h
+  if [ -n "${1:-}" ] && [ "$1" != "$HIVE_ACCOUNT" ]; then
+    tz=$(hive_conf_of "$1" TZ); tz=${tz:-${TZ:-}}
+    qs=$(hive_conf_of "$1" QUIET_START); qs=${qs:-$(hive_conf_of "$1" NIGHT_START)}; qs=${qs:-20}
+    qe=$(hive_conf_of "$1" QUIET_END); qe=${qe:-$(hive_conf_of "$1" NIGHT_END)}; qe=${qe:-9}
+  fi
+  h=$(TZ=$tz date +%H); h=$((10#$h))
+  if [ "$qs" -gt "$qe" ]; then [ "$h" -ge "$qs" ] || [ "$h" -lt "$qe" ]
+  else [ "$h" -ge "$qs" ] && [ "$h" -lt "$qe" ]; fi
 }
 
 # ---- repo helpers ---------------------------------------------------------------------------------------
@@ -235,6 +353,31 @@ hive_fresh_clone_check() {
   rm -rf "$d"; return $rc
 }
 hive_run_tests() { [ -n "${TEST_CMD:-}" ] || return 0; bash -c "$TEST_CMD"; }
+# hive_branch_issue <branch>: the ticket a branch names at its start, `issue-<n>-` or `<type>/issue-<n>-` or `<type>/<n>-`
+# ("" when none). `fix/issue-12-from-issue-9` gives 12; `chore/tissue-5-x` gives nothing.
+hive_branch_issue() { printf '%s' "$1" | sed -nE 's#^([a-z]+/)?issue-([0-9]+)-.*#\2#p; s#^[a-z]+/([0-9]+)-.*#\1#p' | head -1; }
+# hive_pr_conflict_risk <slug> <pr> [ticket]: is the PR conflict-risk (rule 6)? 0 yes, 1 no, 2 unknown (a GitHub read
+# failed; callers treat it as "not for a non-triagemaster to merge"). Rule 6 labels the ticket, not the PR, so this reads
+# the PR's own labels and those of the issues it closes (one GraphQL call), then the ticket its head branch names and the
+# optional [ticket]. Pickfight #1287: a PR merged unchecked because only its ticket had the label.
+hive_pr_conflict_risk() {
+  local out branch n labels
+  out=$(gh api graphql -F owner="${1%%/*}" -F name="${1#*/}" -F n="$2" -f query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){headRefName labels(first:50){nodes{name}} closingIssuesReferences(first:20){nodes{labels(first:50){nodes{name}}}}}}}' \
+    --jq '.data.repository.pullRequest | (([.labels.nodes[].name] + [.closingIssuesReferences.nodes[].labels.nodes[].name]) | index("conflict-risk") != null | tostring) + " " + .headRefName' 2>/dev/null) || return 2
+  case $out in true\ *) return 0;; false\ *) ;; *) return 2;; esac
+  branch=${out#* }
+  for n in $(printf '%s\n%s\n' "${3:-}" "$(hive_branch_issue "$branch")" | grep -E '^[0-9]+$' | sort -u); do
+    labels=$(gh issue view "$n" -R "$1" --json labels -q '.labels[].name' 2>/dev/null) || return 2
+    printf '%s\n' "$labels" | grep -qx conflict-risk && return 0
+  done
+  return 1
+}
+# hive_merge_gated <slug> <pr> [ticket]: 0 when this account must not merge the PR (conflict-risk, or unknown, and not
+# the triagemaster). Private mode has no labels, so never gated.
+hive_merge_gated() { [ "$PRIVATE" != 1 ] || return 1; hive_is_triagemaster && return 1; hive_pr_conflict_risk "$@"; [ $? != 1 ]; }
+# hive_screen <kind>: this repo's screen session name for a watcher, hive-<kind>-<repo>-<account>. The repo is in the
+# name so one machine can run several games' hives side by side (a bare hive-<kind>-<account> was one game's only).
+hive_screen() { printf 'hive-%s-%s-%s' "$1" "${HIVE_SLUG#*__}" "$HIVE_ACCOUNT"; }
 hive_run_install() { [ -n "${INSTALL_CMD:-}" ] && ( cd "$ROOT" && bash -c "$INSTALL_CMD" ); return 0; }
 # Append one tagged line to the outbox the main terminal watches: hive_outbox FIRE "text"
 hive_outbox() { printf '[%s] %s\n' "$1" "$2" >> "$HIVE_OUTBOX"; }
@@ -419,4 +562,30 @@ hive_limit_stalled() {
   # directly in the project dir; subagent ones live under <session>/subagents/.
   local newest; newest=$(find "$d" -maxdepth 1 -name '*.jsonl' -mtime -2 -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1)
   [ -n "$newest" ] && tail -c 20000 "$newest" | grep -qE 'hit your (session|usage|weekly) limit|usage limit reached|"rate_limit"'
+}
+
+# hive_login_expired: true when the newest main transcript's last assistant entry is Claude Code's "Login reached
+# its time limit / Please run /login" notice. A long-running session's OAuth login can expire while the keychain
+# holds a fresh one (any other session refreshed it); the session then answers every nudge with that notice and
+# does nothing (2026-11-19, tommykneeland: logged out from 09:10 until a human looked). A restart picks the
+# fresh login up.
+hive_login_expired() {
+  local d; d=$(hive_project_dir); [ -d "$d" ] || return 1
+  local newest; newest=$(find "$d" -maxdepth 1 -name '*.jsonl' -mtime -2 -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1)
+  [ -n "$newest" ] || return 1
+  tail -c 200000 "$newest" | grep '"type":"assistant"' | tail -n 1 | grep -qE 'Please run /login|Login reached its time limit'
+}
+
+# hive_session_idle: true when AT mode is on, the worker target is above 0, and no transcript for ROOT (main or
+# subagent, so a running worker counts as activity) changed in IDLE_NUDGE_MINUTES. A session that ended its turn
+# with tickets or blocked PRs waiting otherwise sits idle until a human types (2026-11-13: two accounts idle all
+# night). Limit stalls are hive_limit_stalled's job, so a session parked on a limit is not "idle".
+: "${IDLE_NUDGE_MINUTES:=30}"
+hive_session_idle() {
+  [ "$(cat "$HIVE_STATE/at-mode" 2>/dev/null || echo AT)" = AT ] || return 1
+  local d; d=$(hive_project_dir); [ -d "$d" ] || return 1
+  [ -n "$(find "$d" -name '*.jsonl' -mmin -"$IDLE_NUDGE_MINUTES" 2>/dev/null | head -1)" ] && return 1
+  [ -n "$(find "$d" -name '*.jsonl' 2>/dev/null | head -1)" ] || return 1
+  hive_limit_stalled && return 1
+  [ "$(hive_worker_target 2>/dev/null || echo 0)" -gt 0 ]
 }

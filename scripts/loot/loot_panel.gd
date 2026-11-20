@@ -120,8 +120,8 @@ func _gui_input(event: InputEvent) -> void:
 	if slot != &"": # #309: dropping armor on its slot wears it; any other click on a slot box does nothing
 		accept_event()
 		_tip.hide_tip()
-		if mb.button_index == MOUSE_BUTTON_LEFT and cursor.is_holding() and looting.wear_held(cursor, slot):
-			looting.close_bag()
+		if mb.button_index == MOUSE_BUTTON_LEFT and cursor.is_holding():
+			looting.wear_held(cursor, slot) # RaidIntents.apply closes the bag when the swap starts (#434)
 		return
 	var aslot := att_slot_at(mb.position)
 	if aslot != &"": # #380: a held attachment on its box mounts it; an empty hand on a filled box removes it
@@ -158,8 +158,7 @@ func _gui_input(event: InputEvent) -> void:
 				return
 			# #309: shift-click armor swaps it into its slot (2.5 s, a hit cancels); the bag grid only, pouch armor moves out
 			if ArmorSet.fits(s) and hit.grid == RaidIntents.GRID_BAG:
-				if looting.wear(s):
-					looting.close_bag()
+				looting.wear(s) # RaidIntents.apply closes the bag when the swap starts (#434)
 			else:
 				looting.bag_move(s)
 		else:
@@ -521,7 +520,7 @@ func _draw_grid(inv: Inventory, o: Vector2) -> void:
 static func hint_text(bag: bool, pad: bool) -> String:
 	var t := ""
 	if pad:
-		t = "{ui_accept}: pouch/attach  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
+		t = "{ui_accept}: pouch/wear/attach  {ui_select}: drop  {ui_cancel}/{inventory}: close" if bag else "{ui_accept}: move  {ui_cancel}/{interact}: close"
 	elif bag:
 		t = "click: hold  right: half  shift-click: pouch/wear/attach  drop on gun: attach  Shift+right: drop"
 	else:
@@ -531,7 +530,11 @@ static func hint_text(bag: bool, pad: bool) -> String:
 
 # --- pad (#102) -----------------------------------------------------------
 # While the pad is the active device the open panel holds focus: the d-pad moves a cell cursor across both grids,
-# A acts like a left click on the item under it and Y drops it (bag only). B / Back / X close it through _input.
+# A acts like a shift-click on the item under it (in the bag it wears bag-grid armor and mounts attachments, #380,
+# #394) and Y drops it (bag only). B / Back / X close it through _input. A press the panel uses never reaches the game
+# as a jump, up or reload: NetInput.consume_press strips it from the tick's input frame (#394, #433), and Y is consumed
+# in a container-only panel too (it drops only in the bag). Offline, Player._pad_in_panel also gates jump and reload
+# while the panel is open; the strip covers the server and the tick after the bag closes.
 # Left-stick motion still moves the player. No focus while keyboard/mouse is active, so Tab and Space are unchanged.
 # Weapon attachments (#380): in the bag, Left off the bag grid's first column moves the cursor onto the three attachment
 # boxes (pad_att); Up / Down walk them, Right or B returns to the grid. A on a filled box starts the removal swap and
@@ -561,16 +564,20 @@ func _pad_gui_input(event: InputEvent) -> bool:
 		if s != null and looting.bag_open:
 			if s.def.is_attachment() and s.owner_inventory == _bag() and _mount_on_focus(s): # #380
 				pass
+			elif ArmorSet.fits(s) and RaidIntents.grid_name(looting, s.owner_inventory) == RaidIntents.GRID_BAG:
+				# #394: A on bag-grid armor wears it (shift-click's path); RaidIntents.apply closes the bag (#434)
+				looting.wear(s)
 			else:
 				looting.bag_move(s)
 		elif s != null:
 			looting.transfer(s)
-	elif event.is_action_pressed(&"ui_select") and looting.bag_open:
-		var s := _pad_stack()
+	elif event.is_action_pressed(&"ui_select"):
+		var s := _pad_stack() if looting.bag_open else null # Y is the panel's in a container too; it drops in the bag
 		if s != null:
 			looting.drop(s)
 	else:
 		return false
+	NetInput.consume_press(event) # #394, #433: this A / Y is the panel's, never a jump or a reload
 	accept_event()
 	return true
 
