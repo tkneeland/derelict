@@ -455,6 +455,8 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 ## Credits the trader pays for a stack: 40% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
 ## in proportion to its durability over the item's original max.
 static func sell_price(stack: ItemStack) -> int:
+	if stack.scav: # #420: scav issue sells for nothing
+		return 0
 	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)
 	if stack.def.has_durability(): # worn items sell for less (#99)
 		total = floori(total * float(stack.durability) / stack.def.max_durability)
@@ -593,6 +595,8 @@ static func _write_grid(inv: Inventory) -> Array:
 		var row := {"id": str(s.def.id), "count": s.count, "x": s.pos.x, "y": s.pos.y, "rot": s.rotated}
 		_write_armor_fields(s, row)
 		_write_attachments(s, row)
+		if s.scav:
+			row["scav"] = true # only when true: older saves load unmarked, no version bump (#420)
 		out.append(row)
 	return out
 
@@ -611,6 +615,7 @@ static func _read_grid(inv: Inventory, rows) -> bool:
 			continue
 		_read_armor_fields(s, r)
 		_read_attachments(s, r)
+		s.scav = r.get("scav", false) == true
 		var pos := Vector2i(int(r.get("x", -1)), int(r.get("y", -1)))
 		if not inv.place(s, pos, bool(r.get("rot", false))):
 			inv.auto_place(s)
