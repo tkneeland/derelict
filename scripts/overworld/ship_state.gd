@@ -23,6 +23,8 @@ const PIRATE_CHANCE := 0.25
 static var snapshot := {}
 ## True while a raid started from a derelict dock is running: its result screen returns to space, not the stash.
 static var raid_from_space := false
+## The derelict dock id the running raid was started from (#414); empty for the guided and debug starts.
+static var raid_dock := &""
 ## One-shot message for the next screen (the hub dock's refuel result): the stash screen shows it and clears it.
 static var last_notice := ""
 

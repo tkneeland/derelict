@@ -175,9 +175,10 @@ func _on_raid_ended(_outcome: Raid.Outcome) -> void:
 	var profile := Profile.get_current()
 	profile.battery_charge = player.battery.charge # saved by apply_extract / apply_death below (#143)
 	if result.is_extracted():
-		profile.apply_extract(result.inventory)
+		profile.apply_extract(result.inventory, ShipState.raid_dock if not guided else &"") # #414
 	else:
 		profile.apply_death(result.inventory)
+	ShipState.raid_dock = &""
 	if guided:
 		profile.finish_tutorial() # extract or death: back to normal raids
 	profile.award_xp(result.xp_gained) # decided by the run; the profile only banks it (#53)

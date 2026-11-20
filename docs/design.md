@@ -821,6 +821,11 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - **Length:** 8-15 min, hard cap near 20 (then MIA). Boss raids last 25-35 min.
 - **Planet card:** danger and faction, a time estimate, ships in orbit, contracts, your extract count, your own notes.
   Active events show here.
+  Slice 1 (#414): the sector map (M) lists, under each derelict, "Extracted N times" and "Raid: 8-15 min". The count
+  is saved per derelict dock id in `profile.json` (`extracts`, no version bump; older saves load with 0). An extract
+  from a raid started by docking at a derelict adds 1; death, MIA, the guided first raid and debug direct-starts do
+  not. The time is the design's 8-15 min for every derelict (a placeholder until per-planet values, #1). Danger,
+  faction, ships in orbit, contracts and notes are not built yet.
 - **Live instances:** about 6 players each. You join one with room and at least 8 min left, otherwise a new one starts.
   Late joiners land in a picked-over map with stirred-up mobs. Needs the server (#36).
 - **Extract kinds:** always-open, conditional, paid smuggler, and a shared one-shot. Some stay hidden until found.
