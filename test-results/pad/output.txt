@@ -1,3 +1,5 @@
+HEAD 4283396 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-20T17:20:11Z
+$ godot --headless --path . -s tests/test_pad.gd
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: left stick moves
@@ -89,7 +91,7 @@ PASS: A on the header button opens Salvage
 PASS: the rifle's salvage row takes pad focus
 PASS: first A only arms the rifle
 PASS: second A salvages it into 11 scrap
-PASS: focus stays in the panel after the row is freed (@Button@266:<Button#157403842548>)
+PASS: focus stays in the panel after the row is freed (@Button@266:<Button#158494361588>)
 PASS: A on the header button returns to the recipes
 PASS: Left from Workbench returns to the Trader tab
 PASS: Down from the armor slots still lands on the exit, never on Replay tutorial
@@ -132,4 +134,45 @@ PASS: A on the filled MUZ box detaches the suppressor at once, into the rifle's 
 PASS: A on the scope in the stash mounts it on the rifle in focus
 PASS: and the change is saved
 PASS: a key press makes the boxes unfocusable again
-pad tests: 132 checks, 0 failed
+PASS: pad A on bag-grid armor starts the equip
+PASS: pad A on bag-grid armor closes the bag
+PASS: the equip survives the next physics frames (the same A press is also jump)
+PASS: the starting A press does not make the player hop
+PASS: precondition: armor in the pouch
+PASS: A on pouch armor moves it to the bag, no equip
+PASS: the bag stays open after moving pouch armor
+PASS: precondition: medkit in the bag
+PASS: A on a non-armor bag item moves it to the pouch
+PASS: precondition: vest in the bag
+PASS: precondition: filler in the bag
+PASS: precondition: no room in the bag for the worn plate
+PASS: precondition: the bag panel holds the pad focus
+PASS: a refused swap does not equip and keeps the bag open
+PASS: nothing moved
+PASS: hint_text(bag, pad) says A wears armor (A: pouch/wear/attach  Y: drop  B/View: close)
+PASS: keyboard/mouse bag hint is unchanged
+PASS: pad container hint is unchanged
+PASS: keyboard/mouse container hint is unchanged
+PASS: precondition: the player holds the ladder
+PASS: precondition: plate in the bag
+PASS: pad A on bag armor starts the equip on the ladder and closes the bag
+PASS: the A that started the wear does not throw the player off the ladder
+PASS: the equip survives on the ladder
+PASS: precondition: plate in the bag
+PASS: the wear survives the tick of the A that started it (pad A case)
+PASS: a later pad A press cancels the wear
+PASS: precondition: plate in the bag
+PASS: the wear survives the tick of the A that started it (Space case)
+PASS: a later Space press cancels the wear
+PASS: pad A with no panel open jumps (y 1027.4 from 1056.0)
+PASS: Space with no panel open jumps (y 1027.4 from 1056.0)
+PASS: a pad A parsed between ticks is just pressed in tick 450 only (saw [450])
+PASS: a pad A parsed inside a tick is just pressed in tick 460 only (saw [460])
+PASS: precondition: a medkit in the bag
+PASS: precondition: ammo in reserve
+PASS: precondition: a reload could start
+PASS: pad Y in the bag drops the item
+PASS: pad Y in the bag does not start a reload
+PASS: control: pad Y with no panel open reloads
+pad tests: 172 checks, 0 failed
+EXIT 0 secs=12
