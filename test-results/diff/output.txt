@@ -1,0 +1,15 @@
+HEAD dc3970a vs base 57d2a29
+$ git diff --stat 57d2a29 HEAD -- docs/design.md
+ docs/design.md | 29 +++++++++++++++++++----------
+ 1 file changed, 19 insertions(+), 10 deletions(-)
+$ hunk headers (scav run ~815-828, Guns "With no loadout" ~266, scav kit ~721, alliance ~603-608, armor ~545-560 untouched)
+@@ -15 +15,2 @@ ends and keep everything) or **die** (lose everything except the secure pouch) 
+@@ -205 +206 @@ ends and keep everything) or **die** (lose everything except the secure pouch) 
+@@ -849 +850,2 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
+@@ -851 +853,2 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
+@@ -961 +964,3 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
+@@ -973 +978 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
+@@ -983 +988,3 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
+@@ -988 +995 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
+@@ -990 +997,2 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
+@@ -1105 +1113,2 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
