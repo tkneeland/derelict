@@ -23,11 +23,11 @@ Done:
 - Flashlight battery auto-swap #347 (PR #407); raid bag armor slots #309 (PR #390).
 - Blueprints from raids #378 (PR #388); only from the locked loot room #397 (PR #429).
 - Scav run kit and cooldown start at raid start #408 (PR #428).
+- Weapon attachments #380 (PR #430): muzzle/optic/mag, stay on the gun, swap mid-raid (R21-R23).
 
 Open:
 - #84 first guided raid / onboarding.
 - #80 epic: extract kinds; #78 epic: raid events and planet cards (slice 1: #414, PR #417); #79 epic: stalker planet.
-- #380 weapon attachments (muzzle/optic/mag, stay on the gun, swap mid-raid; R21-R23).
 - #419 and #420 scav kit only for a broke player, kit items sell for 0 (Q85b, R27); #336 show scav kit state.
 - #409 dropping pouch armor on an armor slot fails silently; #394 pad path for the armor slots.
 - #355 render stall fix.
@@ -90,11 +90,11 @@ R23 Q72, Q74); blueprints are the rarest loot (R28).
 Done:
 - Ship roster data: hauler, interceptor, gunship #416 (PR #418).
 - Crafting recipes slice 1 (five recipes, per design.md); blueprints #378 (PR #388); salvage #379 (PR #395).
+- Weapon attachments and their blueprints #380 (PR #430).
 
 Open:
 - #71 epic: ships and typed modules (buying ships, module items, escape pods, faction unlocks).
 - #77 epic: crafting (parts, ship crafting module).
-- #380 weapon attachments.
 
 ## Phase 5: Multiplayer and PvP
 
@@ -133,13 +133,15 @@ The grill file says rounds 19-26 are not folded into `design.md`. Checked agains
 Reflected in design.md:
 - R19 Q55 and Q56: blueprints learned or kept, salvage at the workbench (Blueprints and salvage sections, #378, #379).
 - R20-R21 Q60, Q64, Q66: the four-ship roster and module slot counts (Ships and modules, #416).
-- R27 and R28: scav kit (partly, see conflicts) and blueprints only from the locked loot room (#397).
+- R21 Q65, R22 Q71, R23 Q72 and Q74: attachment slots and rules (Weapon attachments section, #380, PR #430).
+
+Later rounds, also reflected: R27 and R28, scav kit (partly, see conflicts) and blueprints only from the locked loot room (#397).
 
 Not in design.md:
 - R19 Q57-Q58 and R20 Q59, Q63: player-placed bounties (10 min before payout, payoff at +25%), the three factions.
-- R20 Q61 and R21 Q65: crafted parts as attachments and modules (design.md still lists parts as "Open"); 3 attachment slots.
+- R20 Q61: crafted parts as attachments and modules. Attachments are covered (#380), but the Crafting section still lists parts as "Open" and ship modules are not covered.
 - R21 Q67 and R22 Q70, R23 Q75: faction unlocks, five standing tiers, rivalry, no decay.
-- R22 Q68-Q69, Q71 and R23 Q72-Q74: escape pods and the 60 s flight home, per-crew hold tabs, attachment rules (#380 is open).
+- R22 Q68-Q69 and R23 Q73: escape pods and the 60 s flight home, per-crew hold tabs.
 - R24 Q76-Q79: EA contract kinds, market board fee and limits, party reward split, per-hub boards.
 - R25 Q80-Q83 and R26 Q84: regional NPC goods, price dips, the EA places (hub, friendly town, lawless town, more planets).
 
@@ -156,8 +158,8 @@ Each item: the grill answer, then design.md. The grill answer wins unless the ow
 - R14 Q22 and R15 Q25: no insurance in EA; sinks are market fee, repairs, fuel, stash upgrades vs design.md Economy: "Credit sinks: repairs, fuel, insurance, docking fees and bribes".
 - R24 Q76: smuggling and passenger contracts come after EA; EA has fetch, kill, delivery, bounty vs design.md Crew: "Passenger and smuggling contracts come first".
 - R19 Q57 and R24 Q76: player-placed bounties, and bounty contracts, are in EA vs design.md Bounties: "Player bounties come later".
-- R21 Q65: gun attachment slots muzzle, optic, magazine vs design.md Inventory: "mod slots (scope, mag, barrel)".
-- R20 Q61: crafted parts are attachments and ship modules vs design.md Crafting: "parts ... still Open".
+- R21 Q65: gun attachment slots muzzle, optic, magazine. design.md's Weapon attachments section (#380) matches, but an older line under Risk and progression still says "mod slots (scope, mag, barrel)": a stale line inside design.md.
+- R20 Q61: crafted parts are attachments and ship modules vs design.md Crafting: "Parts and ship crafting modules are still **Open**" (the Weapon attachments section, #380, already settles the attachment half).
 
 No conflict found for the rest of rounds 1-28 that design.md covers (raid length, extract kinds, armor slots, boss phases,
 XP and levels, flight scheme, ship roster, blueprints).
