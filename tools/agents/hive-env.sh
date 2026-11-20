@@ -111,6 +111,35 @@ if [ -z "${HIVE_STATE_DIR:-}" ] && [ ! -e "$HIVE_STATE" ] && [ -d "$HOME/.claude
   mkdir -p "${HIVE_STATE%/*}" && mv "$HOME/.claude/at/$HIVE_SLUG/$HIVE_ACCOUNT" "$HIVE_STATE" 2>/dev/null &&
     echo "hive-env: moved state ~/.claude/at/$HIVE_SLUG/$HIVE_ACCOUNT -> $HIVE_STATE" >&2
 fi
+# One-time import from the old pf-* hive (Pickfight, Match3). hive.conf LEGACY_STATE, written by install.sh from the old
+# pf-env.sh, names each account's old state dir relative to $HOME: space-separated "<handle>=<dir>" rules, then one bare
+# "<dir>" for every other handle, where {handle} stands for the handle. That dir can be ~/.claude itself (shared with
+# Claude Code and other projects), so only the known hive files are copied (never moved) under their hive names, private
+# (600), and the PF_ key prefix in the confs becomes HIVE_. Nothing is read aloud: the confs hold the channel topic and the
+# Discord token.
+hive_legacy_import() {
+  local r p="" src m f n c=0
+  for r in $LEGACY_STATE; do
+    case $r in *=*) [ "${r%%=*}" = "$HIVE_ACCOUNT" ] || continue; p=${r#*=};; *) p=$r;; esac; break
+  done
+  p=${p//\{handle\}/$HIVE_ACCOUNT}; src=$HOME/$p
+  [ -n "$p" ] && [ -d "$src" ] || return 0
+  mkdir -p "$HIVE_STATE" || return 0
+  for m in pf-msg.conf:msg.conf pf-discord.conf:discord.conf pf-triagemaster:triagemaster pf-ticketmaker:ticketmaker \
+           pf-takeover:takeover pf-at-mode:at-mode pf-stuck:stuck .pf-triage-seen:.triage-seen usage-snapshot.json \
+           msg-inbox.log .msg-last-id ask-open.txt reserve-last-launch "$src"/.discord-*-last "$src"/.discord-*-handled; do
+    f=${m%%:*}; f=${f##*/}; n=${m#*:}; n=${n##*/}
+    [ -e "$src/$f" ] || continue
+    case $f in
+      *.conf) ( umask 077; sed 's/^PF_/HIVE_/' "$src/$f" > "$HIVE_STATE/$n" );;
+      *) cp -Rp "$src/$f" "$HIVE_STATE/$n" || continue; [ -d "$HIVE_STATE/$n" ] || chmod 600 "$HIVE_STATE/$n";;
+    esac
+    c=$((c + 1))
+  done
+  [ $c -gt 0 ] && echo "hive-env: imported $c state files from ~/$p (the old pf-* hive; kept there) -> $HIVE_STATE" >&2
+  return 0
+}
+if [ -z "${HIVE_STATE_DIR:-}" ] && [ ! -e "$HIVE_STATE" ] && [ -n "${LEGACY_STATE:-}" ]; then hive_legacy_import; fi
 [ -d "$HIVE_STATE" ] || mkdir -p "$HIVE_STATE"; export HIVE_STATE ROOT HIVE_SLUG
 HIVE_OUTBOX=$HIVE_STATE/outbox.log
 
@@ -159,10 +188,10 @@ hive_review_blocked() { # <repo-slug> <pr>
 hive_review_passed() { # <repo-slug> <pr>
   [ "$REQUIRE_REVIEW_PASS" = 1 ] || return 0
   if [ "$PRIVATE" = 1 ]; then [ -f "$HIVE_STATE/review-passed/${1//\//__}-$2" ]; else gh pr view "$2" -R "$1" --json labels -q '.labels[].name' 2>/dev/null | grep -qx review-passed; fi; }
-# hive_grill_pr <repo-slug> <pr>: 0 only when the PR's changed files are exactly docs/grill-decisions.md and its author is this
+# hive_grill_pr <repo-slug> <pr>: 0 only when the PR's changed files are exactly hive.conf GRILL_DOC and its author is this
 # account (the one review mark a control panel may set; docs/agents/hive.md "Grill results go to the repo at once").
 hive_grill_pr() {
-  [ "$PRIVATE" != 1 ] && [ "$(gh pr view "$2" -R "$1" --json files,author -q '"\(.author.login) \([.files[].path] | join(","))"' 2>/dev/null)" = "$HIVE_ACCOUNT docs/grill-decisions.md" ]
+  [ "$PRIVATE" != 1 ] && [ -n "${GRILL_DOC:-}" ] && [ "$(gh pr view "$2" -R "$1" --json files,author -q '"\(.author.login) \([.files[].path] | join(","))"' 2>/dev/null)" = "$HIVE_ACCOUNT $GRILL_DOC" ]
 }
 hive_mark_review() { # <repo-slug> <pr> passed|blocked|clear
   hive_grill_pr "$1" "$2" || hive_guard mark-review || return 1
@@ -257,6 +286,31 @@ hive_fresh_clone_check() {
   rm -rf "$d"; return $rc
 }
 hive_run_tests() { [ -n "${TEST_CMD:-}" ] || return 0; bash -c "$TEST_CMD"; }
+# hive_branch_issue <branch>: the ticket a branch names at its start, `issue-<n>-` or `<type>/issue-<n>-` or `<type>/<n>-`
+# ("" when none). `fix/issue-12-from-issue-9` gives 12; `chore/tissue-5-x` gives nothing.
+hive_branch_issue() { printf '%s' "$1" | sed -nE 's#^([a-z]+/)?issue-([0-9]+)-.*#\2#p; s#^[a-z]+/([0-9]+)-.*#\1#p' | head -1; }
+# hive_pr_conflict_risk <slug> <pr> [ticket]: is the PR conflict-risk (rule 6)? 0 yes, 1 no, 2 unknown (a GitHub read
+# failed; callers treat it as "not for a non-triagemaster to merge"). Rule 6 labels the ticket, not the PR, so this reads
+# the PR's own labels and those of the issues it closes (one GraphQL call), then the ticket its head branch names and the
+# optional [ticket]. Pickfight #1287: a PR merged unchecked because only its ticket had the label.
+hive_pr_conflict_risk() {
+  local out branch n labels
+  out=$(gh api graphql -F owner="${1%%/*}" -F name="${1#*/}" -F n="$2" -f query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){headRefName labels(first:50){nodes{name}} closingIssuesReferences(first:20){nodes{labels(first:50){nodes{name}}}}}}}' \
+    --jq '.data.repository.pullRequest | (([.labels.nodes[].name] + [.closingIssuesReferences.nodes[].labels.nodes[].name]) | index("conflict-risk") != null | tostring) + " " + .headRefName' 2>/dev/null) || return 2
+  case $out in true\ *) return 0;; false\ *) ;; *) return 2;; esac
+  branch=${out#* }
+  for n in $(printf '%s\n%s\n' "${3:-}" "$(hive_branch_issue "$branch")" | grep -E '^[0-9]+$' | sort -u); do
+    labels=$(gh issue view "$n" -R "$1" --json labels -q '.labels[].name' 2>/dev/null) || return 2
+    printf '%s\n' "$labels" | grep -qx conflict-risk && return 0
+  done
+  return 1
+}
+# hive_merge_gated <slug> <pr> [ticket]: 0 when this account must not merge the PR (conflict-risk, or unknown, and not
+# the triagemaster). Private mode has no labels, so never gated.
+hive_merge_gated() { [ "$PRIVATE" != 1 ] || return 1; hive_is_triagemaster && return 1; hive_pr_conflict_risk "$@"; [ $? != 1 ]; }
+# hive_screen <kind>: this repo's screen session name for a watcher, hive-<kind>-<repo>-<account>. The repo is in the
+# name so one machine can run several games' hives side by side (a bare hive-<kind>-<account> was one game's only).
+hive_screen() { printf 'hive-%s-%s-%s' "$1" "${HIVE_SLUG#*__}" "$HIVE_ACCOUNT"; }
 hive_run_install() { [ -n "${INSTALL_CMD:-}" ] && ( cd "$ROOT" && bash -c "$INSTALL_CMD" ); return 0; }
 # Append one tagged line to the outbox the main terminal watches: hive_outbox FIRE "text"
 hive_outbox() { printf '[%s] %s\n' "$1" "$2" >> "$HIVE_OUTBOX"; }
