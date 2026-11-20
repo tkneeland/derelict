@@ -795,6 +795,11 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Hull stats: hull/shield, hold grid, speed, hardpoints, fuel. Ships are bought with credits.
 - Modules go in typed slots by category (weapon, defense, utility, cargo, crew) and size, so a freighter can't mount big guns.
+- **Roster (#416, data only):** starter shuttle (4-jet, small hold, 2 module slots), hauler (4-jet, big hold, slow, 4
+  slots), interceptor (rotate_thrust, fast, tiny hold, 1 slot), gunship (4-jet, heavy, medium hold, 3 slots, 3 turret
+  seats including the pilot's). Hold size runs hauler > gunship > starter > interceptor; weight is above 1.0 for hauler
+  and gunship and below 1.0 for the interceptor. The numbers in `ShipData` (hold sizes, weights) are placeholders until
+  the owner sets them (#1); tests assert only the ordering and the slot counts.
 - Module ideas: crafting, passenger cabin, solar, fuel efficiency, shielded hold (hides contraband).
 
 ### Fuel
