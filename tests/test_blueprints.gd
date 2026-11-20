@@ -135,6 +135,12 @@ func test_blueprints_only_from_locked_room() -> void:
 	check(rate >= 0.09 and rate <= 0.15, "a vault crate rolls a blueprint 9-15%% of the time (%.3f)" % rate)
 	check(rare > 0 and common > 0, "vault crates roll both rare (%d) and common (%d) blueprints" % [rare, common])
 	check(rare < common, "the rare blueprint is less likely than the common ones (%d vs %d)" % [rare, common])
+	var supply := 0
+	for seed in n:
+		var s := Inventory.new(10, 6)
+		LootTable.fill_vault(s, seed, false)
+		supply += inv_ids(s).filter(func(id): return Blueprints.is_blueprint(id)).size()
+	check(supply == 0, "a supply-drop crate (outside the locked room) holds no blueprint (%d found)" % supply)
 	var a := Inventory.new(10, 6)
 	var b := Inventory.new(10, 6)
 	LootTable.fill_vault(a, 77)

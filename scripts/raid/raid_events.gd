@@ -292,7 +292,7 @@ func _drop_supply() -> void:
 	var at := supply_spot(_level, _seed, from)
 	if at == Vector2.INF:
 		return
-	supply_crate = LootContainer.vault_crate(LootTable.seed_for(_level.loot_seed, 400))
+	supply_crate = LootContainer.vault_crate(LootTable.seed_for(_level.loot_seed, 400), false) # not the locked room: no blueprint (#397)
 	_level.add_child(supply_crate)
 	supply_crate.global_position = at
 	if _server:

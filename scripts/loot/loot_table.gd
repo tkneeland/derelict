@@ -149,12 +149,12 @@ static func fill_mob(inv: Inventory, seed: int) -> void:
 		inv.auto_place(_stack(rng, _pick(rng, MOB_ARMOR)))
 
 
-## Fills `inv` with 3-4 rolls from VAULT.
-static func fill_vault(inv: Inventory, seed: int) -> void:
+## Fills `inv` with 3-4 rolls from VAULT. `blueprints` is false for a crate that is not in the locked room (the supply drop).
+static func fill_vault(inv: Inventory, seed: int, blueprints := true) -> void:
 	var rng := _rng(seed)
 	for i in rng.randi_range(VAULT_ROLLS_MIN, VAULT_ROLLS_MAX):
 		inv.auto_place(_stack(rng, _pick(rng, VAULT)))
-	if rng.randf() < VAULT_BLUEPRINT_CHANCE: # the only blueprint source (#397); the last roll
+	if blueprints and rng.randf() < VAULT_BLUEPRINT_CHANCE: # the only blueprint source (#397); the last roll
 		var table := RARE_BLUEPRINTS if rng.randf() < VAULT_RARE_SHARE else COMMON_BLUEPRINTS
 		inv.auto_place(_stack(rng, _pick(rng, table)))
 
