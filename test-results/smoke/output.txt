@@ -1,0 +1,5 @@
+HEAD 32640f0 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-20T21:05:04Z
+$ godot --headless --path . --quit-after 300
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+EXIT 0 secs=6

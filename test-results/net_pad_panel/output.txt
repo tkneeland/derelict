@@ -1,16 +1,16 @@
-HEAD 4283396 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-20T17:20:24Z
+HEAD 32640f0 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-20T21:05:21Z
 $ godot --headless --path . -s tests/test_net_pad_panel.gd
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:39158 seed 4242
+NET: server listening on 127.0.0.1:21639 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1035175633 (debug)
-NET: joined as peer 1035175633 seed 4242
-NET: login accepted for peer 615625343 (debug)
-NET: joined as peer 615625343 seed 4242
+NET: login accepted for peer 193028363 (debug)
+NET: joined as peer 193028363 seed 4242
+NET: login accepted for peer 2131337433 (debug)
+NET: joined as peer 2131337433 seed 4242
 PASS: fixture: the pad is the active device, A has its loot UI
 -- (a) pad A wears the plate from A's bag
 PASS: fixture: A's open bag panel holds the pad focus
