@@ -25,7 +25,7 @@
 #   hive-pace.sh statewin  `state` then `lastwin` (one line each) from one process; hive-beacon.sh calls it to save two spawns
 #   hive-pace.sh report    per-account table (5h used, pace, last window final used5 and idle minutes, beacon age) from the newest
 #                          USAGE line of each account in the channel inbox
-# Settings: PACE_MARGIN (default 10), MAX_WORKERS (default DAY_AGENTS), PACE_STALE_SECS. HIVE_NOW overrides now (tests).
+# Settings: PACE_MARGIN (default 10), MAX_WORKERS (default WORKER_TARGET), PACE_STALE_SECS. HIVE_NOW overrides now (tests).
 _s=$0; case $_s in */*) _s=${_s%/*}; [ -n "$_s" ] || _s=/;; *) _s=.;; esac
 # HIVE_PACE_LIB=1: sourced by hive-beacon.sh in a subshell (hive-env.sh is already loaded there): only the functions are defined, so
 # a beacon tick does not start two more bash processes (issue #338)
@@ -35,7 +35,7 @@ snap=$HIVE_STATE/usage-snapshot.json
 PLOG=$HIVE_STATE/pace-log.csv; PWIN=$HIVE_STATE/pace-windows.csv; PTUNE=$HIVE_STATE/pace-tuning.conf; PCUR=$HIVE_STATE/.pace-window
 WIN5=18000; WIN7=604800
 : "${PACE_MARGIN:=10}" "${PACE_BEHIND_MARGIN:=10}" "${PACE_STALE_SECS:=1800}"
-: "${MAX_WORKERS:=${DAY_AGENTS:-3}}"
+: "${MAX_WORKERS:=${WORKER_TARGET:-${DAY_AGENTS:-3}}}"
 isnum() { case $1 in ''|*[!0-9]*) return 1;; esac; return 0; }
 # the local tuning override: only the two known keys, numbers only (never sourced)
 # tv <KEY>: sets TVV to the key's last numeric value (no subshell, no sed|tail; issue #338); fails when there is none
@@ -45,7 +45,7 @@ tv() { local l; TVV=""
 tv PACE_MARGIN && PACE_MARGIN=$TVV
 tv MAX_WORKERS && MAX_WORKERS=$TVV
 isnum "$PACE_MARGIN" || PACE_MARGIN=10
-isnum "$MAX_WORKERS" || MAX_WORKERS=${DAY_AGENTS:-3}
+isnum "$MAX_WORKERS" || MAX_WORKERS=${WORKER_TARGET:-${DAY_AGENTS:-3}}
 [ "$MAX_WORKERS" -lt 1 ] && MAX_WORKERS=1; [ "$MAX_WORKERS" -gt 4 ] && MAX_WORKERS=4
 
 # read_snap: sets s_ok (1 = fresh and readable), u5 r5 u7 r7 (integers, empty when unknown) and s_age

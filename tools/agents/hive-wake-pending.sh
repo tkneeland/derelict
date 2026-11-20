@@ -4,7 +4,7 @@
 # Prints what is new since the last call and exits 0; prints nothing and exits 1 when there is nothing. Advances its cursors.
 #   triage-wake.txt  the watcher rewrites it on every wake: printed whenever its content differs from the last one seen
 #   msg-inbox.log    `epoch|handle|TYPE|text`, read from a byte offset (reset to 0 when the file shrank: rotated or truncated);
-#                    only ASK/ANSWER/INFO lines that mention @<this account>, or TM/triagemaster when ROLE=triagemaster, and not
+#                    only ASK/ANSWER/INFO lines that mention @<this account>, or TM/triagemaster when this account is the triagemaster, and not
 #                    sent by this account. With no cursor yet, only lines from the last 30 min (no replay of old history).
 # Cursors: $HIVE_STATE/wake-pending.seen (wake text) and wake-pending.offset (inbox bytes).
 . "$(dirname "$0")/hive-env.sh" || exit 1
@@ -24,7 +24,7 @@ if [ -f "$inbox" ]; then
   off=$(cat "$offf" 2>/dev/null); case $off in ''|*[!0-9]*) off=0; fresh=1;; esac
   [ "$off" -le "$size" ] || off=0
   re="@$HIVE_ACCOUNT([^A-Za-z0-9_-]|\$)"
-  [ "${ROLE:-}" = triagemaster ] && re="$re|(^|[^A-Za-z0-9])(TM|triagemaster)([^A-Za-z0-9]|\$)"
+  hive_is_triagemaster && re="$re|(^|[^A-Za-z0-9])(TM|triagemaster)([^A-Za-z0-9]|\$)"
   now=$(date +%s)
   new=$(tail -c +"$((off + 1))" "$inbox" | tr -d '\r' | awk -F'|' -v me="$HIVE_ACCOUNT" -v re="$re" -v fresh="$fresh" -v now="$now" '
     $3 ~ /^(ASK|ANSWER|INFO)$/ && $2 != me {

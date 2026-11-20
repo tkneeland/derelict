@@ -4,7 +4,7 @@
 #   1. reminds the agent to read docs/agents/team-memory.md
 #   2. restarts this machine's dead private-channel supervisor (listener + heartbeat), and on Windows the
 #      triage/automerge/beacon supervisors too (reusing windows/hive-start.ps1; macOS/Linux: `screen` +
-#      windows/hive-supervise.sh msg). The account comes from HIVE_ACCOUNT or the cached `gh` login (hive-env.sh).
+#      windows/hive-supervise.sh msg), and the hub voice runner (supervise.sh voice) where $HIVE_STATE/hub.conf exists. The account comes from HIVE_ACCOUNT or the cached `gh` login (hive-env.sh).
 #   3. prints `hive.sh status --short --cached` (the last status at once, refreshed in the background) when
 #      that script exists, else a one-line local status
 # Silent on success apart from the status. Never blocks or fails the session: the whole check runs under a watchdog
@@ -45,6 +45,8 @@ KEEP=${HIVE_JOIN_KEEP:-}; unset HIVE_JOIN_KEEP
 keep() { [ -n "$KEEP" ] && echo "$1" >> "$KEEP"; return 0; }   # record a detached launch so the watchdog spares it
 . "$AG/hive-env.sh" >/dev/null 2>&1 || { echo "hive: no account conf for this machine (set HIVE_ACCOUNT), not joined"; exit 0; }
 echo "hive: read docs/agents/team-memory.md (the hive's shared memory) before working."
+# where this project's scripts live, so the voice runner (any project's) can run a hub button here (hive-control.sh)
+[ "$(cat "$HIVE_STATE/checkout" 2>/dev/null)" = "$AG" ] || echo "$AG" > "$HIVE_STATE/checkout" 2>/dev/null
 # first, before the slow steps, so the watchdog cannot cut the banner off
 if hive_control_panel; then
   echo "hive: CONTROL PANEL session. This account's always-on keepalive session does all AT work; follow this instead of the AT prompt."
@@ -79,6 +81,10 @@ listener_running() { LC_ALL=C pgrep -f 'hive-msg.sh listen' >/dev/null 2>&1 || p
 need=""
 # msg: the listener + heartbeat supervisor rewrites msg-status.json every 60 s
 if [ "$SINGLE_ACCOUNT" != 1 ] && [ -f "$HIVE_STATE/msg.conf" ] && [ "$(age "$HIVE_STATE/msg-status.json")" -gt "${HIVE_JOIN_STALE:-180}" ] && ! listener_running; then need="$need msg"; fi
+# voice: the hub voice runner's supervisor rewrites voice-status.json every 60 s; only machines with a hub.conf run one
+voice_running() { LC_ALL=C pgrep -f 'hive-voice.mjs' >/dev/null 2>&1 || ps -ax -o command 2>/dev/null | grep -q '[h]ive-voice.mjs' \
+  || ps -W 2>/dev/null | grep -q '[h]ive-voice.mjs'; }
+if [ -f "$HIVE_STATE/hub.conf" ] && [ "$(age "$HIVE_STATE/voice-status.json")" -gt "${HIVE_JOIN_STALE:-180}" ] && ! voice_running; then need="$need voice"; fi
 # Windows keeps every AT watcher under hive-start.ps1; same liveness signals as hive-tm-check.sh
 if [ "$WIN" = 1 ]; then
   [ -f "$HIVE_STATE/triage-status.json" ] && [ "$(age "$HIVE_STATE/.triage-watch-alive")" -gt 900 ] && need="$need triage"

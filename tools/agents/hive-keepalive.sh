@@ -33,24 +33,57 @@ build_prompt() {
   printf '%s' "$p"
 }
 [ "${1:-}" = "--print-prompt" ] && { build_prompt; echo; exit 0; }
-# keepalive.pid marks "a keepalive runs" for control-panel mode. A second copy must not overwrite it (its exit would delete the
-# file under the first): it leaves a live other keepalive's file alone and only the owner removes it.
+# One keepalive per session, and keepalive.pid says so (control-panel mode reads it). Restarting the keepalive's screen
+# can orphan the old loop (its login/bash children reparent to launchd and keep running), and on 2026-11-17 four loops
+# were nudging the same session. A live keepalive's file is left alone (hive_keepalive_running also checks the pid is
+# really a keepalive, not a reused pid), and only the owner removes it. --nudge is a one-shot and never claims it.
 mkdir -p "$HIVE_STATE"; trap 'exit 0' INT TERM
-old=$(head -n 1 "$HIVE_STATE/keepalive.pid" 2>/dev/null | tr -d '\r'); old=${old%%[[:space:]]*}
-if [ -n "$old" ] && [ "$old" != "$$" ] && hive_keepalive_running; then :; else echo $$ > "$HIVE_STATE/keepalive.pid"; trap 'hive_pidunlock "$HIVE_STATE/keepalive.pid"' EXIT; fi
-
-session_up() { screen -ls 2>/dev/null | grep -q "\.$SESSION[[:space:]]"; }
-nudged=0
+LOCK=$HIVE_STATE/keepalive.pid
+if [ "${1:-}" != --nudge ]; then
+  old=$(head -n 1 "$LOCK" 2>/dev/null | tr -d '\r'); old=${old%%[[:space:]]*}
+  if [ -n "$old" ] && [ "$old" != "$$" ] && hive_keepalive_running; then
+    echo "$(date '+%F %T %Z') another keepalive is running (pid $old); exiting"; exit 0
+  fi
+  echo $$ > "$LOCK"; trap 'hive_pidunlock "$LOCK"' EXIT
+fi
+# A screen whose socket was removed (e.g. a temp-dir cleaner) lists as "Dead ???" while its claude still runs, and
+# every `screen -X` fails, so nudges go nowhere. SIGCHLD makes screen recreate its socket.
+heal_socket() {
+  local pid; pid=$(screen -ls 2>/dev/null | sed -n "s/^[[:space:]]*\([0-9][0-9]*\)\.$SESSION[[:space:]].*Dead.*/\1/p" | head -n 1)
+  [ -n "$pid" ] || return 0
+  if kill -0 "$pid" 2>/dev/null; then kill -CHLD "$pid"; echo "$(date '+%F %T %Z') $SESSION socket lost; SIGCHLD sent to screen $pid"
+  else screen -wipe >/dev/null 2>&1; fi
+}
+session_up() { heal_socket; screen -ls 2>/dev/null | grep "\.$SESSION[[:space:]]" | grep -qv Dead; }
+# Type a message into the session and submit it. Claude Code reads text+CR in one write as a paste, so the CR
+# lands in the input box and is never submitted (every nudge piled up unsent for hours on 2026-11-13). Clear the
+# box (Ctrl-U), type the text, then send Enter as its own keystroke.
+nudge() {
+  screen -S "$SESSION" -p 0 -X stuff $'\025'; sleep 1
+  screen -S "$SESSION" -p 0 -X stuff "$1"; sleep 1
+  screen -S "$SESSION" -p 0 -X stuff $'\r'
+}
+[ "${1:-}" = "--nudge" ] && { shift; nudge "$*"; exit 0; }
+nudged=0; idle_nudged=0; relogged=0
 while true; do
   if ! session_up; then
     echo "$(date '+%F %T %Z') starting $SESSION"
     printf -v q '%q' "$(build_prompt)"
     screen -dmS "$SESSION" bash -lc "export HIVE_ACCOUNT=$HIVE_ACCOUNT HIVE_SESSION=always-on; cd $(printf '%q' "$ROOT") && claude $q"
+  elif hive_login_expired && [ $(( $(date +%s) - relogged )) -ge 1800 ]; then
+    # parked on an expired login: nudges do nothing, a fresh claude reads the current login from the keychain
+    echo "$(date '+%F %T %Z') $SESSION login expired; restarting it"
+    screen -S "$SESSION" -X quit; relogged=$(date +%s); sleep 5; continue
   elif hive_limit_stalled && [ $(( $(date +%s) - nudged )) -ge $(( STALL_MINUTES * 60 )) ]; then
     # session is up but parked on a usage limit: once the limit resets, a plain message makes it carry on
     echo "$(date '+%F %T %Z') $SESSION stalled on a usage limit; nudging it to continue"
-    screen -S "$SESSION" -X stuff $'Usage limit should have reset: continue AT work (resume any agents that died on the limit).\r'
+    nudge 'Usage limit should have reset: continue AT work (resume any agents that died on the limit).'
     nudged=$(date +%s)
+  elif hive_session_idle && [ $(( $(date +%s) - idle_nudged )) -ge $(( IDLE_NUDGE_MINUTES * 60 )) ]; then
+    # up, not limited, but no activity while the worker target says work: wake it
+    echo "$(date '+%F %T %Z') $SESSION idle ${IDLE_NUDGE_MINUTES}m+ with worker target $(hive_worker_target); nudging"
+    nudge "Keepalive: idle ${IDLE_NUDGE_MINUTES}+ min in AT mode. Continue AT work now: make sure hive-triage-watch.sh is running, fix your review-blocked PRs, re-check stale blocks, and run ready tickets up to the worker target. If nothing is ready, say so in one line."
+    idle_nudged=$(date +%s)
   fi
   sleep 60
 done

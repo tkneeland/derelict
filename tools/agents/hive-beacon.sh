@@ -3,6 +3,7 @@
 # the only usage beacon (nothing is posted on GitHub). Built from $HIVE_STATE/usage-snapshot.json (saved by statusline.sh or
 # hive-usage.sh). Format: "<5h>% <7d>% <7d reset ISO> r5=<5h reset ISO> agents=<n> at=<snapshot ISO> [claude_at=<ISO>]".
 # pace=<AHEAD|ON_PACE|BEHIND> [win5=<last window's final 5h %> idle=<its idle minutes with ready work>] come from hive-pace.sh (issue #274).
+# mode=AT|MT tmaker=on|off: mode from the at-mode file, tmaker from hive-ticketmaker.sh (the hub shows both).
 # claude_at = newest Claude transcript write on this account (hive_claude_at), omitted when unknown; the triagemaster wakes
 # DEV_IDLE when it is old while work waits.
 # Change-only gate (issue #111, the ntfy daily quota): due when the 5h % or the 7d % moved 5 points or more, the 5h reset
@@ -66,6 +67,8 @@ msg="$msg pace=${ps:-ON_PACE}"
 [ -n "$lw" ] && msg="$msg win5=${lw% *} idle=${lw#* }"
 ca=$(hive_claude_at)
 [ -n "$ca" ] && msg="$msg claude_at=$(TZ=UTC hive_fmt "$ca" +%Y-%m-%dT%H:%M:%SZ)"
+m=$(cat "$HIVE_STATE/at-mode" 2>/dev/null | tr -d "\r "); [ "$m" = MT ] || m=AT
+msg="$msg mode=$m tmaker=$(bash "$HIVE_DIR/hive-ticketmaker.sh")"
 # hive-msg.sh logs its own failures (budget drop, 429 backoff, HTTP code) to beacon.log
 bash "$HIVE_DIR/hive-msg.sh" send USAGE "$msg" >/dev/null 2>>"$HIVE_STATE/beacon.log" || exit 1
 echo "$t $p5 $p7 $r5 $agents" > "$last"
