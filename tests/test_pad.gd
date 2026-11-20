@@ -6,6 +6,7 @@ extends SceneTree
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const TILE := 16
 const GROUND := 66
+const LADDER_COL := 96 # Level.fixed's ground-storey ladder, rows 44..65
 const TMP := "user://test_pad_tmp.json"
 
 var _failures := 0
@@ -30,6 +31,15 @@ func _initialize() -> void:
 	await test_pad_a_mounts_an_attachment_on_the_gun_in_focus()
 	await test_bag_pad_reaches_the_attachment_boxes()
 	await test_stash_pad_attachment_boxes()
+	await test_pad_a_wears_bag_armor()
+	await test_pad_a_still_moves_pouch_armor_and_other_items()
+	await test_pad_a_on_bag_armor_with_no_room_keeps_the_bag_open()
+	test_pad_bag_hint_mentions_wearing_armor()
+	await test_pad_a_wear_on_a_ladder_keeps_the_player_on_it()
+	await test_a_later_jump_still_cancels_the_wear()
+	await test_a_jump_with_no_panel_open_still_jumps()
+	await test_a_pad_press_is_just_pressed_in_exactly_the_next_tick()
+	await test_pad_y_in_the_bag_does_not_reload()
 	_cleanup()
 	Sfx.sink = null
 	print("pad tests: %d checks, %d failed" % [_checks, _failures])
@@ -708,3 +718,224 @@ func test_stash_pad_attachment_boxes() -> void:
 	screen.queue_free()
 	Profile.current = null
 	await process_frame
+
+
+# --- #394: pad A wears armor from the raid bag -------------------------------------
+
+## A raid world for the armor tests: an empty armor set, a bag grid of `bag_size`, the player settled on the floor. The
+## bag is still closed (open_bag_with_pad opens it).
+func armor_bag_world(bag_size := Vector2i(10, 6)) -> Dictionary:
+	await frames(2) # drain the previous test's A tap (it still reads as just_pressed("jump"))
+	var w := make_world()
+	var p: Player = w.player
+	p.armor = ArmorSet.new()
+	p.inventory = Inventory.new(bag_size.x, bag_size.y)
+	await frames(10) # settle on the floor
+	return w
+
+
+## Wakes the pad and opens the bag, so the bag panel holds the pad focus.
+func open_bag_with_pad(w: Dictionary) -> void:
+	use_pad()
+	w.looting.open_bag()
+	await process_frame
+
+
+func test_pad_a_wears_bag_armor() -> void:
+	var w := await armor_bag_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var plate := ItemStack.new(ItemRegistry.get_def(&"plate"))
+	p.inventory.place(plate, Vector2i.ZERO)
+	await open_bag_with_pad(w)
+	var y0 := p.global_position.y
+	pad_a()
+	check(p.equipping, "pad A on bag-grid armor starts the equip")
+	check(not lt.bag_open, "pad A on bag-grid armor closes the bag")
+	await frames(3)
+	check(p.equipping, "the equip survives the next physics frames (the same A press is also jump)")
+	check(p.global_position.y >= y0 - 0.5 and p.velocity.y >= 0.0, "the starting A press does not make the player hop")
+	await teardown(w)
+
+
+func test_pad_a_still_moves_pouch_armor_and_other_items() -> void:
+	var w := await armor_bag_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var panel: LootPanel = w.panel
+	var vest := ItemStack.new(ItemRegistry.get_def(&"vest"))
+	check(lt.pouch.place(vest, Vector2i.ZERO), "precondition: armor in the pouch")
+	await open_bag_with_pad(w)
+	panel.pad_grid = 1
+	panel.pad_cursor = Vector2i.ZERO
+	pad_a()
+	check(not p.equipping and vest.owner_inventory == p.inventory, "A on pouch armor moves it to the bag, no equip")
+	check(lt.bag_open, "the bag stays open after moving pouch armor")
+	var med := ItemStack.new(ItemRegistry.get_def(&"medkit"))
+	var cell := Vector2i(5, 3)
+	check(p.inventory.place(med, cell), "precondition: medkit in the bag")
+	panel.pad_grid = 0
+	panel.pad_cursor = cell
+	pad_a()
+	check(not p.equipping and med.owner_inventory == lt.pouch, "A on a non-armor bag item moves it to the pouch")
+	await teardown(w)
+
+
+func test_pad_a_on_bag_armor_with_no_room_keeps_the_bag_open() -> void:
+	var w := await armor_bag_world(Vector2i(2, 4))
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var panel: LootPanel = w.panel
+	var old := ItemStack.new(ItemRegistry.get_def(&"plate")) # 2x3 worn
+	var vest := ItemStack.new(ItemRegistry.get_def(&"vest")) # 2x2 in the bag
+	p.armor.wear(old)
+	check(p.inventory.place(vest, Vector2i.ZERO), "precondition: vest in the bag")
+	check(p.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"cap"))), "precondition: filler in the bag")
+	check(not p.can_equip(vest), "precondition: no room in the bag for the worn plate")
+	await open_bag_with_pad(w)
+	check(panel.has_focus(), "precondition: the bag panel holds the pad focus")
+	panel.pad_grid = 0
+	panel.pad_cursor = Vector2i.ZERO
+	pad_a()
+	check(not p.equipping and lt.bag_open, "a refused swap does not equip and keeps the bag open")
+	check(p.armor.piece(&"chest") == old and vest.owner_inventory == p.inventory, "nothing moved")
+	await teardown(w)
+
+
+func test_pad_bag_hint_mentions_wearing_armor() -> void:
+	var h := LootPanel.hint_text(true, true)
+	check("wear" in h and "{" not in h,
+			"hint_text(bag, pad) says A wears armor (%s)" % h)
+	check(LootPanel.hint_text(true, false) ==
+			"click: hold  right: half  shift-click: pouch/wear/attach  drop on gun: attach  Shift+right: drop",
+			"keyboard/mouse bag hint is unchanged")
+	check(LootPanel.hint_text(false, true) ==
+			InputGlyphs.fill_for("{ui_accept}: move  {ui_cancel}/{interact}: close", true),
+			"pad container hint is unchanged")
+	check(LootPanel.hint_text(false, false) ==
+			InputGlyphs.fill_for("click: hold  right-click: half  shift-click: move  {interact}/{menu}: close", false),
+			"keyboard/mouse container hint is unchanged")
+
+
+## Pad A wearing armor on a ladder does not throw the player off it. The bag used that A, so its jump edge is
+## stripped from the input frame and no ladder jump is buffered once the bag closes (#394).
+func test_pad_a_wear_on_a_ladder_keeps_the_player_on_it() -> void:
+	var w := await armor_bag_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	p.global_position = Vector2(LADDER_COL * TILE + 8, GROUND * TILE)
+	p.velocity = Vector2.ZERO
+	await frames(3)
+	Input.action_press("move_up")
+	await frames(8)
+	Input.action_release("move_up")
+	await frames(2)
+	check(p.on_ladder, "precondition: the player holds the ladder")
+	var plate := ItemStack.new(ItemRegistry.get_def(&"plate"))
+	check(p.inventory.place(plate, Vector2i.ZERO), "precondition: plate in the bag")
+	await open_bag_with_pad(w)
+	pad_a()
+	check(p.equipping and not lt.bag_open, "pad A on bag armor starts the equip on the ladder and closes the bag")
+	var thrown := false
+	for i in 6:
+		await frames(1)
+		thrown = thrown or not p.on_ladder or p.velocity.y < 0.0
+	check(not thrown and p.on_ladder, "the A that started the wear does not throw the player off the ladder")
+	check(p.equipping, "the equip survives on the ladder")
+	await teardown(w)
+
+
+## A jump pressed after the wear started is the player's own: only the physics tick that saw the bag's A loses it, so a
+## pad A or a Space press on a later tick still cancels the swap (#394).
+func test_a_later_jump_still_cancels_the_wear() -> void:
+	for keyboard: bool in [false, true]:
+		var what := "Space" if keyboard else "pad A"
+		var w := await armor_bag_world()
+		var p: Player = w.player
+		var plate := ItemStack.new(ItemRegistry.get_def(&"plate"))
+		check(p.inventory.place(plate, Vector2i.ZERO), "precondition: plate in the bag")
+		await open_bag_with_pad(w)
+		pad_a()
+		await frames(2) # the tick that saw the bag's A has run; the next press lands on the tick after it
+		check(p.equipping, "the wear survives the tick of the A that started it (%s case)" % what)
+		if keyboard:
+			key_tap(KEY_SPACE)
+		else:
+			pad_a()
+		await frames(2)
+		check(not p.equipping, "a later %s press cancels the wear" % what)
+		await teardown(w)
+
+
+## With no panel open a jump press still jumps, from the pad's A and from Space (#394, #433).
+func test_a_jump_with_no_panel_open_still_jumps() -> void:
+	for keyboard: bool in [false, true]:
+		var what := "Space" if keyboard else "pad A"
+		var w := await armor_bag_world()
+		var p: Player = w.player
+		if keyboard:
+			use_keyboard()
+		else:
+			use_pad()
+		var y0 := p.global_position.y
+		if keyboard:
+			key_tap(KEY_SPACE)
+		else:
+			pad_a()
+		var rose := false
+		for i in 6:
+			await frames(1)
+			rose = rose or p.velocity.y < 0.0
+		check(rose and p.global_position.y < y0 - 1.0,
+				"%s with no panel open jumps (y %.1f from %.1f)" % [what, p.global_position.y, y0])
+		await teardown(w)
+
+
+## Pins the assumption under NetInput.consume_press (#394, #433): a pad A parsed between ticks or inside one is just
+## pressed in exactly the physics tick counted Engine.get_physics_frames() + 1 when it was parsed, and in no other.
+func test_a_pad_press_is_just_pressed_in_exactly_the_next_tick() -> void:
+	for between: bool in [true, false]:
+		var where := "between ticks" if between else "inside a tick"
+		await frames(3)
+		if between:
+			await process_frame
+		else:
+			await physics_frame
+		var seen := {Engine.get_physics_frames(): Input.is_action_just_pressed("jump")} # before the press: false
+		var expect := Engine.get_physics_frames() + 1
+		pad_button(JOY_BUTTON_A)
+		for i in 4:
+			await physics_frame
+			seen[Engine.get_physics_frames()] = Input.is_action_just_pressed("jump")
+		pad_button(JOY_BUTTON_A, false)
+		var hits: Array = []
+		for tick: int in seen:
+			if seen[tick]:
+				hits.append(tick)
+		check(hits == [expect], "a pad A parsed %s is just pressed in tick %d only (saw %s)" % [where, expect, hits])
+		await frames(2)
+
+
+## Y in the bag drops the item and never starts a reload, though one could start; with no panel open the same Y reloads
+## (the positive control, so the check is not vacuous) (#394, #433).
+func test_pad_y_in_the_bag_does_not_reload() -> void:
+	var w := await armor_bag_world()
+	var p: Player = w.player
+	var lt: Looting = w.looting
+	var med := ItemStack.new(ItemRegistry.get_def(&"medkit"))
+	check(p.inventory.place(med, Vector2i.ZERO), "precondition: a medkit in the bag")
+	check(p.inventory.auto_place(ItemStack.new(ItemRegistry.get_def(&"ammo"), 24)), "precondition: ammo in reserve")
+	p.ammo = 1
+	check(p.gun != null and p.ammo < p.gun.magazine_size and p.reserve_ammo() > 0, "precondition: a reload could start")
+	await open_bag_with_pad(w)
+	pad_tap(JOY_BUTTON_Y)
+	await frames(3)
+	check(p.inventory.with_uid(med.uid).is_empty(), "pad Y in the bag drops the item")
+	check(not p.reloading and p.ammo == 1, "pad Y in the bag does not start a reload")
+	lt.close_bag()
+	await frames(3)
+	use_pad()
+	pad_tap(JOY_BUTTON_Y)
+	await frames(3)
+	check(p.reloading, "control: pad Y with no panel open reloads")
+	await teardown(w)
