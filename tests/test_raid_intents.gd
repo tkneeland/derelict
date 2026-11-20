@@ -3,6 +3,7 @@ extends SceneTree
 ## each with its own Looting session (the intent actor), bag, pouch and cursor hand, beside crates and doors on a real
 ## Level. Out-of-reach, not-owned, duplicate-id, double-applied and malformed intents are rejected and leave every
 ## inventory unchanged; a hand-written version-2 save loads with its stash, loadout and pouch and re-saves as version 3.
+## A started WEAR closes the bag and a refused one leaves it open and uncounted as a rejection (#434).
 ## Run: godot --headless --path . -s tests/test_raid_intents.gd. Exits 1 on any failed check.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
@@ -23,6 +24,7 @@ func _initialize() -> void:
 	await test_not_owned_intents_are_rejected()
 	await test_non_armor_wear_and_foreign_hand_are_rejected()
 	await test_wear_held_needs_armor_for_that_slot()
+	await test_a_started_swap_closes_the_bag_and_a_refused_one_keeps_it_open()
 	await test_duplicate_ids_are_rejected()
 	await test_double_applied_intents_are_rejected()
 	await test_malformed_intents_are_rejected()
@@ -298,6 +300,28 @@ func test_wear_held_needs_armor_for_that_slot() -> void: # #309
 	expect_rejected(w, a, wh.call(bandage, &"chest"), RaidIntents.STATE, "naming a stack that is not the one in hand")
 	check(a.wear_held(a.hold, &"chest") and a.player.equipping, "the right slot starts the timed swap")
 	check(not a.hold.is_holding() and vest.owner_inventory == a.player.inventory, "the hand put the vest back in the bag")
+	await teardown(w)
+
+
+func test_a_started_swap_closes_the_bag_and_a_refused_one_keeps_it_open() -> void: # #434
+	var w := await make_world()
+	var a: Looting = w.a
+	a.player.armor = ArmorSet.new()
+	var vest := stack(&"vest")
+	var cap := stack(&"cap")
+	check(a.player.inventory.auto_place(vest) and a.player.inventory.auto_place(cap),
+		"fixture: A holds a vest and a cap")
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag")
+	check(RaidIntents.apply(a, item_intent(RaidIntents.WEAR, vest, RaidIntents.GRID_BAG)) and a.player.equipping,
+		"the vest swap starts")
+	check(not a.bag_open, "a started swap closes the bag")
+	check(RaidIntents.apply(a, {"action": RaidIntents.BAG, "open": true}), "fixture: A opens its bag again")
+	# can_equip ignores busy, so only start_equip refuses the cap swap, and only because the vest swap is running
+	check(a.player.equipping and a.player.can_equip(cap), "fixture: the cap swap is refused only by busy equipping")
+	var rejected := a.intents_rejected
+	var applied := RaidIntents.apply(a, item_intent(RaidIntents.WEAR, cap, RaidIntents.GRID_BAG))
+	check(not applied and a.bag_open, "a refused swap leaves the bag open")
+	check(a.intents_rejected == rejected, "the refusal came from start_equip, not from validate")
 	await teardown(w)
 
 

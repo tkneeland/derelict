@@ -1,7 +1,0 @@
-HEAD dc3970a, 2026-11-20T21:53:01Z
-$ grep -n "20-30 players\|NPC traders only\|mod slots (scope" docs/design.md
-exit 1
-$ grep -nF "20–30 players" docs/design.md   (en dash, as the base file had it)
-exit 1
-$ grep -nE "\bR(1[0-9]|2[0-9]) Q[0-9]" docs/design.md   (no R-style grill citations left)
-exit 1

@@ -549,8 +549,9 @@ others can loot them (`Raid._strip_armor_into`). No set bonuses.
   head, chest, legs and boots stacked vertically left of the bag grid (Minecraft style). Equip by picking armor up and
   dropping it on its own slot (`RaidIntents.WEAR_HELD`: the hand puts the piece back in the bag, then the swap starts),
   or shift-click armor in the bag grid (`WEAR`, auto-swaps it into its slot). Ctrl-click no longer equips anything.
-  On a pad, A on bag-grid armor does the same (#394): the timed swap starts and the bag closes. Offline a refused swap
-  keeps the bag open; networked the bag still closes on a refusal, on the mouse path too (#434).
+  On a pad, A on bag-grid armor does the same (#394): the timed swap starts and the bag closes. A refused swap keeps
+  the bag open, offline and networked: `RaidIntents.apply` closes the bag only when the swap starts, and the panel
+  sends no close of its own (#434).
   Armor on the wrong slot does nothing, and a worn piece cannot be dragged out of a slot mid-raid (swapping in a
   replacement is how it comes off). The swap stays timed (`Player.start_equip`, the same simulation path as meds). It takes `Player.EQUIP_TIME` = 2.5 s at 50% move speed.
   Taking damage, jumping, firing or a melee swing cancels it and keeps both pieces where they were. The swap happens
@@ -697,7 +698,8 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   attachment. In the raid bag a drop that does fit puts the attachment back in its grid before ATTACH is sent, so a
   swap that is then refused (a busy player, no room for the one it replaces; online the server's refusal arrives later)
   leaves the attachment in the bag or pouch, not in the hand. **Remove** by clicking a filled box with an empty hand. In
-  a raid each gesture sends ATTACH, so it is the 3 s swap and a started swap closes the bag, as armor does; on the stash
+  a raid each gesture sends ATTACH, so it is the 3 s swap. The attachment paths still close the bag on the client, so a
+  networked attachment swap the server refuses still closes it (unlike armor, #434; follow-up #444); on the stash
   screen it is instant (`Profile.attach` / `detach`; a removal with no room says "No room: make space first").
   **Pad, raid bag:** A on an attachment in the bag grid mounts it on the gun in focus (the cursor resting on a gun
   focuses it). Left off the bag grid's first column moves the cursor onto the three boxes; Up and Down walk them, and
@@ -717,8 +719,7 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
   **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
-  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). With no gun
-  (pistol, rifle, smg) in the loadout a **scav kit** (#335, see Scav run under Risk and progression) is issued when the scav cooldown has run out. The stash
+  (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). A **scav kit** (#335, see Scav run under Risk and progression) is issued only to a broke player (#419: no gun (pistol, rifle, smg) in the loadout or stash, and credits under the cheapest gun's buy price) once the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
@@ -814,18 +815,29 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   the `Player` simulation.
 - **One re-insert per raid**: with ≥10 min left you can drop back into the same raid on your scav kit (uses its
   cooldown). Your body is marked only on your map. Allies may also loot your body, extract and hand it back in the hub.
-- **Scav run**: free random cheap loadout on a ~15 min cooldown, so a broke player can always play.
+- **Scav run**: free random cheap loadout on a ~15 min cooldown, only for a truly broke player, so a broke player can always play.
   Built (#335): `Profile.begin_raid(seed)` issues one random kit from the table in `scripts/meta/scav_kits.gd` (pistol + 24
   ammo; pistol + 12 ammo + bandage; pistol + 24 ammo + battery; each worth under 200 cr at the trader's sell price) when the
-  loadout holds no gun and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
+  player is broke and the cooldown is clear, then sets `scav_ready_at = now + 900 s` (saved as `scav_ready_at`, unix
   seconds; a save without it is ready). Within the cooldown and with no gun the raid starts with what the loadout holds
   (possibly nothing, the `NO GUN` state). The first raid of a new profile (guided raid, tutorial not done) always gets a kit.
+  Broke rule (#419, Q85b): broke = no gun (`GUN_IDS`) in the loadout or the stash AND `credits` below the cheapest gun's trader buy
+  price (`Profile.cheapest_gun_price()`, derived from the buy table, 200 cr today). A player with a stash gun or enough credits
+  gets no kit, the cooldown does not start and `free_kit_issued` stays false. The decision lives in `Profile.begin_raid`.
   Fix (#408): `begin_raid` runs only when a raid actually starts (Start Raid / Enter on the stash, docking at a derelict, the
   first-launch raid, and the #269 dev-join raid from the stash button or the space map F7), never when the stash screen
   opens, so looking at the stash and quitting costs no kit and no cooldown. There is no "Free kit issued" toast: the scene
   changes in the same frame, and the loadout shows the kit on arrival.
   A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
   text is a separate ticket. The pick is seeded by the caller, never the global RNG.
+  Scav issue (#420, Q85b): every stack a kit issues carries `ItemStack.scav`. A marked stack sells for 0 at the trader
+  (`Profile.sell_price`), cannot be salvaged (`Workbench.salvage_yield` is empty, so `salvage_status` says not salvageable
+  and `salvageable()` omits it), never merges with an unmarked stack of the same item, and keeps the mark through extract,
+  quick-move, splits and save/load (saved as `"scav": true` only when set; older saves load unmarked, no version bump).
+  Using it (firing, healing, battery) is unchanged. The tooltip adds "Scav issue" and shows Value 0. Only `ScavKits.stacks`
+  sets the mark, inside the server-side `Profile`; `ScavKits.value` still measures the unmarked trader value. The raid wire
+  (`NetLoot.stack_entry`) does not carry it, like perk and durability for non-armor: sell and salvage run on the server's
+  profile, and a client mirror never sells or salvages, so `PROTOCOL_VERSION` is unchanged. The future market board reuses the mark.
 - Inventory: **light Tetris**. A grid with a few shapes (1×1 ammo/meds, 1×2 pistols/materials, 2×2 bulky materials,
   1×4 rifles); quick-move while in a raid, drag/rotate in the stash. The data model is a real grid from day one.
 - **Stack splitting** (#179, Minecraft-style, on every item grid: stash, loadout, pouch, the raid bag and loot containers).
@@ -1224,8 +1236,8 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 - Pad UI: in the stash (and trader) the grids and armor boxes take focus only while the pad is active. The d-pad moves
   a cell cursor, focus neighbours link the panels and buttons, A clicks (move, wear, sell, buy; Start Raid only while it is shown, otherwise Undock is the way down) and Y
   shift-clicks (pouch). The open bag or loot panel holds focus the same way: d-pad cursor across both grids, A moves
-  the item (in the bag, A on bag-grid armor wears it instead: timed swap, closes the bag; offline a refused swap keeps
-  it open, networked see #434; pouch armor and other items still quick-move, #394), Y drops it (bag; in a
+  the item (in the bag, A on bag-grid armor wears it instead: timed swap, closes the bag; a refused swap keeps it
+  open, offline and networked, #434; pouch armor and other items still quick-move, #394), Y drops it (bag; in a
   container-only panel Y is still the panel's and does nothing, never a reload), B / Back / X close it. A pad A or Y the
   open panel uses never reaches the game as a jump, up or reload, offline or networked, because the client strips that
   press from its input frame (`NetInput.consume_press`, #394, #433). Offline, `Player._pad_in_panel` also gates jump and
@@ -1291,7 +1303,8 @@ management** (deciding what each peer may know).
   actor. The actor is the player's `Looting` session (body, bag, pouch, open container, cursor hand). Offline, Looting
   builds each intent from what the player pointed at and applies it through the same validator, so single-player and
   the server share one rule. Actions: open and close a container, open and close the bag, quick-move (container and bag,
-  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309), a cursor click or drag (#179), release the hand (never refused, so a held
+  bag and pouch), drop to a pile, wear armor (`WEAR`, and `WEAR_HELD` for the held piece dropped on its slot, #309; a
+  started swap closes the bag, #434), a cursor click or drag (#179), release the hand (never refused, so a held
   stack always lands), a door (the vault door: open only, the card checked by the simulation), and since #267 D3
   quick-use: `MED` (start a med) and `THROW` (throw a grenade; see "Quick-use intents"), (the #326 `BATTERY` intent was removed in #347:
   the server swaps a spare in by itself when the battery is empty).
