@@ -73,6 +73,18 @@ static func _ensure() -> void:
 		var d: ItemDef = _defs[id]
 		d.short = META[id][0]
 		d.description = META[id][1]
+	# Weapon attachments (#380): the gun slots (Attachments.GUN_SLOTS), then one item per Attachments.DEFS entry (its
+	# short label and description live there too). Registered before the blueprint loop, so attachment blueprints can
+	# name their output.
+	for id: StringName in Attachments.GUN_SLOTS:
+		var slots: Array[StringName] = []
+		slots.assign(Attachments.GUN_SLOTS[id]) # a fresh typed copy per gun
+		_defs[id].attach_slots = slots
+	for a in Attachments.DEFS:
+		var d := ItemDef.make_attachment(a.id, a.name, a.weight, a.value, a.slot)
+		d.short = a.short
+		d.description = a.description
+		_defs[d.id] = d
 	var names := {}
 	for id: StringName in _defs:
 		names[id] = _defs[id].name

@@ -1,4 +1,0 @@
-[354-godot] free 5363624 KB, no Godot running: starting
-Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
-
-EXIT 0

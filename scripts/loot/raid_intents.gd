@@ -35,6 +35,10 @@ const MED := &"med" ## item: int. Start using that med from the bag (0: the best
 ## item: int, speed: float. Throw one of that throwable from the bag along the avatar's aim; the speed (the offline
 ## cursor distance, a control like the aim) is clamped to Grenade.MIN_SPEED..MAX_SPEED.
 const THROW := &"throw"
+## gun: int, item: int, slot: StringName (#380). Start the timed attachment swap (Player.start_attach) on that gun in
+## the bag (bag open): mount attachment `item` (a stack in the bag or the pouch) in `slot`, or with item 0 remove what is
+## in `slot` into the bag. NOT_ATTACHABLE when the gun has no such slot or the attachment is made for another one.
+const ATTACH := &"attach"
 ## A networked server only (#268, #36 S6): raid-rule intents, applied by NetServer with the shared raid's rules (reach and
 ## sight checked there), never by a Looting session. POWER: flip the level's one power switch. PAY: zone: int, pay the
 ## smuggler at that zone (its 1-based index in the raid's extract zones, the level's extract order).
@@ -64,6 +68,7 @@ const FIELDS := {
 	DOOR: {"door": TYPE_INT, "open": TYPE_BOOL},
 	MED: {"item": TYPE_INT},
 	THROW: {"item": TYPE_INT, "speed": TYPE_FLOAT},
+	ATTACH: {"gun": TYPE_INT, "item": TYPE_INT, "slot": TYPE_STRING_NAME},
 	POWER: {},
 	PAY: {"zone": TYPE_INT},
 }
@@ -85,6 +90,8 @@ const BLOCKED := &"blocked"
 const NOT_USABLE := &"not_usable" ## a MED naming no med, a THROW naming no throwable: Player would refuse it
 ## A networked server only (#268): a smuggler payment the payer's server profile cannot cover.
 const FUNDS := &"funds"
+## An ATTACH (#380) naming a slot the gun does not have (a pistol has no optic) or an attachment made for another slot.
+const NOT_ATTACHABLE := &"not_attachable"
 
 
 ## Validates `intent` for `actor` and applies it. False (and counted on the actor) when it is rejected; then nothing
@@ -230,7 +237,7 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 		MED: # what Player.start_med re-checks
 			if not alive:
 				return DEAD
-			if p.med_using or p.equipping or p.reloading or p.hp >= p.max_hp:
+			if p.med_using or p.equipping or p.attaching or p.reloading or p.hp >= p.max_hp:
 				return STATE
 			if intent.item == 0:
 				return OK if p.best_med() != null else STATE
@@ -243,7 +250,7 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 		THROW: # what Player.throw_grenade re-checks
 			if not alive:
 				return DEAD
-			if p.looting or p.med_using or p.equipping or p.reloading:
+			if p.looting or p.med_using or p.equipping or p.attaching or p.reloading:
 				return STATE
 			if not is_finite(intent.speed):
 				return MALFORMED
@@ -252,6 +259,33 @@ static func validate(actor: Looting, intent: Variant) -> StringName:
 				return why
 			if _stack(actor, GRID_BAG, intent.item).def.quick_category != ItemDef.QUICK_THROW:
 				return NOT_USABLE
+		ATTACH: # what Player.start_attach re-checks (#380)
+			if not alive:
+				return DEAD
+			if not actor.bag_open:
+				return STATE
+			var why := _owns(actor, actor.bag(), intent.gun)
+			if why != OK:
+				return why
+			var gun := _stack(actor, GRID_BAG, intent.gun)
+			var slot: StringName = intent.slot
+			if not Attachments.slots_for(gun.def).has(slot):
+				return NOT_ATTACHABLE
+			if intent.item == 0:
+				if Attachments.mounted(gun, slot) == null:
+					return STATE # nothing to remove
+			else:
+				var from := GRID_BAG if not actor.bag().with_uid(intent.item).is_empty() else GRID_POUCH
+				var src := grid(actor, from)
+				if src == null:
+					return NOT_OWNED
+				why = _owns(actor, src, intent.item)
+				if why != OK:
+					return why
+				if not Attachments.fits(gun, _stack(actor, from, intent.item).def, slot):
+					return NOT_ATTACHABLE
+			if p.attaching or p.equipping or p.med_using or p.reloading:
+				return STATE
 		POWER, PAY: # the server's raid rules decide these (NetServer, #268); a Looting session never applies one
 			return STATE
 	return OK
@@ -412,6 +446,13 @@ static func _apply(actor: Looting, intent: Dictionary) -> bool:
 		THROW:
 			var speed := clampf(intent.speed, Grenade.MIN_SPEED, Grenade.MAX_SPEED)
 			return actor.player.throw_grenade(speed, _stack(actor, GRID_BAG, intent.item)) != null
+		ATTACH:
+			var gun := _stack(actor, GRID_BAG, intent.gun)
+			var item: ItemStack = null
+			if intent.item != 0:
+				var from := GRID_BAG if not actor.bag().with_uid(intent.item).is_empty() else GRID_POUCH
+				item = _stack(actor, from, intent.item)
+			return actor.player.start_attach(gun, item, intent.slot)
 	return false
 
 

@@ -168,6 +168,8 @@ func salvage_text(s: ItemStack) -> String:
 	for pair in Workbench.salvage_yield(s):
 		parts.append("%d %s" % [pair[1], ItemRegistry.get_def(pair[0]).name])
 	var item := s.def.name if s.count == 1 else "%s x%d" % [s.def.name, s.count]
+	if Workbench.salvage_status(profile, s) == Workbench.HAS_ATTACHMENTS: # #380: say why the row is disabled
+		return "%s\nRemove attachments first" % item
 	var head := ("Sure? %s" % item) if s == _armed else ("Salvage %s" % item)
 	return "%s\n-> %s" % [head, ", ".join(parts)]
 

@@ -118,6 +118,8 @@ const ALIEN_ITEMS: Array[StringName] = []
 ## Reasons a salvage is refused (plus FULL when the materials do not fit).
 const NOT_SALVAGEABLE_REASON := &"not_salvageable"
 const NOT_IN_STASH := &"not_in_stash"
+## A gun with anything mounted (#380): remove the attachments first, so salvage never eats one.
+const HAS_ATTACHMENTS := &"has_attachments"
 
 
 ## The first recipe that makes an item, built-in ones before blueprint ones; {} when none does. Every recipe counts, learned
@@ -171,11 +173,13 @@ static func salvageable(profile: Profile) -> Array[ItemStack]:
 	return out
 
 
-## OK, or why this stack can't be salvaged now: NOT_IN_STASH, NOT_SALVAGEABLE_REASON, or FULL (the materials won't fit
-## even with the item's cells freed). Changes nothing.
+## OK, or why this stack can't be salvaged now: NOT_IN_STASH, HAS_ATTACHMENTS (#380), NOT_SALVAGEABLE_REASON, or FULL
+## (the materials won't fit even with the item's cells freed). Changes nothing.
 static func salvage_status(profile: Profile, stack: ItemStack) -> StringName:
 	if stack == null or stack.owner_inventory != profile.stash:
 		return NOT_IN_STASH
+	if not stack.attachments.is_empty():
+		return HAS_ATTACHMENTS
 	var y := salvage_yield(stack)
 	if y.is_empty():
 		return NOT_SALVAGEABLE_REASON
@@ -270,5 +274,6 @@ static func _copy(inv: Inventory) -> Inventory:
 		d.perk = s.perk
 		d.durability = s.durability
 		d.max_durability = s.max_durability
+		d.attachments = s.attachments.duplicate() # #380: the copy weighs and values like the real stack
 		c.place(d, s.pos, s.rotated)
 	return c
