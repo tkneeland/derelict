@@ -12,7 +12,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
 
 - Persistent hub town plus raid instances. Raids run on **dedicated headless Godot servers** (server-authoritative; a
   player host could cheat loot).
-- Solo or duo queue. Bigger groups form in-raid through alliances. Larger pre-made parties: open question.
+- Hub party of up to 3 (grill Q15); a raid holds at most 8 players, typically about 6, and late joiners fill slots
+  (grill Q20, Q36). Bigger groups also form in raids through alliances (see Social).
 - Business model: buy-to-play with cosmetic-only purchases. Nothing that gives an in-raid edge.
 - Engine: Godot 4.6, GL Compatibility renderer. On macOS it runs through ANGLE (Metal-backed,
   `rendering/gl_compatibility/driver.macos="opengl3_angle"`): native OpenGL froze the game on a secondary, non-native
@@ -202,7 +203,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) �
   row and a way up (ladders) for a full bag. `tests/capture_bigrooms.gd` draws map overviews to
   `test-results/bigrooms-*/`.
 - Three vertical layers: surface (open, sniper-friendly) → ruins (tight corridors, mobs) → deep vault (boss lair, best loot).
-- Final target: ~20×10 screens, 20–30 players, 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is a 20 min hard cap (`Raid.NORMAL_DURATION`, 1200 s) and 30 min (`Raid.BOSS_DURATION`, 1800 s) on a boss derelict, i.e. a level with the captain's lair; the cap is set when the map is built and events and the HUD timer scale from it. First playable: ~10×6 screens, 6–10 players.
+- Final target: ~20×10 screens, max 8 players per raid (typical ~6; grill Q20, Q36), 8–15 min raids with a hard cap near 20, and boss raids of 25–35 min (see Overworld). The prototype raid timer is a 20 min hard cap (`Raid.NORMAL_DURATION`, 1200 s) and 30 min (`Raid.BOSS_DURATION`, 1800 s) on a boss derelict, i.e. a level with the captain's lair; the cap is set when the map is built and events and the HUD timer scale from it. First playable: ~10×6 screens, up to 8 players (grill Q20).
 - Prototype extracts: 3 fixed exits everyone knows plus 1 conditional (e.g. power the elevator). Standing in the zone
   for ~8s extracts you; damage interrupts it. Timer runs out = MIA (counts as death).
 - **Extract kinds** (#98): each extract dict has a `kind` and a `hidden` flag. Assembled maps have 3-4 extracts:
@@ -860,9 +861,11 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   On the pad, A on bag-grid armor wears it (#394) and A = quick-move otherwise; the rest of controller slot management
   belongs to #82.
 - Bulky **materials** are only usable at **hub benches** (gunsmith, armory, workshop; benches upgrade too). Gear has
-  upgrade levels +1 to +5 and mod slots (scope, mag, barrel). Upgraded gear is lost on death like anything else.
+  upgrade levels +1 to +5. Weapon mods are attachments: muzzle, optic and magazine, with only muzzle and magazine
+  on pistols (grill Q65; see Weapon attachments). Upgraded gear is lost on death like anything else.
 - **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.
-- NPC traders only. Player trading waits for a deliberate design (duping, real-money trading).
+- **Player trading** (grill round 12): direct face-to-face trade at the hub first, then a market board that takes a
+  fee. Not built yet; until then the NPC traders are the only buyers and sellers.
 
 ## Overworld (planned)
 
@@ -972,7 +975,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Prices drift by planet and by supply.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
 - **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
-- **Credit sinks:** repairs, fuel, insurance, docking fees and bribes.
+- **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades. No insurance in EA (grill Q22);
+  insurance and bribes come later. **Open:** docking fees. The EA sink list (grill Q25) leaves them out, but Free
+  Traders get cheaper docking (grill Q67).
 
 ### Reputation (witness-based, no morality meter)
 
@@ -984,7 +989,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 ### Bounties
 
-- NPC hunters scale with the bounty. Player bounties come later.
+- NPC hunters scale with the bounty. Player-placed bounties are in EA (grill Q57, Q63).
 - Attacking a player flags you Wanted (see Multiplayer and PvP).
 
 ### Contraband
@@ -994,14 +999,17 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Crew
 
 - Ship roles (gunner, engineer, medic), not raid followers.
-- Passenger and smuggling contracts come first. Raid-following allies come later, if ever.
+- EA contracts are fetch, kill, timed delivery and bounty (a starting set, not a cap); smuggling and passenger
+  contracts come after EA (grill Q76).
+  Raid-following allies come later, if ever.
 
 ### Crafting
 
 - Scrap and alien alloy become ammo, meds and parts, at the hub workbench or a ship crafting module.
-- **Decided (slice 1, #126):** five recipes, below. Parts and ship crafting modules are still **Open**.
+- **Decided (slice 1, #126):** five recipes, below.
   - 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
-  - **Open:** parts, and what a ship crafting module can make.
+  - **Decided (grill Q61):** parts are weapon attachments (done, #380) and ship modules, both made from blueprints.
+  - **Open:** what a ship crafting module can make.
 
 ### Progression
 
@@ -1116,7 +1124,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Open
 
 - Crafting needs fleshing out (above).
-- Player bounties and the player-pirate career are only named, not designed.
+- Player bounties are in EA (grill Q57, Q63), but their mechanics are not written up here yet; the player-pirate
+  career is only named, not designed.
 - Everything not written here is undecided; ask the owner before filling gaps.
 
 ## Prototype milestone
