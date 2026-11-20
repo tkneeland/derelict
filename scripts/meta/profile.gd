@@ -68,6 +68,8 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## Successful extracts per derelict dock id (#414, planet card slice); death and MIA never count. Missing in older saves = {}.
+var extracts := {}
 ## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
 ## static save_path, today's local behaviour.
 var path := ""
@@ -137,6 +139,11 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
 	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
+	var counts = data.get("extracts", {})
+	if typeof(counts) == TYPE_DICTIONARY:
+		for id in counts:
+			if typeof(counts[id]) in [TYPE_INT, TYPE_FLOAT] and int(counts[id]) > 0:
+				loaded.extracts[str(id)] = int(counts[id])
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
@@ -172,6 +179,7 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"extracts": extracts,
 		"learned": Array(learned),
 		"scav_ready_at": scav_ready_at,
 	}
@@ -312,9 +320,17 @@ func award_xp(amount: int) -> int:
 	return level() - before
 
 
-## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put.
-func apply_extract(raid_inventory: Inventory = null) -> void:
+## Successful extracts from derelict `id` (#414).
+func extract_count(id: StringName) -> int:
+	return int(extracts.get(str(id), 0))
+
+
+## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put. `dock_id` is the
+## derelict the raid was started from (#414): its extract count goes up by 1; empty (guided or debug start) counts nowhere.
+func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") -> void:
 	_adopt(raid_inventory)
+	if dock_id != &"":
+		extracts[str(dock_id)] = extract_count(dock_id) + 1
 	raid_in_progress = false
 	_move_all(loadout, stash)
 	_move_all(pouch, stash)

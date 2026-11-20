@@ -432,6 +432,7 @@ func dock() -> bool:
 		ship.place(d.position + Sector.UNDOCK_OFFSET, 0.0) # a raid result puts you back beside the derelict
 		persist()
 		ShipState.raid_from_space = true
+		ShipState.raid_dock = d.id
 		Profile.get_current().begin_raid()
 		_go(RAID_SCENE)
 	return true
