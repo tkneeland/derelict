@@ -21,8 +21,7 @@ godot --headless --path . --export-release "Linux" build/derelict.x86_64
 ```
 
 The presets hold no secrets: the Steam app id, signing identity and notarization fields are blank for the owner to fill
-in. The macOS preset is universal, which Godot only exports with Import ETC2 ASTC enabled in Project Settings (Rendering >
-Textures > VRAM Compression); that `project.godot` change is a follow-up, so the macOS export errors until then. The bundle
+in. The macOS preset is universal, so `project.godot` enables Import ETC2 ASTC (Rendering > Textures > VRAM Compression). The bundle
 id `com.derelict.game` is a placeholder; replace it. Unsigned macOS builds need signing and notarizing before they run on other Macs.
 
 <!-- atlas-v3:readme:start -->
