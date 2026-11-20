@@ -62,6 +62,11 @@ func _make_entries() -> Array:
 	if salvage_mode:
 		for s in Workbench.salvageable(profile).slice(0, SALVAGE_ROWS):
 			out.append({"salvage": s})
+		for s in profile.stash.items(): # #420: scav issue stays listed, greyed out, with the reason; listed after the salvageable rows
+			if out.size() >= SALVAGE_ROWS:
+				break
+			if s.scav:
+				out.append({"salvage": s})
 		return out
 	for r in Workbench.recipes(profile):
 		out.append({"recipe": r})
@@ -168,6 +173,8 @@ func salvage_text(s: ItemStack) -> String:
 	for pair in Workbench.salvage_yield(s):
 		parts.append("%d %s" % [pair[1], ItemRegistry.get_def(pair[0]).name])
 	var item := s.def.name if s.count == 1 else "%s x%d" % [s.def.name, s.count]
+	if s.scav: # #420: say why the row is disabled
+		return "%s\nScav issue: can't be salvaged" % item
 	if Workbench.salvage_status(profile, s) == Workbench.HAS_ATTACHMENTS: # #380: say why the row is disabled
 		return "%s\nRemove attachments first" % item
 	var head := ("Sure? %s" % item) if s == _armed else ("Salvage %s" % item)
@@ -271,6 +278,11 @@ func craft(i: int) -> void:
 
 ## A salvage row was pressed (#379): a stack above the confirm value arms on the first press and salvages on the second.
 func _salvage_row(s: ItemStack) -> void:
+	if s.scav: # #420: never armed, never salvaged (the row is disabled; this guards a pad or scripted press)
+		_armed = null
+		_status.text = "Scav issue can't be salvaged"
+		refresh()
+		return
 	if Workbench.needs_confirm(s) and _armed != s:
 		_armed = s
 		_status.text = "Press again to salvage %s%s" % [s.def.name, " (loses its perk)" if s.perk != &"" else ""]
