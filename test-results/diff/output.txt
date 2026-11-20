@@ -1,4 +1,4 @@
-HEAD 92de4a7; #439's own change = diff from the merged main parent (HEAD^2) to HEAD
+HEAD cc4e708; #439's own change = diff from the merged main parent (HEAD^2) to HEAD
 $ git diff --stat HEAD^2 HEAD -- docs/design.md
  docs/design.md | 29 +++++++++++++++++++----------
  1 file changed, 19 insertions(+), 10 deletions(-)
