@@ -1,0 +1,135 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: left stick moves
+PASS: right stick aims
+PASS: A jumps
+PASS: B crouches / drops
+PASS: X interacts
+PASS: Y reloads
+PASS: RB fires
+PASS: LB throws a grenade
+PASS: d-pad down uses a med
+PASS: right stick click toggles the flashlight
+PASS: Back opens the bag
+PASS: Start is the menu button (closes panels, continues from the result screen)
+PASS: A accepts and B backs out in menus
+PASS: Esc still cancels
+PASS: Space still accepts
+PASS: d-pad left / up / right pick weapons 1 / 2 / 3
+PASS: the d-pad is not bound to movement
+PASS: a key press makes keyboard/mouse the active device
+PASS: a pad button makes the pad the active device
+PASS: device_changed fires once with PAD
+PASS: a second pad press does not re-fire device_changed
+PASS: a key press switches back to KBM
+PASS: stick drift below the deadzone does not switch to the pad
+PASS: a stick pushed past the deadzone switches to the pad
+PASS: a mouse event with no movement does not switch
+PASS: moving the mouse switches back to KBM
+PASS: keyboard/mouse: the mouse aims
+PASS: precondition: the mouse is not straight below the player
+PASS: the right stick makes the pad active
+PASS: the right stick aims straight down over a still mouse
+PASS: the stick aim point sits at a fixed radius below the player
+PASS: a released stick keeps its aim; the still mouse stays ignored
+PASS: stick movement inside the 0.25 deadzone does not aim
+PASS: the stick pushed left aims and faces left
+PASS: precondition: aiming down with the stick
+PASS: moving the mouse makes keyboard/mouse active
+PASS: moving the mouse takes the aim back to the cursor
+PASS: the aim point is the cursor again
+PASS: pad B (ui_cancel) does not release the mouse in a raid
+PASS: precondition: slot 1 selected
+PASS: d-pad up selects weapon 2
+PASS: d-pad left selects weapon 1
+PASS: keyboard/mouse: the stash screen grants no focus
+PASS: the pad becoming active focuses the stash grid
+PASS: A on the focused stash cell moves the item to the loadout
+PASS: d-pad right walks the stash cells, then its focus neighbour is the loadout
+PASS: precondition: the loadout's first cell holds an item
+PASS: A on the loadout's first cell moves its item to the stash
+PASS: a key press takes the pad focus away
+PASS: keyboard/mouse: the trader tab and stock are FOCUS_NONE
+PASS: pad: the trader tab and every stock button are FOCUS_ALL
+PASS: d-pad Right from the loadout grid focuses the Trader tab
+PASS: A on the tab opens the trader
+PASS: Down from the tab focuses the first stock row
+PASS: the worn gun's repair row is pad-focusable
+PASS: Down walks to the last stock row
+PASS: A on a stock row buys it
+PASS: Down from the last stock row reaches the repair row
+PASS: A on the repair row repairs it
+PASS: focus is on a live control after the repair rows rebuild
+PASS: Left returns to the loadout grid
+PASS: keyboard/mouse releases pad focus from the trader controls
+PASS: keyboard/mouse: bench and replay are FOCUS_NONE
+PASS: pad: bench and replay are FOCUS_ALL
+PASS: A on the Trader tab opens the trader first
+PASS: d-pad Right from the Trader tab focuses Workbench
+PASS: Right and Up from Workbench stay on it
+PASS: A on Workbench opens the panel
+PASS: opening the Workbench closes the Trader
+PASS: a row short of inputs takes no focus
+PASS: Down with no usable rows reaches the header's Salvage button (#379)
+PASS: and stays there
+PASS: Up from the Salvage button returns to the toggle
+PASS: scrap placed in the stash
+PASS: scrap placed in the stash
+PASS: a craftable row takes focus
+PASS: Down, Down from Workbench walks the header button, then the first usable recipe row
+PASS: Up from the first row is the header button above it
+PASS: B from a recipe row returns to the Workbench toggle
+PASS: Left from a recipe row returns to the Workbench toggle
+PASS: A on the ammo row spends 2 scrap
+PASS: A on the ammo row adds 60 ammo
+PASS: with 0 scrap the row is disabled and unfocusable
+PASS: focus leaves a row that just became disabled, onto the toggle
+PASS: a rifle in the stash
+PASS: A on the header button opens Salvage
+PASS: the rifle's salvage row takes pad focus
+PASS: first A only arms the rifle
+PASS: second A salvages it into 11 scrap
+PASS: focus stays in the panel after the row is freed (@Button@266:<Button#157454174099>)
+PASS: A on the header button returns to the recipes
+PASS: Left from Workbench returns to the Trader tab
+PASS: Down from the armor slots still lands on the exit, never on Replay tutorial
+PASS: from the exit, Replay tutorial is one d-pad press away (Up or Left)
+PASS: Up from Replay tutorial returns to the armor slots
+PASS: tutorial done before the replay
+PASS: A on Replay tutorial resets the tutorial and starts the raid
+PASS: keyboard/mouse releases bench and replay focus
+PASS: keyboard/mouse releases recipe row and header button focus
+PASS: keyboard/mouse: the bag opens without pad focus
+PASS: pad: the bag takes focus when it opens
+PASS: A moves the item under the pad cursor to the pouch
+PASS: A in the bag does not make the player jump
+PASS: a key press takes the pad focus away from the bag
+PASS: the pad becoming active again focuses the open bag
+PASS: B closes the bag without releasing the mouse
+PASS: the pad cursor resting on a gun puts it in focus
+PASS: A on a scope starts the mount swap and closes the bag
+PASS: the scope stays in the bag until the swap ends
+PASS: the swap survives the physics frames after the pad A that started it
+PASS: the cursor on the rifle puts it in focus
+PASS: Left off the bag grid's first column lands on the MUZ box
+PASS: B backs out to the bag grid, the bag stays open
+PASS: Right backs out to the bag grid too
+PASS: Up on the first box stays there
+PASS: A on the empty MUZ box does nothing
+PASS: Down walks to the OPT box, the rifle still in focus
+PASS: A on the filled OPT box starts the removal swap and closes the bag
+PASS: the swap survives the physics frames after that A; nothing moved yet
+PASS: after 3 s the scope is off the rifle and in the bag
+PASS: keyboard/mouse: the three attachment boxes take no focus
+PASS: pad: the attachment boxes are focusable
+PASS: Right from the last armor box reaches the MUZ box
+PASS: Down walks the boxes to MAG
+PASS: Right from a box reaches the pouch
+PASS: Left from the pouch returns to the boxes
+PASS: the gun in focus is the loadout's rifle
+PASS: A on the empty OPT box does nothing
+PASS: A on the filled MUZ box detaches the suppressor at once, into the rifle's grid
+PASS: A on the scope in the stash mounts it on the rifle in focus
+PASS: and the change is saved
+PASS: a key press makes the boxes unfocusable again
+pad tests: 132 checks, 0 failed

@@ -1,0 +1,432 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: bp_ammo_cache is a registered single-stack item with a value
+PASS: bp_ammo_cache describes learning it
+PASS: bp_ammo_cache has an icon
+PASS: short label BAC is unique
+PASS: bp_medkit_assembly is a registered single-stack item with a value
+PASS: bp_medkit_assembly describes learning it
+PASS: bp_medkit_assembly has an icon
+PASS: short label BMD is unique
+PASS: bp_plate_carrier is a registered single-stack item with a value
+PASS: bp_plate_carrier describes learning it
+PASS: bp_plate_carrier has an icon
+PASS: short label BPC is unique
+PASS: bp_ext_mag is a registered single-stack item with a value
+PASS: bp_ext_mag describes learning it
+PASS: bp_ext_mag has an icon
+PASS: short label BXM is unique
+PASS: bp_scope is a registered single-stack item with a value
+PASS: bp_scope describes learning it
+PASS: bp_scope has an icon
+PASS: short label BSC is unique
+PASS: bp_suppressor is a registered single-stack item with a value
+PASS: bp_suppressor describes learning it
+PASS: bp_suppressor has an icon
+PASS: short label BSU is unique
+PASS: there are common and rare blueprints
+PASS: the plate carrier is rare, the ammo cache is common
+PASS: ammo is no blueprint
+PASS: bp_ammo_cache input alien_alloy exists
+PASS: bp_ammo_cache: output 300 <= input 600 (no credits created)
+PASS: bp_ammo_cache: output 300 > 40% of input 600
+PASS: bp_medkit_assembly input bandage exists
+PASS: bp_medkit_assembly: output 150 <= input 160 (no credits created)
+PASS: bp_medkit_assembly: output 150 > 40% of input 160
+PASS: bp_plate_carrier input alien_alloy exists
+PASS: bp_plate_carrier: output 1200 <= input 1200 (no credits created)
+PASS: bp_plate_carrier: output 1200 > 40% of input 1200
+PASS: bp_ext_mag input scrap exists
+PASS: bp_ext_mag: output 200 <= input 210 (no credits created)
+PASS: bp_ext_mag: output 200 > 40% of input 210
+PASS: bp_scope input scrap exists
+PASS: bp_scope: output 250 <= input 270 (no credits created)
+PASS: bp_scope: output 250 > 40% of input 270
+PASS: bp_suppressor input scrap exists
+PASS: bp_suppressor: output 350 <= input 360 (no credits created)
+PASS: bp_suppressor: output 350 > 40% of input 360
+PASS: CRATE entry ammo exists
+PASS: CRATE entry medkit exists
+PASS: CRATE entry bandage exists
+PASS: CRATE entry scrap exists
+PASS: CRATE entry alien_alloy exists
+PASS: CRATE entry frag exists
+PASS: CRATE entry battery exists
+PASS: CRATE entry pistol exists
+PASS: CRATE entry smg exists
+PASS: CRATE entry rifle exists
+PASS: CRATE entry cap exists
+PASS: CRATE entry helmet exists
+PASS: CRATE entry vest exists
+PASS: CRATE entry plate exists
+PASS: CRATE entry pants exists
+PASS: CRATE entry greaves exists
+PASS: CRATE entry runners exists
+PASS: CRATE entry combat_boots exists
+PASS: VAULT entry rifle exists
+PASS: VAULT entry medkit exists
+PASS: VAULT entry alien_alloy exists
+PASS: VAULT entry helmet exists
+PASS: VAULT entry plate exists
+PASS: VAULT entry greaves exists
+PASS: VAULT entry combat_boots exists
+PASS: CAPTAIN_HIGH entry rifle exists
+PASS: CAPTAIN_HIGH entry medkit exists
+PASS: CAPTAIN_HIGH entry alien_alloy exists
+PASS: CAPTAIN_HIGH entry helmet exists
+PASS: CAPTAIN_HIGH entry plate exists
+PASS: MOB_GUN entry pistol exists
+PASS: MOB_GUN entry smg exists
+PASS: MOB_GUN entry rifle exists
+PASS: MOB_ARMOR entry cap exists
+PASS: MOB_ARMOR entry helmet exists
+PASS: MOB_ARMOR entry vest exists
+PASS: MOB_ARMOR entry plate exists
+PASS: MOB_ARMOR entry pants exists
+PASS: MOB_ARMOR entry greaves exists
+PASS: MOB_ARMOR entry runners exists
+PASS: MOB_ARMOR entry combat_boots exists
+PASS: CRAWLER entry scrap exists
+PASS: CRAWLER entry alien_alloy exists
+PASS: SPITTER entry scrap exists
+PASS: SPITTER entry alien_alloy exists
+PASS: BRUTE entry alien_alloy exists
+PASS: BRUTE entry scrap exists
+PASS: BRUTE entry vest exists
+PASS: BRUTE entry plate exists
+PASS: SCAV entry bandage exists
+PASS: SCAV entry scrap exists
+PASS: SCAV entry medkit exists
+PASS: SCAV entry frag exists
+PASS: SCAV entry cap exists
+PASS: SCAV entry vest exists
+PASS: SCAV entry alien_alloy exists
+PASS: SCAV_GUN entry pistol exists
+PASS: SCAV_GUN entry smg exists
+PASS: COMMON_BLUEPRINTS entry bp_ammo_cache exists
+PASS: COMMON_BLUEPRINTS entry bp_medkit_assembly exists
+PASS: RARE_BLUEPRINTS entry bp_plate_carrier exists
+PASS: RARE_BLUEPRINTS entry bp_ext_mag exists
+PASS: RARE_BLUEPRINTS entry bp_scope exists
+PASS: RARE_BLUEPRINTS entry bp_suppressor exists
+PASS: the common blueprint roll holds only common blueprints (bp_ammo_cache)
+PASS: the common blueprint roll holds only common blueprints (bp_medkit_assembly)
+PASS: the rare blueprint roll holds only rare blueprints (bp_plate_carrier)
+PASS: the rare blueprint roll holds only rare blueprints (bp_ext_mag)
+PASS: the rare blueprint roll holds only rare blueprints (bp_scope)
+PASS: the rare blueprint roll holds only rare blueprints (bp_suppressor)
+PASS: CRATE has no rare blueprint (ammo)
+PASS: CRATE has no rare blueprint (medkit)
+PASS: CRATE has no rare blueprint (bandage)
+PASS: CRATE has no rare blueprint (scrap)
+PASS: CRATE has no rare blueprint (alien_alloy)
+PASS: CRATE has no rare blueprint (frag)
+PASS: CRATE has no rare blueprint (battery)
+PASS: CRATE has no rare blueprint (pistol)
+PASS: CRATE has no rare blueprint (smg)
+PASS: CRATE has no rare blueprint (rifle)
+PASS: CRATE has no rare blueprint (cap)
+PASS: CRATE has no rare blueprint (helmet)
+PASS: CRATE has no rare blueprint (vest)
+PASS: CRATE has no rare blueprint (plate)
+PASS: CRATE has no rare blueprint (pants)
+PASS: CRATE has no rare blueprint (greaves)
+PASS: CRATE has no rare blueprint (runners)
+PASS: CRATE has no rare blueprint (combat_boots)
+PASS: MOB_GUN has no rare blueprint (pistol)
+PASS: MOB_GUN has no rare blueprint (smg)
+PASS: MOB_GUN has no rare blueprint (rifle)
+PASS: MOB_ARMOR has no rare blueprint (cap)
+PASS: MOB_ARMOR has no rare blueprint (helmet)
+PASS: MOB_ARMOR has no rare blueprint (vest)
+PASS: MOB_ARMOR has no rare blueprint (plate)
+PASS: MOB_ARMOR has no rare blueprint (pants)
+PASS: MOB_ARMOR has no rare blueprint (greaves)
+PASS: MOB_ARMOR has no rare blueprint (runners)
+PASS: MOB_ARMOR has no rare blueprint (combat_boots)
+PASS: CRAWLER has no rare blueprint (scrap)
+PASS: CRAWLER has no rare blueprint (alien_alloy)
+PASS: SPITTER has no rare blueprint (scrap)
+PASS: SPITTER has no rare blueprint (alien_alloy)
+PASS: BRUTE has no rare blueprint (alien_alloy)
+PASS: BRUTE has no rare blueprint (scrap)
+PASS: BRUTE has no rare blueprint (vest)
+PASS: BRUTE has no rare blueprint (plate)
+PASS: SCAV has no rare blueprint (bandage)
+PASS: SCAV has no rare blueprint (scrap)
+PASS: SCAV has no rare blueprint (medkit)
+PASS: SCAV has no rare blueprint (frag)
+PASS: SCAV has no rare blueprint (cap)
+PASS: SCAV has no rare blueprint (vest)
+PASS: SCAV has no rare blueprint (alien_alloy)
+PASS: SCAV_GUN has no rare blueprint (pistol)
+PASS: SCAV_GUN has no rare blueprint (smg)
+PASS: COMMON_BLUEPRINTS has no rare blueprint (bp_ammo_cache)
+PASS: COMMON_BLUEPRINTS has no rare blueprint (bp_medkit_assembly)
+PASS: crate seed 38 holds no rare blueprint
+PASS: crate seed 57 holds no rare blueprint
+PASS: crate seed 67 holds no rare blueprint
+PASS: crate seed 85 holds no rare blueprint
+PASS: crate seed 104 holds no rare blueprint
+PASS: crate seed 112 holds no rare blueprint
+PASS: crate seed 117 holds no rare blueprint
+PASS: crate seed 119 holds no rare blueprint
+PASS: crate seed 121 holds no rare blueprint
+PASS: crate seed 147 holds no rare blueprint
+PASS: crate seed 168 holds no rare blueprint
+PASS: crate seed 195 holds no rare blueprint
+PASS: crate seed 206 holds no rare blueprint
+PASS: crate seed 234 holds no rare blueprint
+PASS: crate seed 237 holds no rare blueprint
+PASS: crate seed 256 holds no rare blueprint
+PASS: crate seed 294 holds no rare blueprint
+PASS: crate seed 326 holds no rare blueprint
+PASS: crate seed 333 holds no rare blueprint
+PASS: crate seed 360 holds no rare blueprint
+PASS: crate seed 370 holds no rare blueprint
+PASS: crate seed 393 holds no rare blueprint
+PASS: crate seed 395 holds no rare blueprint
+PASS: crate seed 406 holds no rare blueprint
+PASS: crate seed 410 holds no rare blueprint
+PASS: crate seed 441 holds no rare blueprint
+PASS: crate seed 445 holds no rare blueprint
+PASS: crate seed 464 holds no rare blueprint
+PASS: crate seed 493 holds no rare blueprint
+PASS: crate seed 494 holds no rare blueprint
+PASS: crate seed 521 holds no rare blueprint
+PASS: crate seed 529 holds no rare blueprint
+PASS: crate seed 535 holds no rare blueprint
+PASS: crate seed 548 holds no rare blueprint
+PASS: crate seed 583 holds no rare blueprint
+PASS: crate seed 589 holds no rare blueprint
+PASS: crate seed 591 holds no rare blueprint
+PASS: mob seed 12 holds no rare blueprint
+PASS: mob seed 29 holds no rare blueprint
+PASS: mob seed 55 holds no rare blueprint
+PASS: mob seed 87 holds no rare blueprint
+PASS: mob seed 105 holds no rare blueprint
+PASS: mob seed 115 holds no rare blueprint
+PASS: mob seed 144 holds no rare blueprint
+PASS: mob seed 146 holds no rare blueprint
+PASS: mob seed 188 holds no rare blueprint
+PASS: mob seed 191 holds no rare blueprint
+PASS: mob seed 197 holds no rare blueprint
+PASS: mob seed 206 holds no rare blueprint
+PASS: mob seed 228 holds no rare blueprint
+PASS: mob seed 256 holds no rare blueprint
+PASS: mob seed 268 holds no rare blueprint
+PASS: mob seed 281 holds no rare blueprint
+PASS: mob seed 297 holds no rare blueprint
+PASS: mob seed 298 holds no rare blueprint
+PASS: mob seed 326 holds no rare blueprint
+PASS: mob seed 395 holds no rare blueprint
+PASS: mob seed 398 holds no rare blueprint
+PASS: mob seed 413 holds no rare blueprint
+PASS: mob seed 463 holds no rare blueprint
+PASS: mob seed 477 holds no rare blueprint
+PASS: mob seed 491 holds no rare blueprint
+PASS: mob seed 494 holds no rare blueprint
+PASS: mob seed 521 holds no rare blueprint
+PASS: mob seed 529 holds no rare blueprint
+PASS: mob seed 538 holds no rare blueprint
+PASS: mob seed 549 holds no rare blueprint
+PASS: mob seed 550 holds no rare blueprint
+PASS: mob seed 555 holds no rare blueprint
+PASS: mob seed 567 holds no rare blueprint
+PASS: mob seed 572 holds no rare blueprint
+PASS: mob seed 584 holds no rare blueprint
+PASS: mob seed 589 holds no rare blueprint
+PASS: crawler seed 26 holds no rare blueprint
+PASS: crawler seed 63 holds no rare blueprint
+PASS: crawler seed 73 holds no rare blueprint
+PASS: crawler seed 77 holds no rare blueprint
+PASS: crawler seed 118 holds no rare blueprint
+PASS: crawler seed 127 holds no rare blueprint
+PASS: crawler seed 135 holds no rare blueprint
+PASS: crawler seed 172 holds no rare blueprint
+PASS: crawler seed 189 holds no rare blueprint
+PASS: crawler seed 200 holds no rare blueprint
+PASS: crawler seed 221 holds no rare blueprint
+PASS: crawler seed 231 holds no rare blueprint
+PASS: crawler seed 233 holds no rare blueprint
+PASS: crawler seed 247 holds no rare blueprint
+PASS: crawler seed 278 holds no rare blueprint
+PASS: crawler seed 306 holds no rare blueprint
+PASS: crawler seed 307 holds no rare blueprint
+PASS: crawler seed 311 holds no rare blueprint
+PASS: crawler seed 337 holds no rare blueprint
+PASS: crawler seed 342 holds no rare blueprint
+PASS: crawler seed 351 holds no rare blueprint
+PASS: crawler seed 386 holds no rare blueprint
+PASS: crawler seed 395 holds no rare blueprint
+PASS: crawler seed 411 holds no rare blueprint
+PASS: crawler seed 428 holds no rare blueprint
+PASS: crawler seed 431 holds no rare blueprint
+PASS: crawler seed 433 holds no rare blueprint
+PASS: crawler seed 439 holds no rare blueprint
+PASS: crawler seed 440 holds no rare blueprint
+PASS: crawler seed 471 holds no rare blueprint
+PASS: crawler seed 480 holds no rare blueprint
+PASS: crawler seed 493 holds no rare blueprint
+PASS: crawler seed 520 holds no rare blueprint
+PASS: crawler seed 575 holds no rare blueprint
+PASS: crawler seed 582 holds no rare blueprint
+PASS: spitter seed 26 holds no rare blueprint
+PASS: spitter seed 63 holds no rare blueprint
+PASS: spitter seed 73 holds no rare blueprint
+PASS: spitter seed 77 holds no rare blueprint
+PASS: spitter seed 118 holds no rare blueprint
+PASS: spitter seed 127 holds no rare blueprint
+PASS: spitter seed 135 holds no rare blueprint
+PASS: spitter seed 172 holds no rare blueprint
+PASS: spitter seed 189 holds no rare blueprint
+PASS: spitter seed 200 holds no rare blueprint
+PASS: spitter seed 221 holds no rare blueprint
+PASS: spitter seed 231 holds no rare blueprint
+PASS: spitter seed 233 holds no rare blueprint
+PASS: spitter seed 247 holds no rare blueprint
+PASS: spitter seed 278 holds no rare blueprint
+PASS: spitter seed 306 holds no rare blueprint
+PASS: spitter seed 307 holds no rare blueprint
+PASS: spitter seed 311 holds no rare blueprint
+PASS: spitter seed 337 holds no rare blueprint
+PASS: spitter seed 342 holds no rare blueprint
+PASS: spitter seed 351 holds no rare blueprint
+PASS: spitter seed 386 holds no rare blueprint
+PASS: spitter seed 395 holds no rare blueprint
+PASS: spitter seed 411 holds no rare blueprint
+PASS: spitter seed 428 holds no rare blueprint
+PASS: spitter seed 431 holds no rare blueprint
+PASS: spitter seed 433 holds no rare blueprint
+PASS: spitter seed 439 holds no rare blueprint
+PASS: spitter seed 440 holds no rare blueprint
+PASS: spitter seed 471 holds no rare blueprint
+PASS: spitter seed 480 holds no rare blueprint
+PASS: spitter seed 493 holds no rare blueprint
+PASS: spitter seed 520 holds no rare blueprint
+PASS: spitter seed 575 holds no rare blueprint
+PASS: spitter seed 582 holds no rare blueprint
+PASS: brute seed 13 holds no rare blueprint
+PASS: brute seed 46 holds no rare blueprint
+PASS: brute seed 58 holds no rare blueprint
+PASS: brute seed 60 holds no rare blueprint
+PASS: brute seed 81 holds no rare blueprint
+PASS: brute seed 147 holds no rare blueprint
+PASS: brute seed 163 holds no rare blueprint
+PASS: brute seed 168 holds no rare blueprint
+PASS: brute seed 169 holds no rare blueprint
+PASS: brute seed 178 holds no rare blueprint
+PASS: brute seed 187 holds no rare blueprint
+PASS: brute seed 204 holds no rare blueprint
+PASS: brute seed 280 holds no rare blueprint
+PASS: brute seed 294 holds no rare blueprint
+PASS: brute seed 296 holds no rare blueprint
+PASS: brute seed 303 holds no rare blueprint
+PASS: brute seed 332 holds no rare blueprint
+PASS: brute seed 336 holds no rare blueprint
+PASS: brute seed 339 holds no rare blueprint
+PASS: brute seed 361 holds no rare blueprint
+PASS: brute seed 370 holds no rare blueprint
+PASS: brute seed 393 holds no rare blueprint
+PASS: brute seed 419 holds no rare blueprint
+PASS: brute seed 428 holds no rare blueprint
+PASS: brute seed 451 holds no rare blueprint
+PASS: brute seed 453 holds no rare blueprint
+PASS: brute seed 473 holds no rare blueprint
+PASS: brute seed 482 holds no rare blueprint
+PASS: brute seed 491 holds no rare blueprint
+PASS: brute seed 497 holds no rare blueprint
+PASS: brute seed 511 holds no rare blueprint
+PASS: brute seed 535 holds no rare blueprint
+PASS: brute seed 545 holds no rare blueprint
+PASS: brute seed 548 holds no rare blueprint
+PASS: brute seed 566 holds no rare blueprint
+PASS: brute seed 572 holds no rare blueprint
+PASS: brute seed 583 holds no rare blueprint
+PASS: brute seed 588 holds no rare blueprint
+PASS: brute seed 595 holds no rare blueprint
+PASS: scav seed 12 holds no rare blueprint
+PASS: scav seed 18 holds no rare blueprint
+PASS: scav seed 23 holds no rare blueprint
+PASS: scav seed 26 holds no rare blueprint
+PASS: scav seed 63 holds no rare blueprint
+PASS: scav seed 73 holds no rare blueprint
+PASS: scav seed 113 holds no rare blueprint
+PASS: scav seed 127 holds no rare blueprint
+PASS: scav seed 135 holds no rare blueprint
+PASS: scav seed 145 holds no rare blueprint
+PASS: scav seed 156 holds no rare blueprint
+PASS: scav seed 165 holds no rare blueprint
+PASS: scav seed 172 holds no rare blueprint
+PASS: scav seed 190 holds no rare blueprint
+PASS: scav seed 220 holds no rare blueprint
+PASS: scav seed 231 holds no rare blueprint
+PASS: scav seed 233 holds no rare blueprint
+PASS: scav seed 246 holds no rare blueprint
+PASS: scav seed 247 holds no rare blueprint
+PASS: scav seed 261 holds no rare blueprint
+PASS: scav seed 337 holds no rare blueprint
+PASS: scav seed 367 holds no rare blueprint
+PASS: scav seed 377 holds no rare blueprint
+PASS: scav seed 395 holds no rare blueprint
+PASS: scav seed 404 holds no rare blueprint
+PASS: scav seed 422 holds no rare blueprint
+PASS: scav seed 439 holds no rare blueprint
+PASS: scav seed 445 holds no rare blueprint
+PASS: scav seed 471 holds no rare blueprint
+PASS: scav seed 476 holds no rare blueprint
+PASS: scav seed 493 holds no rare blueprint
+PASS: scav seed 501 holds no rare blueprint
+PASS: scav seed 527 holds no rare blueprint
+PASS: scav seed 550 holds no rare blueprint
+PASS: scav seed 551 holds no rare blueprint
+PASS: scav seed 572 holds no rare blueprint
+PASS: scav seed 575 holds no rare blueprint
+PASS: scav seed 584 holds no rare blueprint
+PASS: scav seed 597 holds no rare blueprint
+PASS: common blueprints do drop from crates and bodies (221 found)
+PASS: the captain can drop the rare blueprint (66 of 600)
+PASS: a vault crate can drop the rare blueprint (33 of 600)
+PASS: the same seed gives the same vault contents
+PASS: an unlearned blueprint in the stash is learnable
+PASS: no extra recipe before learning
+PASS: learning succeeds
+PASS: the recipe is learned
+PASS: the blueprint item is consumed
+PASS: the recipe joins the workbench list
+PASS: it sits after the built-in ones
+PASS: nothing left to learn
+PASS: learning one leaves the other blueprint
+PASS: no blueprint in the stash: nothing to learn
+PASS: a stack that is in no inventory cannot be learned
+PASS: a blueprint in the loadout is not learned (the stash only)
+PASS: a non-blueprint is not learned
+PASS: a duplicate of a learned blueprint is not consumed
+PASS: the duplicate stays as a stash item to sell or trade
+PASS: a client mirror never learns
+PASS: a learned recipe is saved and loaded
+PASS: the consumed blueprint stays consumed after load
+PASS: a learned recipe survives death
+PASS: and is still saved after death
+PASS: a save from before blueprints loads with none learned
+PASS: an unknown or duplicate id in a save is dropped
+PASS: a malformed learned list is ignored
+PASS: the learned recipe needs its inputs
+PASS: crafting it yields 300 ammo for 1 alloy
+PASS: the rare blueprint's recipe crafts a plate carrier
+PASS: an unlearned blueprint sells to the trader at 40% of its value (320)
+PASS: selling removes it and learns nothing
+PASS: a Learn row per blueprint in the stash
+PASS: the panel with learn rows is on screen
+PASS: learn row 5 stays inside the panel
+PASS: learn row line fits: "Learn Ammo Cache"
+PASS: learn row line fits: "new recipe: 5.56 Ammo"
+PASS: learn row font is a multiple of 8
+PASS: learn row 6 stays inside the panel
+PASS: learn row line fits: "Learn Plate Carrier"
+PASS: learn row line fits: "new recipe: Plate Carrier"
+PASS: learn row font is a multiple of 8
+PASS: pressing a learn row learns it and consumes the item
+PASS: the new recipe row replaces the learn row
+PASS: the other blueprint still has its learn row
+blueprint tests: 429 checks, 0 failed
