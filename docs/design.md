@@ -851,7 +851,7 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   magazine; pistols muzzle and magazine, R21 Q65). Upgraded gear is lost on death like anything else.
 - **Account XP** unlocks horizontal things only: trader tiers, bench upgrades, recipes, small perks. Never raw HP or damage.
 - Trading (R12): direct face-to-face trade at the hub first, then a market board that takes a fee. Not built yet; until
-  then NPC traders only.
+  then the NPC traders are the only buyers and sellers.
 
 ## Overworld (planned)
 
@@ -961,8 +961,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Prices drift by planet and by supply.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
 - **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
-- **Credit sinks (EA, R15 Q25):** market fee, repairs, fuel and stash upgrades, plus docking fees (kept from before;
-  the grill does not list them). No insurance in EA (R14 Q22); insurance and bribes come later.
+- **Credit sinks (EA, R15 Q25):** market fee, repairs, fuel and stash upgrades. No insurance in EA
+  (R14 Q22); insurance and bribes come later. Docking fees: not decided (the EA list leaves them out; R21 Q67 gives
+  Free Traders cheaper docking).
 
 ### Reputation (witness-based, no morality meter)
 
