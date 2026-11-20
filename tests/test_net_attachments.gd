@@ -37,6 +37,9 @@ var A: NetRaid
 var B: NetRaid
 var a_id := 0
 var b_id := 0
+## Loose attachments the level's own loot rolled into its containers at the start (crates and vault crates roll them,
+## LootTable.ATTACHMENTS): _loose counts only the ones the scenarios moved.
+var _level_loose := {}
 
 
 func _initialize() -> void:
@@ -182,7 +185,18 @@ func _start() -> bool:
 	b_id = H.b_id
 	if not await H.wait(func() -> bool: return A.client.own_tick >= 0 and B.client.own_tick >= 0, "both own-state mirrors"):
 		return false
-	return await H.settle()
+	if not await H.settle():
+		return false
+	for id in Attachments.ids():
+		var n := 0
+		for n_c in S.get_tree().get_nodes_in_group(LootContainer.GROUP):
+			var c := n_c as LootContainer
+			if c != null and S.is_ancestor_of(c):
+				for s in c.inventory.items():
+					if s.def.id == id:
+						n += s.count
+		_level_loose[id] = n
+	return true
 
 
 func check_arming() -> bool:
@@ -532,9 +546,10 @@ func _world() -> String:
 	return ";".join(rows)
 
 
-## Loose units of item `id` in every server inventory (avatars' bags and pouches, every container).
+## Loose units of item `id` in every server inventory (avatars' bags and pouches, every container), less the ones the
+## level's loot rolled into its containers (_level_loose, counted at the start).
 func _loose(id: StringName) -> int:
-	var n := 0
+	var n: int = -_level_loose.get(id, 0)
 	for inv: Inventory in _server_inventories():
 		for s in inv.items():
 			if s.def.id == id:

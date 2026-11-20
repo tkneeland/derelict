@@ -2,7 +2,8 @@ extends SceneTree
 ## Windowed capture of the weapon attachment boxes (#380): the raid bag and the stash screen, a rifle carrying a scope and
 ## an extended mag, then the pistol with its OPT box crossed out. Needs a display:
 ##   godot --path . -s tests/capture_attachments.gd
-## Saves PNGs under user://capture_attachments/ (printed with their absolute paths); the profile file is a temp one.
+## Saves PNGs under user://capture_attachments/, or the `-- --out=<dir>` directory (printed with their absolute paths);
+## the profile file is a temp one.
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const STASH_SCENE := preload("res://scenes/stash_screen.tscn")
@@ -16,7 +17,7 @@ func _initialize() -> void:
 	await process_frame
 	var old_path := Profile.save_path
 	Profile.save_path = TMP_PROFILE
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir()))
 	await capture_bag()
 	await capture_stash()
 	Profile.current = null
@@ -93,8 +94,16 @@ func capture_stash() -> void:
 		await process_frame
 
 
+## OUT, or the directory given as `-- --out=<dir>` (e.g. res://test-results/attachments-ui for committed evidence).
+func _out_dir() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			return a.trim_prefix("--out=")
+	return OUT
+
+
 func shot(name: String) -> void:
-	var path := ProjectSettings.globalize_path(OUT + "/" + name + ".png")
+	var path := ProjectSettings.globalize_path(_out_dir() + "/" + name + ".png")
 	var img := root.get_texture().get_image()
 	if img.save_png(path) != OK:
 		_failed = true
