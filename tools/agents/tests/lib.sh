@@ -62,7 +62,7 @@ EOF
 #  2 on Git Bash a Windows-style TMPDIR (C:\Users\..\Temp) becomes a POSIX path, because PATH="$T/bin:$PATH" splits on ':' and a
 #    drive letter silently drops the stub dir from PATH, so the REAL curl/gh ran (a live Discord error in discord-bugs.sh);
 #  3 hive_test_guard <seconds> arms a watchdog that kills the test (and its children) if it is still running, so a hang is a
-#    FAIL after HIVE_TEST_MAX s (default 240), never a stuck all.sh. `timeout` does not exist on Git Bash, so it is plain bash;
+#    FAIL after HIVE_TEST_MAX s (default 240; 900 on Git Bash, issue #412), never a stuck all.sh. `timeout` does not exist on Git Bash, so it is plain bash;
 #  4 hive_test_cleanup (the EXIT trap) kills every background job and child the test started, then removes the scratch dir.
 exec </dev/null
 # HIVE_OS and HIVE_GNU are probed here once and exported (hive-env.sh reuses them), so a test does not pay uname and `date --version`
@@ -86,7 +86,8 @@ hive_test_cleanup() { local p
   for p in $(jobs -p) $HIVE_TEST_PIDS; do hive_kill_tree "$p"; done
   [ -n "${T:-}" ] && rm -rf "$T"; return 0; }
 hive_test_guard() {  # hive_test_guard [seconds]: arm the watchdog and the traps
-  local parent=$$ max=${1:-${HIVE_TEST_MAX:-240}}
+  # default 240 s; 900 s on Git Bash (spawns are ~10x slower, hive-failover.sh alone takes 245-270 s on a loaded box, issue #412)
+  local parent=$$ max=${1:-${HIVE_TEST_MAX:-$([ "$HIVE_TEST_WIN" = 1 ] && echo 900 || echo 240)}}
   trap 'hive_test_cleanup' EXIT; trap 'exit 143' INT TERM
   ( i=0; while [ "$i" -lt "$max" ] && kill -0 "$parent" 2>/dev/null; do sleep 1; i=$((i+1)); done
     if kill -0 "$parent" 2>/dev/null; then echo "FAIL watchdog: ${0##*/} still running after ${max}s, killed" >&2; for k in $(hive_kids "$parent"); do [ "$k" = "$BASHPID" ] || hive_kill_tree "$k"; done   # a trap does not run under a foreground child: kill the children first
