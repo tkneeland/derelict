@@ -11,6 +11,7 @@ extends SceneTree
 ##   R5: after the window the login is refused played and the avatar stays held
 ##   R6: after death the login is refused played
 ##   R7: ENet reissuing a held avatar's id to a first join is refused in_use and touches nothing
+##   R8: a held avatar logging in after the clock ran out, or the raid ended, is refused raid_over (not played) (#485)
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const SEED := NetHarness.SEED
@@ -38,6 +39,7 @@ func _initialize() -> void:
 		await scenario_after_window()
 		await scenario_after_death()
 		await scenario_id_reuse()
+		await scenario_raid_over()
 	H.cleanup()
 	print("net reconnect tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
@@ -132,6 +134,21 @@ func test_units() -> void:
 	(srv.peers[8] as NetServer.Peer).net_id = 7 # as if ENet had reissued 7 to avatar 8's old link
 	srv.reattach(8, 99)
 	check(srv.entity_of(7) == 7 and srv.entity_of(99) == 8, "U4: reattach keeps another avatar's live link under a reissued transport id")
+	# U5 (#485): the old session's throttle and history state does not carry into the reattached one.
+	srv.add_peer(9, null, false)
+	var pt: NetServer.Peer = srv.peers[9]
+	pt.intent_window = 33
+	pt.intent_count = 17
+	pt.raid_window = 33
+	pt.raid_count = NetServer.MAX_RAID_INTENTS_PER_SECOND
+	pt.history = {10: Vector2.ONE, 11: Vector2.ONE}
+	pt.over_ticks = 5
+	pt.repeated_ticks = 4
+	srv.reattach(9, 50)
+	check(pt.intent_window == -1 and pt.intent_count == 0 and pt.raid_window == -1 and pt.raid_count == 0,
+		"U5: the intent and raid-intent throttle windows restart on a reattach")
+	check(pt.history.is_empty() and pt.over_ticks == 0 and pt.repeated_ticks == 0,
+		"U5: the position history and the over/repeated tick counters restart on a reattach")
 	raid.free()
 
 
@@ -223,11 +240,11 @@ func scenario_second_window() -> void:
 	print("-- R3 a second drop opens a new window")
 	var a_id := H.a_id
 	var pa := _peer(a_id)
-	var old := pa.net_id
+	check(pa.disconnected and pa.net_id == 0, "R3: a held avatar has no transport id (#485)")
 	var A3 := _login("A3", "t_a")
 	await H.wait(func() -> bool: return A3.client != null and not pa.disconnected and A3.profile != null, "A3 to be reattached")
-	check(A3.my_id == a_id and S.server.entity_of(old) == 0 and S.server.entity_of(pa.net_id) == a_id,
-		"R3: A3 reattached to the same avatar; the old transport id maps to nothing")
+	check(A3.my_id == a_id and pa.net_id != 0 and S.server.entity_of(pa.net_id) == a_id,
+		"R3: A3 reattached to the same avatar; its transport id maps to it")
 	_a2 = A3
 
 
@@ -286,13 +303,41 @@ func scenario_id_reuse() -> void:
 	var pid := "t_r7"
 	S._unaccepted[a_id] = 0.0 # as _on_peer_connected would for a new transport peer that happened to get this id
 	S._on_peer_packet(a_id, NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, S.config.get("token", ""), NetAuth.KIND_DEV, pid.to_utf8_buffer()))
-	check(S.refused == refused0 + 1 and S.server.peers.size() == peers0 and _peer(a_id) == pa and pa.avatar == avatar and pa.disconnected,
-		"R7: a first join under a held avatar's id is refused (in_use); the held Peer and its avatar are untouched")
+	# #485: no live transport link sits behind a_id (the drop already happened), so the refusal is neither counted nor logged.
+	check(S.refused == refused0 and S.server.peers.size() == peers0 and _peer(a_id) == pa and pa.avatar == avatar and pa.disconnected,
+		"R7: a first join under a held avatar's id is refused with nothing to tell; not counted; the held Peer and its avatar are untouched")
 	# The reattach path has the same guard: a login for the held A arriving on a transport id that is another avatar's id.
 	var b_id := H.b_id
 	var pb := _peer(b_id)
 	S._unaccepted[b_id] = 0.0
 	refused0 = S.refused
 	S._on_peer_packet(b_id, NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, S.config.get("token", ""), NetAuth.KIND_DEV, "t_a".to_utf8_buffer()))
-	check(S.refused == refused0 + 1 and pa.disconnected and pa.net_id != b_id and _peer(b_id) == pb and S.server.entity_of(b_id) != a_id,
-		"R7: a held avatar's login on another avatar's transport id is refused (in_use) and neither avatar is touched")
+	check(S.refused == refused0 and pa.disconnected and pa.net_id != b_id and _peer(b_id) == pb and S.server.entity_of(b_id) != a_id,
+		"R7: a held avatar's login on another avatar's (dropped) transport id is refused (in_use), not counted, and neither avatar is touched")
+
+
+func scenario_raid_over() -> void:
+	print("-- R8 a held avatar logging in after the clock ran out or the raid ended (#485)")
+	var a_id := H.a_id
+	var pa := _peer(a_id)
+	check(pa.disconnected and pa.net_id == 0 and S._reattachable(pa), "R8: A is held, inside its window, with no transport id")
+	S.set_physics_process(false) # no server tick between the clock or flag and the login (a tick would settle the held run)
+	var refused0 := S.refused
+	var left := S.rules.time_left
+	S.rules.time_left = 0.0
+	var A5 := _login("A5", "t_a")
+	await H.wait(func() -> bool: return A5.login_error != "", "A5 to be refused")
+	S.rules.time_left = left
+	check(S.refused == refused0 + 1 and A5.login_error == "raid_over" and A5.client == null and A5.profile == null,
+		"R8: the clock has run out: the held avatar's login is refused raid_over, not played")
+	check(pa.disconnected and pa.net_id == 0 and _peer(a_id) == pa, "R8: the held avatar is untouched by the refusal")
+	H.free_branch(A5)
+	S.raid_over = true
+	var A6 := _login("A6", "t_a")
+	await H.wait(func() -> bool: return A6.login_error != "", "A6 to be refused")
+	S.raid_over = false
+	check(A6.login_error == "raid_over" and A6.client == null and A6.profile == null,
+		"R8: the raid is over: the held avatar's login is refused raid_over, not played")
+	check(pa.disconnected and pa.net_id == 0 and _peer(a_id) == pa, "R8: the held avatar is still untouched")
+	H.free_branch(A6)
+	S.set_physics_process(true)
