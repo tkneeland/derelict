@@ -1,6 +1,7 @@
 # Technical plan: #457 Net: the blackout raid event reaches clients so the lights go out together
 
-Status: **draft, red-team PASS** (rev 4; the third round passed with non-blocking W1-W4, all applied). Red team: required by `docs/agents/planning.md` (the ticket is `conflict-risk`
+Status: **draft, red-team PASS** (rev 5; the third round passed on rev 3 with non-blocking W1-W4, applied in rev 4;
+rev 5 records the owner's standing-line decision). Red team: required by `docs/agents/planning.md` (the ticket is `conflict-risk`
 and the plan adds a server-to-client message, so it touches networking/server authority). Rev 1 was red-teamed once:
 REVISE, with one blocking finding (F1: the version bump breaks #493's exact version pin, which sat outside the declared
 scope) and eight non-blocking ones (F2-F9). Rev 2 folds in all nine (section 10).
@@ -59,7 +60,7 @@ on fbf54f2 matches line 228.
 | P7 | Client lights and ambience | Add the static helper `RaidEvents.show_lights(lights: Array, on: bool)`, which holds the visibility loop from `_set_lights` (`_set_lights` then calls it, so offline is unchanged). Add `NetRaid._apply_blackout(on)`: when `tint != null`, call `RaidEvents.show_lights(tint.get_meta("lights"), not on)`; when `ambience != null`, set `ambience.blackout = on`. `build_presentation()` connects `client.blackout_changed` to `_apply_blackout` and calls `_apply_blackout(client.blackout)` once after Ambience is built, so a presentation built after the event starts dark. Update the header comment ("Left out: blackout (RaidEvents does not reach clients), ..." at `net_raid.gd:1061`) to leave only LairLights, StalkerDread and damage numbers. | This answers the open question. The client's level lights are the list `Darkness.apply` returns as `tint.get_meta("lights")`, which `ShadowBudget` and `Ambience` already share. Offline's Main hands `RaidEvents.lights` the same list (`main.gd:91-93`). Only `RaidEvents` touches light `visible` (Ambience flickers energy, ShadowBudget toggles shadows), so nothing fights the hide. |
 | P8 | Client authority (AC3) | The client has no `RaidEvents`: `NetRaid.events` is only set in `start_server`. The only writer of `client.blackout` is the BLACKOUT event. The client's interact key keeps sending only the POWER raid intent, and nothing local changes until the server's event arrives. No client message, field or intent about the blackout is added. | D4 and the planning.md recommendation: the client sends input only and the server owns outcomes. |
 | P9 | Protocol | `PROTOCOL_VERSION` is the next free number: **18** if #493 landed 17 (expected), otherwise 17. Add the history entry to the `PROTOCOL_VERSION` comment ("vN (#457): the BLACKOUT event ...: a shape a v(N-1) peer would refuse as malformed, so the bump refuses it at the hello"), to `net_event.gd`'s header ("Protocol N (#457) adds ..."), and to design.md's protocol list. Every test that pins the previous version exactly is relaxed to `>=` its own number, keeping its point without pinning later bumps. On fbf54f2 that is `tests/test_net_attachments.gd:84` (`== 16`). #493's in-progress `tests/test_net_announce.gd:108` pins `== 17` (red team F1). At step 1 the worker runs `grep -rn "PROTOCOL_VERSION ==" tests/` on the rebased main and relaxes every hit. The new test pins nothing exactly either: U3 is `>=` (F2). | The ticket asks for a bump. A v(N-1) client would refuse the new kind mid-raid as malformed, so the hello refuses it cleanly instead. |
-| P10 | Blackout announcement lines (cross-ticket) | Once #493 is on main, add its line ids for the blackout trigger line ("BLACKOUT: the emergency lights are down. Find the power switch.") and "POWER RESTORED" to #493's single-sourced line table in `RaidEvents`, so the server's `announced` relay sends them live, as it does the surge, breach and supply lines. A late joiner gets no replay of the trigger line: it gets only #493's first-entry standing roll line (ROLL_BLACKOUT), and reattaches get none (#493's rule). `standing_line()` is left unchanged: it does not return the blackout trigger line while `blackout_left > 0` (unlike the breach line once a zone is sealed); changing that is an owner decision, not a worker choice. Update #493's `Line` enum comment ("The blackout trigger line and POWER RESTORED have no id yet (#457)"). Record this as `[SCOPE CHANGE]` on #457 at implementation start. Update `tests/test_net_announce.gd`'s line-table checks (lines ~89-90 and ~111-119 in #493's in-progress worktree) for the two new ids. **Approved** at planning by schans2 (2026-11-21): the lines are in scope, so the rev-2 fallback (leave them unsent) is dropped. | #493's contract excludes these lines ("Do not change the server blackout's early return ...; its announcement arrives with #457"). P1 makes the server call `_announce` for both, so #457 has to deal with them either way. |
+| P10 | Blackout announcement lines (cross-ticket) | Once #493 is on main, add its line ids for the blackout trigger line ("BLACKOUT: the emergency lights are down. Find the power switch.") and "POWER RESTORED" to #493's single-sourced line table in `RaidEvents`, so the server's `announced` relay sends them live, as it does the surge, breach and supply lines. **Standing line (schans2, 2026-11-21): the blackout matches the breach.** In #493's `RaidEvents.standing_line()`, add `if kind == Kind.BLACKOUT and blackout_left > 0: return <the blackout trigger line id>` beside the breach branch. So a peer's first entry during a running blackout is told the blackout trigger line (as a first entry into a sealed-breach raid is told the breach line); once the blackout has ended, `standing_line()` falls back to the roll line (ROLL_BLACKOUT). Reattaches still get no ANNOUNCE (#493's rule), and POWER RESTORED is never a standing line. Update #493's `Line` enum comment ("The blackout trigger line and POWER RESTORED have no id yet (#457)"). Record this as `[SCOPE CHANGE]` on #457 at implementation start. Update `tests/test_net_announce.gd`'s line-table checks (lines ~89-90 and ~111-119 in #493's in-progress worktree) for the two new ids. **Approved** at planning by schans2 (2026-11-21): the lines are in scope, so the rev-2 fallback (leave them unsent) is dropped. | #493's contract excludes these lines ("Do not change the server blackout's early return ...; its announcement arrives with #457"). P1 makes the server call `_announce` for both, so #457 has to deal with them either way. |
 | P11 | Test placement and trigger seam | New file `tests/test_net_blackout.gd` on `tests/net_harness.gd`, seed 4242 (the harness's proven geometry), with the outbox captured (`H.start(SEED, true)`). The trigger is `S.events.force(RaidEvents.Kind.BLACKOUT)` on the server object, which goes through the same `tick` -> `_trigger` -> `_set_lights` -> `blackout_changed` path a seeded trigger takes. Seed 4242 rolls no event, and a seeded blackout fires 180-480 s in. The natural end uses the server seam `S.events.blackout_left = 0.5`. `tests/test_net_events.gd` is unchanged; it is run for AC5. | `test_net_events.gd` builds one server per seed for breach and supply, and a blackout needs a three-client flow (late joiner, reconnect), so a separate file stays readable. `run_all.sh` picks it up automatically. |
 | P12 | Existing tests | `tests/test_net_presentation.gd:196` keeps its check (seed 4242 rolls no event, so the blackout stays off), but its message changes from "it does not reach clients" to "seed 4242 rolls no event". No other existing net test sees a server blackout: every networked test runs seed 4242 (roll NONE) or the breach and supply seeds 4, 9, 12 and 10, and none calls `force(BLACKOUT)` (candidate evidence E2). | Removing P1's early return changes no existing scenario. |
 
@@ -68,7 +69,8 @@ on fbf54f2 matches line 228.
 In scope (D1):
 
 - `scripts/raid/raid_events.gd`: delete the early return (P1); add the static `show_lights` and have `_set_lights`
-  use it (P7); update the `setup_server` comment. After #493: the two line ids and the `Line` enum comment (P10).
+  use it (P7); update the `setup_server` comment. After #493: the two line ids, the `Line` enum comment and the
+  `standing_line()` blackout branch (P10).
 - `scripts/net/net_event.gd`: add the `BLACKOUT` const, the `blackout()` builder and the `valid` branch, plus the
   header doc entry (P2, P9).
 - `scripts/net/net_server.gd`: add `blackout_event(on)` (P3).
@@ -90,14 +92,15 @@ In scope (D1):
   - "Raid events (D3)" paragraph (around line 2055): the blackout now acts on the server and is sent. Remove it from
     "none of which are sent" without disturbing whatever #493 or #494 changed in that sentence.
   - #493's ANNOUNCE sentence (P10): replace "and none yet for the blackout trigger or POWER RESTORED" with the two new
-    `Line` ids (sent live, not replayed).
+    `Line` ids (sent live). In the same paragraph's standing-line sentence, add "the blackout line while a blackout is
+    running" beside "the breach line when its zone is sealed".
   - The offline "Raid events" paragraph (around line 228): add a short "Networked (#457): ..." pointer.
   - "The client's side of the rules", the Interact/`POWER` description (around lines 2184-2188): add a clause saying a
     POWER flip also ends a running blackout on the server, which then sends `BLACKOUT` off (red team F9).
 - `test-results/457/**` (evidence).
 
 Out of scope: `project.godot`; the `raid_info` shape; `LairLights` and `StalkerDread`; the surge screech and supply
-beacon (#494); the announcement machinery itself (#493, apart from P10's two table entries); the minimap's power-switch
+beacon (#494); the announcement machinery itself (#493, apart from P10's two table entries and its `standing_line()` branch); the minimap's power-switch
 display; any client-side blackout timer or prediction; KIA spectators.
 
 ## 4. Ordered implementation steps (D1, one worker)
@@ -190,8 +193,10 @@ can run longer than that, so no phase diffs running totals:
   both lines). Expected:
   - In N2, each live client got exactly the roll id and the blackout line id.
   - In N7, each live client got exactly one POWER RESTORED id.
-  - C, the late joiner, got exactly #493's first-entry standing roll line (ROLL_BLACKOUT) and no blackout trigger
-    line. B2 and B3 (reattaches) got no ANNOUNCE.
+  - C, the late joiner (mid-blackout), got exactly one ANNOUNCE on first entry: the blackout trigger line id (its
+    standing line), not ROLL_BLACKOUT. B2 and B3 (reattaches) got no ANNOUNCE.
+  - Unit (offline `RaidEvents`, no network): after `force(BLACKOUT)` and one `tick`, `standing_line()` is the blackout
+    trigger line id; after `restore_power()`, it is ROLL_BLACKOUT.
   - No `push_error` or `SCRIPT ERROR` in the run's output.
 
 Fixture cleanup: `H.cleanup()` at the end (free the branches, wipe `user://test_net_harness_profiles`), as every
@@ -298,3 +303,7 @@ feat/issue-457-net-blackout`.
     line, and no ANNOUNCE for reattaches. `standing_line()` stays unchanged.
   - **W3**: section 3 and the D2 row cover #493's ANNOUNCE sentence in design.md and the `Line` enum comment.
   - **W4**: N3 counts from N2's mark.
+- **Rev 5** (schans2's decision on W2, 2026-11-21): the blackout matches the breach. `standing_line()` returns the
+  blackout trigger line while a blackout is running, so a mid-blackout first entry is told it; P10, its checks
+  (including a new offline unit check) and the design.md standing-line sentence are updated. Not re-red-teamed: a
+  one-branch owner decision inside P10, which the round-3 reviewer flagged as the owner's call.
