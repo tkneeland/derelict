@@ -11,6 +11,7 @@ extends SceneTree
 ##   (c) the scope dropped on the OPT box with the mouse, refused: the same
 ##   (d) with the avatar idle, a shift-click on the scope starts the swap and the bag closes (server and A)
 ##   (e) the same by pad A, and (f) the same by dropping the held scope on the OPT box
+##   (h) with the scope mounted and the avatar busy, a click on the filled OPT box is refused: bag open, scope stays
 ##   (g) once the scope is mounted, a click on the filled OPT box with an empty hand starts the removal and closes the bag
 
 const NetHarness := preload("res://tests/net_harness.gd")
@@ -254,8 +255,22 @@ func scenario_removal() -> void:
 	if not await _open_bag():
 		return
 	_focus_smg()
-	sent.clear()
 	var c: Vector2 = A.loot_panel.att_rect(Attachments.SLOTS.find(Attachments.OPTIC)).get_center()
+	# (h) refused: the server avatar is busy with another swap, so the removal is rejected and the bag stays open
+	if _make_busy():
+		var lt := _server_looting()
+		var applied := lt.intents_applied + lt.intents_rejected
+		sent.clear()
+		_mouse(c, true)
+		_mouse(c, false)
+		check(_actions() == [RaidIntents.ATTACH], "(h) A's panel sent exactly the ATTACH intent (%s)" % [_actions()])
+		await H.ticks(WATCH_TICKS + MIRROR_TICKS)
+		check(_server_stack(&"smg").attachments.has(Attachments.OPTIC), "(h) the scope is still mounted")
+		check(lt.bag_open and A.looting.bag_open and A.loot_panel.visible, "(h) the bag is still open, server and A")
+		check(lt.intents_applied + lt.intents_rejected == applied + 1, "(h) the server took the removal intent")
+		av.cancel_attach()
+		await H.ticks(MIRROR_TICKS)
+	sent.clear()
 	_mouse(c, true)
 	_mouse(c, false)
 	check(_actions() == [RaidIntents.ATTACH], "(g) A's panel sent exactly the ATTACH intent (%s)" % [_actions()])
