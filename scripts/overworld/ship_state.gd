@@ -25,6 +25,19 @@ static var snapshot := {}
 static var raid_from_space := false
 ## The derelict dock id the running raid was started from (#414); empty for the guided and debug starts.
 static var raid_dock := &""
+
+## The dock a finished raid's extract counts for (#414, #458). Not cleared here: a debug restart (Shift+R) reloads the
+## raid with raid_from_space still set, so the restarted raid must still know its dock. Guided raids count for none.
+static func extract_dock(guided: bool) -> StringName:
+	return &"" if guided else raid_dock
+
+
+## Leaving the raid for space or the stash ends the dock visit: forget the dock id (#458).
+static func end_dock_visit() -> void:
+	raid_from_space = false
+	raid_dock = &""
+
+
 ## One-shot message for the next screen (the hub dock's refuel result): the stash screen shows it and clears it.
 static var last_notice := ""
 

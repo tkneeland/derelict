@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_round_trip()
 	test_old_save_has_no_field()
 	test_map_entries_and_card_line()
+	test_restart_keeps_the_dock()
 	_cleanup()
 	print("planet card tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -96,3 +97,19 @@ func test_map_entries_and_card_line() -> void:
 	check(NavInfo.card_line(Sector.DERELICT, 3) == "Extracted 3 times  Raid: 8-15 min", "derelict card line")
 	check(NavInfo.card_line(Sector.HUB, 3) == "", "the hub has no card line")
 	Profile.current = saved
+
+
+## #458: a debug restart reloads the raid with the dock id intact, so each extract counts; leaving ends the visit.
+func test_restart_keeps_the_dock() -> void:
+	ShipState.raid_from_space = true
+	ShipState.raid_dock = &"derelict_a"
+	var p := Profile.new()
+	p.apply_extract(null, ShipState.extract_dock(false)) # first raid ends (main._on_raid_ended)
+	check(ShipState.raid_dock == &"derelict_a", "a raid ending leaves the dock id for a debug restart")
+	p.apply_extract(null, ShipState.extract_dock(false)) # restarted raid extracts
+	check(p.extract_count(&"derelict_a") == 2, "the restarted dock raid's extract counts too")
+	check(ShipState.extract_dock(true) == &"", "a guided raid counts for no dock")
+	ShipState.end_dock_visit()
+	check(ShipState.raid_dock == &"" and not ShipState.raid_from_space, "leaving the raid ends the dock visit")
+	check(NavInfo.card_line(Sector.DERELICT, 1) == "Extracted 1 time  Raid: 8-15 min", "singular for one extract")
+	check(NavInfo.card_line(Sector.DERELICT, 0) == "Extracted 0 times  Raid: 8-15 min", "plural for zero")

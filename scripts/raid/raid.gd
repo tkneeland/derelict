@@ -362,9 +362,10 @@ func to_stash() -> void:
 	Sfx.stop_all()
 	get_tree().paused = false
 	if ShipState.raid_from_space: # started from a derelict dock (#157): back to space beside it
-		ShipState.raid_from_space = false
+		ShipState.end_dock_visit() # #458: the dock id lives until here so a debug restart still counts
 		get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
 		return
+	ShipState.end_dock_visit()
 	get_tree().change_scene_to_file("res://scenes/stash_screen.tscn")
 
 
