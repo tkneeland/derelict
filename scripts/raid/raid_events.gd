@@ -14,9 +14,9 @@ signal surge_spawned(positions: Array)
 
 enum Kind { NONE, BLACKOUT, SURGE, BREACH, SUPPLY }
 ## #493: every announcement line the wire can name (NetEvent.ANNOUNCE). One table: line_text is the only place the
-## strings live, for the offline HUD and a networked client alike. The blackout trigger line and POWER RESTORED have no
-## id yet (#457). Ids are wire values and append-only: never renumber or insert, only append.
-enum Line { ROLL_BLACKOUT = 1, ROLL_SURGE, ROLL_BREACH, ROLL_SUPPLY, SURGE, BREACH, SUPPLY }
+## strings live, for the offline HUD and a networked client alike. BLACKOUT is the blackout trigger line and
+## POWER_RESTORED the power switch's (#457). Ids are wire values and append-only: never renumber or insert, only append.
+enum Line { ROLL_BLACKOUT = 1, ROLL_SURGE, ROLL_BREACH, ROLL_SUPPLY, SURGE, BREACH, SUPPLY, BLACKOUT, POWER_RESTORED }
 
 const EVENT_CHANCE := 0.4
 const BLACKOUT_MIN := 180.0 # 3-8 min in
@@ -167,6 +167,10 @@ static func line_text(id: int, zone_name := "") -> String:
 			return "HULL BREACH: %s is sealed. Find another way out." % (zone_name if zone_name != "" else "An exit")
 		Line.SUPPLY:
 			return "SUPPLY DROP: a beacon marks a crate somewhere far away."
+		Line.BLACKOUT:
+			return "BLACKOUT: the emergency lights are down. Find the power switch."
+		Line.POWER_RESTORED:
+			return "POWER RESTORED"
 	return ""
 
 
@@ -210,8 +214,9 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 ## local player; NetRaid owns this node and ticks it. The infestation surge acts, its spots chosen around the point
 ## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; the supply drop spawns its
 ## crate (an ordinary server container) at the spot chosen the same way; the hull breach acts from begin_server. A
-## blackout (S7) triggers but does nothing yet, and the drop's beacon and sound are S7's (#494); its line and the breach
-## line go out through `announced_line` (#493). No sound is played here.
+## blackout runs its timer and emits `blackout_changed` (the server has no lights of its own: #457, NetRaid sends each
+## edge), and the drop's beacon and sound are S7's (#494); the event lines go out through `announced_line` (#493). No
+## sound is played here.
 func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 	_server = true
 	_level = level
@@ -239,11 +244,14 @@ func force(k: Kind) -> void:
 		_say(roll_line(k))
 
 
-## #493: the raid's standing line as a Line id, or 0 for none: the breach line once its zone is sealed, else the roll
-## line of a rolled event. What a peer entering the raid for the first time is told.
+## #493: the raid's standing line as a Line id, or 0 for none: the breach line once its zone is sealed, the blackout
+## trigger line while a blackout is running (#457), else the roll line of a rolled
+## event. What a peer entering the raid for the first time is told.
 func standing_line() -> int:
 	if kind == Kind.BREACH and breached_zone != null:
 		return Line.BREACH
+	if kind == Kind.BLACKOUT and blackout_left > 0.0:
+		return Line.BLACKOUT
 	return roll_line(kind)
 
 
@@ -275,17 +283,15 @@ func restore_power() -> void:
 	if blackout_left > 0.0:
 		blackout_left = 0.0
 		_set_lights(true)
-		_announce("POWER RESTORED")
+		_say(Line.POWER_RESTORED)
 
 
 func _trigger() -> void:
-	if _server and kind == Kind.BLACKOUT:
-		return # the server's blackout comes with S7; its breach acts from begin_server
 	match kind:
 		Kind.BLACKOUT:
 			blackout_left = BLACKOUT_TIME
 			_set_lights(false)
-			_announce("BLACKOUT: the emergency lights are down. Find the power switch.")
+			_say(Line.BLACKOUT)
 		Kind.SURGE:
 			_surge_left = SURGE_WARNING
 			if not _server:
@@ -298,10 +304,16 @@ func _trigger() -> void:
 
 
 func _set_lights(on: bool) -> void:
-	for l in lights:
+	show_lights(lights, on)
+	blackout_changed.emit(not on)
+
+
+## Show or hide `p_lights` (the level's emergency lights): offline's `_set_lights`, and a networked client's blackout
+## (#457).
+static func show_lights(p_lights: Array, on: bool) -> void:
+	for l in p_lights:
 		if is_instance_valid(l):
 			(l as Node2D).visible = on
-	blackout_changed.emit(not on)
 
 
 func _breach(zones: Array[ExtractZone]) -> void:

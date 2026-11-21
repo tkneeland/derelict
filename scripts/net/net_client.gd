@@ -126,6 +126,9 @@ var zone_kind := ""
 ## in the client tick; a later line replaces it and restarts the count. Display only.
 var announcement := ""
 var announcement_left := 0.0
+## #457: whether the server's blackout is running (NetEvent.BLACKOUT, its only writer), and the signal for a change.
+var blackout := false
+signal blackout_changed(on: bool)
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
@@ -421,7 +424,8 @@ func _hit_path_struck_body(node: Node2D, event_tick: int) -> bool:
 ## N11: apply one accepted event by kind. BULLET_SPAWN places (or snaps) a cosmetic bullet and plays a remote shot;
 ## BULLET_ENTER places one with no shooter; BULLET_HIT / BULLET_DESPAWN remove it; GONE hides the entity at once; SOUND
 ## plays a positional cue. DAMAGE only raises `local.damaged` (the hurt vignette and shake; presentation): the snapshot's own
-## combat state carries HP. DEATH changes nothing here (both stay in the `events` record).
+## combat state carries HP. DEATH changes nothing here (both stay in the `events` record). BLACKOUT sets `blackout`
+## (#457); ANNOUNCE shows a raid event line (#493).
 func _apply_event(ev: Array) -> void:
 	match int(ev[0]):
 		NetEvent.BULLET_SPAWN:
@@ -458,6 +462,16 @@ func _apply_event(ev: Array) -> void:
 			set_raid_state(float(ev[2]), float(ev[3]), float(ev[4]), ev[5], ev[6])
 		NetEvent.ANNOUNCE:
 			_on_announce(int(ev[2]))
+		NetEvent.BLACKOUT:
+			set_blackout(bool(ev[2]))
+
+
+## #457: take the server's blackout state; the signal fires only on a change.
+func set_blackout(on: bool) -> void:
+	if on == blackout:
+		return
+	blackout = on
+	blackout_changed.emit(on)
 
 
 ## #493: show line `id`. The breach line names this client's own breached zone (derived from the seed, #327), not the

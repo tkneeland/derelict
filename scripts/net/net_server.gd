@@ -740,6 +740,14 @@ func map_wide_cue(cue: int) -> void:
 			_emit(p.id, NetEvent.map_wide_sound(tick, cue))
 
 
+## #457: the blackout starts or ends: one BLACKOUT event to every live peer, like a map-wide cue (a KIA or extracted
+## peer is out of play and hears none; a held peer's _send is dropped).
+func blackout_event(on: bool) -> void:
+	for p: Peer in peers.values():
+		if not p.kia:
+			_emit(p.id, NetEvent.blackout(tick, on))
+
+
 ## Send one N11 event to `viewer` through NetRaid._send (no-op without a raid: unit tests).
 func _emit(viewer: int, ev: Array) -> void:
 	if raid != null:

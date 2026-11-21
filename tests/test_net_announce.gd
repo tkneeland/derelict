@@ -7,7 +7,7 @@ extends SceneTree
 ##   a first entry gets the raid's standing line (breach, rolled event, none)
 ##   a late joiner is not replayed a trigger line
 ##   a held (disconnected) avatar is sent no line while the others still are
-##   a blackout sends its roll line and no trigger line (none exists yet, #457)
+##   a blackout sends its roll line and then its trigger line (#457)
 ##   an unknown id is refused, and the refused event is not applied
 ##   a reattach (#363) gets nothing
 
@@ -106,7 +106,7 @@ func _client_lines_empty(r: NetRaid) -> bool:
 ## Every line id.
 func _all_ids() -> Array:
 	return [Line.ROLL_BLACKOUT, Line.ROLL_SURGE, Line.ROLL_BREACH, Line.ROLL_SUPPLY, Line.SURGE, Line.BREACH,
-		Line.SUPPLY]
+		Line.SUPPLY, Line.BLACKOUT, Line.POWER_RESTORED]
 
 
 # --- units --------------------------------------------------------------------
@@ -276,7 +276,7 @@ func _sent_ids(id: int) -> Array:
 
 
 func scenario_blackout() -> void:
-	print("-- a blackout announces its roll only")
+	print("-- a blackout announces its roll and then its trigger line")
 	if not await _start(NO_EVENT_SEED):
 		_end()
 		return
@@ -284,8 +284,9 @@ func scenario_blackout() -> void:
 	await H.wait(func() -> bool: return _lines(A).size() >= 1 and _lines(B).size() >= 1, "both clients' roll line")
 	await H.ticks(30)
 	check(S.events.kind == Kind.BLACKOUT and S.events.triggered, "the server's blackout has triggered")
-	check(_lines(A) == [int(Line.ROLL_BLACKOUT)] and _lines(B) == [int(Line.ROLL_BLACKOUT)],
-		"each client got exactly ROLL_BLACKOUT and no trigger line (%s, %s)" % [_lines(A), _lines(B)])
+	var want := [int(Line.ROLL_BLACKOUT), int(Line.BLACKOUT)]
+	check(_lines(A) == want and _lines(B) == want,
+		"each client got exactly the roll line then the trigger line (%s, %s)" % [_lines(A), _lines(B)])
 	_end()
 
 
