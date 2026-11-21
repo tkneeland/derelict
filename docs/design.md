@@ -991,11 +991,88 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Bounties
 
 - NPC hunters scale with the bounty. Player-placed bounties are in EA (grill Q57, Q63).
-- Attacking a player flags you Wanted (see Multiplayer and PvP).
+- Attacking a player in a town or space safe zone flags you Wanted; a raid kill is not a crime (grill Q14; see Player
+  bounties and Wanted below).
 
 ### Contraband
 
 - Friendly docks scan your hold. A shielded-hold module hides it.
+
+### Factions and standing (Planned, not built; epic #75, ship unlocks #71)
+
+Source: grill Q58, Q59, Q67, Q70, Q75. Nothing here is built.
+
+- **Three factions (Q58):** the Authority (polices safe sectors, refuses docking to Wanted players), Free Traders (hubs,
+  contracts) and Pirate clans (lawless sectors, fences).
+- **No morality meter (Q58):** standing comes from business and contracts, never a good/evil meter. It is also separate
+  from witness-based crime (see Reputation above).
+- **Five tiers per faction (Q70):** Unknown, Known, Trusted, Respected, Honored. Unlocks come at Trusted, Respected and
+  Honored.
+- **Rivals (Q70):** the Authority and the Pirate clans are rivals; working for one slightly lowers standing with the
+  other. The Free Traders are neutral.
+- **Standing never decays (Q75):** it changes only through what you do.
+- **What standing does (Q59):** better contracts, discounts of up to 15%, and several unique ships and blueprints per
+  faction. Low standing means worse prices and fewer contracts, never being hunted.
+- **Unlocks (Q67):**
+
+  | Faction | Unlocks |
+  | --- | --- |
+  | Authority | Gunship, bounty-tracker module (shows Wanted players nearby), armor blueprint |
+  | Free Traders | Hauler, hold-expander blueprint, cheaper docking |
+  | Pirate clans | Interceptor, shielded-hold module, suppressor blueprint |
+
+  The starter shuttle is free for everyone (Q67).
+
+**Not decided** (do not guess; these stay with issue #1): which unlock sits at which tier (Q70 names only the three
+unlocking tiers); the standing points a contract or trade earns, and the tier thresholds; how much a rival loses
+("slightly", Q70); the size of the cheaper-docking discount (Q67); how the 15% discount scales by tier (Q59).
+
+### Player bounties and Wanted (Planned, not built; epic #75, with #70)
+
+Source: grill Q14, Q44, Q57, Q63.
+
+- **Where Wanted applies (Q14):** raids are PvPvE and raid kills are not crimes. Wanted and witness rules apply only in
+  towns and space safe zones. Party/alliance friendly fire is off (Q14).
+- **Witnesses (Q44):** only NPCs are witnesses.
+- **Placing a bounty (Q57):** when a Wanted player kills you, you can put credits on their head. You cannot collect on
+  your own party member.
+- **Payout (Q57):** a bounty pays out only after it has been up for 10 minutes.
+- **Lifetime (Q63):** a bounty stays up until it is collected, or until the target pays it off at an Authority station
+  for the bounty amount plus 25% (a credit sink).
+- **Authority (Q58):** refuses docking to Wanted players.
+
+**Not decided:** what sets or ends the Wanted flag in the new model beyond "attacking a player in a town or safe zone"
+(older grill text, round 1, says attacking a player flags you Wanted; Q14 narrows where); the minimum or maximum bounty
+amount; whether NPC hunters (Bounties above) and player bounties stack.
+
+### Contracts (Planned, not built; epic #76)
+
+Source: grill Q45, Q47, Q76, Q78, rounds 4-5.
+
+- **Where (rounds 4-5):** contracts come from the hub board and from towns.
+- **EA kinds (Q76):** fetch, kill (a boss or an NPC pirate), timed delivery (a hauler job) and bounty. This is a starting
+  set, not a cap; new kinds can be added later (Q76, Q45).
+- **Later, not EA (Q76):** smuggling and passenger contracts come after EA.
+- **Party rewards (Q78):** every member gets full XP and standing; credits are split evenly.
+- **No dailies (Q47):** no login rewards or daily quests; the board refreshes itself.
+
+**Not decided:** reward amounts and standing per contract; board refresh timing; whether Q46's solo bonus (about +25%
+credits and XP, round 18) still applies alongside Q78's split; whether Q45's "contraband haul pays more" survives now that
+smuggling is post-EA.
+
+### Escape pods and the hold (Planned, not built; epic #71)
+
+Source: grill Q68, Q69, Q73.
+
+- **Ship destroyed (Q68):** everyone aboard ejects in escape pods that drift to the nearest safe hub. They keep their
+  personal gear; only the ship and its hold are lost.
+- **Flight home (Q73):** about 60 s in real time, skippable in safe sectors.
+- **Lawless sectors (Q68, Q73):** pods can be shot down and hunted there, which costs the victim their personal gear.
+- **Hold ownership (Q69):** the hold belongs to the ship owner. Each crew member gets a locked hold tab that the owner
+  cannot take from.
+
+**Not decided:** how large a crew member's hold tab is; what "skippable" looks like in play (Q73 gives only the word);
+whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal gear").
 
 ### Crew
 
@@ -1029,7 +1106,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 
 - Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid (see Networking). Single-player
   stays for dev and offline tests. Sectors become shared once #36 lands.
-- Safe zones. Attacking a player flags you Wanted: a bounty, and friendly towns refuse docking.
+- Safe zones. Attacking a player in a town or space safe zone flags you Wanted: a bounty, and friendly towns refuse
+  docking. Raid kills are not crimes (grill Q14; see Player bounties and Wanted).
 - There is a player-pirate career.
 
 ### Audio
@@ -1125,8 +1203,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 ### Open
 
 - Crafting needs fleshing out (above).
-- Player bounties are in EA (grill Q57, Q63), but their mechanics are not written up here yet; the player-pirate
-  career is only named, not designed.
+- Player bounties are in EA (grill Q57, Q63; see Player bounties and Wanted); the player-pirate career is only
+  named, not designed.
 - Everything not written here is undecided; ask the owner before filling gaps.
 
 ## Prototype milestone
