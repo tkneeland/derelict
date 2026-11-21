@@ -1,6 +1,6 @@
 # Technical plan: #457 Net: the blackout raid event reaches clients so the lights go out together
 
-Status: **draft, unapproved** (rev 3; the rev-2 re-check's fix is applied and has not been re-checked). Red team: required by `docs/agents/planning.md` (the ticket is `conflict-risk`
+Status: **draft, red-team PASS** (rev 4; the third round passed with non-blocking W1-W4, all applied). Red team: required by `docs/agents/planning.md` (the ticket is `conflict-risk`
 and the plan adds a server-to-client message, so it touches networking/server authority). Rev 1 was red-teamed once:
 REVISE, with one blocking finding (F1: the version bump breaks #493's exact version pin, which sat outside the declared
 scope) and eight non-blocking ones (F2-F9). Rev 2 folds in all nine (section 10).
@@ -59,7 +59,7 @@ on fbf54f2 matches line 228.
 | P7 | Client lights and ambience | Add the static helper `RaidEvents.show_lights(lights: Array, on: bool)`, which holds the visibility loop from `_set_lights` (`_set_lights` then calls it, so offline is unchanged). Add `NetRaid._apply_blackout(on)`: when `tint != null`, call `RaidEvents.show_lights(tint.get_meta("lights"), not on)`; when `ambience != null`, set `ambience.blackout = on`. `build_presentation()` connects `client.blackout_changed` to `_apply_blackout` and calls `_apply_blackout(client.blackout)` once after Ambience is built, so a presentation built after the event starts dark. Update the header comment ("Left out: blackout (RaidEvents does not reach clients), ..." at `net_raid.gd:1061`) to leave only LairLights, StalkerDread and damage numbers. | This answers the open question. The client's level lights are the list `Darkness.apply` returns as `tint.get_meta("lights")`, which `ShadowBudget` and `Ambience` already share. Offline's Main hands `RaidEvents.lights` the same list (`main.gd:91-93`). Only `RaidEvents` touches light `visible` (Ambience flickers energy, ShadowBudget toggles shadows), so nothing fights the hide. |
 | P8 | Client authority (AC3) | The client has no `RaidEvents`: `NetRaid.events` is only set in `start_server`. The only writer of `client.blackout` is the BLACKOUT event. The client's interact key keeps sending only the POWER raid intent, and nothing local changes until the server's event arrives. No client message, field or intent about the blackout is added. | D4 and the planning.md recommendation: the client sends input only and the server owns outcomes. |
 | P9 | Protocol | `PROTOCOL_VERSION` is the next free number: **18** if #493 landed 17 (expected), otherwise 17. Add the history entry to the `PROTOCOL_VERSION` comment ("vN (#457): the BLACKOUT event ...: a shape a v(N-1) peer would refuse as malformed, so the bump refuses it at the hello"), to `net_event.gd`'s header ("Protocol N (#457) adds ..."), and to design.md's protocol list. Every test that pins the previous version exactly is relaxed to `>=` its own number, keeping its point without pinning later bumps. On fbf54f2 that is `tests/test_net_attachments.gd:84` (`== 16`). #493's in-progress `tests/test_net_announce.gd:108` pins `== 17` (red team F1). At step 1 the worker runs `grep -rn "PROTOCOL_VERSION ==" tests/` on the rebased main and relaxes every hit. The new test pins nothing exactly either: U3 is `>=` (F2). | The ticket asks for a bump. A v(N-1) client would refuse the new kind mid-raid as malformed, so the hello refuses it cleanly instead. |
-| P10 | Blackout announcement lines (cross-ticket) | Once #493 is on main, add its line ids for the blackout trigger line ("BLACKOUT: the emergency lights are down. Find the power switch.") and "POWER RESTORED" to #493's single-sourced line table in `RaidEvents`, so the server's `announced` relay sends them live, as it does the surge, breach and supply lines. A late joiner gets no replay (#493's rule). Record this as `[SCOPE CHANGE]` on #457 at implementation start. Update `tests/test_net_announce.gd`'s line-table checks (lines ~89-90 and ~111-119 in #493's in-progress worktree) for the two new ids. **Fallback** if the owner declines P10: the two lines stay unsent. The guarantee is no `push_error`, no `SCRIPT ERROR` and no ANNOUNCE for either text. N2 and N7 assert it, and design.md says so (F5). | #493's contract excludes these lines ("Do not change the server blackout's early return ...; its announcement arrives with #457"). P1 makes the server call `_announce` for both, so #457 has to deal with them either way. **Needs owner confirmation at plan approval.** The fallback is to leave the lines unsent and note it in design.md. |
+| P10 | Blackout announcement lines (cross-ticket) | Once #493 is on main, add its line ids for the blackout trigger line ("BLACKOUT: the emergency lights are down. Find the power switch.") and "POWER RESTORED" to #493's single-sourced line table in `RaidEvents`, so the server's `announced` relay sends them live, as it does the surge, breach and supply lines. A late joiner gets no replay of the trigger line: it gets only #493's first-entry standing roll line (ROLL_BLACKOUT), and reattaches get none (#493's rule). `standing_line()` is left unchanged: it does not return the blackout trigger line while `blackout_left > 0` (unlike the breach line once a zone is sealed); changing that is an owner decision, not a worker choice. Update #493's `Line` enum comment ("The blackout trigger line and POWER RESTORED have no id yet (#457)"). Record this as `[SCOPE CHANGE]` on #457 at implementation start. Update `tests/test_net_announce.gd`'s line-table checks (lines ~89-90 and ~111-119 in #493's in-progress worktree) for the two new ids. **Approved** at planning by schans2 (2026-11-21): the lines are in scope, so the rev-2 fallback (leave them unsent) is dropped. | #493's contract excludes these lines ("Do not change the server blackout's early return ...; its announcement arrives with #457"). P1 makes the server call `_announce` for both, so #457 has to deal with them either way. |
 | P11 | Test placement and trigger seam | New file `tests/test_net_blackout.gd` on `tests/net_harness.gd`, seed 4242 (the harness's proven geometry), with the outbox captured (`H.start(SEED, true)`). The trigger is `S.events.force(RaidEvents.Kind.BLACKOUT)` on the server object, which goes through the same `tick` -> `_trigger` -> `_set_lights` -> `blackout_changed` path a seeded trigger takes. Seed 4242 rolls no event, and a seeded blackout fires 180-480 s in. The natural end uses the server seam `S.events.blackout_left = 0.5`. `tests/test_net_events.gd` is unchanged; it is run for AC5. | `test_net_events.gd` builds one server per seed for breach and supply, and a blackout needs a three-client flow (late joiner, reconnect), so a separate file stays readable. `run_all.sh` picks it up automatically. |
 | P12 | Existing tests | `tests/test_net_presentation.gd:196` keeps its check (seed 4242 rolls no event, so the blackout stays off), but its message changes from "it does not reach clients" to "seed 4242 rolls no event". No other existing net test sees a server blackout: every networked test runs seed 4242 (roll NONE) or the breach and supply seeds 4, 9, 12 and 10, and none calls `force(BLACKOUT)` (candidate evidence E2). | Removing P1's early return changes no existing scenario. |
 
@@ -68,7 +68,7 @@ on fbf54f2 matches line 228.
 In scope (D1):
 
 - `scripts/raid/raid_events.gd`: delete the early return (P1); add the static `show_lights` and have `_set_lights`
-  use it (P7); update the `setup_server` comment. After #493: the two line ids (P10).
+  use it (P7); update the `setup_server` comment. After #493: the two line ids and the `Line` enum comment (P10).
 - `scripts/net/net_event.gd`: add the `BLACKOUT` const, the `blackout()` builder and the `valid` branch, plus the
   header doc entry (P2, P9).
 - `scripts/net/net_server.gd`: add `blackout_event(on)` (P3).
@@ -89,6 +89,8 @@ In scope (D1):
   - Protocol history: add the new number (P9).
   - "Raid events (D3)" paragraph (around line 2055): the blackout now acts on the server and is sent. Remove it from
     "none of which are sent" without disturbing whatever #493 or #494 changed in that sentence.
+  - #493's ANNOUNCE sentence (P10): replace "and none yet for the blackout trigger or POWER RESTORED" with the two new
+    `Line` ids (sent live, not replayed).
   - The offline "Raid events" paragraph (around line 228): add a short "Networked (#457): ..." pointer.
   - "The client's side of the rules", the Interact/`POWER` description (around lines 2184-2188): add a clause saying a
     POWER flip also ends a running blackout on the server, which then sends `BLACKOUT` off (red team F9).
@@ -152,8 +154,8 @@ can run longer than that, so no phase diffs running totals:
 - **N2 start (AC1, AC2)**: call `S.events.force(RaidEvents.Kind.BLACKOUT)`, then wait for `A.client.blackout and
   B.client.blackout`. `S.events.blackout_left > 0`. The outbox of A and of B each holds exactly one BLACKOUT, `true`,
   and each client's `events` holds exactly one. Every one of A's lights is hidden and `A.ambience.blackout` is true.
-- **N3 no duplicate (AC1, P4)**: call `S.events.force(BLACKOUT)` again mid-blackout and wait 10 ticks. Still exactly
-  one `true` per peer in the outbox.
+- **N3 no duplicate (AC1, P4)**: call `S.events.force(BLACKOUT)` again mid-blackout and wait 10 ticks. N3 counts from **N2's** mark
+  (`>=`): still exactly one `true` per peer in the outbox (from N3's own mark it would be zero).
 - **N4 the client cannot end it (AC3)**: A's server avatar is away from the switch (fixture: `not
   sw.overlaps_body(avatar)`). `A.send_raid_intent({"action": RaidIntents.POWER})`, then wait for the REACH rejection
   (`raid_rejected[REACH]` +1) and 30 more ticks. `S.events.blackout_left > 0`, `A.client.blackout` is still true and
@@ -171,25 +173,26 @@ can run longer than that, so no phase diffs running totals:
 - **N7 end by the power switch (AC1, AC2)**: place A's server avatar at the switch, using the
   `test_net_raid_rules.gd` `scenario_power` fixture (`sw.global_position + Vector2(s * 14, 0)` for s in ±1 until
   `sw.overlaps_body`). Then `A.send_raid_intent(POWER)` and wait for `sw.is_on` and `not A.client.blackout`.
-  `S.events.blackout_left == 0`. The outbox of A and of C (the live peers) each holds exactly one `false` above the
-  phase mark, and the held `b_id` holds none. A's and C's lights are all visible again, and `ambience.blackout` is
+  `S.events.blackout_left == 0`. The outbox of A and of C (the live peers) each holds exactly one `false` at or after
+  (`>=`) the phase mark, and the held `b_id` holds none. A's and C's lights are all visible again, and `ambience.blackout` is
   false on both. Then B3 logs in as `t_b` and reattaches, still inside the window. `B3.client.blackout` is false and
   `B3.client.events` holds no BLACKOUT: a peer held across the end gets no stale `true` (F6).
 - **N8 natural end (AC1, AC2)**: take a mark, call `force(BLACKOUT)` again and wait for A, C and B3 to go dark (one
-  `true` each above the mark). Take a new mark, set `S.events.blackout_left = 0.5` and wait for all three to turn
-  light: exactly one `false` each above that mark, and A's lights are visible.
+  `true` each at or after (`>=`) the mark). Take a new mark, set `S.events.blackout_left = 0.5` and wait for all three
+  to turn light: exactly one `false` each at or after (`>=`) that mark, and A's lights are visible.
 - **N9 stale client refused (P9)**: a branch with `hello_version = PROTOCOL_VERSION - 1` is refused (no peer, no
   avatar, no `raid_info`), following the `test_net_presentation.gd` protocol-12 pattern.
 - **N10 malformed on the wire (AC1, F8)**: `S._send(c_id, &"event", [NetEvent.BLACKOUT, S.server.tick, 1])`. C
   refuses it and disconnects: the server sees C's peer `disconnected`, or C's multiplayer peer closes. This follows
   #493's pattern (`test_net_announce.gd` ~236). It runs last, because it ends C.
 - **(P10, after #493)**: `force()` also announces the roll line "EVENT: Blackout" (`raid_events.gd:192-193`), and #493
-  sends that live, so the ANNOUNCE check counts from N2's mark and runs **before** N3 (whose second `force` repeats
+  sends that live, so the ANNOUNCE check counts from N2's mark (`>=`) and runs **before** N3 (whose second `force` repeats
   both lines). Expected:
   - In N2, each live client got exactly the roll id and the blackout line id.
   - In N7, each live client got exactly one POWER RESTORED id.
-  - C, the late joiner, got no blackout line replayed.
-  - Under the fallback: no ANNOUNCE for either text, and no `push_error` or `SCRIPT ERROR` in the run's output (F5).
+  - C, the late joiner, got exactly #493's first-entry standing roll line (ROLL_BLACKOUT) and no blackout trigger
+    line. B2 and B3 (reattaches) got no ANNOUNCE.
+  - No `push_error` or `SCRIPT ERROR` in the run's output.
 
 Fixture cleanup: `H.cleanup()` at the end (free the branches, wipe `user://test_net_harness_profiles`), as every
 harness test does.
@@ -214,7 +217,7 @@ real ENet on 127.0.0.1 (the harness). No external fixtures.
 | Flake hunt (testing.md: before a PR touching a test) | `bash tests/flake_hunt.sh net_blackout 10` | `net_blackout: 0/10 failed` | `test-results/457/flake_hunt/` | after step 8 | the new test, `net_raid.gd` |
 | D1 suite | `bash tests/run_all.sh` | exit 0 | `test-results/457/run_all/` | integrated head before the PR | anything |
 | D1 smoke | `godot --headless --path . --quit-after 300` | exit 0, no script errors | `test-results/457/smoke/` | integrated head before the PR | anything |
-| D2 design.md | `grep -n "BLACKOUT\|blackout" docs/design.md` shows the Ambience note without the blackout, the N11 bullet, the protocol entry and the D3 paragraph; review | as in section 3 | `test-results/457/grep/` | step 8 | design.md edits |
+| D2 design.md | `grep -n "BLACKOUT\|blackout" docs/design.md` shows the Ambience note without the blackout, the N11 bullet, the protocol entry, the D3 paragraph, and the ANNOUNCE line list naming the blackout and POWER RESTORED ids; review | as in section 3 | `test-results/457/grep/` | step 8 | design.md edits |
 | D4 server authority | aggregate review: no new client-to-server message; `NetIntent` unchanged (`git diff --stat` shows no `net_intent.gd` or `net_input.gd`) | none | PR review record | review | any client change |
 | D5 debug gating | aggregate review: no new input or HUD hint; `force` is called only from tests | none | PR review record | review | any input or HUD change |
 
@@ -285,4 +288,13 @@ feat/issue-457-net-blackout`.
   - **N1** (blocking): mark counts are now `>= mark` (a forced start edge carries the mark's tick), with at least one
     settling tick between phases.
   - **N2**: step 6 and the AC4 row no longer refer to the old exact pin.
-  - Rev 3 has not been re-checked. That would be a third red-team cycle, which needs the owner's direction.
+  - P10's announcement lines were approved by schans2 (2026-11-21), so the fallback is removed from P10 and the P10
+    check.
+  - schans2 approved a third red-team cycle (2026-11-21) to re-check rev 3.
+- **Rev 4**: the third red-team round returned **PASS** (N1 and N2 confirmed against the code; no blocking findings).
+  Its four non-blocking findings are applied:
+  - **W1**: N7, N8 and the P10 check say `>=` (at or after) the mark, matching the counting rule.
+  - **W2**: P10 and its check now expect #493's first-entry standing roll line (ROLL_BLACKOUT) for C, no trigger
+    line, and no ANNOUNCE for reattaches. `standing_line()` stays unchanged.
+  - **W3**: section 3 and the D2 row cover #493's ANNOUNCE sentence in design.md and the `Line` enum comment.
+  - **W4**: N3 counts from N2's mark.
