@@ -293,7 +293,7 @@ func _spawn_events(duration: float) -> void:
 	events.blackout_changed.connect(_on_blackout_changed)
 
 
-## Server (#457, P4): the blackout's start or end goes out once per change, to every live peer
+## Server (#457): the blackout's start or end goes out once per change, to every live peer
 ## (NetServer.blackout_event). A repeated value (a forced blackout during one) sends nothing.
 func _on_blackout_changed(active: bool) -> void:
 	if server == null or active == blackout_on:
@@ -302,7 +302,7 @@ func _on_blackout_changed(active: bool) -> void:
 	server.blackout_event(active)
 
 
-## Server (#457, P5): a peer that enters or reattaches during a blackout is told it is on, right after its raid_info
+## Server (#457): a peer that enters or reattaches during a blackout is told it is on, right after its raid_info
 ## (a state, not a one-shot). `entity_id` is the avatar's id, which `_send` resolves to its Peer.
 func _send_blackout_state(entity_id: int) -> void:
 	if blackout_on and server != null:

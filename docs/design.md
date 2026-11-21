@@ -2071,25 +2071,23 @@ management** (deciding what each peer may know).
     offline's rule (`RaidEvents.supply_spot`, around `surge_origin`) as an ordinary server container (#267:
     server-rolled contents, intents, N7a sight filtering). The drop's beacon light and sound and the surge's
     screech are a new event shape that comes with the presentation slice (S7), and none of them are sent (#494). The
-    blackout acts on the server (#457): `RaidEvents` lights it for `BLACKOUT_TIME` or until a `POWER` flip ends it
-    early, and each edge goes to every live peer as `BLACKOUT [kind, tick, on]`. It changes only lights and ambience, so
-    no loot, damage or extraction rule reads it. A peer that joins or reattaches mid-blackout is sent one `true` after its
+    blackout acts on the server (#457): `RaidEvents` runs it for `BLACKOUT_TIME` or until a `POWER` flip ends it early,
+    and each edge goes to every live peer as `BLACKOUT [kind, tick, on]`. It changes only lights and ambience, so no
+    loot, damage or extraction rule reads it. A peer that joins or reattaches mid-blackout is sent one `true` after its
     `raid_info`, so it starts dark.
     The event's announcement is sent (#493, protocol 17) as `ANNOUNCE [kind, tick, line id]`, where the id is a fixed
-    line (`RaidEvents.Line`: the four `EVENT: <name>` roll lines, the surge, the breach and the supply drop; never free
-    text; the blackout trigger and POWER RESTORED lines joined in #457 and are sent live).
-    `RaidEvents.line_text` is the one table of
-    texts, so the offline HUD and the client show the same words; the breach line is formatted with the client's own
-    breached zone (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach
-    happen at start, and a blackout may already be running, before a peer joins, so a peer's first entry into the raid
-    is sent the raid's standing line: the
-    breach line when its zone is sealed, the blackout line while a blackout is running, else `EVENT: <name>` for a
-    rolled event, nothing on an eventless raid. A line
-    that fires while peers are in the raid (the surge, the supply drop) goes at once to every remote peer then in it
-    that has not extracted or finished its run. Any other line that fired before a peer joined is not replayed, and a
-    reattach
-    (#363) is sent no announcement. The client keeps the line for `RaidEvents.ANNOUNCE_TIME`, counted in its own tick, a
-    later line replacing it, and draws it top centre on the net HUD as offline does; it decides nothing.
+    line (`RaidEvents.Line`: the four `EVENT: <name>` roll lines, the surge, the breach and the supply drop, plus
+    `BLACKOUT` and `POWER_RESTORED` from #457; never free text). `RaidEvents.line_text` is the one table of texts, so
+    the offline HUD and the client show the same words; the breach line is formatted with the client's own breached
+    zone (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach happen at
+    start, before any peer joins, and a blackout may already be running when one does, so a peer's first entry into
+    the raid is sent the raid's standing line: the breach line when its zone is sealed, the blackout line while a
+    blackout is running, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line that fires while
+    peers are in the raid (the surge, the supply drop, the blackout trigger, POWER RESTORED) goes at once to every
+    remote peer then in it that has not extracted or finished its run. Any other line that fired before a peer joined
+    is not replayed, and a reattach (#363) is sent no announcement. The client keeps the line for
+    `RaidEvents.ANNOUNCE_TIME`, counted in its own tick, a later line replacing it, and draws it top centre on the net
+    HUD as offline does; it decides nothing.
   - **Snapshot budget (R4, the #36 plan).** One snapshot must fit one UDP datagram without fragmentation: at most
     1200 bytes of `var_to_bytes` payload (`NetServer.SNAPSHOT_BUDGET`, under a 1400-byte path MTU less ENet and UDP/IP
     headers); never raised. `NetServer.snapshot_for` measures each snapshot it builds; over the budget it drops mob and

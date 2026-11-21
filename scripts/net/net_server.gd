@@ -741,7 +741,7 @@ func map_wide_cue(cue: int) -> void:
 
 
 ## #457: the blackout starts or ends: one BLACKOUT event to every live peer, like a map-wide cue (a KIA or extracted
-## peer is out of play and hears none; a held peer's _send is dropped).
+## peer is out of play and hears none: `kia` covers extracted, #268; a held peer's _send is dropped).
 func blackout_event(on: bool) -> void:
 	for p: Peer in peers.values():
 		if not p.kia:

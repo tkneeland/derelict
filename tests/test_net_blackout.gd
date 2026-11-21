@@ -17,6 +17,7 @@ const NetHarness := preload("res://tests/net_harness.gd")
 const Line := RaidEvents.Line
 const Kind := RaidEvents.Kind
 const SEED := NetHarness.SEED
+const WATCHDOG_SEC := 180.0
 
 var H: NetHarness
 var S: NetRaid
@@ -28,9 +29,9 @@ var _failures := 0
 
 func _initialize() -> void:
 	await process_frame
-	var dog := create_timer(180.0, true, false, true)
+	var dog := create_timer(WATCHDOG_SEC, true, false, true) # units run before H exists, so not H.arm_watchdog
 	dog.timeout.connect(func() -> void:
-		print("FAIL: watchdog (180 s)")
+		print("FAIL: watchdog (%d s)" % WATCHDOG_SEC)
 		if H != null:
 			H.cleanup()
 		quit(1))
@@ -136,7 +137,8 @@ func test_units() -> void:
 	check(NetEvent.blackout(9, true) == [16, 9, true], "U1: blackout encodes [16, tick, on]")
 	check(NetEvent.valid(NetEvent.blackout(1, true)) and NetEvent.valid(NetEvent.blackout(1, false)),
 		"U1: valid accepts on and off")
-	for bad: Array in [[16, 1, 1], [16, 1, "true"], [16, 1, null], [16, 1], [16, 1, true, 0]]:
+	for bad: Array in [[16, 1, 1], [16, 0, 0], [16, 1, "true"], [16, 1, null], [16, 0, Vector2.ZERO], [16, 1.0, true],
+			[16, 1], [16, 1, true, 0]]:
 		check(not NetEvent.valid(bad), "U1: malformed %s is refused" % [bad])
 	var c := NetClient.new(null, null)
 	check(not c.store_event([16, 0, 1]) and not c.blackout and c.events_received == 0,
@@ -149,11 +151,13 @@ func test_units() -> void:
 	check(fired == [true], "U2: a repeated on does not signal again")
 	c.store_event(NetEvent.blackout(3, false))
 	check(not c.blackout and fired == [true, false], "U2: off clears it and signals once")
-	check(NetRaid.PROTOCOL_VERSION >= 18, "U3: protocol 18 or later (the BLACKOUT event; %d)" % NetRaid.PROTOCOL_VERSION)
+	check(NetRaid.PROTOCOL_VERSION >= 18,
+		"U3: protocol 18 or later (the BLACKOUT event; %d)" % NetRaid.PROTOCOL_VERSION)
 	check(RaidEvents.line_text(Line.BLACKOUT) == "BLACKOUT: the emergency lights are down. Find the power switch.",
 		"U4: the blackout trigger line keeps its offline text")
 	check(RaidEvents.line_text(Line.POWER_RESTORED) == "POWER RESTORED", "U4: POWER RESTORED keeps its offline text")
-	check(NetEvent.valid(NetEvent.announce(1, Line.BLACKOUT)) and NetEvent.valid(NetEvent.announce(1, Line.POWER_RESTORED)),
+	check(NetEvent.valid(NetEvent.announce(1, Line.BLACKOUT))
+			and NetEvent.valid(NetEvent.announce(1, Line.POWER_RESTORED)),
 		"U4: both new line ids are valid ANNOUNCEs")
 	var ev := RaidEvents.new()
 	ev.force(Kind.BLACKOUT)
@@ -277,7 +281,8 @@ func scenarios() -> void:
 	check(_bo_out(b_id, false, mark7) == 0, "N7: none to the held peer")
 	check(_all_lights(A, true) and _all_lights(C, true) and not A.ambience.blackout and not C.ambience.blackout,
 		"N7: A's and C's lights are back and their drone restored")
-	check(_lines_out(a_id, mark7) == [int(Line.POWER_RESTORED)] and _lines_out(c_id, mark7) == [int(Line.POWER_RESTORED)],
+	check(_lines_out(a_id, mark7) == [int(Line.POWER_RESTORED)]
+			and _lines_out(c_id, mark7) == [int(Line.POWER_RESTORED)],
 		"N7: each live client got exactly one POWER RESTORED (%s)" % [_lines_out(a_id, mark7)])
 	var B3 := _login("B3", "t_b")
 	await H.wait(func() -> bool: return B3.client != null and not _peer(b_id).disconnected, "B3 to reattach")
@@ -296,7 +301,8 @@ func scenarios() -> void:
 	S.events.blackout_left = 0.5
 	await H.wait(func() -> bool: return not A.client.blackout and not C.client.blackout and not B3.client.blackout,
 		"all three to turn light")
-	check(_bo_out(a_id, false, mark8b) == 1 and _bo_out(c_id, false, mark8b) == 1 and _bo_out(b_id, false, mark8b) == 1,
+	check(_bo_out(a_id, false, mark8b) == 1 and _bo_out(c_id, false, mark8b) == 1
+			and _bo_out(b_id, false, mark8b) == 1,
 		"N8: one false each at the natural end")
 	check(_all_lights(A, true) and not A.ambience.blackout, "N8: A's lights are visible again")
 
@@ -307,12 +313,16 @@ func scenarios() -> void:
 	D.start_client("127.0.0.1", H.port)
 	await H.wait(func() -> bool: return D.connected, "the stale client to connect", 5.0)
 	await H.ticks(45)
-	check(S.server.peers.size() == peers0 and D.client == null, "N9: a protocol 17 hello is refused: no peer, no raid_info")
+	check(S.server.peers.size() == peers0 and D.client == null,
+		"N9: a protocol %d hello is refused: no peer, no raid_info" % D.hello_version)
 
 	print("-- N10 malformed on the wire")
+	check(not C.client.blackout, "N10: precondition: C is light before the malformed event")
+	var c_received := C.client.events_received
 	S._send(c_id, &"event", [NetEvent.BLACKOUT, S.server.tick, 1])
-	await H.wait(func() -> bool:
+	var dropped: bool = await H.wait(func() -> bool:
 		return C.multiplayer.multiplayer_peer == null \
 			or C.multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED,
 		"C to drop the malformed event's link")
-	check(true, "N10: C refused the malformed BLACKOUT and disconnected")
+	check(dropped and not C.client.blackout and C.client.events_received == c_received,
+		"N10: C refused the malformed BLACKOUT (not applied, not stored) and disconnected")
