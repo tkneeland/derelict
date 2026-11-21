@@ -17,6 +17,7 @@ func _initialize() -> void:
 	Profile.save_path = TMP
 	Profile.current = Profile.new()
 	test_fuel_cost_and_entries()
+	test_km_detail_and_dock_color()
 	test_marker_points_at_an_off_screen_dock()
 	test_docks_on_screen_get_no_marker()
 	test_every_off_screen_dock_gets_a_marker()
@@ -101,6 +102,19 @@ func marker_for(markers: Array[Dictionary], id: StringName) -> Dictionary:
 		if m.id == id:
 			return m
 	return {}
+
+
+func test_km_detail_and_dock_color() -> void:
+	check(NavInfo.PX_PER_KM == 100.0, "fixture: 100 px per km (edge values below assume it)")
+	var edges := {0.0: 0, 49.0: 0, 50.0: 1, 149.0: 1, 150.0: 2}
+	for px: float in edges:
+		check(NavInfo.km(px) == edges[px], "km(%d px) rounds to %d" % [px, edges[px]])
+	check(NavInfo.detail({"km": 17, "fuel": 20}) == "17 km  fuel 20", "detail formats '17 km  fuel 20'")
+	check(NavInfo.detail({"km": 0, "fuel": 0}) == "0 km  fuel 0", "detail of the hub-to-itself entry is '0 km  fuel 0'")
+	var hub := NavInfo.dock_color(Sector.HUB)
+	var derelict := NavInfo.dock_color(Sector.DERELICT)
+	check(hub == Color(0.3, 0.8, 1.0), "the hub dock is the hub colour")
+	check(derelict != hub and derelict == Color(0.9, 0.5, 0.3), "a derelict dock gets a different colour than the hub")
 
 
 func test_fuel_cost_and_entries() -> void:
