@@ -1,0 +1,177 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: NetInput round trip
+PASS: a 4-field frame is malformed
+PASS: a 7-field frame is malformed
+PASS: a string axis is malformed
+PASS: a NaN axis is malformed
+PASS: an infinite axis is malformed
+PASS: a float seq is malformed
+PASS: a negative seq is malformed
+PASS: a Dictionary is malformed
+PASS: axes clamp to -1..1
+PASS: unknown button bits are masked
+PASS: aim wraps to -PI..PI
+PASS: an empty packet is rejected
+PASS: a 9-frame packet is rejected
+PASS: one bad frame rejects the packet
+PASS: a good packet decodes
+PASS: a held repeat keeps axes and held buttons, clears the pressed edges
+PASS: aim_toward points at the target; within 1 px it keeps the current aim
+PASS: no flags: OFFLINE
+PASS: engine flags only: OFFLINE
+PASS: --server with port, bind and seed
+PASS: server defaults: port 24600, bind *, rolled seed
+PASS: --connect before --, --port after
+PASS: --connect with --port
+PASS: --connect with no host is an error
+PASS: --connect followed by a flag is an error
+PASS: a bad port is an error
+PASS: an out-of-range port is an error
+PASS: a missing port is an error
+PASS: --server with --connect is an error
+PASS: debug hooks are ignored in a non-debug parse
+PASS: debug hooks are read in a debug parse
+PASS: a bad autopilot is an error
+PASS: debug parse reads route, hunt and mob-ignore-peers; the next flag survives
+PASS: a non-debug parse ignores them and does not eat the next flag
+PASS: a valueless flag followed by --seed leaves --seed intact
+PASS: a route flag with no file is an error
+PASS: input from a peer with no avatar is ignored
+PASS: a packet with one bad frame is rejected whole, counted once
+PASS: frames at or below the highest seq are ignored
+PASS: the oldest buffered frame applies first and is acked
+PASS: an empty buffer repeats the held frame without acking
+PASS: fixture: the marked frame is inside the range the trim drops
+PASS: a backlog above 6 for 10 ticks trims to 2 (7 dropped)
+PASS: a jump press in the dropped frames is folded into the frame applied at the trim (seq 17)
+PASS: the trimmed buffer keeps accepting frames
+PASS: (2) a frame with a huge seq is dropped and the later frames still apply (highest 3, buffered 3)
+PASS: (2) a seq one past the jump cap is dropped (highest 3)
+PASS: (2) a seq exactly at the jump cap is accepted (highest 67)
+PASS: (2) after 300 silent ticks a frame 300 seq ahead is accepted (highest 301)
+PASS: (3) the held input repeats for the first 11 empty ticks
+PASS: (3) the 12th empty tick decays the held input to neutral (move_x 0.0, buttons 0)
+PASS: (3) the input stays neutral while frames stay missing
+PASS: (3) a new frame applies and is held again after a decay
+PASS: (6) Boot.net_decision exists
+PASS: (6) launch flags ["--connect", "h", "--port", "abc"] -> offline (got offline)
+PASS: (6) launch flags ["--port", "abc"] -> offline (got offline)
+PASS: (6) launch flags ["--bind"] -> offline (got offline)
+PASS: (6) launch flags ["--server", "--port", "abc"] -> exit (got exit)
+PASS: (6) launch flags ["--server", "--seed", "x"] -> exit (got exit)
+PASS: (6) launch flags ["--server", "--connect", "h"] -> exit (got exit)
+PASS: (6) launch flags ["--connect", "h", "--server"] -> exit (got exit)
+PASS: (6) launch flags ["--server", "--port", "5000"] -> net (got net)
+PASS: (6) launch flags ["--connect", "h"] -> net (got net)
+PASS: (6) launch flags [] -> offline (got offline)
+PASS: SERVER role: physics off, damageable
+PASS: unit world: the avatar settles on the floor
+PASS: state round trip: restore then step equals the step alone
+PASS: the stepped jump press jumps
+PASS: a frame carrying a folded jump press jumps
+PASS: PREDICTED role: physics off, not damageable
+PASS: a matching snapshot does not replay
+PASS: prediction keeps running ahead of the ack
+PASS: fixture: the client's avatar is grounded
+PASS: fixture: the prediction is airborne
+PASS: a mismatched snapshot reconciles
+PASS: reconcile from a grounded ack replays grounded (client (115.6667, 1055.925), server path (115.6667, 1055.925))
+PASS: the visible correction is drawn as a decaying offset
+PASS: the correction offset decays within 0.1 s
+PASS: sample_local aim equals _update_aim (-1.7920 vs -1.7920)
+PASS: sample_local aim equals _update_aim (-1.3938 vs -1.3938)
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+ERROR: Couldn't open directory at path "user://server_profiles".
+   at: get_files_at (core/io/dir_access.cpp:572)
+   GDScript backtrace (most recent call first):
+       [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+       [1] start_server (res://scripts/net/net_raid.gd:237)
+       [2] start (res://tests/net_harness.gd:153)
+       [3] _start_harness (res://tests/test_net.gd:406)
+       [4] _initialize (res://tests/test_net.gd:53)
+       [5] test_player_units (res://tests/test_net.gd:392)
+NET: server listening on 127.0.0.1:32554 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 1702229204 (debug)
+NET: joined as peer 1702229204 seed 4242
+NET: login accepted for peer 996139865 (debug)
+NET: joined as peer 996139865 seed 4242
+PASS: both clients built the server's map (seed 4242)
+PASS: fixture: 96 px of open floor each side of the spawn
+-- two_clients_see_each_other
+PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 31 < seq 34)
+PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
+PASS: (b) the server's A moved 81.6 px right (>= 40)
+PASS: (d) B sees A: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.389 px, over bound by 0.000)
+PASS: (d) B's starved ticks during the move: 0 (stalled ticks 0)
+PASS: (e) 60 frames after A stops, B sees A within 1.0 px (0.000)
+PASS: (e) A's prediction within 0.5 px of the server's A (0.000)
+PASS: (f) the server's B moved 81.6 px left (>= 40)
+PASS: (f) B: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
+PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.389 px, over bound by 0.000)
+PASS: (f) A's starved ticks: 0 (stalled ticks 0)
+PASS: (f) 60 frames after B stops, A sees B within 1.0 px (0.000)
+PASS: (f) B's prediction within 0.5 px of the server's B (0.000)
+PASS: (g) the server raid has no Mob or Projectile; its only containers are the level's 10 crates and its only doors the level's 4 ([])
+-- forged_position_ignored
+ERROR: Attempt to call RPC with unknown peer ID: 1702229204.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] scenario_forged_position_ignored (res://tests/test_net.gd:644)
+       [1] _ticks (res://tests/test_net.gd:460)
+ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 996139865. Mode is "authority", authority is 1.
+   at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
+PASS: (1)-(3) the server's B stays at its spawn (moved 0.0000 px)
+PASS: (1)-(3) A's puppet of B never moves (worst 0.0000 px)
+PASS: (1) exactly 4 malformed packets rejected (4)
+PASS: server_relay is off on every peer
+PASS: (4) move_x = 50 for 30 ticks moves B 60.86 px in 40 ticks (<= 87.7)
+PASS: (5) an 8-frame burst moves B 15.32 px, the one-per-tick control 15.32 px (within 2.2)
+-- hardening
+PASS: (1) the stale-version client starts
+NET: refused peer 183994937 (protocol mismatch (client 999, server 17))
+NET: login failed: This game version does not match the server's.
+PASS: (1) the server spawned no avatar for the mismatched version (peers 2, avatars 2)
+PASS: (1) the mismatched client never got raid_info
+PASS: (1) the server disconnected the mismatched client (status 0)
+PASS: (1) the matching clients are unaffected
+PASS: (4) a duplicate raid_info builds no second level or avatar
+NET: malformed raid_info
+PASS: (4) malformed raid_info #0 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #1 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #2 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #3 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #4 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #5 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #6 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #7 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #8 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #9 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #10 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #11 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #12 is refused without building anything
+NET: malformed raid_info
+PASS: (4) malformed raid_info #13 is refused without building anything
+PASS: (5) the puppet survives one snapshot without it
+PASS: (5) the same puppet node is still there once real snapshots list it again
+PASS: (4) malformed snapshots are rejected and not stored
+NET: peer 996139865 left mid-raid; its avatar stays in the raid
+NET: disconnected
+PASS: (5) a peer that disconnects mid-raid keeps its avatar in the raid (#268, Q23): A still draws it
+PASS: S2.7: the sentinel Profile.current is unchanged after the server ran
+net tests: 131 checks, 0 failed

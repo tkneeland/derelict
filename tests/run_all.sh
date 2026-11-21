@@ -12,6 +12,11 @@
 # Portable bash: Git Bash on Windows, macOS, Linux. Exit 0 = all passed, 1 = anything failed.
 # `bash tests/run_all.sh --list` prints the files it would run, without running them.
 # Not parallel on purpose: the tests share user://.
+# The whole run (import included) gets its own throwaway HOME / XDG_DATA_HOME / APPDATA under the temp dir, so user://
+# (Godot's app_userdata dir) starts empty and never reads or writes the developer's own: stale leftovers there, e.g.
+# user://server_profiles/dev_fr_*.json from test_net_full_raid_processes, used to fail tests/test_net.gd (#509). Removed
+# on exit. The import cache lives in the project's .godot/, not HOME, so the fresh HOME costs no re-import.
+# INT/TERM stops the in-flight godot/bash child, removes the temp dir and exits 130/143.
 
 cd "$(dirname "$0")/.." || exit 1
 
@@ -22,8 +27,41 @@ list_tests() {
 
 if [ "$1" = "--list" ]; then list_tests; exit 0; fi
 
-out=$(mktemp -d "${TMPDIR:-/tmp}/derelict-tests.XXXXXX") || exit 1
+tmp=${TMPDIR:-/tmp}
+tmp=${tmp%/} # macOS TMPDIR ends in "/": a "//" in HOME breaks user:// path handling (test_net_raid_rules saw 0 saved profiles, #509)
+out=$(mktemp -d "$tmp/derelict-tests.XXXXXX") || exit 1
 trap 'rm -rf "$out"' EXIT
+
+mkdir -p "$out/home/.local/share" "$out/home/AppData" || exit 1
+export HOME="$out/home" XDG_DATA_HOME="$out/home/.local/share" APPDATA="$out/home/AppData"
+
+cpid="" # the in-flight child, so INT/TERM can stop it (bash only runs a trap between foreground commands, hence run_step)
+# on_signal <exit-code>: TERM the child, KILL it if it lingers (about 3 s), then exit (the EXIT trap removes $out).
+# Repeat INT/TERM are ignored meanwhile. Never signals the process group: the caller's own processes may share it.
+on_signal() {
+  trap '' INT TERM
+  local tries=0
+  if [ -n "$cpid" ]; then
+    kill -TERM "$cpid" 2>/dev/null
+    while kill -0 "$cpid" 2>/dev/null && [ "$tries" -le 15 ]; do tries=$((tries + 1)); sleep 0.2; done
+    kill -KILL "$cpid" 2>/dev/null
+  fi
+  exit "$1"
+}
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
+
+# run_step <output-file> <command...>: run one step with stdin closed and stdout+stderr in the file; returns its exit code
+run_step() {
+  local o=$1 rc
+  shift
+  "$@" </dev/null >"$o" 2>&1 &
+  cpid=$!
+  wait "$cpid"
+  rc=$?
+  cpid=""
+  return $rc
+}
 
 bad_pattern='SCRIPT ERROR|Parse Error|FAIL:'
 status=0
@@ -44,7 +82,7 @@ check() {
   fi
 }
 
-godot --headless --path . --import --quit </dev/null >"$out/import.txt" 2>&1
+run_step "$out/import.txt" godot --headless --path . --import --quit
 check "import" "$out/import.txt" $?
 if [ "$status" -ne 0 ]; then # a failed import leaves a stale class cache: every test after it would mislead
   printf '%s' "$summary"; echo "TESTS FAILED (import failed; no tests run)"
@@ -73,11 +111,11 @@ n=0
 for f in $files; do
   n=$((n + 1))
   case "$f" in
-    *.sh) bash "$f" </dev/null >"$out/$n.txt" 2>&1 ;;
+    *.sh) run_step "$out/$n.txt" bash "$f" ;;
     *)
       fps=""
       case "$fixed_fps_tests" in *" $f "*) fps="--fixed-fps 60" ;; esac
-      godot --headless --path . $fps -s "$f" </dev/null >"$out/$n.txt" 2>&1 ;;
+      run_step "$out/$n.txt" godot --headless --path . $fps -s "$f" ;;
   esac
   check "$f" "$out/$n.txt" $?
 done
