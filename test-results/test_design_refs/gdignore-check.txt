@@ -1,0 +1,4 @@
+before: Widget in global_script_class_cache.cfg = 1
+after (.gdignore, cache rebuilt): Widget = 0
+PASS: design.md references are all current (self-test ok)
+exit 0
