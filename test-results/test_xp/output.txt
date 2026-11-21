@@ -1,0 +1,89 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: a new profile is level 1 with 0 XP
+PASS: 100 XP reaches level 2
+PASS: 300 XP reaches level 3
+PASS: 600 XP reaches level 4
+PASS: 1000 XP reaches level 5
+PASS: level 10 needs 4500 XP in total
+PASS: 150 XP is 50/200 into level 2
+PASS: 650 XP in one award gains 3 levels (1 -> 4)
+PASS: 50/400 into level 4
+PASS: level_for_xp is exact on every threshold for levels 1-599
+PASS: zero or negative xp is level 1
+PASS: the sanity bound is exactly level 9999
+PASS: has_reward_level compares the reward level
+PASS: no cap: a million XP is far past level 10 (#158)
+PASS: enough XP for level 25 gives level 25
+PASS: XP keeps counting past 25
+PASS: level 26 needs 2600 XP to reach 27
+PASS: levels 1-10 are unchanged
+PASS: reward level follows the level up to 19
+PASS: reward level reaches 20 at level 20
+PASS: past level 20 the reward level stays 20
+PASS: trader stock stays unlocked past level 20
+PASS: a save at the old cap loads with the same XP and level
+PASS: a negative award never takes XP away
+PASS: an empty bag extracts for 50 XP
+PASS: bag value sums value x count (740)
+PASS: 50 + 10% of 740 = 124
+PASS: 10% rounds down (47 -> 4)
+PASS: a gunner kill is 25 XP
+PASS: a crawler kill is 10 XP
+PASS: kills add up (10 + 25)
+PASS: raid extracted
+PASS: extract = kill 25 + 50 + 10% of 700 = 145 (got 145)
+PASS: extracting with nothing earns 50 XP
+PASS: player died
+PASS: death gives the 35 kill XP and no extract XP (got 35)
+PASS: timed out
+PASS: MIA gives kill XP only
+PASS: 50 XP on 80 XP is a level up to 2
+PASS: the summary shows XP and the level up
+PASS: the Raid only decides; the profile is not changed until Main banks it
+PASS: no level-up line without one
+PASS: pistol unlocks at level 1
+PASS: ammo unlocks at level 1
+PASS: bandage unlocks at level 1
+PASS: battery unlocks at level 1
+PASS: smg unlocks at level 2
+PASS: frag unlocks at level 2
+PASS: medkit unlocks at level 3
+PASS: rifle unlocks at level 4
+PASS: ext_mag unlocks at level 5
+PASS: scope unlocks at level 6
+PASS: suppressor unlocks at level 7
+PASS: every stock item has an unlock level (pistol)
+PASS: every stock item has an unlock level (smg)
+PASS: every stock item has an unlock level (rifle)
+PASS: every stock item has an unlock level (ammo)
+PASS: every stock item has an unlock level (bandage)
+PASS: every stock item has an unlock level (medkit)
+PASS: every stock item has an unlock level (frag)
+PASS: every stock item has an unlock level (battery)
+PASS: every stock item has an unlock level (ext_mag)
+PASS: every stock item has an unlock level (scope)
+PASS: every stock item has an unlock level (suppressor)
+PASS: level 1 cannot buy SMG or frag
+PASS: level 2 cannot buy a medkit
+PASS: level 3 cannot buy a rifle
+PASS: refused buys change nothing
+PASS: level 1 buys a pistol
+PASS: level 2 buys an SMG
+PASS: level 3 buys a medkit
+PASS: level 4 buys a rifle
+PASS: xp and level survive a save and load (430 XP, level 3)
+PASS: a v1 file loads at 0 XP, level 1
+PASS: a v2 file without xp loads at 0 XP and keeps credits
+PASS: a saved xp past the old cap is kept (#158)
+PASS: a negative saved xp loads as 0
+PASS: a 1e15 saved xp clamps to the level 9999 bound
+PASS: level() on a huge xp is fast (closed form, not a per-level loop)
+PASS: an absurd award cannot overflow past the bound
+PASS: an old save with a 1300 cr stash migrates to 130 XP, level 2 (130)
+PASS: the migrated file carries the current version, so XP is granted once (130)
+PASS: a reload never re-grants or lowers XP
+PASS: migration never lowers existing XP (400 stays above 130)
+PASS: a v1 save migrates the same way
+PASS: an empty-stash old save stays at 0 XP
+xp tests: 86 checks, 0 failed
