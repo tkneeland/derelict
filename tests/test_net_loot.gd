@@ -812,6 +812,7 @@ func check_loot_seed_rolled() -> void:
 	for n in ["L1", "L2"]:
 		var r := H.branch(n)
 		r.spawn_mobs = false
+		r.profiles.dir = NetHarness.PROFILE_DIR # #512: not the shared user://server_profiles (start_server reads it)
 		var ok := false
 		for attempt in 2:
 			if r.start_server("127.0.0.1", randi_range(20000, 45000), SEED) == OK:
