@@ -22,7 +22,7 @@ extends SceneTree
 ##   loaner: B (the kit) takes a crate item and extracts in an open zone: its profile banked the item and none of the
 ##     kit's stacks
 ##   N7a: every result payload in an outbox is that peer's own; each connected client got exactly its own result
-##   S6.3 (T1, #268 F2): once C's result is settled, C's player id is refused if it logs in to the same raid again
+##   S6.3 (T1, #268 F2, #363): C's window lapsed, so its login is refused played while it stays held; once C's result is settled, C's player id is refused if it logs in to the same raid again
 ##   F2 (T2, T6): F and G join with the kit and a bandage of their own in the pouch. F throws a real frag (a THROW
 ##     intent); its blast kills a wounded G: the kill is F's ({"Player": 1}) and G's killer "another player". G's own
 ##     pouch bandage survives the death; the kit bandage it parked beside it does not. F reloads through all its kit
@@ -472,11 +472,12 @@ func scenario_disconnect_kill() -> void:
 	check(pc.profile == c_prof and S.profiles.open(c_pid, false) == c_prof, "C's server profile stays open")
 	await H.ticks(30)
 	check(av_c.global_position.distance_to(at) < 0.5, "C's avatar stands still with no input")
+	pc.disconnected_tick -= int(NetRaid.RECONNECT_WINDOW_SEC * Engine.physics_ticks_per_second) + 1 # #363: C's window lapsed
 	var dup := H.branch("C2")
 	dup.config["dev_login"] = "t_c"
 	dup.start_client("127.0.0.1", H.port)
-	await H.wait(func() -> bool: return dup.login_error != "", "the same id's second login to be refused")
-	check(dup.login_error == "in_use", "no reconnect (#156): the same player id is refused while its avatar is in the raid")
+	await H.wait(func() -> bool: return dup.login_error != "", "the same id's late login to be refused")
+	check(dup.login_error == "played" and pc.disconnected, "#363: past the reconnect window the same player id is refused (played) and its avatar stays held")
 	H.free_branch(dup)
 	# A kills C with server bullets.
 	var av_a := H.avatar(a_id)
@@ -820,6 +821,7 @@ func scenario_clock() -> void:
 	await H.ticks(3)
 	D.send_raid_intent({"action": RaidIntents.OPEN, "container": pile.uid})
 	await H.wait(func() -> bool: return pd.looting.current == pile, "D's view of the pile")
+	pe.disconnected_tick -= int(NetRaid.RECONNECT_WINDOW_SEC * Engine.physics_ticks_per_second) + 1 # #363: E's window lapsed, so KIA below is end_disconnected for a lapsed window
 	await H.wait(func() -> bool: return _finished > 0, "the raid to finish", RAID_SEC + 10.0)
 	await H.ticks(10)
 	var rd: Array = sink.of(d_pid)
@@ -859,6 +861,13 @@ func scenario_clock() -> void:
 		and not S.server.peers.values().any(func(q: NetServer.Peer) -> bool: return q.player_id == NetAuth.dev_player_id("t_late")),
 		"T4: a login after the clock ran out is refused (raid_over): no avatar, no run")
 	H.free_branch(late)
+	# #363 (P5 order): a settled id after the clock is still told `played`, not `raid_over`.
+	var settled := H.branch("Settled")
+	settled.config["dev_login"] = "t_c"
+	settled.start_client("127.0.0.1", H.port)
+	await H.wait(func() -> bool: return settled.login_error != "", "the settled id's login to be refused")
+	check(settled.login_error == "played", "P5: a settled player id after the clock is refused played, not raid_over")
+	H.free_branch(settled)
 	var once := true
 	for r: RaidRun in S.rules.runs:
 		once = once and r.is_over() and int(_ended.get(r, 0)) == 1

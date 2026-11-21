@@ -24,7 +24,7 @@ extends Node2D
 ## MIA (the clock), and its result is settled at the next tick (_settle): the loaner kit stripped on an extract, the
 ## server profile updated (resolve_raid), the RaidResultSink handed its RaidStats, and a RESULT event sent to that peer
 ## only; an extracted avatar leaves the world. A peer that disconnects mid-raid leaves its avatar standing in the raid
-## (Q23 minus reconnect). When every run has ended, raid_finished; a real server then disconnects its peers and exits.
+## (Q23), where the same player id can take it back within RECONNECT_WINDOW_SEC (#363). When every run has ended, raid_finished; a real server then disconnects its peers and exits.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
@@ -45,6 +45,9 @@ const HELLO_TIMEOUT_SEC := 5.0
 ## A refused peer is sent its reject code, then disconnected this long after (so the code arrives first).
 const REJECT_GRACE_SEC := 0.3
 const MAX_PEERS := 8
+## #363 (Q23): a peer that dropped mid-raid gets its held avatar back when the same player id logs in again within this
+## many seconds of server time (physics ticks); after it the avatar stays held until its death or the raid's end (KIA).
+const RECONNECT_WINDOW_SEC := 120.0
 ## N1: ENet's default packet throttle interval and acceleration (ENET_PEER_PACKET_THROTTLE_INTERVAL and _ACCELERATION),
 ## kept when _unthrottle sets the deceleration to 0.
 const THROTTLE_INTERVAL_MS := 5000
@@ -403,8 +406,9 @@ func _unthrottle(id: int) -> void:
 func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	if not is_server():
 		return
-	if server.peers.has(id):
-		_on_intent_packet(id, bytes)
+	var entity := server.entity_of(id) # #363: a live link's avatar (the entity id may differ from the transport id)
+	if entity != 0:
+		_on_intent_packet(entity, bytes)
 		return
 	if not _unaccepted.has(id):
 		return # a peer that is neither waiting nor accepted
@@ -446,15 +450,27 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	if not ProfileStore.valid_id(player_id):
 		_refuse_peer(id, "bad player id", "bad_hello")
 		return
+	var held: NetServer.Peer = null
 	for other: NetServer.Peer in server.peers.values():
 		if other.player_id == player_id:
-			_refuse_peer(id, "player id in use", "in_use")
+			if not other.disconnected:
+				_refuse_peer(id, "player id in use", "in_use")
+				return
+			held = other
+	if held != null: # #363 (Q23): the same login within the window gets its avatar back; identity is the validated id only
+		if raid_over or (rules != null and rules.time_left <= 0.0) or not _reattachable(held):
+			_refuse_peer(id, "player already had a run in this raid", "played")
 			return
-	if _had_run.has(player_id): # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body
+		_reattach(held, id)
+		return
+	if _had_run.has(player_id): # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body
 		_refuse_peer(id, "player already had a run in this raid", "played")
 		return
 	if raid_over or (rules != null and rules.time_left <= 0.0): # #268 F2 (T4): a late joiner would only go MIA at once
 		_refuse_peer(id, "the raid is over", "raid_over")
+		return
+	if server.peers.has(id): # #363: ENet reissued a held avatar's id to a new peer; a retry gets another one
+		_refuse_peer(id, "transport id is a held avatar's id", "in_use")
 		return
 	print("NET: login accepted for peer %d (%s)" % [id, "debug" if int(hello[1]) == NetAuth.KIND_DEV else "steam"])
 	var opened := profiles.open(player_id, true)
@@ -481,6 +497,28 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	_send(id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, id, server.tick, level.room_ids, token,
 		rules.time_left if rules != null else 0.0, level.avoid_rooms]) # the clock as it stands now: a late joiner starts right
 	push_profile(id)
+
+
+## #363 (P3, P6): a held (disconnected) avatar may be taken back: still in the raid, not dead, extracted or settled, and
+## inside RECONNECT_WINDOW_SEC (server ticks, inclusive) of its drop.
+func _reattachable(p: NetServer.Peer) -> bool:
+	if not p.disconnected or not p.in_raid or p.kia or p.extracted or p.run == null or p.run.is_over():
+		return false
+	return server.tick - p.disconnected_tick <= int(RECONNECT_WINDOW_SEC * Engine.physics_ticks_per_second)
+
+
+## #363: transport peer `net` takes over the held avatar `p` (NetServer.reattach), told as on a first join (raid_info with
+## the entity id, the clock as it stands, the profile). No profile open, no abandoned-raid resolve, no new avatar or loan
+## (P7): this is the same run.
+func _reattach(p: NetServer.Peer, net: int) -> void:
+	server.reattach(p.id, net)
+	_state_n.erase(p.id)
+	_state_zone.erase(p.id)
+	print("NET: peer %d reattached to its avatar" % net)
+	var token: String = config.get("token", "") if OS.is_debug_build() else ""
+	_send(p.id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, p.id, server.tick, level.room_ids, token,
+		rules.time_left if rules != null else 0.0, level.avoid_rooms])
+	push_profile(p.id)
 
 
 ## An accepted peer's intent. A raid intent (#267, NetIntent.RAID_MAGIC) is queued for the next server tick
@@ -521,15 +559,16 @@ func _send(id: int, kind: StringName, payload: Variant) -> void:
 			server.note_snapshot(payload)
 		if capture_outbox:
 			server.record_outbox(p, kind, payload)
+	var net := p.net_id if p != null else id # #363: the avatar's current transport id
 	match kind:
 		&"snapshot":
-			_net_snapshot.rpc_id(id, payload)
+			_net_snapshot.rpc_id(net, payload)
 		&"event", &"contents", &"own", &"result", &"raid_state":
-			_net_event.rpc_id(id, payload)
+			_net_event.rpc_id(net, payload)
 		&"raid_info":
-			_net_raid_info.rpc_id(id, payload)
+			_net_raid_info.rpc_id(net, payload)
 		&"profile":
-			_net_profile.rpc_id(id, payload)
+			_net_profile.rpc_id(net, payload)
 		_:
 			push_error("NetRaid._send: unknown kind %s" % kind)
 
@@ -607,6 +646,8 @@ func _refuse_peer(id: int, why: String, code := "") -> void:
 	if code.is_empty() or not is_inside_tree():
 		_mp().disconnect_peer(id)
 		return
+	if not id in multiplayer.get_peers():
+		return # #363: no live link behind this id (ENet reissued a held avatar's id to a first join): nothing to tell or drop
 	# The reject must reach the client before the link drops, or it only sees a bare disconnect: send it, give it a moment,
 	# then disconnect (the client closes its side on receiving it). The peer has no avatar and its packets are ignored meanwhile.
 	_mp().send_bytes(NetAuth.encode_reject(code), id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
@@ -621,16 +662,21 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	_unaccepted.erase(id)
 	_validating.erase(id)
-	var gone: NetServer.Peer = server.peers.get(id)
-	if gone != null and gone.disconnected:
+	var entity := server.entity_of(id) # #363: a drop for a transport id with no live link touches no avatar
+	if entity == 0:
 		return
-	if gone != null and gone.looting != null and is_instance_valid(gone.looting):
+	server.links.erase(id)
+	var gone: NetServer.Peer = server.peers.get(entity)
+	if gone == null or gone.disconnected:
+		return
+	if gone.looting != null and is_instance_valid(gone.looting):
 		gone.looting.release_hold() # #267 R1: as at death, a held stack goes back (its grid, bag or pouch) first
-	if gone != null and gone.in_raid:
-		# Q23 minus reconnect (#268): the avatar stays in the raid, in the world and killable, standing still with no
-		# input; the peer and its open profile stay until its result (KIA at its death, or KIA when the clock ends), and
-		# nothing is sent to it. No reconnect (#156): its player id stays in use.
+	if gone.in_raid:
+		# Q23 (#268): the avatar stays in the raid, in the world and killable, standing still with no input; the peer and
+		# its open profile stay until its result (KIA at its death, or KIA when the clock ends), and nothing is sent to
+		# it. The same player id may take it back (#363, reattach) until RECONNECT_WINDOW_SEC after this tick.
 		gone.disconnected = true
+		gone.disconnected_tick = server.tick
 		if gone.run != null:
 			gone.run.progress_frozen = true # a disconnected avatar never extracts (Q23): it stays until killed or the clock ends
 		gone.remote = false
@@ -640,11 +686,11 @@ func _on_peer_disconnected(id: int) -> void:
 		gone.empty_streak = NetServer.HELD_DECAY_TICKS
 		print("NET: peer %d left mid-raid; its avatar stays in the raid" % id)
 		return
-	if gone != null and gone.profile != null:
+	if gone.profile != null:
 		profiles.close(gone.player_id)
-	_state_n.erase(id)
-	_state_zone.erase(id)
-	var avatar := server.remove_peer(id)
+	_state_n.erase(entity)
+	_state_zone.erase(entity)
+	var avatar := server.remove_peer(entity)
 	if avatar != null:
 		_out_of_world.erase(avatar)
 		avatar.queue_free()
@@ -1098,7 +1144,11 @@ func remove_puppet(p: Player) -> void:
 func _net_input(packet: Variant) -> void:
 	if not multiplayer.is_server() or server == null:
 		return
-	server.receive(multiplayer.get_remote_sender_id(), packet)
+	var entity := server.entity_of(multiplayer.get_remote_sender_id()) # #363: only a live link is an avatar
+	if entity == 0:
+		server.ignored += 1
+		return
+	server.receive(entity, packet)
 
 
 @rpc("authority", "call_remote", "reliable")

@@ -5,7 +5,7 @@ extends SceneTree
 ##   units: ids, the dev-login rule (flag AND debug build), reject codec, hello with a ticket, launch flags, Steam reply parsing
 ##   (a) a server WITHOUT --allow-dev-login rejects a dev login: reject code, message, no avatar, no profile
 ##   (b) a server with it accepts a dev login: the id is dev_<name>, and a dev name cannot pose as a Steam id
-##   (c) stubbed Steam: an invalid ticket is rejected; a valid one maps to a stable steam_<id> and the same stored profile
+##   (c) stubbed Steam: an invalid ticket is rejected; a valid one maps to a stable steam_<id> and the same stored profile; (#363) a held avatar is reattached by a valid ticket of the same account, not by a bad one
 ##   (d) no Steam validator configured: tickets are refused as unavailable; a client with no credential never connects
 ##   (e) a peer that drops while its ticket is being validated gets no avatar and breaks nothing
 ## Server profiles are written under user://server_profiles/{dev,steam}_t156*.json and removed at the end.
@@ -296,6 +296,22 @@ func scenario_steam() -> void:
 	dup.start_client("127.0.0.1", port)
 	await _wait(func() -> bool: return dup.login_error != "", "the concurrent duplicate to be refused")
 	check(dup.login_error == "in_use" and s.server.peers.size() == 2, "the same account twice at once is refused (in_use)")
+	# #363: the account's avatar is held after its drop; a bad ticket cannot take it, another valid ticket of the same
+	# account (the validated id is the only identity) gets it back.
+	var a2_id := a2.my_id
+	var pa2: NetServer.Peer = s.server.peers[a2_id]
+	a2.multiplayer.multiplayer_peer.close()
+	await _wait(func() -> bool: return pa2.disconnected, "the server to hold the second session's avatar")
+	var rbad := _client("Crbad", s, {}, TICKET_BAD)
+	rbad.start_client("127.0.0.1", port)
+	await _wait(func() -> bool: return rbad.login_error != "", "the bad ticket's reconnect to be refused")
+	check(rbad.login_error == "invalid_ticket" and pa2.disconnected and s.server.peers.has(a2_id),
+		"#363: an invalid ticket cannot take the held avatar (invalid_ticket), which stays held")
+	var back := _client("Ca1c", s, {}, TICKET_A1)
+	back.start_client("127.0.0.1", port)
+	await _wait(func() -> bool: return back.profile != null and not pa2.disconnected, "the same account to reattach")
+	check(back.my_id == a2_id and s.server.peers.size() == 2 and s.server.peers[a2_id] == pa2 and pa2.remote,
+		"#363: the same Steam account logging in again within the window reattaches to its held avatar")
 	# A dev login cannot get in here, and the validator never saw it.
 	var calls0 := _stub.calls
 	var dev := _client("Cdev", s, {"dev_login": "t156_x"})

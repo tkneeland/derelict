@@ -778,7 +778,7 @@ func scenario_hardening() -> void:
 		all_rejected = all_rejected and A.client.call(&"store_snapshot", s) == false
 	check(all_rejected and A.client.snapshots_seen == seen0, "(4) malformed snapshots are rejected and not stored")
 
-	# Q23 minus reconnect (#268): a peer that leaves mid-raid leaves its avatar standing in the raid, so A keeps drawing it.
+	# Q23 (#268, reconnect #363): a peer that leaves mid-raid leaves its avatar standing in the raid, so A keeps drawing it.
 	B.set_physics_process(false)
 	B.set_process(false)
 	B.multiplayer.multiplayer_peer.close()

@@ -152,9 +152,18 @@ class Peer:
 	var kia := false
 	## #268: the run ended EXTRACTED: the avatar left the world (out of the tree, no body), the peer stays connected.
 	var extracted := false
-	## #268 (Q23 minus reconnect): the peer disconnected while its run was unfinished; its avatar stays in the raid,
-	## killable, with no input, until its result. Nothing is sent to it (remote is false from then on).
+	## #268 (Q23): the peer disconnected while its run was unfinished; its avatar stays in the raid, killable, with no
+	## input, until its result or until the same player id logs in again within NetRaid.RECONNECT_WINDOW_SEC (#363,
+	## NetServer.reattach). Nothing is sent to it while it is held (remote is false from then on).
 	var disconnected := false
+	## #363: the current transport (ENet) peer id. `id` is the ENTITY id (the transport id the avatar first joined with) and
+	## never changes; a reattach moves only this.
+	var net_id := 0
+	## #363: the server tick the link dropped (the reconnect window opens here).
+	var disconnected_tick := -1
+	## #363 (N12): seqs rolled by earlier sessions of this avatar: the spread roll uses roll_base + current_seq, so a
+	## reconnecting client (whose seq restarts at 1) never gets an earlier session's rolls again.
+	var roll_base := 0
 	## #268, the owner's loaner rule: uid -> true for each N15 kit stack the server placed into this peer's empty loadout.
 	## Only a preference now (which stacks are stripped first); the loan itself is `loaned`.
 	var loaner := {}
@@ -221,7 +230,9 @@ var raid: NetRaid
 ## #269, debug builds only (--net-mob-ignore-peers, set by NetRaid): mobs never get an avatar as a candidate target.
 var mobs_ignore_peers := false
 var tick := 0
-var peers := {} # peer id -> Peer
+var peers := {} # peer id (the entity id) -> Peer
+## #363: live transport links: transport (ENet) peer id -> entity id. Erased the moment ENet reports the drop.
+var links := {}
 ## S3: each viewer's shoulder eye (peer id -> Vector2; Vector2.INF: it sees nothing) for the snapshot tick `_sight_tick`;
 ## read lazily, once per viewer per snapshot tick (step() drops them after the avatars move on a snapshot tick).
 var _eyes := {}
@@ -301,6 +312,8 @@ func _init(owner: NetRaid) -> void:
 func add_peer(id: int, avatar: Player, remote := true, profile: Profile = null) -> void:
 	var p := Peer.new()
 	p.id = id
+	p.net_id = id
+	links[id] = id
 	p.avatar = avatar
 	p.remote = remote
 	if profile != null:
@@ -715,7 +728,7 @@ static func spread_roll(seed_value: int, salt: PackedByteArray, peer_id: int, se
 ## degrees, -spread..spread from the salted roll of the frame being stepped.
 func _spread_offset(spread: float, id: int) -> float:
 	var p: Peer = peers.get(id)
-	return lerpf(-spread, spread, spread_roll(raid_seed, _salt, id, p.current_seq if p != null else 0))
+	return lerpf(-spread, spread, spread_roll(raid_seed, _salt, id, p.roll_base + p.current_seq if p != null else 0))
 
 
 ## D3: a map-wide cue (NetEvent.MAP_WIDE_CUES: the captain's roar) to every live peer, with no position and no id, so it
@@ -986,6 +999,53 @@ func record_outbox(p: Peer, kind: StringName, payload: Variant) -> void:
 		p.outbox.pop_front()
 
 
+## #363: the entity id behind transport (ENet) peer id `net_id`'s live link, 0 when it has none.
+func entity_of(net_id: int) -> int:
+	return int(links.get(net_id, 0))
+
+
+## #363: a new connection `net_id` takes over the held avatar `id` (NetRaid decided it may: same validated player id,
+## inside the window, run unfinished). The avatar, its hp, bag, armor, pouch, run and loan records stay; the link state
+## resets as for a fresh client: input seq restarts (the old session's rolled seqs move into roll_base first, N12), the
+## viewer state is cleared so the new client gets everything and a GONE for nothing it never saw, and the Looting session
+## closes whatever it had open (its hand was released at the drop). The caller sends raid_info and the profile.
+func reattach(id: int, net_id: int) -> void:
+	var p: Peer = peers.get(id)
+	if p == null:
+		return
+	links.erase(p.net_id)
+	p.net_id = net_id
+	links[net_id] = id
+	p.disconnected = false
+	p.disconnected_tick = -1
+	p.remote = true
+	if p.run != null:
+		p.run.progress_frozen = false
+	p.roll_base += p.highest_received
+	p.buffer.clear()
+	p.highest_received = 0
+	p.ack = 0
+	p.idle_ticks = 0
+	p.empty_streak = 0
+	p.held = NetInput.new()
+	p.current_seq = 0
+	p.known.clear()
+	p.known_bullets.clear()
+	p.known_mobs.clear()
+	p.known_bodies.clear()
+	p.known_containers.clear()
+	p.known_doors.clear()
+	p.contents_open = 0
+	p.own_last = []
+	p.own_dirty = true
+	p.busy_last = 0
+	p.raid_queue.clear()
+	var lt := p.looting
+	if lt != null and is_instance_valid(lt):
+		lt._leave_container()
+		lt._leave_bag()
+
+
 ## A peer left: every peer that knew its avatar gets a GONE for it at once.
 func remove_peer(id: int) -> Player:
 	var p: Peer = peers.get(id)
@@ -993,6 +1053,8 @@ func remove_peer(id: int) -> Player:
 	_eyes.erase(id)
 	_rects.erase(id)
 	if p != null:
+		if links.get(p.net_id, 0) == id:
+			links.erase(p.net_id)
 		for w: Array in p.watches:
 			if (w[0] as Signal).is_connected(w[1]):
 				(w[0] as Signal).disconnect(w[1])
