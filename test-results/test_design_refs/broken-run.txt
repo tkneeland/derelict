@@ -1,0 +1,5 @@
+FAIL: docs/design.md:760: path `scripts/raid/nope.gd` does not exist
+FAIL: docs/design.md:501: `RaidRun._strip_armor_gone` not declared in scripts/raid/raid_run.gd
+FAIL: design.md has stale references
+exit 
+exit code: 1
