@@ -1,0 +1,349 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: ItemRegistry has defs
+PASS: ammo has a short label
+PASS: ammo has a description
+PASS: ammo description agrees with META
+PASS: ammo short agrees with META
+PASS: bandage has a short label
+PASS: bandage has a description
+PASS: bandage description agrees with META
+PASS: bandage short agrees with META
+PASS: medkit has a short label
+PASS: medkit has a description
+PASS: medkit description agrees with META
+PASS: medkit short agrees with META
+PASS: frag has a short label
+PASS: frag has a description
+PASS: frag description agrees with META
+PASS: frag short agrees with META
+PASS: pistol has a short label
+PASS: pistol has a description
+PASS: pistol description agrees with META
+PASS: pistol short agrees with META
+PASS: smg has a short label
+PASS: smg has a description
+PASS: smg description agrees with META
+PASS: smg short agrees with META
+PASS: rifle has a short label
+PASS: rifle has a description
+PASS: rifle description agrees with META
+PASS: rifle short agrees with META
+PASS: alien_alloy has a short label
+PASS: alien_alloy has a description
+PASS: alien_alloy description agrees with META
+PASS: alien_alloy short agrees with META
+PASS: scrap has a short label
+PASS: scrap has a description
+PASS: scrap description agrees with META
+PASS: scrap short agrees with META
+PASS: battery has a short label
+PASS: battery has a description
+PASS: battery description agrees with META
+PASS: battery short agrees with META
+PASS: captain_id has a short label
+PASS: captain_id has a description
+PASS: captain_id description agrees with META
+PASS: captain_id short agrees with META
+PASS: cap has a short label
+PASS: cap has a description
+PASS: cap description agrees with META
+PASS: cap short agrees with META
+PASS: helmet has a short label
+PASS: helmet has a description
+PASS: helmet description agrees with META
+PASS: helmet short agrees with META
+PASS: vest has a short label
+PASS: vest has a description
+PASS: vest description agrees with META
+PASS: vest short agrees with META
+PASS: plate has a short label
+PASS: plate has a description
+PASS: plate description agrees with META
+PASS: plate short agrees with META
+PASS: pants has a short label
+PASS: pants has a description
+PASS: pants description agrees with META
+PASS: pants short agrees with META
+PASS: greaves has a short label
+PASS: greaves has a description
+PASS: greaves description agrees with META
+PASS: greaves short agrees with META
+PASS: runners has a short label
+PASS: runners has a description
+PASS: runners description agrees with META
+PASS: runners short agrees with META
+PASS: combat_boots has a short label
+PASS: combat_boots has a description
+PASS: combat_boots description agrees with META
+PASS: combat_boots short agrees with META
+PASS: ext_mag has a short label
+PASS: ext_mag has a description
+PASS: scope has a short label
+PASS: scope has a description
+PASS: suppressor has a short label
+PASS: suppressor has a description
+PASS: bp_ammo_cache has a short label
+PASS: bp_ammo_cache has a description
+PASS: bp_medkit_assembly has a short label
+PASS: bp_medkit_assembly has a description
+PASS: bp_plate_carrier has a short label
+PASS: bp_plate_carrier has a description
+PASS: bp_ext_mag has a short label
+PASS: bp_ext_mag has a description
+PASS: bp_scope has a short label
+PASS: bp_scope has a description
+PASS: bp_suppressor has a short label
+PASS: bp_suppressor has a description
+PASS: META id ammo has a def
+PASS: META ammo is [short, description]
+PASS: META ammo short is non-empty
+PASS: META ammo description is non-empty
+PASS: META id bandage has a def
+PASS: META bandage is [short, description]
+PASS: META bandage short is non-empty
+PASS: META bandage description is non-empty
+PASS: META id medkit has a def
+PASS: META medkit is [short, description]
+PASS: META medkit short is non-empty
+PASS: META medkit description is non-empty
+PASS: META id frag has a def
+PASS: META frag is [short, description]
+PASS: META frag short is non-empty
+PASS: META frag description is non-empty
+PASS: META id pistol has a def
+PASS: META pistol is [short, description]
+PASS: META pistol short is non-empty
+PASS: META pistol description is non-empty
+PASS: META id smg has a def
+PASS: META smg is [short, description]
+PASS: META smg short is non-empty
+PASS: META smg description is non-empty
+PASS: META id rifle has a def
+PASS: META rifle is [short, description]
+PASS: META rifle short is non-empty
+PASS: META rifle description is non-empty
+PASS: META id alien_alloy has a def
+PASS: META alien_alloy is [short, description]
+PASS: META alien_alloy short is non-empty
+PASS: META alien_alloy description is non-empty
+PASS: META id scrap has a def
+PASS: META scrap is [short, description]
+PASS: META scrap short is non-empty
+PASS: META scrap description is non-empty
+PASS: META id battery has a def
+PASS: META battery is [short, description]
+PASS: META battery short is non-empty
+PASS: META battery description is non-empty
+PASS: META id captain_id has a def
+PASS: META captain_id is [short, description]
+PASS: META captain_id short is non-empty
+PASS: META captain_id description is non-empty
+PASS: META id cap has a def
+PASS: META cap is [short, description]
+PASS: META cap short is non-empty
+PASS: META cap description is non-empty
+PASS: META id helmet has a def
+PASS: META helmet is [short, description]
+PASS: META helmet short is non-empty
+PASS: META helmet description is non-empty
+PASS: META id vest has a def
+PASS: META vest is [short, description]
+PASS: META vest short is non-empty
+PASS: META vest description is non-empty
+PASS: META id plate has a def
+PASS: META plate is [short, description]
+PASS: META plate short is non-empty
+PASS: META plate description is non-empty
+PASS: META id pants has a def
+PASS: META pants is [short, description]
+PASS: META pants short is non-empty
+PASS: META pants description is non-empty
+PASS: META id greaves has a def
+PASS: META greaves is [short, description]
+PASS: META greaves short is non-empty
+PASS: META greaves description is non-empty
+PASS: META id runners has a def
+PASS: META runners is [short, description]
+PASS: META runners short is non-empty
+PASS: META runners description is non-empty
+PASS: META id combat_boots has a def
+PASS: META combat_boots is [short, description]
+PASS: META combat_boots short is non-empty
+PASS: META combat_boots description is non-empty
+PASS: ammo short 'AMO' is 2-3 letters
+PASS: ammo short 'AMO' is upper case
+PASS: short 'AMO' is unique (ammo vs )
+PASS: bandage short 'BND' is 2-3 letters
+PASS: bandage short 'BND' is upper case
+PASS: short 'BND' is unique (bandage vs )
+PASS: medkit short 'MED' is 2-3 letters
+PASS: medkit short 'MED' is upper case
+PASS: short 'MED' is unique (medkit vs )
+PASS: frag short 'FRG' is 2-3 letters
+PASS: frag short 'FRG' is upper case
+PASS: short 'FRG' is unique (frag vs )
+PASS: pistol short 'PST' is 2-3 letters
+PASS: pistol short 'PST' is upper case
+PASS: short 'PST' is unique (pistol vs )
+PASS: smg short 'SMG' is 2-3 letters
+PASS: smg short 'SMG' is upper case
+PASS: short 'SMG' is unique (smg vs )
+PASS: rifle short 'RFL' is 2-3 letters
+PASS: rifle short 'RFL' is upper case
+PASS: short 'RFL' is unique (rifle vs )
+PASS: alien_alloy short 'ALY' is 2-3 letters
+PASS: alien_alloy short 'ALY' is upper case
+PASS: short 'ALY' is unique (alien_alloy vs )
+PASS: scrap short 'SCR' is 2-3 letters
+PASS: scrap short 'SCR' is upper case
+PASS: short 'SCR' is unique (scrap vs )
+PASS: battery short 'BAT' is 2-3 letters
+PASS: battery short 'BAT' is upper case
+PASS: short 'BAT' is unique (battery vs )
+PASS: captain_id short 'CID' is 2-3 letters
+PASS: captain_id short 'CID' is upper case
+PASS: short 'CID' is unique (captain_id vs )
+PASS: cap short 'CAP' is 2-3 letters
+PASS: cap short 'CAP' is upper case
+PASS: short 'CAP' is unique (cap vs )
+PASS: helmet short 'HLM' is 2-3 letters
+PASS: helmet short 'HLM' is upper case
+PASS: short 'HLM' is unique (helmet vs )
+PASS: vest short 'VST' is 2-3 letters
+PASS: vest short 'VST' is upper case
+PASS: short 'VST' is unique (vest vs )
+PASS: plate short 'PLT' is 2-3 letters
+PASS: plate short 'PLT' is upper case
+PASS: short 'PLT' is unique (plate vs )
+PASS: pants short 'PNT' is 2-3 letters
+PASS: pants short 'PNT' is upper case
+PASS: short 'PNT' is unique (pants vs )
+PASS: greaves short 'GRV' is 2-3 letters
+PASS: greaves short 'GRV' is upper case
+PASS: short 'GRV' is unique (greaves vs )
+PASS: runners short 'RUN' is 2-3 letters
+PASS: runners short 'RUN' is upper case
+PASS: short 'RUN' is unique (runners vs )
+PASS: combat_boots short 'BOT' is 2-3 letters
+PASS: combat_boots short 'BOT' is upper case
+PASS: short 'BOT' is unique (combat_boots vs )
+PASS: ext_mag short 'EXM' is 2-3 letters
+PASS: ext_mag short 'EXM' is upper case
+PASS: short 'EXM' is unique (ext_mag vs )
+PASS: scope short 'SCP' is 2-3 letters
+PASS: scope short 'SCP' is upper case
+PASS: short 'SCP' is unique (scope vs )
+PASS: suppressor short 'SUP' is 2-3 letters
+PASS: suppressor short 'SUP' is upper case
+PASS: short 'SUP' is unique (suppressor vs )
+PASS: bp_ammo_cache short 'BAC' is 2-3 letters
+PASS: bp_ammo_cache short 'BAC' is upper case
+PASS: short 'BAC' is unique (bp_ammo_cache vs )
+PASS: bp_medkit_assembly short 'BMD' is 2-3 letters
+PASS: bp_medkit_assembly short 'BMD' is upper case
+PASS: short 'BMD' is unique (bp_medkit_assembly vs )
+PASS: bp_plate_carrier short 'BPC' is 2-3 letters
+PASS: bp_plate_carrier short 'BPC' is upper case
+PASS: short 'BPC' is unique (bp_plate_carrier vs )
+PASS: bp_ext_mag short 'BXM' is 2-3 letters
+PASS: bp_ext_mag short 'BXM' is upper case
+PASS: short 'BXM' is unique (bp_ext_mag vs )
+PASS: bp_scope short 'BSC' is 2-3 letters
+PASS: bp_scope short 'BSC' is upper case
+PASS: short 'BSC' is unique (bp_scope vs )
+PASS: bp_suppressor short 'BSU' is 2-3 letters
+PASS: bp_suppressor short 'BSU' is upper case
+PASS: short 'BSU' is unique (bp_suppressor vs )
+PASS: META ammo short is exactly 3 letters
+PASS: META bandage short is exactly 3 letters
+PASS: META medkit short is exactly 3 letters
+PASS: META frag short is exactly 3 letters
+PASS: META pistol short is exactly 3 letters
+PASS: META smg short is exactly 3 letters
+PASS: META rifle short is exactly 3 letters
+PASS: META alien_alloy short is exactly 3 letters
+PASS: META scrap short is exactly 3 letters
+PASS: META battery short is exactly 3 letters
+PASS: META captain_id short is exactly 3 letters
+PASS: META cap short is exactly 3 letters
+PASS: META helmet short is exactly 3 letters
+PASS: META vest short is exactly 3 letters
+PASS: META plate short is exactly 3 letters
+PASS: META pants short is exactly 3 letters
+PASS: META greaves short is exactly 3 letters
+PASS: META runners short is exactly 3 letters
+PASS: META combat_boots short is exactly 3 letters
+PASS: ammo is_valid
+PASS: ammo size (1, 1) fits the 10x6 bag
+PASS: bandage is_valid
+PASS: bandage size (1, 1) fits the 10x6 bag
+PASS: medkit is_valid
+PASS: medkit size (1, 2) fits the 10x6 bag
+PASS: frag is_valid
+PASS: frag size (1, 1) fits the 10x6 bag
+PASS: pistol is_valid
+PASS: pistol size (1, 2) fits the 10x6 bag
+PASS: smg is_valid
+PASS: smg size (1, 2) fits the 10x6 bag
+PASS: rifle is_valid
+PASS: rifle size (1, 4) fits the 10x6 bag
+PASS: alien_alloy is_valid
+PASS: alien_alloy size (2, 2) fits the 10x6 bag
+PASS: scrap is_valid
+PASS: scrap size (1, 2) fits the 10x6 bag
+PASS: battery is_valid
+PASS: battery size (1, 1) fits the 10x6 bag
+PASS: captain_id is_valid
+PASS: captain_id size (1, 1) fits the 10x6 bag
+PASS: cap is_valid
+PASS: cap size (2, 2) fits the 10x6 bag
+PASS: helmet is_valid
+PASS: helmet size (2, 2) fits the 10x6 bag
+PASS: vest is_valid
+PASS: vest size (2, 2) fits the 10x6 bag
+PASS: plate is_valid
+PASS: plate size (2, 3) fits the 10x6 bag
+PASS: pants is_valid
+PASS: pants size (2, 2) fits the 10x6 bag
+PASS: greaves is_valid
+PASS: greaves size (2, 2) fits the 10x6 bag
+PASS: runners is_valid
+PASS: runners size (2, 1) fits the 10x6 bag
+PASS: combat_boots is_valid
+PASS: combat_boots size (2, 1) fits the 10x6 bag
+PASS: ext_mag is_valid
+PASS: ext_mag size (1, 1) fits the 10x6 bag
+PASS: scope is_valid
+PASS: scope size (1, 1) fits the 10x6 bag
+PASS: suppressor is_valid
+PASS: suppressor size (1, 1) fits the 10x6 bag
+PASS: bp_ammo_cache is_valid
+PASS: bp_ammo_cache size (1, 1) fits the 10x6 bag
+PASS: bp_medkit_assembly is_valid
+PASS: bp_medkit_assembly size (1, 1) fits the 10x6 bag
+PASS: bp_plate_carrier is_valid
+PASS: bp_plate_carrier size (1, 1) fits the 10x6 bag
+PASS: bp_ext_mag is_valid
+PASS: bp_ext_mag size (1, 1) fits the 10x6 bag
+PASS: bp_scope is_valid
+PASS: bp_scope size (1, 1) fits the 10x6 bag
+PASS: bp_suppressor is_valid
+PASS: bp_suppressor size (1, 1) fits the 10x6 bag
+PASS: GunRegistry has guns
+PASS: gun pistol exists in ItemRegistry
+PASS: gun item pistol has durability
+PASS: gun item pistol is not armor
+PASS: gun pistol name agrees with its item
+PASS: gun smg exists in ItemRegistry
+PASS: gun item smg has durability
+PASS: gun item smg is not armor
+PASS: gun smg name agrees with its item
+PASS: gun rifle exists in ItemRegistry
+PASS: gun item rifle has durability
+PASS: gun item rifle is not armor
+PASS: gun rifle name agrees with its item
+PASS: ItemRegistry unknown id is null
+PASS: GunRegistry unknown id is null
+PASS: GunRegistry does not know non-gun item ids
+registry consistency tests: 346 checks, 0 failed
