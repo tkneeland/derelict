@@ -43,7 +43,7 @@ const RAID_TIME := "Raid: 8-15 min"
 static func card_line(kind: StringName, extracts: int) -> String:
 	if kind != Sector.DERELICT:
 		return ""
-	return "Extracted %d times  %s" % [extracts, RAID_TIME]
+	return "Extracted %d %s  %s" % [extracts, "time" if extracts == 1 else "times", RAID_TIME]
 
 
 ## "17 km  fuel 20": the second line of a marker and of a map row.
