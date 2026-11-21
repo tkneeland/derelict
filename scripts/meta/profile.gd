@@ -52,7 +52,7 @@ var free_kit_issued := false
 var scav_ready_at := 0.0
 ## Clock for the scav cooldown, in unix seconds. Tests inject a fake one.
 var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
-## Account XP, saved with the profile (missing in older saves = 0). Capped at the level-10 threshold.
+## Account XP, saved with the profile (missing in older saves = 0). No level cap (#158); only the MAX_XP sanity bound applies.
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
