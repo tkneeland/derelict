@@ -224,19 +224,18 @@ func _update_debug_label(p: Player) -> void:
 		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 
-## A raid event line, top centre of a panel `width` wide (#107); the networked client's HUD draws it the same (#493).
-static func draw_announcement(c: CanvasItem, width: float, text: String) -> void:
+## A raid event line, top centre of `panel`, `width` wide (#107); the networked client's HUD draws it the same (#493).
+static func draw_announcement(panel: Control, width: float, text: String) -> void:
 	var font := ThemeDB.fallback_font
 	var aw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	var apos := Vector2((width - aw) / 2.0, 70.0)
-	c.draw_string_outline(font, apos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
-	c.draw_string(font, apos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
+	panel.draw_string_outline(font, apos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
+	panel.draw_string(font, apos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
 
 
 func _draw_raid() -> void:
 	if _raid == null:
 		return
-	var font := ThemeDB.fallback_font
 	var vp := _raid_panel.size
 	draw_clock(_raid_panel, _raid.time_left)
 	# Raid event announcement (#107), top centre.

@@ -15,7 +15,7 @@ signal surge_spawned(positions: Array)
 enum Kind { NONE, BLACKOUT, SURGE, BREACH, SUPPLY }
 ## #493: every announcement line the wire can name (NetEvent.ANNOUNCE). One table: line_text is the only place the
 ## strings live, for the offline HUD and a networked client alike. The blackout trigger line and POWER RESTORED have no
-## id yet (#457).
+## id yet (#457). Ids are wire values and append-only: never renumber or insert, only append.
 enum Line { ROLL_BLACKOUT = 1, ROLL_SURGE, ROLL_BREACH, ROLL_SUPPLY, SURGE, BREACH, SUPPLY }
 
 const EVENT_CHANCE := 0.4
@@ -133,7 +133,7 @@ static func supply_spot(level: Level, seed: int, from: Vector2) -> Vector2:
 
 ## True when `id` names a Line.
 static func is_line(id: int) -> bool:
-	return id >= Line.ROLL_BLACKOUT and id <= Line.SUPPLY
+	return id in Line.values()
 
 
 ## The roll line's id for an event kind, or 0 for none.
@@ -210,7 +210,8 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 ## local player; NetRaid owns this node and ticks it. The infestation surge acts, its spots chosen around the point
 ## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; the supply drop spawns its
 ## crate (an ordinary server container) at the spot chosen the same way; the hull breach acts from begin_server. A
-## blackout (S7) triggers but does nothing yet, and the drop's announcement and beacon are S7's. No sound is played here.
+## blackout (S7) triggers but does nothing yet, and the drop's beacon and sound are S7's (#494); its line and the breach
+## line go out through `announced_line` (#493). No sound is played here.
 func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 	_server = true
 	_level = level

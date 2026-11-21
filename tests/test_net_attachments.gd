@@ -81,7 +81,8 @@ func _fixture_a(p: Profile) -> void:
 
 func test_units() -> void:
 	print("-- units")
-	check(NetRaid.PROTOCOL_VERSION == 16, "protocol 16 (a stack entry carries its mounted attachments; BUSY_ATTACH; %d)"
+	check(NetRaid.PROTOCOL_VERSION >= 16,
+		"protocol 16 or later (a stack entry carries its mounted attachments; BUSY_ATTACH; %d)"
 		% NetRaid.PROTOCOL_VERSION)
 	check(NetLoot.STACK_FIELDS == 7, "a stack entry has 7 fields")
 	var smg := _gun(&"smg", [&"suppressor", &"scope"])

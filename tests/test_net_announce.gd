@@ -2,9 +2,14 @@ extends SceneTree
 ## The raid event announcement on the wire (#493, design.md "Networking" N11 ANNOUNCE).
 ## Run: godot --headless --path . -s tests/test_net_announce.gd
 ## Units: the ANNOUNCE shape and its validity, the line-id text table against the offline texts, protocol 17.
-## In process on tests/net_harness.gd (a server and real ENet clients): a live trigger line reaches every peer in the
-## raid once; the line counts down and a later one replaces it; a first entry gets the raid's standing line (breach, rolled
-## event, none); a late joiner is not replayed a trigger line; a reattach (#363) gets nothing; an unknown id is refused.
+## In process on tests/net_harness.gd (a server and real ENet clients), one server per scenario:
+##   a live trigger line reaches every peer in the raid once; the line counts down and a later one replaces it
+##   a first entry gets the raid's standing line (breach, rolled event, none)
+##   a late joiner is not replayed a trigger line
+##   a held (disconnected) avatar is sent no line while the others still are
+##   a blackout sends its roll line and no trigger line (none exists yet, #457)
+##   an unknown id is refused, and the refused event is not applied
+##   a reattach (#363) gets nothing
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const Kind := RaidEvents.Kind
@@ -36,12 +41,15 @@ func _initialize() -> void:
 	await scenario_standing_breach()
 	await scenario_standing_rolled()
 	await scenario_standing_none()
+	await scenario_blackout()
+	await scenario_liveness()
 	await scenario_malformed()
 	await scenario_reattach()
 	print("net announce tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
 
+## A check that works with or without a harness: the units run before any server exists, so it keeps its own counter.
 func check(ok: bool, what: String) -> void:
 	if H != null:
 		H.check(ok, what)
@@ -54,16 +62,18 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL: %s" % what)
 
 
-func _start(seed_value: int, duration := 600.0) -> bool:
+## A fresh harness and server on `seed_value` (`capture` keeps each peer's outbox); false when it did not start.
+func _start(seed_value: int, duration := 600.0, capture := false) -> bool:
 	H = NetHarness.new(self)
 	H.raid_duration = duration
-	var ok: bool = await H.start(seed_value, false)
+	var ok: bool = await H.start(seed_value, capture)
 	S = H.S
 	A = H.A
 	B = H.B
 	return ok
 
 
+## Tear the harness down, folding its counts into this file's.
 func _end() -> void:
 	H.cleanup()
 	_checks += H.checks
@@ -71,6 +81,7 @@ func _end() -> void:
 	H = null
 
 
+## The line ids `r`'s client has been sent, in order.
 func _lines(r: NetRaid) -> Array:
 	var out := []
 	for ev: Array in r.client.events:
@@ -79,6 +90,7 @@ func _lines(r: NetRaid) -> Array:
 	return out
 
 
+## A new client `login` in the raid, as branch `branch_name`.
 func _join(branch_name: String, login: String) -> NetRaid:
 	var r := H.branch(branch_name)
 	r.config["dev_login"] = login
@@ -86,6 +98,12 @@ func _join(branch_name: String, login: String) -> NetRaid:
 	return r
 
 
+## True before `r`'s client exists or has had any line.
+func _client_lines_empty(r: NetRaid) -> bool:
+	return r.client == null or _lines(r).is_empty()
+
+
+## Every line id.
 func _all_ids() -> Array:
 	return [Line.ROLL_BLACKOUT, Line.ROLL_SURGE, Line.ROLL_BREACH, Line.ROLL_SUPPLY, Line.SURGE, Line.BREACH,
 		Line.SUPPLY]
@@ -106,7 +124,7 @@ func test_units() -> void:
 	check(not NetEvent.valid([15, 5, 1.0]), "a float id is refused")
 	check(not NetEvent.valid([15, 5]), "a missing id is refused")
 	check(not NetEvent.valid([15, 5, int(Line.SURGE), 0]), "an extra field is refused")
-	check(NetRaid.PROTOCOL_VERSION == 17, "PROTOCOL_VERSION is 17")
+	check(NetRaid.PROTOCOL_VERSION >= 17, "protocol 17 or later (the ANNOUNCE event; %d)" % NetRaid.PROTOCOL_VERSION)
 
 
 func test_text_table() -> void:
@@ -116,8 +134,10 @@ func test_text_table() -> void:
 	check(RaidEvents.line_text(Line.ROLL_BREACH) == "EVENT: Hull breach", "roll line, breach")
 	check(RaidEvents.line_text(Line.ROLL_SUPPLY) == "EVENT: Supply drop", "roll line, supply")
 	check(RaidEvents.line_text(Line.SURGE) == "INFESTATION SURGE: something is coming.", "surge line")
-	check(RaidEvents.line_text(Line.SUPPLY) == "SUPPLY DROP: a beacon marks a crate somewhere far away.", "supply line")
-	check(RaidEvents.line_text(Line.BREACH, "GROUND EAST") == "HULL BREACH: GROUND EAST is sealed. Find another way out.",
+	check(RaidEvents.line_text(Line.SUPPLY) == "SUPPLY DROP: a beacon marks a crate somewhere far away.",
+		"supply line")
+	check(RaidEvents.line_text(Line.BREACH, "GROUND EAST")
+		== "HULL BREACH: GROUND EAST is sealed. Find another way out.",
 		"breach line formats the zone name")
 	# The offline simulation shows the same strings.
 	var ev := RaidEvents.new()
@@ -225,25 +245,74 @@ func scenario_standing_none() -> void:
 	_end()
 
 
-func _client_lines_empty(r: NetRaid) -> bool:
-	return r.client == null or _lines(r).is_empty()
+# --- blackout, liveness, malformed ----------------------------------------------------------------
+
+## B (a held avatar) is sent nothing; A still is. force(SURGE) sends the roll line and the surge line.
+func scenario_liveness() -> void:
+	print("-- a disconnected avatar is sent no line")
+	if not await _start(NO_EVENT_SEED, 600.0, true):
+		_end()
+		return
+	var pb: NetServer.Peer = S.server.peers[H.b_id]
+	B.multiplayer.multiplayer_peer.close()
+	await H.wait(func() -> bool: return pb.disconnected, "B's disconnect on the server")
+	S.events.force(Kind.SURGE)
+	await H.wait(func() -> bool: return _lines(A).size() >= 2, "A's roll and surge lines")
+	await H.ticks(10)
+	var want := [int(Line.ROLL_SURGE), int(Line.SURGE)]
+	check(_lines(A) == want, "A, still live, got both lines (%s)" % [_lines(A)])
+	check(_sent_ids(H.a_id) == want, "A's outbox holds both ANNOUNCEs (%s)" % [_sent_ids(H.a_id)])
+	check(_sent_ids(H.b_id).is_empty(), "B's peer was sent no ANNOUNCE (%s)" % [_sent_ids(H.b_id)])
+	_end()
 
 
-# --- malformed ----------------------------------------------------------------
+## The ANNOUNCE line ids the server sent the peer `id` (needs capture).
+func _sent_ids(id: int) -> Array:
+	var out := []
+	for rec: Array in (S.server.peers[id] as NetServer.Peer).outbox:
+		if rec[1] == &"event" and int(rec[2][0]) == NetEvent.ANNOUNCE:
+			out.append(int(rec[2][2]))
+	return out
 
-func scenario_malformed() -> void:
-	print("-- an unknown id is refused")
+
+func scenario_blackout() -> void:
+	print("-- a blackout announces its roll only")
 	if not await _start(NO_EVENT_SEED):
 		_end()
 		return
+	S.events.force(Kind.BLACKOUT)
+	await H.wait(func() -> bool: return _lines(A).size() >= 1 and _lines(B).size() >= 1, "both clients' roll line")
+	await H.ticks(30)
+	check(S.events.kind == Kind.BLACKOUT and S.events.triggered, "the server's blackout has triggered")
+	check(_lines(A) == [int(Line.ROLL_BLACKOUT)] and _lines(B) == [int(Line.ROLL_BLACKOUT)],
+		"each client got exactly ROLL_BLACKOUT and no trigger line (%s, %s)" % [_lines(A), _lines(B)])
+	_end()
+
+
+## A raid with a standing line, so the line on screen would change if the bad event were applied.
+func scenario_malformed() -> void:
+	print("-- an unknown id is refused")
+	if not await _start(SUPPLY_SEED):
+		_end()
+		return
+	await H.wait(func() -> bool: return A.client != null and not _client_lines_empty(A), "A's standing line")
+	check(_lines(A) == [int(Line.ROLL_SUPPLY)] and A.client.shown_text() == "EVENT: Supply drop",
+		"precondition: A shows EVENT: Supply drop")
 	check(A.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED,
 		"precondition: A is connected")
+	var client := A.client
+	var received := client.events_received
 	S._send(H.a_id, &"event", [NetEvent.ANNOUNCE, S.server.tick, 99])
 	await H.wait(func() -> bool:
 		return A.multiplayer.multiplayer_peer == null \
 			or A.multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED,
 		"A to drop the malformed event's link")
-	check(A.client.shown_text() == "", "the bad line was not shown; the client disconnected as MALFORMED")
+	check(not _lines(A).has(99) and _lines(A) == [int(Line.ROLL_SUPPLY)],
+		"the event with id 99 was not kept (%s)" % [_lines(A)])
+	check(client.events_received == received, "and it was not counted as received (%d)" % client.events_received)
+	check(client.shown_text() == "EVENT: Supply drop", "the line on screen is unchanged: the bad one was refused")
+	check(not client.store_event([NetEvent.ANNOUNCE, 1, 99]) and not _lines(A).has(99),
+		"store_event itself refuses it, which is what makes NetRaid disconnect with NET: malformed event")
 	_end()
 
 

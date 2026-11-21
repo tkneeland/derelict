@@ -461,7 +461,8 @@ func _apply_event(ev: Array) -> void:
 
 
 ## #493: show line `id`. The breach line names this client's own breached zone (derived from the seed, #327), not the
-## server's: the wire carries no name.
+## server's: the wire carries no name. A debug force(BREACH) on a seed that rolled no breach leaves this client with no
+## breached zone, so the line reads "An exit"; production has no force path.
 func _on_announce(id: int) -> void:
 	var zone := ""
 	if raid != null and raid.client_breach >= 0 and raid.client_breach < raid.client_zones.size():
