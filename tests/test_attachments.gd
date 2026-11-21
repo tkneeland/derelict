@@ -733,6 +733,8 @@ func test_attach_intent() -> void:
 	var bad := {"action": RaidIntents.ATTACH, "gun": smg.uid, "item": scope.uid, "slot": "optic"}
 	check(not RaidIntents.apply(looting, bad) and looting.last_rejection == RaidIntents.MALFORMED, "a slot sent as a String is MALFORMED")
 	check(looting.attach(smg, sup, Attachments.MUZZLE) and p.attaching, "a suppressor from the pouch: the swap starts")
+	looting.open_bag() # a started swap closes the bag (#444); reopen so the next refusal is the busy guard, not a closed bag
+	check(looting.bag_open and p.attaching, "the bag reopens while the swap runs")
 	check(not looting.attach(smg, scope, Attachments.OPTIC) and looting.last_rejection == RaidIntents.STATE, "a busy actor is STATE")
 	tick(p, 3.0)
 	check(Attachments.mounted(smg, Attachments.MUZZLE) == def(&"suppressor") and looting.pouch.items().is_empty(), "applied by the swap")
