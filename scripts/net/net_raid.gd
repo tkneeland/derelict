@@ -24,7 +24,8 @@ extends Node2D
 ## MIA (the clock), and its result is settled at the next tick (_settle): the loaner kit stripped on an extract, the
 ## server profile updated (resolve_raid), the RaidResultSink handed its RaidStats, and a RESULT event sent to that peer
 ## only; an extracted avatar leaves the world. A peer that disconnects mid-raid leaves its avatar standing in the raid
-## (Q23), where the same player id can take it back within RECONNECT_WINDOW_SEC (#363). When every run has ended, raid_finished; a real server then disconnects its peers and exits.
+## (Q23), where the same player id can take it back within RECONNECT_WINDOW_SEC (#363). When every run has ended,
+## raid_finished; a real server then disconnects its peers and exits.
 ##
 ## Started by Boot from the launch flags (NetLaunch), or by a test that sets `config` and `standalone = false`.
 
@@ -461,9 +462,12 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 		if raid_over or (rules != null and rules.time_left <= 0.0) or not _reattachable(held):
 			_refuse_peer(id, "player already had a run in this raid", "played")
 			return
+		if server.peers.has(id) or server.links.has(id): # ENet reissued another avatar's id: a retry gets another one
+			_refuse_peer(id, "transport id is an avatar's id", "in_use")
+			return
 		_reattach(held, id)
 		return
-	if _had_run.has(player_id): # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body
+	if _had_run.has(player_id): # #268 F2 (T1): one run per player per raid; a settled player cannot come back for its body
 		_refuse_peer(id, "player already had a run in this raid", "played")
 		return
 	if raid_over or (rules != null and rules.time_left <= 0.0): # #268 F2 (T4): a late joiner would only go MIA at once

@@ -126,6 +126,12 @@ func test_units() -> void:
 	srv.reattach(5, 42)
 	check(pe.roll_base == 12 and pe.net_id == 42 and srv.entity_of(41) == 0 and srv.entity_of(42) == 5 and pe.held.seq == 0,
 		"U3: roll_base accumulates; the link table follows; the held input restarts at seq 0")
+	# A stale net_id must not wipe another avatar's live link when a reattach erases the old one.
+	srv.add_peer(7, null, false)
+	srv.add_peer(8, null, false)
+	(srv.peers[8] as NetServer.Peer).net_id = 7 # as if ENet had reissued 7 to avatar 8's old link
+	srv.reattach(8, 99)
+	check(srv.entity_of(7) == 7 and srv.entity_of(99) == 8, "U4: reattach keeps another avatar's live link under a reissued transport id")
 	raid.free()
 
 
@@ -282,3 +288,11 @@ func scenario_id_reuse() -> void:
 	S._on_peer_packet(a_id, NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, S.config.get("token", ""), NetAuth.KIND_DEV, pid.to_utf8_buffer()))
 	check(S.refused == refused0 + 1 and S.server.peers.size() == peers0 and _peer(a_id) == pa and pa.avatar == avatar and pa.disconnected,
 		"R7: a first join under a held avatar's id is refused (in_use); the held Peer and its avatar are untouched")
+	# The reattach path has the same guard: a login for the held A arriving on a transport id that is another avatar's id.
+	var b_id := H.b_id
+	var pb := _peer(b_id)
+	S._unaccepted[b_id] = 0.0
+	refused0 = S.refused
+	S._on_peer_packet(b_id, NetRaid.encode_hello(NetRaid.PROTOCOL_VERSION, S.config.get("token", ""), NetAuth.KIND_DEV, "t_a".to_utf8_buffer()))
+	check(S.refused == refused0 + 1 and pa.disconnected and pa.net_id != b_id and _peer(b_id) == pb and S.server.entity_of(b_id) != a_id,
+		"R7: a held avatar's login on another avatar's transport id is refused (in_use) and neither avatar is touched")

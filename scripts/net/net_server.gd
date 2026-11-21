@@ -1013,7 +1013,8 @@ func reattach(id: int, net_id: int) -> void:
 	var p: Peer = peers.get(id)
 	if p == null:
 		return
-	links.erase(p.net_id)
+	if links.get(p.net_id, 0) == id: # only a link that still belongs to this avatar
+		links.erase(p.net_id)
 	p.net_id = net_id
 	links[net_id] = id
 	p.disconnected = false
