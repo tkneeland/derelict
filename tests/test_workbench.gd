@@ -32,6 +32,7 @@ func _initialize() -> void:
 	test_salvage_panel()
 	test_salvage_perk_prompt()
 	test_salvage_rows_fit()
+	test_salvage_scav_row_reserved()
 	await test_panel_layout()
 	_cleanup()
 	print("workbench tests: %d checks, %d failed" % [_checks, _failures])
@@ -464,6 +465,41 @@ func test_salvage_perk_prompt() -> void:
 	panel.row(0).pressed.emit()
 	panel.row(0).pressed.emit()
 	check(panel._status.text == "Salvaged Padded Cap", "the last row's feedback survives the empty list: " + panel._status.text)
+	panel.free()
+
+
+## #455: the 8-row cap must not hide the scav reason row; without a scav stack all 8 rows stay salvageable.
+func test_salvage_scav_row_reserved() -> void:
+	var p := Profile.new()
+	var placed := 0
+	for i in 10:
+		placed += 1 if p.stash.auto_place(stack(&"pistol")) else 0
+	check(placed >= WorkbenchPanel.SALVAGE_ROWS + 1, "stash holds 9+ salvageable stacks (%d)" % placed)
+	var panel := WorkbenchPanel.new()
+	panel.setup(p)
+	panel.salvage_mode = true
+	var plain_rows := panel._make_entries()
+	check(plain_rows.size() == WorkbenchPanel.SALVAGE_ROWS, "no scav stack: %d rows (%d)" % [WorkbenchPanel.SALVAGE_ROWS, plain_rows.size()])
+	var all_salv := true
+	for e: Dictionary in plain_rows:
+		all_salv = all_salv and Workbench.can_salvage(e.salvage)
+	check(all_salv, "no scav stack: every row is salvageable")
+	var kit := stack(&"pistol")
+	kit.scav = true
+	check(p.stash.auto_place(kit), "scav stack placed")
+	var rows := panel._make_entries()
+	check(rows.size() <= WorkbenchPanel.SALVAGE_ROWS, "with a scav stack the total stays within the cap (%d)" % rows.size())
+	var scav_rows := 0
+	for e: Dictionary in rows:
+		scav_rows += 1 if e.salvage.scav else 0
+	check(scav_rows == 1, "the scav reason row is listed (%d)" % scav_rows)
+	panel.salvage_mode = false
+	panel.set_salvage_mode(true)
+	var scav_idx := -1
+	for i in panel._entries.size():
+		if panel._entries[i].salvage.scav:
+			scav_idx = i
+	check(scav_idx >= 0 and panel.row(scav_idx).disabled and panel.row(scav_idx).text.contains("Scav issue"), "the scav row is disabled with the reason")
 	panel.free()
 
 
