@@ -32,14 +32,14 @@ func _initialize() -> void:
 		S = H.S
 		A = H.A
 		B = H.B
-		await scenario_reattach()
-		await scenario_other_login()
-		await scenario_second_window()
-		await scenario_double_login()
-		await scenario_after_window()
-		await scenario_after_death()
-		await scenario_id_reuse()
-		await scenario_raid_over()
+		await _run(scenario_reattach)
+		await _run(scenario_other_login)
+		await _run(scenario_second_window)
+		await _run(scenario_double_login)
+		await _run(scenario_after_window)
+		await _run(scenario_after_death)
+		await _run(scenario_id_reuse)
+		await _run(scenario_raid_over)
 	H.cleanup()
 	print("net reconnect tests: %d checks, %d failed" % [H.checks, H.failures])
 	quit(1 if H.failures > 0 else 0)
@@ -47,6 +47,18 @@ func _initialize() -> void:
 
 func check(ok: bool, what: String) -> void:
 	H.check(ok, what)
+
+
+## Runs one scenario, then puts back the shared server state it may have changed (rules clock, raid_over, physics
+## processing), whether or not its waits and checks passed, so a failure cannot leave the server frozen for the next (#500).
+func _run(scenario: Callable) -> void:
+	var left := S.rules.time_left
+	var over := S.raid_over
+	var ticking := S.is_physics_processing()
+	await scenario.call()
+	S.rules.time_left = left
+	S.raid_over = over
+	S.set_physics_process(ticking)
 
 
 func _peer(id: int) -> NetServer.Peer:
