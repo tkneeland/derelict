@@ -1,1 +1,0 @@
-PASS: design.md references are all current (self-test ok)

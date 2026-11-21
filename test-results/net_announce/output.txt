@@ -1,0 +1,170 @@
+HEAD 1e548c6 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-21T18:51:37Z
+$ godot --headless --path . -s tests/test_net_announce.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+-- units
+PASS: ANNOUNCE is event kind 15
+PASS: announce encodes [15, tick, line id]
+PASS: valid accepts line id 1
+PASS: valid accepts line id 2
+PASS: valid accepts line id 3
+PASS: valid accepts line id 4
+PASS: valid accepts line id 5
+PASS: valid accepts line id 6
+PASS: valid accepts line id 7
+PASS: an id of 0 (no line) is refused
+PASS: an unknown id is refused
+PASS: a negative id is refused
+PASS: a text id is refused
+PASS: a float id is refused
+PASS: a missing id is refused
+PASS: an extra field is refused
+PASS: protocol 17 or later (the ANNOUNCE event; 17)
+-- text table
+PASS: roll line, blackout
+PASS: roll line, surge
+PASS: roll line, breach
+PASS: roll line, supply
+PASS: surge line
+PASS: supply line
+PASS: breach line formats the zone name
+PASS: offline force() shows the roll line text from the table
+-- live trigger line, countdown, replace
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:42006 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 599389639 (debug)
+NET: joined as peer 599389639 seed 4242
+NET: login accepted for peer 2015292380 (debug)
+NET: joined as peer 2015292380 seed 4242
+PASS: precondition: the raid rolled no event
+PASS: precondition: both clients are in the raid
+PASS: precondition: neither client has had a line
+PASS: the server fired the surge
+PASS: each client got exactly one ANNOUNCE per server line, in order ([2, 5], [2, 5])
+PASS: the client's HUD state holds the surge text
+PASS: the client's HUD state holds the surge text
+PASS: the countdown is running (5.83 s)
+PASS: after ~3 s of ticks the countdown has fallen (2.50 s)
+PASS: a later line is accepted
+PASS: it replaced the first line
+PASS: and restarted the timer (6.00 s)
+PASS: after ANNOUNCE_TIME the line is cleared
+PASS: the net HUD shows nothing once cleared
+PASS: the net HUD shows a fresh line
+NET: login accepted for peer 1527963048 (debug)
+NET: joined as peer 1527963048 seed 4242
+PASS: a late joiner gets only the standing line, not the surge line that fired before it joined ([2])
+-- standing line: breach
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:23890 seed 4
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 963940508 (debug)
+NET: joined as peer 963940508 seed 4
+NET: login accepted for peer 1891388552 (debug)
+NET: joined as peer 1891388552 seed 4
+PASS: precondition: the raid is a sealed breach
+NET: login accepted for peer 683003656 (debug)
+NET: joined as peer 683003656 seed 4
+PASS: precondition: C derived a breached zone
+PASS: C got exactly the breach line ([6])
+PASS: C shows the breach line with its own breached zone's name (SHUTTLE DOCK)
+PASS: and it is the server's sealed zone
+-- standing line: rolled event
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:30335 seed 10
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 1515824880 (debug)
+NET: joined as peer 1515824880 seed 10
+NET: login accepted for peer 1667207275 (debug)
+NET: joined as peer 1667207275 seed 10
+PASS: precondition: a supply raid, not yet dropped
+NET: login accepted for peer 1629285178 (debug)
+NET: joined as peer 1629285178 seed 10
+PASS: C shows EVENT: Supply drop ([4])
+-- standing line: eventless raid
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:38754 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 764069161 (debug)
+NET: joined as peer 764069161 seed 4242
+NET: login accepted for peer 713363772 (debug)
+NET: joined as peer 713363772 seed 4242
+PASS: precondition: the raid rolled no event
+NET: login accepted for peer 377069090 (debug)
+NET: joined as peer 377069090 seed 4242
+PASS: C was sent nothing and shows nothing
+-- a blackout announces its roll only
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:35396 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 78661998 (debug)
+NET: joined as peer 78661998 seed 4242
+NET: login accepted for peer 90478945 (debug)
+NET: joined as peer 90478945 seed 4242
+PASS: the server's blackout has triggered
+PASS: each client got exactly ROLL_BLACKOUT and no trigger line ([1], [1])
+-- a disconnected avatar is sent no line
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:20195 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 1467235698 (debug)
+NET: joined as peer 1467235698 seed 4242
+NET: login accepted for peer 1435776884 (debug)
+NET: joined as peer 1435776884 seed 4242
+NET: peer 1435776884 left mid-raid; its avatar stays in the raid
+NET: disconnected
+PASS: A, still live, got both lines ([2, 5])
+PASS: A's outbox holds both ANNOUNCEs ([2, 5])
+PASS: B's peer was sent no ANNOUNCE ([])
+-- an unknown id is refused
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:33111 seed 10
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 387949804 (debug)
+NET: joined as peer 387949804 seed 10
+NET: login accepted for peer 74763852 (debug)
+NET: joined as peer 74763852 seed 10
+PASS: precondition: A shows EVENT: Supply drop
+PASS: precondition: A is connected
+NET: malformed event
+NET: disconnected
+NET: peer 387949804 left mid-raid; its avatar stays in the raid
+PASS: the event with id 99 was not kept ([4])
+PASS: and it was not counted as received (2)
+PASS: the line on screen is unchanged: the bad one was refused
+PASS: store_event itself refuses it, which is what makes NetRaid disconnect with NET: malformed event
+-- a reattach (#363) gets no announcement
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+NET: server listening on 127.0.0.1:21404 seed 4
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 1533007306 (debug)
+NET: joined as peer 1533007306 seed 4
+NET: login accepted for peer 200170276 (debug)
+NET: joined as peer 200170276 seed 4
+PASS: precondition: a breach raid, which has a standing line
+PASS: precondition: A got the standing line on first entry
+NET: peer 1533007306 left mid-raid; its avatar stays in the raid
+NET: disconnected
+NET: peer 1677076943 reattached to its avatar
+NET: joined as peer 1533007306 seed 4
+PASS: precondition: A2 took over the same avatar
+PASS: the reattach was sent no ANNOUNCE
+net announce tests: 89 checks, 0 failed
+EXIT 0 secs=20

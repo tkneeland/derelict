@@ -1,7 +1,48 @@
-HEAD 92de4a7, 2026-11-20T22:02:47Z
-$ grep -n "20-30 players\|NPC traders only\|mod slots (scope" docs/design.md
-exit 1
-$ grep -nF "20–30 players" docs/design.md   (en dash, as the base file had it)
-exit 1
-$ grep -nE "R(1[0-9]|2[0-9]) Q[0-9]" docs/design.md   (no R-style grill citations)
-exit 1
+HEAD 1e548c6, 2026-11-21T18:51:24Z
+$ grep -n "PROTOCOL_VERSION := " scripts/net/net_raid.gd | cut -c1-80
+35:const PROTOCOL_VERSION := 17 # v17 (#493): the ANNOUNCE event (a raid event's
+$ grep -n -i "protocol 17\|v17" docs/design.md scripts/net/net_event.gd
+docs/design.md:2067:    The event's announcement is sent (#493, protocol 17) as `ANNOUNCE [kind, tick, line id]`, where the id is a fixed
+scripts/net/net_event.gd:53:## Protocol 17 (#493) adds the raid event announcement, to every remote peer in the raid (the _send kind is &"event"):
+$ grep -n -A12 "Raid events (D3)" docs/design.md
+1708:  `ANNOUNCE` event (a raid event line by fixed `RaidEvents.Line` id; see Raid events (D3)): a new event shape a
+1709-  protocol-16 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
+1710-- **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
+1711-  look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
+1712-  and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
+1713-  here decides damage, loot or extraction.
+1714-  - **Darkness and lights.** `Darkness.apply` on the client (the tint and the emergency lights; none on a lit level),
+1715-    `ShadowBudget` on those lights, and a `Flashlight` on the local predicted avatar.
+1716-  - **Other players' flashlights.** Each puppet carries a `Flashlight` whose cone follows the entry's ninth field,
+1717-    `flashlight on` (`Player.puppet_entry`, `PUPPET_FIELDS` 9). The local avatar's follows the combat own-state's sixth
+1718-    field (`COMBAT_STATE_FIELDS` 8, the last two being the battery charge and swap progress, #326;
+1719-    `NetClient._apply_own_combat`). There is no local prediction of the toggle: the server handles the frame's
+1720-    flashlight bit (V) and its state is the truth, so the cone changes a round trip after the press. A puppet's battery
+--
+1770:    "Raid rules and results"); raid event lines joined in #493 (`ANNOUNCE`: "Raid events (D3)"). **Ordering rule**
+1771-    (built in #265): the client keeps, per entity, the server tick of the last `GONE` (`NetClient.gone_tick`); a
+1772-    snapshot at or below it has that entity's entry ignored (it was built before the entity left sight), a later one
+1773-    re-adds it. On a `GONE` the client drops the puppet and the entity's stored entries up to that tick at once. Events
+1774-    for one entity apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late. Debug builds
+1775-    also keep every applied snapshot (`NetClient.snapshot_log`) and every played sound (`sound_log`: cues and seen
+1776-    remote shots, and from #266 each map-wide cue with a null position), and a test hook (`hold_snapshots`) holds
+1777-    snapshots back to deliver them late (S3.3).
+1778-  - As built (#264 D2, client half; `NetClient`, `CosmeticBullet`): bullets a client draws are `CosmeticBullet` nodes
+1779-    (no physics, no collision, no damage, never a `Projectile`); the server's events place and end them.
+1780-    - Own shot: when the frame fires and the local gun can (fire-rate timer, magazine, not reloading or switching) the
+1781-      client draws a bullet at once with plain `randf` spread, tagged with the frame's `seq`. The predicted avatar
+1782-      carries the kit's pistol so the prediction matches the server's gun.
+--
+2051:  - **Raid events (D3).** The server runs the raid's seeded event as offline (`RaidEvents.setup_server`: the same
+2052-    layout seed, table, chance and trigger time, the raid length from `Raid.duration_for`), ticked by `NetRaid` before
+2053-    each server step. The server's shared `Raid` (S6, #268) holds the zones the breach closes, and of the mob events
+2054-    only the infestation surge spawns crawlers (a mobless debug server's surge spawns nothing): its crawlers
+2055-    spawn through `MobSpawner.spawn_surge` under the `Mobs` node, at the spots offline picks around its player, here
+2056-    around the first live avatar in join order (`NetRaid.surge_origin`; the player spawn with none live), with the
+2057-    same loot seed indices, as server mobs with every live avatar as a candidate. The spots are out of sight of that
+2058-    first live avatar only, and by offline's rule (`RaidEvents.sight_blocked`: a tile-stepped line from its feet, not
+2059-    the N7 sight rule), falling back to the farthest spots even in sight on a sparse map; any other avatar may see a
+2060-    crawler appear (seed 4242, origin at the spawn: 2 of the 3 spots are in the spawn room). The hull breach and the
+2061-    supply drop act on the server (#327), mobs or not: the breach closes the zone `RaidEvents.breach_index` picks from
+2062-    tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
+2063-    it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at a far crate spot chosen by

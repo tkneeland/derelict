@@ -1,3 +1,0 @@
-FAIL: /Users/user/Desktop/godotProjects/derelict/.claude/worktrees/502/derelict/docs/design.md:501: `Raid._strip_armor_into` not declared in scripts/raid/raid.gd
-FAIL: design.md has stale references
-exit code: 1
