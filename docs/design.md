@@ -831,8 +831,18 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   first-launch raid, and the #269 dev-join raid from the stash button or the space map F7), never when the stash screen
   opens, so looking at the stash and quitting costs no kit and no cooldown. There is no "Free kit issued" toast: the scene
   changes in the same frame, and the loadout shows the kit on arrival.
-  A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer; the stash countdown
-  text is a separate ticket. The pick is seeded by the caller, never the global RNG.
+  A kit that does not fit the loadout is not issued at all. `scav_seconds_left(now)` reads the timer. The pick is seeded by the caller, never the global RNG.
+  UI (#336, `scripts/meta/scav_ui.gd`, presentation only; every value comes from `Profile`, whose injectable clock tests advance): the stash
+  screen shows one 8 px line at (270, 340) beside Start Raid / Undock when the loadout has no gun: "Scav kit ready" (cooldown clear) or
+  "Scav kit in m:ss" (rounded up, refreshed at most once a second while the screen is open, and at once when the loadout or stash
+  changes); nothing with a gun in the loadout. It also shows nothing when the player is not broke (a stash gun or credits for a gun,
+  #419), since no kit would be issued and "ready" would mislead. With the cooldown clear but no room for the kit it reads "Loadout full:
+  no room for a scav kit". "Ready" comes from `Profile.can_issue_scav_kit()`, the same rule `begin_raid` uses, so the screen and the
+  issue cannot disagree. Raid start shows one fading HUD line on its own row (y 104, its own `HintFeed`, clear of the objective hint):
+  "Scav kit issued: <kit name>" when that `begin_raid` issued a kit, or "No gun. Scav kit in m:ss." when the raid starts unarmed on
+  cooldown for a broke player; never when starting with a gun. The line is one-shot per `begin_raid`
+  (`Profile.take_scav_start_notice()`), so a restart without a new `begin_raid` shows nothing. (There is no stash toast, since the
+  scene changes in the same frame as the issue; the HUD line is the issued-kit notice.)
   Scav issue (#420, Q85b): every stack a kit issues carries `ItemStack.scav`. A marked stack sells for 0 at the trader
   (`Profile.sell_price`), cannot be salvaged (`Workbench.salvage_yield` is empty, so `salvage_status` says not salvageable
   and `salvageable()` omits it), never merges with an unmarked stack of the same item, and keeps the mark through extract,
