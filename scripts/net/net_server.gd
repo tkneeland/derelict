@@ -704,8 +704,9 @@ static func arm_avatar(p: Player, profile: Profile = null) -> void:
 	p.shot_hit_mask = Projectile.HIT_MASK | Layers.PLAYER
 
 
-## N12: the spread roll for (raid seed, salt, peer id, input seq), uniform in [0, 1): the first 4 bytes of the SHA-256 of
-## seed (8 bytes) + salt + peer id (8) + seq (8).
+## N12: the spread roll for (raid seed, salt, peer id, roll seq), uniform in [0, 1): the first 4 bytes of the SHA-256 of
+## seed (8 bytes) + salt + peer id (8) + seq (8). The caller's roll seq is the input seq shifted by Peer.roll_base (#363):
+## a reattach restarts the client's input seq, so a roll after one differs from the same input seq before it.
 static func spread_roll(seed_value: int, salt: PackedByteArray, peer_id: int, seq: int) -> float:
 	var head := PackedByteArray()
 	head.resize(8)
@@ -1023,6 +1024,14 @@ func reattach(id: int, net_id: int) -> void:
 	if p.run != null:
 		p.run.progress_frozen = false
 	p.roll_base += p.highest_received
+	# #485: the old session's throttle and history state must not carry into the new one.
+	p.intent_window = -1
+	p.intent_count = 0
+	p.raid_window = -1
+	p.raid_count = 0
+	p.history.clear()
+	p.over_ticks = 0
+	p.repeated_ticks = 0
 	p.buffer.clear()
 	p.highest_received = 0
 	p.ack = 0
