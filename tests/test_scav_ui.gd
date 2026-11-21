@@ -16,6 +16,8 @@ func _initialize() -> void:
 	test_clock_text()
 	await test_stash_states()
 	await test_hud_hint()
+	await test_hud_layout_and_one_shot()
+	await test_full_loadout_and_live_refresh()
 	Profile.current = prev_profile
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
@@ -149,3 +151,73 @@ func load_main() -> Node:
 	for i in 5:
 		await physics_frame
 	return main
+
+
+func rect_of(l: Label) -> Rect2:
+	return Rect2(l.global_position, Vector2(maxf(width(l.text), 1.0), 10.0))
+
+
+## The scav line, the scene hint and every other HUD label are visible together at raid start and none overlap.
+func test_hud_layout_and_one_shot() -> void:
+	_now = 1000.0
+	var p := new_profile()
+	p.scav_ready_at = _now + 300.0
+	p.begin_raid(1)
+	var main := await load_main()
+	var hud: Node = main.get_node("HUD")
+	hud._process(0.0)
+	var hint: Label = main.get_node("HUD/Label")
+	check(hint.visible and hud._scav_label.visible, "objective hint and scav line are both visible at raid start (%s | %s)" % [hint.text, hud._scav_label.text])
+	var scav_r := rect_of(hud._scav_label)
+	var hint_r := Rect2(hint.global_position, Vector2(maxf(width(hint.text), 1.0), 10.0))
+	check(not scav_r.intersects(hint_r), "scav line %s does not overlap the objective hint %s" % [scav_r, hint_r])
+	for other: Label in [hud._weight_label, hud._debug_label, hud._esc_hint, hud.sfx_toast]:
+		var r := Rect2(other.global_position, Vector2(480.0, 10.0 if other != hud._debug_label else 30.0))
+		check(not scav_r.intersects(r), "scav line does not overlap %s" % other.name)
+	check(not scav_r.intersects(Rect2(6, 6, 200, 12)), "scav line is clear of the health bar")
+	check(not scav_r.intersects(Rect2(0, 330, 640, 30)), "scav line is clear of the bottom bars")
+	main.queue_free()
+	await process_frame
+	# A scene reload without a new begin_raid (Raid.restart) must not replay the line.
+	main = await load_main()
+	hud = main.get_node("HUD")
+	hud._process(0.0)
+	check(not hud._scav_label.visible, "a HUD built without a new begin_raid shows no scav line")
+	main.queue_free()
+	await process_frame
+
+
+func test_full_loadout_and_live_refresh() -> void:
+	_now = 1000.0
+	var p := new_profile()
+	var stash: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(stash)
+	await process_frame
+	var l: Label = stash._scav_label
+	check(l.text == "Scav kit ready", "empty loadout: ready")
+	var junk := ItemRegistry.get_def(&"scrap")
+	var n := 0
+	while true:
+		var s := ItemStack.new(junk, 1)
+		var big := ItemRegistry.get_def(&"alien_alloy")
+		if not p.loadout.auto_place(ItemStack.new(big, 1)) and not p.loadout.auto_place(s):
+			break
+		n += 1
+		if n > 500:
+			break
+	check(not p.can_issue_scav_kit(), "a full loadout cannot take a kit")
+	stash.refresh_scav_label()
+	check(l.text != "Scav kit ready" and l.text != "", "full loadout, cooldown clear: not 'ready' (%s)" % l.text)
+	check(fits(l), "full-loadout text fits 640x360")
+	check(not p.begin_raid(1) and p.loadout.items().size() > 0 and p.scav_ready_at == 0.0, "begin_raid agrees: nothing issued, no cooldown")
+	for it in p.loadout.items():
+		p.loadout.remove(it)
+	stash.refresh_scav_label()
+	check(l.text == "Scav kit ready", "room again: ready")
+	p.loadout.auto_place(gun())
+	check(l.text == "", "a gun dragged into the loadout clears the line at once, without waiting for the tick")
+	p.loadout.remove(p.loadout.items()[0])
+	check(l.text == "Scav kit ready", "dragged out again: back at once")
+	check(p.can_issue_scav_kit() == p.begin_raid(1), "display rule and begin_raid agree")
+	stash.queue_free()
+	await process_frame

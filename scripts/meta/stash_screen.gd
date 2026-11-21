@@ -105,6 +105,8 @@ func _ready() -> void:
 	_scav_label = _label("", Vector2(270, 340)) # #336
 	_scav_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	refresh_scav_label()
+	profile.loadout.changed.connect(refresh_scav_label) # a gun dragged in or out updates the line at once
+	profile.stash.changed.connect(refresh_scav_label)
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
 	var replay := Button.new()

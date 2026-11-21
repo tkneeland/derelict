@@ -50,6 +50,7 @@ var credits := STARTING_CREDITS
 var free_kit_issued := false
 ## Name of the kit the last begin_raid() issued (#336); "" when none. Not saved.
 var scav_kit_name := ""
+var scav_start_notice_pending := false
 ## Unix seconds the next scav kit can be issued (#335). 0 = ready; missing in older saves = ready.
 var scav_ready_at := 0.0
 ## Clock for the scav cooldown, in unix seconds. Tests inject a fake one.
@@ -419,30 +420,51 @@ func _holds_gun() -> bool:
 func begin_raid(seed_value := -1) -> bool:
 	free_kit_issued = false
 	scav_kit_name = ""
-	# The guided first raid (tutorial not done) always gets a kit unless a gun is already held; credits and cooldown are ignored.
-	if (_holds_gun() or (tutorial_done and credits >= cheapest_gun_price())):
-		save()
-		return false
+	scav_start_notice_pending = true # the raid HUD shows the kit line once, for this raid start only (#336)
 	var now := float(now_fn.call())
-	if tutorial_done and scav_seconds_left(now) > 0.0:
+	var kit_index := ScavKits.pick_index(int(now) if seed_value < 0 else seed_value)
+	if not can_issue_scav_kit(now, kit_index):
 		save()
 		return false
-	var placed: Array[ItemStack] = []
-	free_kit_issued = true
-	var kit_index := ScavKits.pick_index(int(now) if seed_value < 0 else seed_value)
 	for s in ScavKits.stacks(kit_index):
-		if not loadout.auto_place(s):
-			free_kit_issued = false
-			break
-		placed.append(s)
-	if free_kit_issued:
-		scav_ready_at = now + SCAV_COOLDOWN
-		scav_kit_name = String(ScavKits.KITS[kit_index]["name"])
-	else:
-		for s in placed: # no partial kit
-			loadout.remove(s)
+		loadout.auto_place(s) # fits: can_issue_scav_kit dry-ran the same placement
+	free_kit_issued = true
+	scav_ready_at = now + SCAV_COOLDOWN
+	scav_kit_name = String(ScavKits.KITS[kit_index]["name"])
 	save()
-	return free_kit_issued
+	return true
+
+
+## The single scav issue rule (#419, #335), used by begin_raid and the stash line so they cannot drift: no gun held, the
+## player broke (the guided first raid, tutorial not done, ignores credits and the cooldown), the cooldown clear, and the
+## kit fits the loadout. `kit_index` -1 asks "would any kit the seed could pick fit" (every kit must fit).
+func can_issue_scav_kit(now := -1.0, kit_index := -1) -> bool:
+	if _holds_gun():
+		return false
+	if tutorial_done and (credits >= cheapest_gun_price() or scav_seconds_left(now) > 0.0):
+		return false
+	for i in ScavKits.KITS.size() if kit_index < 0 else 0:
+		if not _kit_fits(i):
+			return false
+	return kit_index < 0 or _kit_fits(kit_index)
+
+
+## Dry run of a kit's placement on a scratch copy of the loadout (nothing real changes).
+func _kit_fits(index: int) -> bool:
+	var scratch := Inventory.new(loadout.width, loadout.height)
+	for it in loadout.items():
+		scratch.place(ItemStack.new(it.def, it.count), it.pos, it.rotated)
+	for s in ScavKits.stacks(index):
+		if not scratch.auto_place(s):
+			return false
+	return true
+
+
+## True once per begin_raid: the raid HUD calls it to show the scav line for that raid start only.
+func take_scav_start_notice() -> bool:
+	var pending := scav_start_notice_pending
+	scav_start_notice_pending = false
+	return pending
 
 
 ## Quick-move for the stash screen. Plain: stash <-> loadout (pouch -> stash). Shift: into the pouch

@@ -73,9 +73,9 @@ func _ready() -> void:
 		gauge.player = _player
 		add_child(gauge)
 		move_child(gauge, _crosshair.get_index())
-	_scav_label = _make_label(18.0, Color(1.0, 0.8, 0.3))
+	_scav_label = _make_label(104.0, Color(1.0, 0.8, 0.3)) # free row: below the esc hint (90), clear of the objective hint (20), weight (30) and debug text (44+)
 	var profile := Profile.current # not get_current(): the HUD must never load a profile as a side effect
-	if profile != null:
+	if profile != null and profile.take_scav_start_notice():
 		scav_hint.set_text(ScavUi.raid_start_text(profile))
 	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))

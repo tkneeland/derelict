@@ -25,4 +25,22 @@ PASS: cooldown hint fits 640x360
 PASS: the cooldown hint shows once
 PASS: starting with a gun: no hint
 PASS: not broke: no hint
-scav ui tests: 25 checks, 0 failed
+PASS: objective hint and scav line are both visible at raid start (EXTRACT: SHUTTLE DOCK, SERVICE HATCH | No gun. Scav kit in 5:00.)
+PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (192.0, 10.0)]
+PASS: scav line does not overlap @Label@355
+PASS: scav line does not overlap @Label@356
+PASS: scav line does not overlap @Label@357
+PASS: scav line does not overlap @Label@358
+PASS: scav line is clear of the health bar
+PASS: scav line is clear of the bottom bars
+PASS: a HUD built without a new begin_raid shows no scav line
+PASS: empty loadout: ready
+PASS: a full loadout cannot take a kit
+PASS: full loadout, cooldown clear: not 'ready' (Loadout full: no room for a scav kit)
+PASS: full-loadout text fits 640x360
+PASS: begin_raid agrees: nothing issued, no cooldown
+PASS: room again: ready
+PASS: a gun dragged into the loadout clears the line at once, without waiting for the tick
+PASS: dragged out again: back at once
+PASS: display rule and begin_raid agree
+scav ui tests: 43 checks, 0 failed
