@@ -22,6 +22,9 @@ var _vignette: Control
 ## Fading objective/extract hint (drawn by the scene's Label), the weight warning and the dev text.
 var hint := HintFeed.new()
 var _weight_label: Label
+## One-time scav kit line at raid start (#336): the issued kit or "No gun. Scav kit in mm:ss."; its own feed so the objective hint does not replace it.
+var scav_hint := HintFeed.new()
+var _scav_label: Label
 var _debug_label: Label
 ## "Esc: menu" (#186): sits under the controls hints and is gated like them.
 var _esc_hint: Label
@@ -70,6 +73,10 @@ func _ready() -> void:
 		gauge.player = _player
 		add_child(gauge)
 		move_child(gauge, _crosshair.get_index())
+	_scav_label = _make_label(104.0, Color(1.0, 0.8, 0.3)) # free row: below the esc hint (90), clear of the objective hint (20), weight (30) and debug text (44+)
+	var profile := Profile.current # not get_current(): the HUD must never load a profile as a side effect
+	if profile != null and profile.take_scav_start_notice():
+		scav_hint.set_text(ScavUi.raid_start_text(profile))
 	_weight_label = _make_label(30.0, Color(1, 0.75, 0.3))
 	_debug_label = _make_label(44.0, Color(0.9, 0.95, 1))
 	_esc_hint = _make_label(90.0, Color(0.6, 0.65, 0.7))
@@ -143,6 +150,10 @@ func _process(delta: float) -> void:
 	hint.set_text(_objective_hint())
 	hint.tick(delta)
 	_update_hint_label()
+	scav_hint.tick(delta)
+	_scav_label.text = scav_hint.text
+	_scav_label.modulate.a = scav_hint.alpha()
+	_scav_label.visible = scav_hint.alpha() > 0.0
 	_update_weight_label(_player)
 	_update_debug_label(_player)
 	_crosshair.visible = MouseCapture.captured and not _player.quick.is_open()
