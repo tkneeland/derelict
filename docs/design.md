@@ -498,7 +498,7 @@ Minecraft-style worn armor: four slots, **head, chest, legs, boots**, one piece 
 `scripts/inventory/armor_set.gd`). Worn pieces sit outside every grid. They live in the profile
 (`Profile.armor`), are worn into the raid (`Player.armor` is the same set), stay worn after an extract and are
 lost on death or MIA, like the rest of the loadout. On death the worn pieces come off into your body with the bag, so
-others can loot them (`Raid._strip_armor_into`). No set bonuses.
+others can loot them (`RaidRun._strip_armor_into`). No set bonuses.
 
 - **Soak**: each piece has armor points. A hit's soak is `min(0.6, sum of armor / 100)` of the damage, summed over
   pieces with durability left (`Player.take_damage` → `ArmorSet.absorb`). The chest carries most of the armor.
