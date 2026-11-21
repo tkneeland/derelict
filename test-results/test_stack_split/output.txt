@@ -1,0 +1,220 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: left click picks up the whole stack of 4
+PASS: the grid is empty and the 4 are in hand
+PASS: left click on an empty cell places it
+PASS: count unchanged: 4
+PASS: left click on an empty cell with an empty hand does nothing
+PASS: left click on the same item merges
+PASS: merge stops at the limit (4), 2 stay in hand
+PASS: merge at the limit conserves units (6)
+PASS: a full same-item stack takes nothing more
+PASS: still 6
+PASS: left click on a different item swaps
+PASS: the 2 batteries are now in the grid
+PASS: swap conserves both items
+PASS: right-click on 4: 2 held, 2 left
+PASS: 4 conserved
+PASS: half of 5 rounds up: 3 held, 2 left
+PASS: the held half is a loose stack
+PASS: right-click on an empty cell places one
+PASS: the last held unit merges into the same item
+PASS: units conserved while placing one at a time (4)
+PASS: right-click on a full stack places nothing
+PASS: right-click on a 1-item stack picks it up whole
+PASS: right-click with a single held item places it whole
+PASS: right-click on a non-stackable item picks it up whole, like a left click
+PASS: and right-click places it whole
+PASS: nothing created or lost
+PASS: shift-click (quick-move) on the stash stack of 4 succeeds
+PASS: the whole stack of 4 moved to the loadout
+PASS: 4 conserved
+PASS: quick-move onto an existing stack conserves units (7)
+PASS: no stack passes the limit
+PASS: painting over 2 empty cells places something
+PASS: drag-paint 4 over 2 empty slots gives 2+2
+PASS: 4 conserved
+PASS: 7 over 3 slots: 2 each, the remainder 1 stays in hand
+PASS: 7 conserved
+PASS: painting spreads across two grids
+PASS: 4 conserved across grids
+PASS: right-drag over 2 cells (one crossed twice) drops one in each, 2 left in hand
+PASS: 4 conserved
+PASS: a stack with room is topped up to the limit; a full one is skipped
+PASS: the empty cell gets its share (2), the other item's cell is skipped, the unplaced 1 stays in hand
+PASS: 11 batteries conserved with limits in play
+PASS: painting with an empty hand does nothing
+PASS: release empties the hand
+PASS: the half merges back into its stack
+PASS: a stack whose cell was taken goes to the first fit
+PASS: fixture: a stack of 4 batteries in the stash
+PASS: stash: a real right-click event holds half (2 held, 2 left)
+PASS: stash: units conserved after the half pick-up
+PASS: stash: a left click places the held stack
+PASS: stash: dragging a held 2 across 2 empty cells gives 1+1
+PASS: stash: units conserved after the drag
+PASS: stash: shift-click quick-moves the stack to the loadout
+PASS: stash: shift-click holds nothing and conserves units
+PASS: fixture: holding a battery
+PASS: stash: release_held puts it back, nothing lost
+PASS: stash controls hint mentions right-click: Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Enter: raid
+PASS: the keyboard hint (raid true: 431 px at x=16) stops before the credits label at x=470
+PASS: stash controls hint mentions right-click: Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  Undock: leave
+PASS: the keyboard hint (raid false: 447 px at x=16) stops before the credits label at x=470
+PASS: the pad hint (raid true: 368 px at x=16) stops before the credits label at x=470
+PASS: the pad hint (raid false: 337 px at x=16) stops before the credits label at x=470
+PASS: loot panel: right-click holds half (2 held, 2 left)
+PASS: loot panel: right-click on an empty pouch cell places one
+PASS: loot panel: a left click places the held stack
+PASS: loot panel: 4 conserved
+PASS: loot panel: dragging a held 2 over a bag cell and a pouch cell gives 1+1
+PASS: loot panel: 4 conserved after the drag
+PASS: loot panel: shift-click quick-moves the stack
+PASS: fixture: holding a battery
+PASS: loot panel: closing returns the held stack, nothing lost
+PASS: loot panel controls hint mentions right-click
+PASS: fixture: holding from the bag
+PASS: close with full grids: the hand is empty
+PASS: close with full grids: all 292 batteries conserved, dropped as a pile
+PASS: fixture: holding from a crate
+PASS: close with container gone and grids full: count conserved (292)
+PASS: ...and the stack lies in a pile
+PASS: close with container gone: the stack goes to the player's grid
+PASS: panel leaving the tree while holding: count conserved (292)
+PASS: ...dropped as a pile
+PASS: bag: panel leaving the tree with full grids conserves the count
+PASS: release_hold (raid end) puts the stack back, count conserved
+PASS: a grid the player cannot reach refuses the click
+PASS: freed container (held true, full false, free+tick): fixture: panel open
+PASS: freed container (held true, full false, free+tick): fixture: crate freed
+PASS: freed container (held true, full false, free+tick): panel closed within one physics tick
+PASS: freed container (held true, full false, free+tick): panel closed
+PASS: freed container (held true, full false, free+tick): closed emitted once
+PASS: freed container (held true, full false, free+tick): hand empty
+PASS: freed container (held true, full false, free+tick): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full false, free+close): fixture: panel open
+PASS: freed container (held true, full false, free+close): fixture: crate freed
+PASS: freed container (held true, full false, free+close): panel closed
+PASS: freed container (held true, full false, free+close): closed emitted once
+PASS: freed container (held true, full false, free+close): hand empty
+PASS: freed container (held true, full false, free+close): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full false, queue_free+tick): fixture: panel open
+PASS: freed container (held true, full false, queue_free+tick): fixture: crate freed
+PASS: freed container (held true, full false, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held true, full false, queue_free+tick): panel closed
+PASS: freed container (held true, full false, queue_free+tick): closed emitted once
+PASS: freed container (held true, full false, queue_free+tick): hand empty
+PASS: freed container (held true, full false, queue_free+tick): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full false, queue_free+close): fixture: panel open
+PASS: freed container (held true, full false, queue_free+close): fixture: crate freed
+PASS: freed container (held true, full false, queue_free+close): panel closed
+PASS: freed container (held true, full false, queue_free+close): closed emitted once
+PASS: freed container (held true, full false, queue_free+close): hand empty
+PASS: freed container (held true, full false, queue_free+close): battery conserved per id (4 - 0 -> 4)
+PASS: freed container (held true, full true, free+tick): fixture: panel open
+PASS: freed container (held true, full true, free+tick): fixture: crate freed
+PASS: freed container (held true, full true, free+tick): panel closed within one physics tick
+PASS: freed container (held true, full true, free+tick): panel closed
+PASS: freed container (held true, full true, free+tick): closed emitted once
+PASS: freed container (held true, full true, free+tick): hand empty
+PASS: freed container (held true, full true, free+tick): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held true, full true, free+close): fixture: panel open
+PASS: freed container (held true, full true, free+close): fixture: crate freed
+PASS: freed container (held true, full true, free+close): panel closed
+PASS: freed container (held true, full true, free+close): closed emitted once
+PASS: freed container (held true, full true, free+close): hand empty
+PASS: freed container (held true, full true, free+close): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held true, full true, queue_free+tick): fixture: panel open
+PASS: freed container (held true, full true, queue_free+tick): fixture: crate freed
+PASS: freed container (held true, full true, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held true, full true, queue_free+tick): panel closed
+PASS: freed container (held true, full true, queue_free+tick): closed emitted once
+PASS: freed container (held true, full true, queue_free+tick): hand empty
+PASS: freed container (held true, full true, queue_free+tick): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held true, full true, queue_free+close): fixture: panel open
+PASS: freed container (held true, full true, queue_free+close): fixture: crate freed
+PASS: freed container (held true, full true, queue_free+close): panel closed
+PASS: freed container (held true, full true, queue_free+close): closed emitted once
+PASS: freed container (held true, full true, queue_free+close): hand empty
+PASS: freed container (held true, full true, queue_free+close): battery conserved per id (292 - 0 -> 292)
+PASS: freed container (held false, full false, free+tick): fixture: panel open
+PASS: freed container (held false, full false, free+tick): fixture: crate freed
+PASS: freed container (held false, full false, free+tick): panel closed within one physics tick
+PASS: freed container (held false, full false, free+tick): panel closed
+PASS: freed container (held false, full false, free+tick): closed emitted once
+PASS: freed container (held false, full false, free+tick): hand empty
+PASS: freed container (held false, full false, free+tick): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full false, free+close): fixture: panel open
+PASS: freed container (held false, full false, free+close): fixture: crate freed
+PASS: freed container (held false, full false, free+close): panel closed
+PASS: freed container (held false, full false, free+close): closed emitted once
+PASS: freed container (held false, full false, free+close): hand empty
+PASS: freed container (held false, full false, free+close): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full false, queue_free+tick): fixture: panel open
+PASS: freed container (held false, full false, queue_free+tick): fixture: crate freed
+PASS: freed container (held false, full false, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held false, full false, queue_free+tick): panel closed
+PASS: freed container (held false, full false, queue_free+tick): closed emitted once
+PASS: freed container (held false, full false, queue_free+tick): hand empty
+PASS: freed container (held false, full false, queue_free+tick): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full false, queue_free+close): fixture: panel open
+PASS: freed container (held false, full false, queue_free+close): fixture: crate freed
+PASS: freed container (held false, full false, queue_free+close): panel closed
+PASS: freed container (held false, full false, queue_free+close): closed emitted once
+PASS: freed container (held false, full false, queue_free+close): hand empty
+PASS: freed container (held false, full false, queue_free+close): battery conserved per id (4 - 4 -> 0)
+PASS: freed container (held false, full true, free+tick): fixture: panel open
+PASS: freed container (held false, full true, free+tick): fixture: crate freed
+PASS: freed container (held false, full true, free+tick): panel closed within one physics tick
+PASS: freed container (held false, full true, free+tick): panel closed
+PASS: freed container (held false, full true, free+tick): closed emitted once
+PASS: freed container (held false, full true, free+tick): hand empty
+PASS: freed container (held false, full true, free+tick): battery conserved per id (292 - 4 -> 288)
+PASS: freed container (held false, full true, free+close): fixture: panel open
+PASS: freed container (held false, full true, free+close): fixture: crate freed
+PASS: freed container (held false, full true, free+close): panel closed
+PASS: freed container (held false, full true, free+close): closed emitted once
+PASS: freed container (held false, full true, free+close): hand empty
+PASS: freed container (held false, full true, free+close): battery conserved per id (292 - 4 -> 288)
+PASS: freed container (held false, full true, queue_free+tick): fixture: panel open
+PASS: freed container (held false, full true, queue_free+tick): fixture: crate freed
+PASS: freed container (held false, full true, queue_free+tick): panel closed within one physics tick
+PASS: freed container (held false, full true, queue_free+tick): panel closed
+PASS: freed container (held false, full true, queue_free+tick): closed emitted once
+PASS: freed container (held false, full true, queue_free+tick): hand empty
+PASS: freed container (held false, full true, queue_free+tick): battery conserved per id (292 - 4 -> 288)
+PASS: freed container (held false, full true, queue_free+close): fixture: panel open
+PASS: freed container (held false, full true, queue_free+close): fixture: crate freed
+PASS: freed container (held false, full true, queue_free+close): panel closed
+PASS: freed container (held false, full true, queue_free+close): closed emitted once
+PASS: freed container (held false, full true, queue_free+close): hand empty
+PASS: freed container (held false, full true, queue_free+close): battery conserved per id (292 - 4 -> 288)
+PASS: transfer with a freed current returns false
+PASS: the stack stays put
+PASS: fixture: holding 4 batteries
+PASS: a shift-click while holding releases the stack, then acts
+PASS: a plain click on armor (empty hand) still wears it
+PASS: stash: a save made while holding keeps all 4 batteries after reload
+PASS: stash: leaving the tree while holding releases and saves
+PASS: a pick of an empty cell leaves origin untouched
+PASS: release_or_drop: a stack that fits goes back and drop is never called
+PASS: release_or_drop: an empty hand is true without dropping
+PASS: fixture: the held stack has nowhere to go
+PASS: release_or_drop: a stack that does not fit is dropped and the hand emptied
+ERROR: StackCursor: could not place or drop the held stack pebble_470 x1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] release_or_drop (res://scripts/inventory/stack_cursor.gd:132)
+       [1] test_release_or_drop (res://tests/test_stack_split.gd:653)
+       [2] _initialize (res://tests/test_stack_split.gd:34)
+       [3] test_stash_save_while_holding (res://tests/test_stack_split.gd:622)
+PASS: release_or_drop: an invalid Callable returns false and keeps the stack
+ERROR: StackCursor: could not place or drop the held stack pebble_470 x1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] release_or_drop (res://scripts/inventory/stack_cursor.gd:132)
+       [1] test_release_or_drop (res://tests/test_stack_split.gd:654)
+       [2] _initialize (res://tests/test_stack_split.gd:34)
+       [3] test_stash_save_while_holding (res://tests/test_stack_split.gd:622)
+PASS: release_or_drop: a drop returning false returns false and keeps the stack
+stack split tests: 203 checks, 0 failed
