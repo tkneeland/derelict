@@ -48,6 +48,8 @@ var armor := ArmorSet.new()
 ## Trader currency, saved with the profile.
 var credits := STARTING_CREDITS
 var free_kit_issued := false
+## Name of the kit the last begin_raid() issued (#336); "" when none. Not saved.
+var scav_kit_name := ""
 ## Unix seconds the next scav kit can be issued (#335). 0 = ready; missing in older saves = ready.
 var scav_ready_at := 0.0
 ## Clock for the scav cooldown, in unix seconds. Tests inject a fake one.
@@ -395,6 +397,14 @@ func is_broke() -> bool:
 	return not _holds_gun() and credits < cheapest_gun_price()
 
 
+## True when the loadout (what a raid starts with) holds a gun (#336).
+func loadout_has_gun() -> bool:
+	for s in loadout.items():
+		if GUN_IDS.has(s.def.id):
+			return true
+	return false
+
+
 func _holds_gun() -> bool:
 	for inv in [loadout, stash]:
 		for s in inv.items():
@@ -408,6 +418,7 @@ func _holds_gun() -> bool:
 ## (default: the clock, never the global RNG). A kit that does not fit changes nothing. Returns true if issued.
 func begin_raid(seed_value := -1) -> bool:
 	free_kit_issued = false
+	scav_kit_name = ""
 	# The guided first raid (tutorial not done) always gets a kit unless a gun is already held; credits and cooldown are ignored.
 	if (_holds_gun() or (tutorial_done and credits >= cheapest_gun_price())):
 		save()
@@ -418,13 +429,15 @@ func begin_raid(seed_value := -1) -> bool:
 		return false
 	var placed: Array[ItemStack] = []
 	free_kit_issued = true
-	for s in ScavKits.stacks(ScavKits.pick_index(int(now) if seed_value < 0 else seed_value)):
+	var kit_index := ScavKits.pick_index(int(now) if seed_value < 0 else seed_value)
+	for s in ScavKits.stacks(kit_index):
 		if not loadout.auto_place(s):
 			free_kit_issued = false
 			break
 		placed.append(s)
 	if free_kit_issued:
 		scav_ready_at = now + SCAV_COOLDOWN
+		scav_kit_name = String(ScavKits.KITS[kit_index]["name"])
 	else:
 		for s in placed: # no partial kit
 			loadout.remove(s)

@@ -24,6 +24,9 @@ var _dev_btn: Button # #269: "Join dev server", debug builds only (null otherwis
 ## Tests set this to spy on the dev-join scene change (#269); invalid = switch the real scene.
 var dev_join_changer := Callable()
 var _notice: Label
+## Scav kit state line (#336), near Start Raid / Undock; empty text when it does not apply.
+var _scav_label: Label
+var _scav_accum := 0.0
 var _hint: Label
 var _esc_hint: Label
 var _credits_label: Label
@@ -99,6 +102,9 @@ func _ready() -> void:
 		_dev_btn.focus_mode = Control.FOCUS_NONE
 		_pad_nav.append(_dev_btn)
 	_hint = _label(LOADOUT_HINT, Vector2(270, 326))
+	_scav_label = _label("", Vector2(270, 340)) # #336
+	_scav_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+	refresh_scav_label()
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
 	var replay := Button.new()
@@ -323,6 +329,19 @@ func _relink_exit_focus() -> void:
 		exit.set_focus_neighbor(SIDE_RIGHT, exit.get_path_to(_dev_btn))
 		_dev_btn.set_focus_neighbor(SIDE_LEFT, _dev_btn.get_path_to(exit))
 		_dev_btn.set_focus_neighbor(SIDE_TOP, _dev_btn.get_path_to(exit))
+
+
+## #336: the scav kit line, read from Profile (its clock is injectable). Counts down while the screen is open, refreshed at most once a second.
+func _process(delta: float) -> void:
+	_scav_accum += delta
+	if _scav_accum >= 1.0:
+		_scav_accum = 0.0
+		refresh_scav_label()
+
+
+func refresh_scav_label() -> void:
+	if _scav_label != null and profile != null:
+		_scav_label.text = ScavUi.stash_text(profile)
 
 
 func start_raid() -> void:
@@ -724,6 +743,7 @@ func _toast(text: String) -> void:
 
 func _update_credits() -> void:
 	_credits_label.text = "Credits: %d" % profile.credits
+	refresh_scav_label() # credits decide whether the player is still broke (#336)
 	refresh_repairs()
 
 
