@@ -700,8 +700,9 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   attachment. In the raid bag a drop that does fit puts the attachment back in its grid before ATTACH is sent, so a
   swap that is then refused (a busy player, no room for the one it replaces; online the server's refusal arrives later)
   leaves the attachment in the bag or pouch, not in the hand. **Remove** by clicking a filled box with an empty hand. In
-  a raid each gesture sends ATTACH, so it is the 3 s swap. The attachment paths still close the bag on the client, so a
-  networked attachment swap the server refuses still closes it (unlike armor, #434; follow-up #444); on the stash
+  a raid each gesture sends ATTACH, so it is the 3 s swap. A started swap closes the bag, as armor does: `RaidIntents.apply`
+  closes it only when the swap starts, so a refused one (offline or networked) keeps it open and the panel sends no
+  close of its own (#444); on the stash
   screen it is instant (`Profile.attach` / `detach`; a removal with no room says "No room: make space first").
   **Pad, raid bag:** A on an attachment in the bag grid mounts it on the gun in focus (the cursor resting on a gun
   focuses it). Left off the bag grid's first column moves the cursor onto the three boxes; Up and Down walk them, and

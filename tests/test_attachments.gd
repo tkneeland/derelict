@@ -736,6 +736,7 @@ func test_attach_intent() -> void:
 	check(not looting.attach(smg, scope, Attachments.OPTIC) and looting.last_rejection == RaidIntents.STATE, "a busy actor is STATE")
 	tick(p, 3.0)
 	check(Attachments.mounted(smg, Attachments.MUZZLE) == def(&"suppressor") and looting.pouch.items().is_empty(), "applied by the swap")
+	looting.open_bag() # a started swap closes the bag (#444)
 	check(looting.attach(smg, null, Attachments.MUZZLE) and p.attaching, "a removal intent (item 0) starts a swap")
 	tick(p, 3.0)
 	check(smg.attachments.is_empty() and p.inventory.count_of(&"suppressor") == 1, "the suppressor is back in the bag")
