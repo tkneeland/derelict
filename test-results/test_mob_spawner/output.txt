@@ -1,0 +1,51 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: found seed 2 with every marker list non-empty and a lair
+PASS: spawn_regular returns one mob per marker plus swarm sizes (24)
+PASS: swarm_spawns and swarm_sizes line up
+PASS: gunners come first, each at its marker
+PASS: crawlers next, each at its marker
+PASS: scavengers next, each at its marker
+PASS: spitters next, each at its marker
+PASS: brutes next, each at its marker
+PASS: swarm packs follow, each pack's size at its marker
+PASS: vent moths last, each at its marker
+PASS: every mob is a child of parent
+PASS: gunner loot seed is seed_for(level seed, 100 + i)
+PASS: crawler loot seed is 200 + i
+PASS: scavenger loot seed is 400 + i
+PASS: spitter loot seed is 600 + i
+PASS: brute loot seed is 700 + i
+PASS: swarm member loot seed is 800 + pack * SWARM_MAX + member
+PASS: the same level spawned twice (with and without avatars) gives identical loot seeds
+PASS: guided weakens gunners (HP, damage, cooldown)
+PASS: unguided gunners keep their normal stats
+PASS: guided leaves every other kind untouched
+PASS: every avatar is a target of every spawned mob (swarm members included)
+PASS: an empty avatars list spawns the full roster with no targets (swarm first avatar null-safe)
+PASS: spawn_captain returns a captain on a lair level
+PASS: captain home_rect is the lair rect
+PASS: captain vents are the level's vent spawns
+PASS: captain stands at boss_spawn
+PASS: captain is a child of parent
+PASS: captain loot seed is 300
+PASS: captain targets the avatar
+PASS: spawn_stalker returns null when Stalker.spawn_for says none
+PASS: found a seed that does not roll a stalker
+PASS: spawn_stalker returns null on a non-rolling seed
+PASS: found a seed that rolls a stalker
+PASS: spawn_stalker matches spawn_for on a rolling seed
+PASS: spawn_surge spawns one crawler per position with loot seed 500 + i and the avatar as target
+PASS: no positions spawns nothing
+PASS: the fixed layout has no lair
+PASS: spawn_captain returns null with no lair
+PASS: no lair spawns nothing
+mob spawner tests: 40 checks, 0 failed
+ERROR: 6 RID allocations of type 'P11GodotBody2D' were leaked at exit.
+ERROR: 1 RID allocations of type 'P12GodotShape2D' were leaked at exit.
+WARNING: 12 RIDs of type "CanvasItem" were leaked.
+     at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2692)
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
