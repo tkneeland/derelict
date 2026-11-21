@@ -235,19 +235,23 @@ func _update_debug_label(p: Player) -> void:
 		p.hp, p.max_hp, p.weight, armor, lerpf(1.0, p.heavy_jump_factor, p.weight), lerpf(1.0, p.heavy_climb_factor, p.weight)]
 
 
+## A raid event line, top centre of `panel`, `width` wide (#107); the networked client's HUD draws it the same (#493).
+static func draw_announcement(panel: Control, width: float, text: String) -> void:
+	var font := ThemeDB.fallback_font
+	var aw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var apos := Vector2((width - aw) / 2.0, 70.0)
+	panel.draw_string_outline(font, apos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
+	panel.draw_string(font, apos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
+
+
 func _draw_raid() -> void:
 	if _raid == null:
 		return
-	var font := ThemeDB.fallback_font
 	var vp := _raid_panel.size
 	draw_clock(_raid_panel, _raid.time_left)
 	# Raid event announcement (#107), top centre.
 	if _raid.events != null and _raid.events.announcement_left > 0.0 and not _raid.is_over():
-		var at := _raid.events.announcement
-		var aw := font.get_string_size(at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var apos := Vector2((vp.x - aw) / 2.0, 70.0)
-		_raid_panel.draw_string_outline(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 3, Color.BLACK)
-		_raid_panel.draw_string(font, apos, at, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.35))
+		draw_announcement(_raid_panel, vp.x, _raid.events.announcement)
 	# Extract progress bar, lower centre, while standing in an open zone.
 	if extract_shown():
 		draw_extract(_raid_panel, _raid.current_zone.zone_name, _raid.current_zone.kind, _raid.extract_fraction(),

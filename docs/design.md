@@ -1704,7 +1704,9 @@ management** (deciding what each peer may know).
   protocol-13 peer would refuse the own-state, so the bump refuses it at the hello; 15 (#364) the `raid_info`'s eighth
   field (the rooms the layout avoided); 16 (#380) a seventh field on every loot stack entry (the attachment ids mounted
   on a gun, in slot order: `NetLoot.stack_entry`) and `BUSY_ATTACH` (4) in `OWN`'s busy bits, with the `ATTACH` raid
-  intent: shapes a protocol-15 peer would refuse as malformed, so the bump refuses it at the hello.
+  intent: shapes a protocol-15 peer would refuse as malformed, so the bump refuses it at the hello; 17 (#493) the
+  `ANNOUNCE` event (a raid event line by fixed `RaidEvents.Line` id; see Raid events (D3)): a new event shape a
+  protocol-16 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
@@ -1765,14 +1767,14 @@ management** (deciding what each peer may know).
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
     malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and the own
     state joined in #267 (`CONTENTS`, `OWN`: "Server loot"); raid results joined in #268 (`RESULT` and `RAID_STATE`:
-    "Raid rules and results"). **Ordering rule** (built in
-    #265): the client keeps, per entity, the server tick of the last `GONE` (`NetClient.gone_tick`); a snapshot at or
-    below it has that entity's entry ignored (it was built before the entity left sight), a later one re-adds it. On a
-    `GONE` the client drops the puppet and the entity's stored entries up to that tick at once. Events for one entity
-    apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late. Debug builds also keep every
-    applied snapshot (`NetClient.snapshot_log`) and every played sound (`sound_log`: cues and seen remote shots, and
-    from #266 each map-wide cue with a null position), and a test hook (`hold_snapshots`) holds snapshots back to
-    deliver them late (S3.3).
+    "Raid rules and results"); raid event lines joined in #493 (`ANNOUNCE`: "Raid events (D3)"). **Ordering rule**
+    (built in #265): the client keeps, per entity, the server tick of the last `GONE` (`NetClient.gone_tick`); a
+    snapshot at or below it has that entity's entry ignored (it was built before the entity left sight), a later one
+    re-adds it. On a `GONE` the client drops the puppet and the entity's stored entries up to that tick at once. Events
+    for one entity apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late. Debug builds
+    also keep every applied snapshot (`NetClient.snapshot_log`) and every played sound (`sound_log`: cues and seen
+    remote shots, and from #266 each map-wide cue with a null position), and a test hook (`hold_snapshots`) holds
+    snapshots back to deliver them late (S3.3).
   - As built (#264 D2, client half; `NetClient`, `CosmeticBullet`): bullets a client draws are `CosmeticBullet` nodes
     (no physics, no collision, no damage, never a `Projectile`); the server's events place and end them.
     - Own shot: when the frame fires and the local gun can (fire-rate timer, magazine, not reloading or switching) the
@@ -2060,10 +2062,19 @@ management** (deciding what each peer may know).
     tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
     it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at a far crate spot chosen by
     offline's rule (`RaidEvents.supply_spot`, around `surge_origin`) as an ordinary server container (#267:
-    server-rolled contents, intents, N7a sight filtering). The
-    drop is announced map-wide and marked by a beacon light and sound, a new event shape that comes with the
-    presentation slice (S7) along with the blackout, the event's announcement and the surge's screech, none of which
-    are sent.
+    server-rolled contents, intents, N7a sight filtering). The drop's beacon light and sound, the blackout and the
+    surge's screech are a new event shape that comes with the presentation slice (S7), and none of them are sent.
+    The event's announcement is sent (#493, protocol 17) as `ANNOUNCE [kind, tick, line id]`, where the id is a fixed
+    line (`RaidEvents.Line`: the four `EVENT: <name>` roll lines, the surge, the breach and the supply drop; never free
+    text, and none yet for the blackout trigger or POWER RESTORED, #457). `RaidEvents.line_text` is the one table of
+    texts, so the offline HUD and the client show the same words; the breach line is formatted with the client's own
+    breached zone (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach
+    happen at start, before any peer joins, so a peer's first entry into the raid is sent the raid's standing line: the
+    breach line when its zone is sealed, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line
+    that fires while peers are in the raid (the surge, the supply drop) goes at once to every remote peer then in it
+    that has not extracted or finished its run. A line that fired before a peer joined is not replayed, and a reattach
+    (#363) is sent no announcement. The client keeps the line for `RaidEvents.ANNOUNCE_TIME`, counted in its own tick, a
+    later line replacing it, and draws it top centre on the net HUD as offline does; it decides nothing.
   - **Snapshot budget (R4, the #36 plan).** One snapshot must fit one UDP datagram without fragmentation: at most
     1200 bytes of `var_to_bytes` payload (`NetServer.SNAPSHOT_BUDGET`, under a 1400-byte path MTU less ENet and UDP/IP
     headers); never raised. `NetServer.snapshot_for` measures each snapshot it builds; over the budget it drops mob and

@@ -50,6 +50,9 @@ extends RefCounted
 ## is &"raid_state"; a display figure: the clock never ends a raid on a client):
 ##   RAID_STATE     [kind, tick, time left (s), extract progress (s), extract time (s), zone name, zone kind]  (the zone
 ##                  fields are "" while the avatar stands in no open zone)
+## Protocol 17 (#493) adds the raid event announcement, to every remote peer in the raid (the _send kind is &"event"):
+##   ANNOUNCE       [kind, tick, line id (a RaidEvents.Line, a fixed message; never text)]  (the client formats it from
+##                  RaidEvents.line_text, the breach line with its own breached zone's name)
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -65,6 +68,7 @@ const EXPLOSION := 11
 const REFUSED := 12
 const RESULT := 13
 const RAID_STATE := 14
+const ANNOUNCE := 15
 
 ## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob. BOSS_ROAR (#266 D3):
 ## the captain's roar at a phase change and at its death, heard map-wide offline; on the wire a map-wide cue, so it never
@@ -153,6 +157,11 @@ static func result(tick: int, st: RaidStats) -> Array:
 		kills.append([str(k), int(st.kills_by_type[k])])
 	return [RESULT, tick, int(st.outcome), st.exit_name, st.exit_kind, float(st.exit_time_left), int(st.item_value), items,
 		int(st.xp_gained), int(st.levels_gained), int(st.level_after), kills, float(st.elapsed), st.killer, st.event_line]
+
+
+## A raid event line (#493): `line` is a RaidEvents.Line id, never text; the client formats it (RaidEvents.line_text).
+static func announce(tick: int, line: int) -> Array:
+	return [ANNOUNCE, tick, line]
 
 
 ## The server's raid clock and this peer's own extract progress (#268 D2): `time_left` seconds on the raid clock,
@@ -324,6 +333,8 @@ static func valid(ev: Variant) -> bool:
 			return _valid_result(a)
 		RAID_STATE:
 			return _valid_raid_state(a)
+		ANNOUNCE:
+			return a.size() == 3 and typeof(a[2]) == TYPE_INT and RaidEvents.is_line(int(a[2]))
 	return false
 
 

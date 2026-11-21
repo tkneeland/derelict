@@ -1,4 +1,4 @@
-HEAD 92de4a7 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-20T22:02:48Z
+HEAD 1e548c6 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-21T18:51:25Z
 $ godot --headless --path . --import --quit
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -12,15 +12,15 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
 [   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (13 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Inventory[39m[0m
-[   7% ] [90m[1mupdate_scripts_classes[22m | ItemStack[39m[0m
-[  14% ] [90m[1mupdate_scripts_classes[22m | ItemTooltip[39m[0m
-[  21% ] [90m[1mupdate_scripts_classes[22m | Looting[39m[0m
-[  28% ] [90m[1mupdate_scripts_classes[22m | LootPanel[39m[0m
-[  35% ] [90m[1mupdate_scripts_classes[22m | RaidIntents[39m[0m
-[  42% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
-[  50% ] [90m[1mupdate_scripts_classes[22m | ScavKits[39m[0m
-[  57% ] [90m[1mupdate_scripts_classes[22m | Workbench[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Profile[39m[0m
+[   7% ] [90m[1mupdate_scripts_classes[22m | ScavUi[39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | StashScreen[39m[0m
+[  21% ] [90m[1mupdate_scripts_classes[22m | NetClient[39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | RaidEvents[39m[0m
+[  35% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  42% ] [90m[1mupdate_scripts_classes[22m | Widget[39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
@@ -194,4 +194,4 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
 [92m[ DONE ][39m [1mloading_editor_layout[22m
 [0m
-EXIT 0 secs=5
+EXIT 0 secs=11
