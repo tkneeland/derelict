@@ -447,8 +447,12 @@ func scenario_disconnect_mia() -> void:
 	var D := _branch("Dmia", IDS[2])
 	_bad.append(D)
 	check(D.start_client("127.0.0.1", _port) == OK, "the same id tries to reconnect")
-	await _wait(func() -> bool: return D.login_error != "", "the reconnect to be refused")
-	check(D.login_error == "in_use" and D.profile == null, "no reconnect (#156): the id is in use while its avatar is in the raid")
+	await _wait(func() -> bool: return D.profile != null and not pc.disconnected, "the reconnect to be accepted onto its avatar")
+	check(D.login_error == "" and D.my_id == id and D.profile != null and _count(D.profile.loadout, &"rifle") == 1
+		and _count(_stored(IDS[2]).loadout, &"rifle") == 1 and pc.in_raid,
+		"#363: the same id within the window reattaches to its avatar, no abandoned-raid wipe (the loadout keeps the rifle)")
+	D.multiplayer.multiplayer_peer.close()
+	await _wait(func() -> bool: return pc.disconnected, "the server to see the second drop")
 	pc.avatar.take_damage(1.0e6, Vector2.LEFT, pc.avatar.global_position, null)
 	await _wait(func() -> bool: return not S.server.peers.has(id), "the left-behind avatar's result to close its peer")
 	stored = _stored(IDS[2])

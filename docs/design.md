@@ -1581,7 +1581,8 @@ management** (deciding what each peer may know).
   - **Gone:** an avatar listed in a peer's last snapshot that is not relevant now gets that peer one `GONE` (N11) before
     the snapshot; a peer removed from the server sends it at once. The client removes the puppet at once (no grace).
     Since #268 a mid-raid disconnect removes nothing (the avatar stays in the raid, "Raid rules and results"): its
-    `GONE` comes when the avatar leaves the raid.
+    `GONE` comes when the avatar leaves the raid. A reconnect (#363) keeps the avatar and its entity id, so other
+    viewers see no `GONE` and no new puppet.
   - **Sound cues:** a shot by an avatar a live peer cannot see, within `Sfx.MAX_DISTANCE` (900 px) of that peer's
     avatar, gets it a `SOUND` (cue `GUNSHOT`, the muzzle position, tick), no entity id; the client plays it with
     `Sfx.play_at`. A shot the peer can see (a `BULLET_SPAWN` from another shooter) is played the same way at its origin.
@@ -1787,6 +1788,10 @@ management** (deciding what each peer may know).
   payload, so a client cannot pre-cancel the spread with a forged aim. A repeated (held) frame keeps its `seq`, so two
   shots on one repeated frame share a roll. The shooter's client draws its own shot with plain random spread (the
   server's air, crouch and worn-gun rules) and snaps it to the spawn event for its (shooter, `seq`) (client half, N11).
+  Across a reconnect (#363) the client's `seq` restarts at 1 under the same entity id, so the roll uses
+  `Peer.roll_base + seq` (`roll_base` grows by the old session's highest received `seq` at each reattach): no (peer id,
+  roll seq) pair repeats, and a client cannot replay the first session's rolls. The `BULLET_SPAWN` `seq`, the snapshot
+  `ack` and the input `seq` stay the client's own.
 - **N15 Server kit, now the fallback (#264; amended by the owner in #267).** The kit is a pistol, one `ammo` stack of 3
   pistol magazines (36 rounds), one bandage and an empty pouch. Perks and level are the defaults. The plan's per-avatar
   balance of 250 credits is gone (#268, a recorded deviation): the smuggler is paid from the server profile's credits
@@ -2195,14 +2200,25 @@ management** (deciding what each peer may know).
     joins the `raid` group, so `Mob`'s group call reaches nothing there. The victim's run records its own death first
     (its `died` handler is connected before the server's), so its lost items and cause are read before the body is
     built.
-  - **Disconnect (the Q23 record, minus reconnect).** A peer that disconnects while its run is unfinished keeps its
+  - **Disconnect (the Q23 record; reconnect, #363).** A peer that disconnects while its run is unfinished keeps its
     avatar in the world and in the raid, damageable, standing still with no input (its buffer cleared, its held input
-    neutral). The server keeps its `Peer` (`disconnected`, and `remote` false so `_send` never targets it) and its
-    profile open, so its player id stays in use: a second login with that id is refused (`in_use`). Killed, S2's body
-    rule applies (the body holds the loadout minus the pouch, a held stack released first, and others loot it); its
-    result is KIA at its death, or KIA (`RaidRun.end_disconnected`, not MIA) when the clock reaches 0. Then the profile
-    closes and the peer goes. A disconnect after the run ended, or with no raid, behaves as before (profile closed,
-    peer removed). The immediate MIA on a mid-raid disconnect is gone. No reconnect (#156).
+    neutral). The server keeps its `Peer` (`disconnected`, `disconnected_tick`, and `remote` false so `_send` never
+    targets it) and its profile open. While the link is live a second login with that id is refused (`in_use`). Within
+    `NetRaid.RECONNECT_WINDOW_SEC` (120 s, counted in server ticks, inclusive; each drop starts a new window) the same
+    validated player id logging in again gets the held avatar back (`NetServer.reattach`): same entity id, hp, loadout,
+    pouch, position and run; it is sent `raid_info` (with the entity id, the clock as it stands) and its profile and then
+    snapshots as on a first join. Nothing about the old avatar comes from the client: the only input is the validated
+    login. The reattach opens no profile, resolves no abandoned raid and spawns nothing. The link state resets as for a
+    fresh client (input seq, ack, viewer sets, open container and bag, queued intents; the N12 `roll_base`). A held
+    avatar that died, extracted, was settled, or whose window lapsed is refused (`played`, not `in_use`: it is not
+    connected; its run is lost). Limits: a client that crashed may see `in_use` until ENet reports the dead link (no
+    timeout change here); a held avatar does not hold an ENet slot, so a full server (`MAX_PEERS`) can keep its owner
+    out (no slot reservation). A first join whose transport id equals a held avatar's entity id (ENet reissued it) is
+    refused `in_use`; a retry gets another id. Killed, S2's body rule applies (the body holds the loadout minus the
+    pouch, a held stack released first, and others loot it); its result is KIA at its death, or KIA
+    (`RaidRun.end_disconnected`, not MIA) when the clock reaches 0. Then the profile closes and the peer goes. A
+    disconnect after the run ended, or with no raid, behaves as before (profile closed, peer removed). The immediate MIA
+    on a mid-raid disconnect is gone.
   - **One run per player per raid (#268 F2, T1, T4).** The server keeps every player id that has had a run in this
     raid (`NetRaid._had_run`, set at the join). A hello naming one is refused (`played`: "You already played this raid.
     Join the next one."), even after its result closed its peer: back in, it would get a fresh kit and walk to its own
@@ -2292,7 +2308,7 @@ single-player, dev and offline tests only.
   is the profile's loadout, so a mid-raid move or sell would let a client decide what it extracts. A raid result from
   `resolve_raid` ends the raid (`in_raid` false); then the profile is pushed and sell, move and buy are accepted.
 - **Disconnect mid-raid (#268, the Q23 record).** A peer that drops while still `in_raid` gets no result at once: its
-  avatar stays in the raid and its profile stays open (so its id stays in use; no reconnect, #156) until its run ends
+  avatar stays in the raid and its profile stays open (so its id stays in use for a different link; the same id may reattach within 120 s, #363) until its run ends
   (KIA when killed, or KIA when the clock runs out); then the result is saved, the profile closed and the peer removed.
   A later login with the same id gets the post-KIA profile. A peer whose result was already applied (an extract, a
   KIA, MIA) and then disconnects is closed at once, as before.
@@ -2338,7 +2354,8 @@ server derives the player id; a client never names one.
   use it (`--allow-dev-login` on the server, `--dev-login <name>` on clients).
 - **Failure.** A refused peer is sent one reliable reject packet (magic `0x52` plus a short code: `bad_hello`, `version`,
   `token`, `timeout`, `dev_disabled`, `bad_name`, `invalid_ticket`, `unavailable`, `in_use`; since #268 F2 `played` and
-  `raid_over`: "One run per player per raid") and disconnected 0.3 s later
+  `raid_over`: "One run per player per raid"; `played` is also a held avatar's refusal past its reconnect window or after
+  its death, #363) and disconnected 0.3 s later
   so the code arrives first. The client turns the code into a message (`NetAuth.message_for`), logs `NET: login failed:
   ...`, and a windowed client shows the `LoginFailed` screen with that message and a Back to title button (Boot, with the
   net flags ignored for the rest of the run). A client with neither a dev login nor a Steam ticket reports `no_steam`
