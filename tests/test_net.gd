@@ -737,6 +737,12 @@ func scenario_hardening() -> void:
 		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, null, ids, ""],
 		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, [1, 2], ""],
 		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, 5],
+		# #411: a 7-element raid_info (no avoid list), an avoid list over the cap, and one holding non-room-id strings.
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, "", 12.5],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, "", 12.5, _fake_room_ids(ProfileStore.MAX_AVOID_ROOMS + 1)],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, "", 12.5, ["../escape"]],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, "", 12.5, ["ok_room", ""]],
+		[NetRaid.PROTOCOL_VERSION, S.level.layout_seed, 7, 0, ids, "", 12.5, ["x".repeat(40)]],
 	]
 	for i in bad.size():
 		_d._on_raid_info(bad[i])
@@ -792,3 +798,11 @@ func _cleanup() -> void:
 		if is_instance_valid(vp):
 			vp.queue_free()
 	_branches.clear()
+
+
+## `n` distinct room-id-shaped strings (#411).
+func _fake_room_ids(n: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for i in n:
+		out.append("room_%d" % i)
+	return out

@@ -92,6 +92,7 @@ func _initialize() -> void:
 	await process_frame
 	test_units()
 	test_avoid_last_rooms()
+	test_avoid_list_is_capped_and_validated()
 	H.loadouts["a"] = _fixture_a
 	H.raid_duration = RAID_SEC
 	if await _start():
@@ -198,6 +199,60 @@ func test_avoid_last_rooms() -> void:
 	check(again.room_ids() == second.room_ids(), "the layout is deterministic from the seed and the avoid list")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
+
+
+func test_avoid_list_is_capped_and_validated() -> void:
+	print("-- #411 avoid list cap")
+	var dir := "user://test_411_profiles"
+	var abs_dir := ProjectSettings.globalize_path(dir)
+	DirAccess.make_dir_recursive_absolute(abs_dir)
+	var store := ProfileStore.new()
+	store.dir = dir
+	var every := PackedStringArray()
+	for r in RoomLibrary.all():
+		every.append(r.id)
+	# Four profiles of 40 distinct fake ids each (160 ids), plus stray files whose names are not profile ids.
+	var written: Array[String] = []
+	for k in 4:
+		var ids: Array = []
+		for j in 40:
+			ids.append("r%d_%d" % [k, j])
+		var path := "%s/dev_t411_%d.json" % [dir, k]
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"last_rooms": ids}))
+		f.close()
+		written.append(path)
+	for stray in ["bad name.json", "..json", "x".repeat(40) + ".json", "notes.txt"]:
+		var path := "%s/%s" % [dir, stray]
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"last_rooms": ["stray_room"]}))
+		f.close()
+		written.append(path)
+	var bad_ids := FileAccess.open(dir + "/dev_t411_ids.json", FileAccess.WRITE)
+	bad_ids.store_string(JSON.stringify({"last_rooms": ["../escape", "", 5, "ok_room"]}))
+	bad_ids.close()
+	written.append(dir + "/dev_t411_ids.json")
+	var known := store.known_last_rooms()
+	check(known.size() == ProfileStore.MAX_AVOID_ROOMS, "the union is capped at MAX_AVOID_ROOMS (%d of %d)" % [known.size(), ProfileStore.MAX_AVOID_ROOMS])
+	check(not known.has("stray_room"), "files whose name is not a valid profile id are ignored")
+	check(not known.has("../escape") and not known.has(""), "ids that are not room ids are dropped")
+	check(ProfileStore.MAX_AVOID_ROOMS >= every.size(), "the cap is not below the room library, so a normal server is unaffected")
+	# Everything avoided (the capped list plus the whole library) still builds a full map: avoid is only a preference.
+	var all_avoided := every.duplicate()
+	all_avoided.append_array(known)
+	var l := RoomLayout.assemble(31, RoomLibrary.all(), Vector2i(4, 2), all_avoided)
+	check(l != null and l.rooms.size() > 0 and l.start != Vector2i(-1, -1) and l.extracts.size() >= 1,
+		"with every room avoided the layout still builds")
+	check(l.room_ids() == RoomLayout.assemble(31, RoomLibrary.all(), Vector2i(4, 2), all_avoided).room_ids(),
+		"and it is deterministic from the seed and the avoid list")
+	# The client takes an avoid list of exactly the cap and reproduces the layout from it.
+	var info := [NetRaid.PROTOCOL_VERSION, 1, 2, 3, PackedStringArray(), "", 12.5, known]
+	check(NetRaid._valid_raid_info(info), "a raid_info carrying a cap-sized avoid list is well-formed")
+	info[7] = PackedStringArray(Array(known) + ["one_more"])
+	check(not NetRaid._valid_raid_info(info), "one id over the cap is not")
+	for path in written:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DirAccess.remove_absolute(abs_dir)
 
 
 # --- start ------------------------------------------------------------------------------------------------------------
