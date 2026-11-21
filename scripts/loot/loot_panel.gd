@@ -213,8 +213,8 @@ func _att_box_click(slot: StringName) -> void:
 	if cursor.is_holding():
 		if cursor.held.def.is_attachment() and cursor.held.def.attach_slot == slot:
 			_mount_held(gun)
-	elif Attachments.mounted(gun, slot) != null and looting.attach(gun, null, slot):
-		looting.close_bag()
+	elif Attachments.mounted(gun, slot) != null:
+		looting.attach(gun, null, slot) # RaidIntents.apply closes the bag when the swap starts (#444)
 
 
 ## Puts the held attachment back in its grid, then sends the timed mount on `gun`. False with the hand untouched when it
@@ -227,10 +227,7 @@ func _mount_held(gun: ItemStack) -> bool:
 		return false
 	if not looting.release_hold():
 		return false
-	if looting.attach(gun, held, held.def.attach_slot):
-		looting.close_bag()
-		return true
-	return false
+	return looting.attach(gun, held, held.def.attach_slot) # RaidIntents.apply closes the bag when it starts (#444)
 
 
 ## Shift-click / pad A on an attachment in the bag: mount it on the gun in focus when it fits. False = not handled.
@@ -238,10 +235,7 @@ func _mount_on_focus(att: ItemStack) -> bool:
 	var gun := focus_gun()
 	if gun == null or not Attachments.fits(gun, att.def, att.def.attach_slot):
 		return false
-	if looting.attach(gun, att, att.def.attach_slot):
-		looting.close_bag()
-		return true
-	return false
+	return looting.attach(gun, att, att.def.attach_slot) # RaidIntents.apply closes the bag when it starts (#444)
 
 
 # --- stack splitting (#179) -----------------------------------------------

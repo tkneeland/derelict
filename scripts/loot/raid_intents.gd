@@ -99,7 +99,7 @@ const NOT_ATTACHABLE := &"not_attachable"
 
 ## Validates `intent` for `actor` and applies it. False (and counted on the actor) when it is rejected; then nothing
 ## changed. An accepted intent returns what the action returns (a quick-move that only partly fits is false).
-## A started WEAR or WEAR_HELD also closes the bag (#434).
+## A started WEAR, WEAR_HELD or ATTACH also closes the bag (#434, #444).
 static func apply(actor: Looting, intent: Variant) -> bool:
 	if actor == null:
 		return false
@@ -112,7 +112,7 @@ static func apply(actor: Looting, intent: Variant) -> bool:
 	var done := _apply(actor, intent)
 	# #434: this closes the bag only when the swap really started, so a refused one leaves it open (apply also runs
 	# offline, and the server runs it for a networked client).
-	if done and actor.bag_open and (intent.action == WEAR or intent.action == WEAR_HELD):
+	if done and actor.bag_open and (intent.action == WEAR or intent.action == WEAR_HELD or intent.action == ATTACH):
 		actor._leave_bag()
 	return done
 
