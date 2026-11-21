@@ -11,6 +11,9 @@
 #  - Only test_*.gd and test_*.sh run: capture_*.gd, perf_*.gd and other manual scripts are never picked up.
 # Portable bash: Git Bash on Windows, macOS, Linux. Exit 0 = all passed, 1 = anything failed.
 # `bash tests/run_all.sh --list` prints the files it would run, without running them.
+# Word arguments filter the files by substring of their path (any word matches; `bash tests/run_all.sh hud battery`, also
+# with --list). A filter that matches no file prints a message and exits 2. The import always runs (#503).
+# Each PASS/FAIL summary line ends with the file's wall time, e.g. "(12s)", and a "slowest 5" list follows the summary.
 # Not parallel on purpose: the tests share user://.
 # The whole run (import included) gets its own throwaway HOME / XDG_DATA_HOME / APPDATA under the temp dir, so user://
 # (Godot's app_userdata dir) starts empty and never reads or writes the developer's own: stale leftovers there, e.g.
@@ -20,12 +23,35 @@
 
 cd "$(dirname "$0")/.." || exit 1
 
-# The test files, one per line, sorted. Computed here, not by re-running "$0", so it works from any start directory.
+list_only=0
+filters=""
+for a in "$@"; do
+  case "$a" in
+    --list) list_only=1 ;;
+    -*) echo "run_all.sh: unknown option $a (usage: run_all.sh [--list] [name-substring...])"; exit 2 ;;
+    *) filters="$filters $a" ;;
+  esac
+done
+
+# The test files, one per line, sorted, narrowed to those whose path contains any filter word. Computed here, not by
+# re-running "$0", so it works from any start directory.
 list_tests() {
-  for f in tests/test_*.gd tests/test_*.sh; do [ -f "$f" ] && echo "$f"; done | LC_ALL=C sort
+  for f in tests/test_*.gd tests/test_*.sh; do
+    [ -f "$f" ] || continue
+    if [ -z "$filters" ]; then echo "$f"; continue; fi
+    for w in $filters; do
+      case "$f" in *"$w"*) echo "$f"; break ;; esac
+    done
+  done | LC_ALL=C sort
 }
 
-if [ "$1" = "--list" ]; then list_tests; exit 0; fi
+# a filter that matches nothing is a usage error, not a vacuous pass
+if [ -n "$filters" ] && [ -z "$(list_tests)" ]; then
+  echo "run_all.sh: no test file matches filter:$filters (see: bash tests/run_all.sh --list)"
+  exit 2
+fi
+
+if [ "$list_only" = 1 ]; then list_tests; exit 0; fi
 
 tmp=${TMPDIR:-/tmp}
 tmp=${tmp%/} # macOS TMPDIR ends in "/": a "//" in HOME breaks user:// path handling (test_net_raid_rules saw 0 saved profiles, #509)
@@ -66,24 +92,27 @@ run_step() {
 bad_pattern='SCRIPT ERROR|Parse Error|FAIL:'
 status=0
 summary=""
+times="" # "<seconds> <file>" per test file, for the slowest-5 list
 
-# check <label> <output-file> <exit-code>: record PASS/FAIL for one step
+# check <label> <output-file> <exit-code> <seconds>: record PASS/FAIL (with wall time) for one step
 check() {
   if [ "$3" -ne 0 ] && ! grep -qE "$bad_pattern" "$2"; then # a crash, signal or quit(1) that printed nothing (#358)
     echo "FAIL: $1 exited with code $3 and printed no FAIL:/SCRIPT ERROR line (crash, signal or silent quit)" >>"$2"
   fi
   if [ "$3" -ne 0 ] || grep -qE "$bad_pattern" "$2"; then
-    summary="${summary}FAIL $1
+    summary="${summary}FAIL $1 ($4s)
 "
     status=1
   else
-    summary="${summary}PASS $1
+    summary="${summary}PASS $1 ($4s)
 "
   fi
 }
 
+t0=$SECONDS
 run_step "$out/import.txt" godot --headless --path . --import --quit
-check "import" "$out/import.txt" $?
+rc=$?
+check "import" "$out/import.txt" $rc $((SECONDS - t0))
 if [ "$status" -ne 0 ]; then # a failed import leaves a stale class cache: every test after it would mislead
   printf '%s' "$summary"; echo "TESTS FAILED (import failed; no tests run)"
   echo "=== import ==="; cat "$out/import.txt"
@@ -110,6 +139,7 @@ fi
 n=0
 for f in $files; do
   n=$((n + 1))
+  t0=$SECONDS
   case "$f" in
     *.sh) run_step "$out/$n.txt" bash "$f" ;;
     *)
@@ -117,11 +147,17 @@ for f in $files; do
       case "$fixed_fps_tests" in *" $f "*) fps="--fixed-fps 60" ;; esac
       run_step "$out/$n.txt" godot --headless --path . $fps -s "$f" ;;
   esac
-  check "$f" "$out/$n.txt" $?
+  rc=$?
+  dt=$((SECONDS - t0))
+  check "$f" "$out/$n.txt" $rc $dt
+  times="${times}${dt} $f
+"
 done
 
 printf '%s' "$summary"
 if [ "$status" -eq 0 ]; then echo "ALL PASSED ($n test files)"; else echo "TESTS FAILED"; fi
+echo "slowest 5:"
+printf '%s' "$times" | LC_ALL=C sort -k1,1nr -k2 | head -5 | while read -r secs name; do echo "  ${secs}s $name"; done
 
 echo "=== import ==="
 cat "$out/import.txt"
