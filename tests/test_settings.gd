@@ -24,6 +24,7 @@ func _initialize() -> void:
 	test_damage_numbers_toggle()
 	test_integer_scale_lock()
 	test_save_keeps_other_sections()
+	test_sfx_mute_and_clamp()
 	test_controls_list_reads_input_map()
 	await test_controls_pad_settings_rows()
 	await test_esc_opens_and_closes_in_a_raid()
@@ -401,3 +402,46 @@ func test_settings_page_drives_settings() -> void:
 	menu.queue_free()
 	s.free()
 	CombatFeedback.shake_scale = 1.0
+
+
+func _write_sfx_db(db: float) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "sfx_volume_db", db)
+	cfg.save(TEST_PATH)
+
+
+func _load_sfx(db: float) -> float:
+	_clean()
+	_write_sfx_db(db)
+	var s: Node = SettingsScript.new()
+	s.path = TEST_PATH
+	s.load_file()
+	var v: float = s.sfx
+	s.free()
+	return v
+
+
+func test_sfx_mute_and_clamp() -> void:
+	var was_muted := Sfx.is_muted()
+	var was_db := Sfx.volume_db()
+	check(_load_sfx(Sfx.MUTE_DB) == 0.0, "sfx_volume_db = MUTE_DB loads sfx 0.0")
+	check(_load_sfx(-45.0) == 0.0, "sfx_volume_db = -45 clamps to sfx 0.0")
+	check(_load_sfx(6.0) == 1.0, "sfx_volume_db = +6 clamps to sfx 1.0")
+	var s := fresh()
+	s.sfx = 0.0
+	s.save()
+	var cfg := ConfigFile.new()
+	cfg.load(TEST_PATH)
+	check(float(cfg.get_value("audio", "sfx_volume_db", 0.0)) == Sfx.MUTE_DB, "save() with sfx 0.0 writes MUTE_DB")
+	s.apply()
+	check(Sfx.is_muted(), "apply() with sfx 0.0 mutes the SFX bus")
+	s.sfx = 1.0
+	s.apply()
+	check(not Sfx.is_muted(), "apply() with sfx 1.0 unmutes the SFX bus")
+	s.free()
+	# restore global audio state
+	var i := AudioServer.get_bus_index(Sfx.BUS)
+	if i != -1:
+		AudioServer.set_bus_mute(i, was_muted)
+		if not was_muted:
+			AudioServer.set_bus_volume_db(i, was_db)

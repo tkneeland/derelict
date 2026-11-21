@@ -78,7 +78,7 @@ func apply() -> void:
 	CombatFeedback.damage_numbers = damage_numbers
 
 
-## Creates the Ambience bus (sending to Master) only when it does not exist yet.
+## The SFX slider (0..1) as dB: 0 is Sfx.MIN_VOLUME_DB (-30 dB), 1 is 0 dB, linear in dB over that range.
 func sfx_db() -> float:
 	return Sfx.MIN_VOLUME_DB * (1.0 - sfx)
 

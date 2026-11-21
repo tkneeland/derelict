@@ -1,0 +1,114 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: master and ambience default to full
+PASS: defaults: integer scale on, windowed
+PASS: defaults: full shake, damage numbers on
+PASS: save writes the file
+PASS: [audio] master_volume saved as 0.4
+PASS: [audio] ambience_volume saved as 0.25
+PASS: [video] integer_scale saved as false
+PASS: master round-trips
+PASS: sfx round-trips (via sfx_volume_db)
+PASS: ambience round-trips
+PASS: toggles round-trip
+PASS: shake intensity round-trips
+PASS: damage numbers toggle round-trips
+PASS: Master bus is at 50% (got 0.500)
+PASS: SFX slider at 50% is -15 dB (got -15.00)
+PASS: Ambience bus is at 25% of its trim (got 0.125)
+PASS: SFX slider at 0 mutes the SFX bus
+PASS: SFX slider at full unmutes at 0 dB
+PASS: the Ambience slider sets Ambience.volume
+PASS: the one Ambience bus still sends to SFX
+PASS: applying again does not add another bus
+PASS: 50% intensity halves a 2.0 shake (got 1.00)
+PASS: 0% intensity means no shake
+PASS: no damage number when the toggle is off
+PASS: a damage number appears when the toggle is on (fog may hide it)
+PASS: lock off gives fractional stretch
+PASS: lock on gives integer stretch
+PASS: save keeps sections it does not own
+PASS: sfx_volume_db = MUTE_DB loads sfx 0.0
+PASS: sfx_volume_db = -45 clamps to sfx 0.0
+PASS: sfx_volume_db = +6 clamps to sfx 1.0
+PASS: save() with sfx 0.0 writes MUTE_DB
+PASS: apply() with sfx 0.0 mutes the SFX bus
+PASS: apply() with sfx 1.0 unmutes the SFX bus
+PASS: the controls page lists the bindings (got 21)
+PASS: Esc is listed
+PASS: fire and reload are listed
+PASS: the controls page tightens its rows
+PASS: leaving the controls page restores the row spacing
+PASS: pad row Screen shake reads Settings (got Settings: Screen shake)
+PASS: pad row Screen shake points at a real Settings control 'Screen shake'
+PASS: pad row Ambience reads Settings (got Settings: Ambience volume)
+PASS: pad row Ambience points at a real Settings control 'Ambience volume'
+PASS: pad row SFX volume down reads Settings (got Settings: SFX volume)
+PASS: pad row SFX volume down points at a real Settings control 'SFX volume'
+PASS: pad row SFX volume up reads Settings (got Settings: SFX volume)
+PASS: pad row SFX volume up points at a real Settings control 'SFX volume'
+PASS: pad row Menu / release mouse is not a Settings row
+PASS: pad row Move left is not a Settings row
+PASS: pad row Move right is not a Settings row
+PASS: pad row Move up (ladder) is not a Settings row
+PASS: pad row Move down (ladder) is not a Settings row
+PASS: pad row Jump is not a Settings row
+PASS: pad row Fire is not a Settings row
+PASS: pad row Melee is not a Settings row
+PASS: pad row Reload is not a Settings row
+PASS: pad row Heal (hold: pick) is not a Settings row
+PASS: pad row Throw (hold: pick) is not a Settings row
+PASS: pad row Use item (no items yet) is not a Settings row
+PASS: pad row Interact / loot is not a Settings row
+PASS: pad row Inventory is not a Settings row
+PASS: pad row Flashlight is not a Settings row
+PASS: pad row Minimap is not a Settings row
+PASS: pad row Restart (result) is not a Settings row
+PASS: pad Jump still shows a pad button
+PASS: pad Fire still shows a pad button
+PASS: keyboard row Menu / release mouse shows a key (Esc)
+PASS: keyboard row Move left shows a key (A)
+PASS: keyboard row Move right shows a key (D)
+PASS: keyboard row Move up (ladder) shows a key (W)
+PASS: keyboard row Move down (ladder) shows a key (S)
+PASS: keyboard row Jump shows a key (Space)
+PASS: keyboard row Fire shows a key (Mouse L)
+PASS: keyboard row Melee shows a key (C)
+PASS: keyboard row Reload shows a key (R)
+PASS: keyboard row Heal (hold: pick) shows a key (F)
+PASS: keyboard row Throw (hold: pick) shows a key (Q)
+PASS: keyboard row Use item (no items yet) shows a key (X)
+PASS: keyboard row Interact / loot shows a key (E)
+PASS: keyboard row Inventory shows a key (Tab)
+PASS: keyboard row Flashlight shows a key (V)
+PASS: keyboard row Minimap shows a key (M)
+PASS: keyboard row Screen shake shows a key (F8)
+PASS: keyboard row Ambience shows a key (F9)
+PASS: keyboard row SFX volume down shows a key (Minus)
+PASS: keyboard row SFX volume up shows a key (Equal)
+PASS: keyboard row Restart (result) shows a key (R)
+PASS: pad: Inventory is View, Minimap is Hold View (#347)
+PASS: no Swap battery row (#347)
+PASS: keyboard row Screen shake shows a key (F8)
+PASS: keyboard row Ambience shows a key (F9)
+PASS: keyboard row SFX volume down shows a key (Minus)
+PASS: keyboard row SFX volume up shows a key (Equal)
+PASS: keyboard row Minimap shows a key (M)
+PASS: the menu starts closed
+PASS: Esc opens the menu
+PASS: opening releases the mouse
+PASS: opening does not pause the tree
+PASS: in a raid the menu says the raid continues
+PASS: Esc closes the menu
+PASS: closing recaptures the mouse in a raid
+PASS: the raid timer keeps ticking with the menu open (1199.967 -> 1199.467)
+PASS: the tree is not paused
+PASS: the true-pause option is offered only when the debug gate is on
+PASS: the stash screen carries a pause menu
+PASS: Esc opens the menu on the stash screen
+PASS: stash menu does not claim a raid runs
+PASS: Esc closes it again
+PASS: the master slider drives Settings
+PASS: the shake slider drives Settings
+PASS: slider changes are saved
+settings tests: 111 checks, 0 failed
