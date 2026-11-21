@@ -1,0 +1,42 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: every stack of kit 0 is scav issue
+PASS: every stack of kit 1 is scav issue
+PASS: every stack of kit 2 is scav issue
+PASS: an ordinary stack is unmarked
+PASS: marked pistol sells for 0
+PASS: marked ammo sells for 0
+PASS: unmarked pistol still sells
+PASS: trader sell pays 0 credits
+PASS: marked pistol is rejected as not salvageable
+PASS: unmarked pistol still salvages (control)
+PASS: salvageable() omits only the marked stack
+PASS: salvage() refuses and changes nothing
+PASS: mark survives extract (loadout to stash)
+PASS: mark survives quick-move
+PASS: split keeps the mark on both halves
+PASS: only the marked row carries a scav key
+PASS: mark survives to_dict/from_dict (through JSON), unmarked stays unmarked
+PASS: an old save without the key loads unmarked
+PASS: no profile version bump
+PASS: marked ammo placed
+PASS: unmarked ammo placed
+PASS: marked and unmarked ammo stay separate stacks
+PASS: merge_from refuses across the mark
+PASS: two marked stacks still merge
+PASS: tooltip notes Scav issue
+PASS: no note on an ordinary stack
+PASS: salvage mode lists the cap and the scav pistol (2 rows)
+PASS: salvageable row unchanged and enabled: Salvage Padded Cap
+-> 2 Scrapfalse
+PASS: the scav row is disabled
+PASS: the scav row shows the reason: Pistol
+Scav issue: can't be salvaged
+PASS: pressing the scav row salvages nothing
+PASS: the reason is not_salvageable
+PASS: still listed after the press
+PASS: kit 0 value is the unmarked trader value under 200
+PASS: kit 1 value is the unmarked trader value under 200
+PASS: kit 2 value is the unmarked trader value under 200
+PASS: Attachments._copy keeps the scav mark (2 stacks, 1 marked)
+scav worthless tests: 37 checks, 0 failed

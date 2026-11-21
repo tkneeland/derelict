@@ -60,13 +60,15 @@ func setup(p_profile: Profile) -> void:
 func _make_entries() -> Array:
 	var out := []
 	if salvage_mode:
-		for s in Workbench.salvageable(profile).slice(0, SALVAGE_ROWS):
+		var scav: Array = profile.stash.items().filter(func(s: ItemStack) -> bool: return s.scav)
+		# #420: scav issue stays listed, greyed out, with the reason; #455: one row is reserved for it so the cap can't hide it
+		var keep := SALVAGE_ROWS - (1 if not scav.is_empty() else 0)
+		for s in Workbench.salvageable(profile).slice(0, keep):
 			out.append({"salvage": s})
-		for s in profile.stash.items(): # #420: scav issue stays listed, greyed out, with the reason; listed after the salvageable rows
+		for s in scav:
 			if out.size() >= SALVAGE_ROWS:
 				break
-			if s.scav:
-				out.append({"salvage": s})
+			out.append({"salvage": s})
 		return out
 	for r in Workbench.recipes(profile):
 		out.append({"recipe": r})
