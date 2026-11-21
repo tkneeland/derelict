@@ -1525,7 +1525,10 @@ management** (deciding what each peer may know).
   avoid (#364): the raid is built once at server start, before any peer joins, so the server uses the union of every
   saved server profile's `last_rooms`; the raid_info carries that list (protocol 15, eighth field) so the client
   assembles the same map, and each player's result records the raid's room ids into its profile `last_rooms`, as
-  `RoomHistory` does offline.
+  `RoomHistory` does offline. The list is capped at 64 room ids (#411, above the room library, so a normal server never hits it): the server
+  reads only profile files named for a valid id, keeps valid room ids, most recently saved profile first; the client
+  refuses a `raid_info` whose avoid list is longer or holds a non-room-id string (`NET: malformed raid_info`). The
+  wire shape is unchanged (no protocol bump).
 - **Snapshot (protocol 5, #264).** `[server tick, ack seq, own movement state, puppet entries, own combat state]`; the
   combat own-state is `Player.combat_state()`: `[hp, ammo in the magazine, reloading, reload progress, slot, flashlight
   on, battery charge, battery swap progress]` (the sixth from protocol 13, the last two from protocol 14: the server's

@@ -863,8 +863,8 @@ func _on_profile(data: Variant) -> void:
 static func _valid_raid_info(info: Variant) -> bool:
 	if typeof(info) != TYPE_ARRAY or (info as Array).size() != 8:
 		return false
-	if not _string_list(info[7]):
-		return false
+	if not _string_list(info[7]) or info[7].size() > ProfileStore.MAX_AVOID_ROOMS or not Array(info[7]).all(ProfileStore.valid_id):
+		return false # the avoid list is capped and holds only room ids (#411)
 	if typeof(info[6]) != TYPE_FLOAT or not is_finite(float(info[6])) or float(info[6]) < 0.0:
 		return false
 	for i in 4:
