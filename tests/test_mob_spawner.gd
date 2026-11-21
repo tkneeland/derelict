@@ -95,8 +95,11 @@ func test_regular_roster(l: Level) -> void:
 	var i := 0
 	var ok := true
 	var kinds: Array = []
+	var gunner_probe: Node = MobSpawner.MOB_SCENE.instantiate()
+	var gunner_script: Script = gunner_probe.get_script()
+	gunner_probe.free()
 	for k in l.mob_spawns.size():
-		ok = ok and is_instance_of(mobs[i], Mob) and mobs[i].get_script() == (MobSpawner.MOB_SCENE.instantiate() as Node).get_script() and mobs[i].global_position == l.mob_spawns[k]
+		ok = ok and is_instance_of(mobs[i], Mob) and mobs[i].get_script() == gunner_script and mobs[i].global_position == l.mob_spawns[k]
 		i += 1
 	check(ok, "gunners come first, each at its marker")
 	ok = true

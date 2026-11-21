@@ -41,11 +41,3 @@ PASS: the fixed layout has no lair
 PASS: spawn_captain returns null with no lair
 PASS: no lair spawns nothing
 mob spawner tests: 40 checks, 0 failed
-ERROR: 6 RID allocations of type 'P11GodotBody2D' were leaked at exit.
-ERROR: 1 RID allocations of type 'P12GodotShape2D' were leaked at exit.
-WARNING: 12 RIDs of type "CanvasItem" were leaked.
-     at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2692)
-WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-     at: cleanup (core/object/object.cpp:2641)
-ERROR: 3 resources still in use at exit (run with --verbose for details).
-   at: clear (core/io/resource.cpp:810)
