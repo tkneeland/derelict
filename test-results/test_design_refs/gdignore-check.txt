@@ -1,0 +1,4 @@
+Widget in global_script_class_cache.cfg after import with tests/fixtures/design_refs/.gdignore: 0
+--- normal run
+PASS: design.md references are all current (self-test ok)
+exit 0

@@ -50,6 +50,11 @@ check() {
 
 # Self-test: the fixture must yield exactly the two planted offenders (lines 7 and 8).
 fx="$here/tests/fixtures/design_refs"
+# The fixture's widget.gd declares class_name Widget; the .gdignore keeps Godot from registering it as a global class.
+if [ ! -f "$fx/.gdignore" ]; then
+  echo "FAIL: tests/fixtures/design_refs/.gdignore is missing (Godot would register the fixture's class_name Widget)"
+  exit 1
+fi
 got=$(check design.md "$fx")
 want="FAIL: design.md:7: path \`docs/missing.md\` does not exist
 FAIL: design.md:8: \`Widget.nope\` not declared in scripts/widget.gd"
