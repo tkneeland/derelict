@@ -979,6 +979,60 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades. No insurance in EA (grill Q22);
   insurance and bribes come later. **Open:** docking fees. The EA sink list (grill Q25) leaves them out, but Free
   Traders get cheaper docking (grill Q67).
+- Market board, regional goods, the EA place list and crafted parts: see the sections below (grill Q77-Q84).
+
+### Market board (Planned, not built; epic #74, boards live at hubs and towns, #72/#73)
+
+Source: grill round 12 (R12), Q25, Q77, Q79.
+
+- **Order (R12):** direct face-to-face trade at the hub comes first; the market board comes after it and takes a fee (a
+  credit sink; Q25 lists the market fee as an EA sink).
+- **Fee and limits (Q77):** the seller pays a 10% fee; each player has at most 10 listings; a listing expires after 48 h
+  and goes back to the stash.
+- **Free Trader standing (Q77):** lowers the fee by up to 5%. (How that scales by tier is below.)
+- **One board per hub (Q79):** each hub has its own market board, with regional prices (hauler trade routes).
+
+**Not decided:** how the fee reduction scales with Free Trader tier; whether the 5% is percentage points off the 10% fee
+or 5% of it (Q77 says "by up to 5%"); how a buyer is charged; whether a listed item is held out of the stash while up.
+
+### Regional goods and NPC prices (Planned, not built, except the NPC prices; epic #74)
+
+Source: grill Q27, Q80, Q81.
+
+- **Built (Q27, #237):** NPCs sell basics at fixed prices and buy anything at about 40% of value (a price floor). This
+  is the existing trader (see Economy above).
+- **Regional goods (Q80):** hubs and towns trade a handful of NPC goods: ore, fuel cells, medical supplies and alien
+  artifacts. Each is cheap where it is produced and dear elsewhere.
+- **Price dips (Q81):** heavy selling dips a good's local price; it recovers over a few hours.
+
+**Not decided:** which place produces which good; the price numbers and the size of a dip; whether the regional goods
+are carried in the ship hold (Q79 mentions hauler trade routes only).
+
+### EA place list (Planned, not built; epics #72 hub, #73 towns)
+
+Source: grill Q82, Q83, Q84 (round 26 is still open).
+
+- **Central hub station (Q82/Q83):** Free Traders, safe, home docks, where you start. It has its own market board.
+- **Friendly town planet (Q82/Q83):** the Authority; bounties and payoffs, and a clinic. It has its own market board.
+- **Lawless town planet (Q82/Q83):** the Pirates; a fence, a smuggler and a fight pit. It has its own market board.
+- **Open (Q84, round 26 not finished):** the owner wants more places than the hub and two towns (Q83: 1-3 more planets),
+  and at least more derelicts. Proposed so far, none decided: a mining colony (neutral trade), an infested colony ship,
+  a wrecked freighter and a dead research station. Next in the grill: grow the derelict list (for example a surface
+  crash site, more variants). The grill is paused, so the final EA place count is **not decided**.
+
+**Not decided:** the final list and count of EA places beyond the hub and two towns (Q84 open); which places get which
+derelict type.
+
+### Crafted parts (Q61; attachments built #380, ship modules planned, epic #77)
+
+Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints below.
+
+- **Parts (Q61):** weapon attachments (scope, extended mag, suppressor; built, #380, see Weapon attachments) and ship
+  modules (hold expander, fuel tank, shielded hold), all made from blueprints.
+- **Rare blueprints (#397):** they come only from the locked loot room (Blueprints below; this replaces Q62's rare
+  sources, grill round 28).
+
+**Not decided:** what a ship crafting module can make (already Open under Crafting); module recipes and costs.
 
 ### Reputation (witness-based, no morality meter)
 
