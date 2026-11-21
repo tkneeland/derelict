@@ -213,6 +213,8 @@ func _doors_settled() -> bool:
 ## drives events and NetServer.step. Leaves Profile.current alone (no peer ever joins). No clients: A and B stay null.
 func perf_start(avatars := 8, seed_value := SEED, clustered := false) -> bool:
 	S = branch("S")
+	S.profiles.dir = PROFILE_DIR # #512: before start_server, which reads the dir for the avoid list
+	_wipe_profiles()
 	S.spawn_mobs = true
 	S.test_loot_seed = loot_seed
 	var p := 0
