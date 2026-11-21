@@ -1,0 +1,148 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+ERROR: Couldn't open directory at path "/Users/user/Library/Application Support/Godot/app_userdata/Derelict/test_net_profile_profiles_63311".
+   at: get_files_at (core/io/dir_access.cpp:572)
+   GDScript backtrace (most recent call first):
+       [0] _cleanup_files (res://tests/test_net_profile.gd:506)
+       [1] _initialize (res://tests/test_net_profile.gd:40)
+PASS: hello round trip carries version, credential kind, credential and token
+PASS: the protocol version carries the login credential (v4, #156) and later bumps
+PASS: a credential length past the packet is malformed
+PASS: a hello without the credential length is malformed
+PASS: player id 'a' is valid
+PASS: player id 'Alice_1' is valid
+PASS: player id 'x-y' is valid
+PASS: player id 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' is valid
+PASS: player id  is invalid
+PASS: player id AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA is invalid
+PASS: player id a b is invalid
+PASS: player id ../x is invalid
+PASS: player id a/b is invalid
+PASS: player id a.b is invalid
+PASS: player id é is invalid
+PASS: player id a
+ is invalid
+PASS: player id 5 is invalid
+PASS: player id <null> is invalid
+PASS: a well-formed intent decodes: {"inv":"stash","t":"sell","x":0,"y":0}
+PASS: a well-formed intent decodes: {"inv":"pouch","t":"sell","x":1,"y":1}
+PASS: a well-formed intent decodes: {"inv":"loadout","pouch":true,"t":"move","x":9,"y":5}
+PASS: a well-formed intent decodes: {"id":"bandage","t":"buy"}
+PASS: every forged, unknown or malformed intent is rejected by validation
+PASS: to_dict / from_dict round trip
+PASS: from_dict rejects a bad version
+PASS: a read-only mirror never saves
+PASS: (f) an old v1 local profile loads offline
+PASS: (f) an old v2 local profile loads offline
+PASS: (f) offline saves still go to Profile.save_path
+PASS: an explicit-path profile saves to its own file and leaves save_path untouched
+PASS: no local profile file exists before the networked scenarios
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+ERROR: Couldn't open directory at path "user://test_net_profile_profiles_63311".
+   at: get_files_at (core/io/dir_access.cpp:572)
+   GDScript backtrace (most recent call first):
+       [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+       [1] start_server (res://scripts/net/net_raid.gd:239)
+       [2] _start_harness (res://tests/test_net_profile.gd:202)
+       [3] _initialize (res://tests/test_net_profile.gd:44)
+NET: server listening on 127.0.0.1:21368 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: clients start
+NET: login accepted for peer 1125329690 (debug)
+NET: joined as peer 1125329690 seed 4242
+NET: login accepted for peer 537513466 (debug)
+NET: joined as peer 537513466 seed 4242
+-- mid-raid intents are rejected; a raid result ends the raid
+PASS: a peer is in the raid from the moment it is accepted
+PASS: mid-raid move (loadout to stash and stash to loadout), sell and buy are all rejected and counted
+PASS: nothing changed: stash, loadout and credits are as they were, the loot is still in the loadout
+PASS: a networked mid-raid sell changes nothing
+PASS: the raid result for B resolves
+PASS: the raid result ends the raid
+PASS: the loot placed mid-raid was really lost to the death: the forged moves did not save it
+PASS: after the result a sell is accepted and pushed
+PASS: after the result a buy is accepted
+-- (a) extract on the server
+PASS: the join push gives the client a read-only mirror of a fresh server profile
+PASS: joining marks the raid started in the server's file (#268 F2: a server crash mid-raid resolves as a death)
+PASS: the peer's raid inventory is the profile's loadout, the bag its avatar carries (#267)
+PASS: a fresh profile's empty loadout was armed with the N15 pistol kit (#267 fallback)
+PASS: the server resolves the extract
+PASS: the server's stored profile file has the loot in the stash
+PASS: the settled result clears the raid-started mark
+PASS: XP is awarded server-side: 50 plus 10% of the bag value 730 (got 123)
+PASS: the client's mirror shows the pushed result
+PASS: the client's mirror is read-only and save() writes nothing
+PASS: the client's local profile file does not exist after the result
+PASS: an unknown result kind or peer resolves nothing
+-- (b) forged messages
+PASS: 10 forged packets rejected and counted, none applied
+PASS: the server profile is unchanged
+PASS: the stored file is unchanged
+PASS: the client's mirror still shows the server's truth
+PASS: an intent from a peer with no avatar is ignored
+-- (c) death and MIA on the server
+PASS: the server resolves the death
+PASS: death clears the loadout, keeps the pouch and stashes nothing (as test_profile's local rule)
+PASS: the client mirror shows the cleared loadout and kept pouch
+PASS: a death awards no XP
+PASS: the server resolves MIA
+PASS: MIA clears the loadout and keeps the pouch
+-- (d) legitimate intents
+PASS: fixture: the client mirror shows the rifle in the stash
+PASS: a sell intent pays 40% of the value on the server (+280)
+PASS: the sale is persisted
+PASS: the client mirror shows the new balance
+PASS: a move intent puts the stack in the pouch on the server
+PASS: the pouch move is persisted
+PASS: a buy intent charges the server profile and persists
+PASS: an unaffordable buy changes nothing and is counted
+PASS: applied intents are counted (5)
+-- intent budget
+PASS: 25 intents in one window: 10 processed, 15 throttled
+PASS: a 30 packet burst: 10 processed, 20 throttled
+PASS: only processed intents were pushed back (10 pushes for 10 processed)
+PASS: the profile is consistent after the burst
+-- disconnect while in the raid
+PASS: the third client starts
+NET: login accepted for peer 1069704811 (debug)
+NET: joined as peer 1069704811 seed 4242
+PASS: fixture: the loot is saved in the loadout and the peer is in the raid
+NET: peer 1069704811 left mid-raid; its avatar stays in the raid
+NET: disconnected
+PASS: a mid-raid disconnect applies no result (#268, Q23): the avatar stays in the raid, the saved loadout untouched
+PASS: the same id tries to reconnect
+NET: peer 599209889 reattached to its avatar
+NET: joined as peer 1069704811 seed 4242
+PASS: #363: the same id within the window reattaches to its avatar, no abandoned-raid wipe (the loadout keeps the rifle)
+NET: peer 599209889 left mid-raid; its avatar stays in the raid
+NET: disconnected
+NET: raid result KILLED IN ACTION, extract -, 4 item lines (390 cr), 0 XP, 0 kills
+PASS: killed after its disconnect, it is KIA: the loadout is lost and the file is saved
+PASS: the same id tries to join the same raid again after its result
+NET: refused peer 913499537 (player already had a run in this raid)
+NET: login failed: You already played this raid. Join the next one.
+PASS: one run per player per raid: the rejoin is refused (played), with no avatar, no kit and no profile
+PASS: the refused rejoin changed nothing in the saved profile
+PASS: a new raid process starts with no player marked as played
+-- (e) bad player ids
+PASS: the client with an id that has a space and ! starts
+NET: refused peer 1042467581 (dev login refused (bad_name))
+NET: login failed: That debug login name is not allowed.
+PASS: the id that has a space and ! is refused: no avatar, no raid_info, no profile
+PASS: the client with an id that is a path traversal starts
+NET: refused peer 1664145164 (dev login refused (bad_name))
+NET: login failed: That debug login name is not allowed.
+PASS: the id that is a path traversal is refused: no avatar, no raid_info, no profile
+PASS: the client with an id that is 29 characters starts
+NET: refused peer 507336555 (dev login refused (bad_name))
+NET: login failed: That debug login name is not allowed.
+PASS: the id that is 29 characters is refused: no avatar, no raid_info, no profile
+PASS: the client with an id that is already in use starts
+NET: refused peer 851059710 (player id in use)
+NET: login failed: This account is already connected to the server.
+PASS: the id that is already in use is refused: no avatar, no raid_info, no profile
+PASS: no file escaped the profile directory
+PASS: the legitimate clients are unaffected
+PASS: no local profile file was ever written on the client side of the whole scenario
+net profile tests: 99 checks, 0 failed

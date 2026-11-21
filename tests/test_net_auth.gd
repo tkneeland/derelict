@@ -8,7 +8,7 @@ extends SceneTree
 ##   (c) stubbed Steam: an invalid ticket is rejected; a valid one maps to a stable steam_<id> and the same stored profile; (#363) a held avatar is reattached by a valid ticket of the same account, not by a bad one
 ##   (d) no Steam validator configured: tickets are refused as unavailable; a client with no credential never connects
 ##   (e) a peer that drops while its ticket is being validated gets no avatar and breaks nothing
-## Server profiles are written under user://server_profiles/{dev,steam}_t156*.json and removed at the end.
+## Server profiles are written under a per-run dir user://test_net_auth_profiles_<pid>/ (#512) and removed at the end.
 
 const SEED := 4242
 const WATCHDOG_SEC := 60.0
@@ -25,6 +25,7 @@ var _failures := 0
 var _branches: Array[SubViewport] = []
 var _raids: Array[NetRaid] = []
 var _stub := StubAuthValidator.new()
+var _pdir := "user://test_net_auth_profiles_%d" % OS.get_process_id() # #512: this run's own profile dir
 
 
 func _initialize() -> void:
@@ -159,6 +160,7 @@ func _server(branch_name: String, config := {}, validator: AuthValidator = null)
 	var s := _branch(branch_name, config)
 	s.auth = validator
 	s.spawn_mobs = false # a login test: no mobs (#266)
+	s.profiles.dir = _pdir # #512: before start_server, which reads the dir for the avoid list
 	for attempt in 2:
 		var port := randi_range(20000, 45000)
 		if s.start_server("127.0.0.1", port, SEED) == OK:
@@ -367,12 +369,12 @@ func scenario_drop_during_validation() -> void:
 # --- cleanup --------------------------------------------------------------------
 
 func _cleanup_files() -> void:
-	var dir := ProjectSettings.globalize_path(ProfileStore.DIR)
+	var dir := ProjectSettings.globalize_path(_pdir) # #512: this run's own dir, never the shared user://server_profiles
 	if not DirAccess.dir_exists_absolute(dir):
 		return
 	for f in DirAccess.get_files_at(dir):
-		if f.begins_with("dev_t156") or f.begins_with("dev_steam_7656119800000000") or f.begins_with("steam_7656119800000000"):
-			DirAccess.remove_absolute(dir.path_join(f))
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir)
 
 
 func _cleanup() -> void:

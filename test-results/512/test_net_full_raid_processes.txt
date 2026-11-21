@@ -1,0 +1,134 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+ERROR: Couldn't open directory at path "user://server_profiles".
+   at: get_files_at (core/io/dir_access.cpp:572)
+   GDScript backtrace (most recent call first):
+       [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+       [1] start_server (res://scripts/net/net_raid.gd:239)
+       [2] _ready (res://scripts/net/net_raid.gd:207)
+NET: server listening on 127.0.0.1:20331 seed 4242
+PASS: server started (port 20331)
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: login accepted for peer 1935128716 (debug)
+NET: joined as peer 1935128716 seed 4242
+PASS: the victim joined
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: login accepted for peer 823761175 (debug)
+NET: joined as peer 823761175 seed 4242
+PASS: the hunter joined
+NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
+NET: my result KILLED IN ACTION, extract -, killer another player
+NET: raid result EXTRACTED, extract SERVICE HATCH, 0 item lines (0 cr), 50 XP, 1 kills
+NET: raid finished (2 runs)
+NET: my result EXTRACTED, extract SERVICE HATCH, killer -
+NET: disconnected
+NET: disconnected
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+PASS: the server exited by itself after the raid
+PASS: the server's exit code is 0 (OS.get_process_exit_code: 0)
+PASS: all three children have exited
+---- fullraid_server_64036_74761.log ----
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+ERROR: Couldn't open directory at path "user://server_profiles".
+   at: get_files_at (core/io/dir_access.cpp:572)
+   GDScript backtrace (most recent call first):
+       [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+       [1] start_server (res://scripts/net/net_raid.gd:239)
+       [2] _ready (res://scripts/net/net_raid.gd:207)
+NET: server listening on 127.0.0.1:20331 seed 4242
+NET: login accepted for peer 1935128716 (debug)
+NET: login accepted for peer 823761175 (debug)
+NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
+NET: raid result EXTRACTED, extract SERVICE HATCH, 0 item lines (0 cr), 50 XP, 1 kills
+NET: raid finished (2 runs)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+ERROR: Attempt to call RPC with unknown peer ID: 1935128716.
+   at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
+   GDScript backtrace (most recent call first):
+       [0] _send (res://scripts/net/net_raid.gd:620)
+       [1] _physics_process (res://scripts/net/net_raid.gd:1254)
+---- end fullraid_server_64036_74761.log ----
+PASS: fullraid_server_64036_74761.log has no script or parse errors
+---- fullraid_hunter_64036_74761.log ----
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: joined as peer 823761175 seed 4242
+NET: my result EXTRACTED, extract SERVICE HATCH, killer -
+NET: disconnected
+---- end fullraid_hunter_64036_74761.log ----
+PASS: fullraid_hunter_64036_74761.log has no script or parse errors
+---- fullraid_victim_64036_74761.log ----
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+NET: joined as peer 1935128716 seed 4242
+NET: my result KILLED IN ACTION, extract -, killer another player
+NET: disconnected
+---- end fullraid_victim_64036_74761.log ----
+PASS: fullraid_victim_64036_74761.log has no script or parse errors
+PASS: the victim ended KIA, killed by another player (the server's damage rules)
+PASS: the hunter EXTRACTED at SERVICE HATCH (the server's 8 s rule)
+PASS: the server logged both results
+PASS: the server logged raid finished
+PASS: #512: the run's dev profiles did not land in the shared user://server_profiles
+PASS: #512: the server wrote the hunter's profile under its private HOME
+net full raid process tests: 15 checks, 0 failed
