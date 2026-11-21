@@ -159,12 +159,13 @@ static func result(tick: int, st: RaidStats) -> Array:
 		int(st.xp_gained), int(st.levels_gained), int(st.level_after), kills, float(st.elapsed), st.killer, st.event_line]
 
 
-## The server's raid clock and this peer's own extract progress (#268 D2): `time_left` seconds on the raid clock,
-## `progress` of `extract_time` seconds stood in the open zone `zone` of kind `zone_kind` (both "" when in none).
+## A raid event line (#493): `line` is a RaidEvents.Line id, never text; the client formats it (RaidEvents.line_text).
 static func announce(tick: int, line: int) -> Array:
 	return [ANNOUNCE, tick, line]
 
 
+## The server's raid clock and this peer's own extract progress (#268 D2): `time_left` seconds on the raid clock,
+## `progress` of `extract_time` seconds stood in the open zone `zone` of kind `zone_kind` (both "" when in none).
 static func raid_state(tick: int, time_left: float, progress: float, extract_time: float, zone: String, zone_kind: String) -> Array:
 	return [RAID_STATE, tick, time_left, progress, extract_time, zone, zone_kind]
 
