@@ -52,6 +52,18 @@ if [ "$status" -ne 0 ]; then # a failed import leaves a stale class cache: every
   exit 1
 fi
 
+# #504: files proven 5/5 green under `godot --fixed-fps 60`, which steps every frame by 1/60 s as fast as the CPU allows instead
+# of waiting real time (a 5 s frame loop took 5 s). Opt-in only: tests that touch real sockets/processes (test_net_*) are
+# timing-dependent and stay on real time. Add a file only after `FLAKE_HUNT_GODOT` with a --fixed-fps wrapper passes it 5 times.
+fixed_fps_tests="
+  tests/test_vent_moth.gd tests/test_spitter.gd tests/test_boss.gd tests/test_fog.gd tests/test_meds.gd
+  tests/test_stalker.gd tests/test_brute.gd tests/test_crawler.gd tests/test_mob_targets.gd
+  tests/test_combat_trace.gd tests/test_mob.gd tests/test_quick_keys.gd tests/test_sfx.gd tests/test_chunks.gd
+  tests/test_vault.gd tests/test_scav.gd tests/test_guns.gd tests/test_doors.gd tests/test_player.gd
+  tests/test_pad.gd tests/test_move_trace.gd tests/test_grenades.gd tests/test_swarm.gd tests/test_level.gd
+  tests/test_battery.gd
+"
+fixed_fps_tests=" $(echo $fixed_fps_tests) " # one line, space-delimited, for the match below
 files=$(list_tests)
 if [ -z "$files" ]; then # zero tests is never a pass: the gate must not go green vacuously
   echo "TESTS FAILED (no tests/test_*.gd or tests/test_*.sh found from $(pwd))"
@@ -62,7 +74,10 @@ for f in $files; do
   n=$((n + 1))
   case "$f" in
     *.sh) bash "$f" </dev/null >"$out/$n.txt" 2>&1 ;;
-    *) godot --headless --path . -s "$f" </dev/null >"$out/$n.txt" 2>&1 ;;
+    *)
+      fps=""
+      case "$fixed_fps_tests" in *" $f "*) fps="--fixed-fps 60" ;; esac
+      godot --headless --path . $fps -s "$f" </dev/null >"$out/$n.txt" 2>&1 ;;
   esac
   check "$f" "$out/$n.txt" $?
 done
