@@ -1,0 +1,22 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: tooltip starts hidden
+PASS: show_for(stack) makes it visible
+PASS: text() equals tooltip_for(stack)
+PASS: text is non-empty
+PASS: show_for(null) hides the tip
+PASS: tooltip has a real size ((298.0, 59.0))
+PASS: top-left is at + (10, 10) when it fits
+PASS: flips left of the cursor on x overflow (x=0.0, want 0.0)
+PASS: x flip leaves y unchanged
+PASS: exact fit on x does not flip
+PASS: pulled up to bounds.y - size.y on y overflow (y=49.0)
+PASS: y pull leaves x unchanged
+PASS: corner: flipped left
+PASS: corner: pulled up
+PASS: position is never negative ((0.0, 0.0))
+PASS: negative flip/pull clamps to zero
+PASS: visible after show
+PASS: hide_tip() after a show makes it invisible
+PASS: hide_tip() on a hidden tip stays hidden
+item tooltip placement tests: 19 checks, 0 failed
