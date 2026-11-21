@@ -251,6 +251,7 @@ ship_fire={
 environment/defaults/default_clear_color=Color(0.13, 0.13, 0.18, 1)
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 gl_compatibility/driver.macos="opengl3_angle"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
