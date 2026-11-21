@@ -453,13 +453,17 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 		return
 	var held: NetServer.Peer = null
 	for other: NetServer.Peer in server.peers.values():
-		if other.player_id == player_id:
+		if other.player_id == player_id: # #485: the first match decides, never dictionary order
 			if not other.disconnected:
 				_refuse_peer(id, "player id in use", "in_use")
 				return
 			held = other
+			break
 	if held != null: # #363 (Q23): the same login within the window gets its avatar back; identity is the validated id only
-		if raid_over or (rules != null and rules.time_left <= 0.0) or not _reattachable(held):
+		if raid_over or (rules != null and rules.time_left <= 0.0): # #485: after the end this is a late join, not a settled run
+			_refuse_peer(id, "the raid is over", "raid_over")
+			return
+		if not _reattachable(held):
 			_refuse_peer(id, "player already had a run in this raid", "played")
 			return
 		if server.peers.has(id) or server.links.has(id): # ENet reissued another avatar's id: a retry gets another one
@@ -643,15 +647,17 @@ func _validate_ticket(ticket: PackedByteArray) -> Dictionary:
 ## Refuse `id`: tell it why (a reject code, so the client can show a message), then disconnect. `why` is the server log
 ## line and never holds a credential.
 func _refuse_peer(id: int, why: String, code := "") -> void:
-	refused += 1
-	print("NET: refused peer %d (%s)" % [id, why])
 	_unaccepted.erase(id)
 	_validating.erase(id)
+	# #363, #485: no live transport link behind this id (the connection already dropped; ENet may since have reissued the
+	# id to nobody, or it is a held avatar's old id): there is nothing to tell or disconnect, so no log line and no count.
+	if is_inside_tree() and not id in multiplayer.get_peers():
+		return
+	refused += 1
+	print("NET: refused peer %d (%s)" % [id, why])
 	if code.is_empty() or not is_inside_tree():
 		_mp().disconnect_peer(id)
 		return
-	if not id in multiplayer.get_peers():
-		return # #363: no live link behind this id (ENet reissued a held avatar's id to a first join): nothing to tell or drop
 	# The reject must reach the client before the link drops, or it only sees a bare disconnect: send it, give it a moment,
 	# then disconnect (the client closes its side on receiving it). The peer has no avatar and its packets are ignored meanwhile.
 	_mp().send_bytes(NetAuth.encode_reject(code), id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
@@ -684,6 +690,7 @@ func _on_peer_disconnected(id: int) -> void:
 		if gone.run != null:
 			gone.run.progress_frozen = true # a disconnected avatar never extracts (Q23): it stays until killed or the clock ends
 		gone.remote = false
+		gone.net_id = 0 # #485: no transport link while held (nothing is sent: remote is false); a reattach sets the new one
 		gone.buffer.clear()
 		gone.raid_queue.clear()
 		gone.held = gone.held.neutral()
