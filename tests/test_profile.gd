@@ -28,6 +28,12 @@ func _initialize() -> void:
 	test_quick_move()
 	test_bad_files_give_fresh_profile()
 	test_carried_guns_are_equipped()
+	test_is_broke()
+	test_buy_count_and_price()
+	test_wear_armor()
+	test_wear_armor_blocked_by_pocket_loot()
+	test_loadout_rows()
+	test_scav_pick_index()
 	_cleanup()
 	print("profile tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -324,3 +330,93 @@ func test_scav_only_for_a_broke_player() -> void:
 	p = _scav_profile(clock)
 	p.scav_ready_at = 1500.0
 	check(not p.begin_raid(1), "broke player inside the cooldown gets no kit")
+
+
+# --- Direct coverage (#474) ---
+
+func _armor_piece(id: StringName, perk: StringName = &"") -> ItemStack:
+	var s := stack(id)
+	s.perk = perk
+	return s
+
+
+func test_is_broke() -> void:
+	_cleanup()
+	var price := Profile.cheapest_gun_price()
+	var p := Profile.new()
+	p.credits = price - 1
+	check(p.is_broke(), "broke: no gun anywhere and credits below the cheapest gun")
+	p.credits = price
+	check(not p.is_broke(), "not broke with credits at the cheapest gun price")
+	p.credits = 0
+	p.loadout.auto_place(stack(&"pistol"))
+	check(not p.is_broke(), "not broke with a gun in the loadout")
+	p = Profile.new()
+	p.credits = 0
+	p.stash.auto_place(stack(&"rifle"))
+	check(not p.is_broke(), "not broke with a gun only in the stash")
+	_cleanup()
+
+
+func test_buy_count_and_price() -> void:
+	var ammo := ItemRegistry.get_def(&"ammo")
+	check(Profile.buy_count(ammo) == ammo.max_stack, "buy_count of ammo is its max_stack")
+	check(Profile.buy_count(ItemRegistry.get_def(&"pistol")) == 1, "buy_count of a gun is 1")
+	check(Profile.buy_count(ItemRegistry.get_def(&"bandage")) == 1, "buy_count of a bandage is 1")
+	check(Profile.buy_price(&"ammo") == ammo.value * ammo.max_stack, "buy_price of ammo is value * max_stack")
+
+
+func test_wear_armor() -> void:
+	_cleanup()
+	var p := Profile.new()
+	var gun := stack(&"pistol")
+	p.stash.auto_place(gun)
+	check(not p.wear_armor(gun) and gun.owner_inventory == p.stash, "wear_armor refuses a non-armor stack, nothing moved")
+	var vest := _armor_piece(&"vest")
+	p.stash.auto_place(vest)
+	check(p.wear_armor(vest), "wear_armor wears a fitting piece")
+	check(p.armor.piece(&"chest") == vest and not p.stash.items().has(vest), "the piece is worn and gone from the stash")
+	var plate := _armor_piece(&"plate")
+	p.loadout.auto_place(plate)
+	check(p.wear_armor(plate), "wear_armor swaps over a worn piece")
+	check(p.armor.piece(&"chest") == plate and vest.owner_inventory == p.loadout and not p.loadout.items().has(plate),
+		"the old piece returns to the source inventory (loadout)")
+	_cleanup()
+
+
+func test_wear_armor_blocked_by_pocket_loot() -> void:
+	_cleanup()
+	var p := Profile.new()
+	var vest := _armor_piece(&"vest", &"pockets")
+	p.stash.auto_place(vest)
+	check(p.wear_armor(vest), "a pockets piece is worn")
+	var ammo := ItemStack.new(ItemRegistry.get_def(&"ammo"), 10)
+	check(p.loadout.place(ammo, Vector2i(0, Profile.LOADOUT_SIZE.y)), "loot sits in the extra pocket row")
+	var plate := _armor_piece(&"plate")
+	p.stash.auto_place(plate)
+	check(not p.wear_armor(plate), "cannot swap out a pockets piece while its row holds loot")
+	check(p.armor.piece(&"chest") == vest and plate.owner_inventory == p.stash and ammo.owner_inventory == p.loadout
+		and p.loadout.height == Profile.LOADOUT_SIZE.y + ArmorSet.POCKET_ROWS, "nothing moved")
+	_cleanup()
+
+
+func test_loadout_rows() -> void:
+	_cleanup()
+	var p := Profile.new()
+	check(p.loadout_rows() == Profile.LOADOUT_SIZE.y, "loadout_rows is LOADOUT_SIZE.y without a pockets perk")
+	var vest := _armor_piece(&"vest", &"pockets")
+	p.stash.auto_place(vest)
+	p.wear_armor(vest)
+	check(p.loadout_rows() == Profile.LOADOUT_SIZE.y + ArmorSet.POCKET_ROWS, "a pockets perk adds ArmorSet.POCKET_ROWS")
+	_cleanup()
+
+
+func test_scav_pick_index() -> void:
+	var stable := true
+	var in_range := true
+	for seed_value in range(100):
+		var a := ScavKits.pick_index(seed_value)
+		stable = stable and a == ScavKits.pick_index(seed_value)
+		in_range = in_range and a >= 0 and a <= ScavKits.KITS.size() - 1
+	check(stable, "pick_index is deterministic for a given seed")
+	check(in_range, "pick_index stays within 0..KITS.size()-1 across 100 seeds")
