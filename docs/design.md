@@ -2050,10 +2050,19 @@ management** (deciding what each peer may know).
     tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
     it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at a far crate spot chosen by
     offline's rule (`RaidEvents.supply_spot`, around `surge_origin`) as an ordinary server container (#267:
-    server-rolled contents, intents, N7a sight filtering). The
-    drop is announced map-wide and marked by a beacon light and sound, a new event shape that comes with the
-    presentation slice (S7) along with the blackout, the event's announcement and the surge's screech, none of which
-    are sent.
+    server-rolled contents, intents, N7a sight filtering). The drop's beacon light and sound, the blackout and the
+    surge's screech are a new event shape that comes with the presentation slice (S7), and none of them are sent.
+    The event's announcement is (#493, protocol 17): `ANNOUNCE [kind, tick, line id]`, where the id is a fixed line
+    (`RaidEvents.Line`: the four `EVENT: <name>` roll lines, the surge, the breach and the supply drop; never free text,
+    and none yet for the blackout trigger or POWER RESTORED). `RaidEvents.line_text` is the one table of texts, so the
+    offline HUD and the client show the same words; the breach line is formatted with the client's own breached zone
+    (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach happen at
+    start, before any peer joins, so a peer's first entry into the raid is sent the raid's standing line: the breach
+    line when its zone is sealed, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line that
+    fires while peers are in the raid (the surge, the supply drop) goes at once to every remote peer then in it that
+    has not extracted or finished its run. A line that fired before a peer joined is not replayed, and a reattach
+    (#363) is sent no announcement. The client keeps the line for `RaidEvents.ANNOUNCE_TIME`, counted in its own tick,
+    a later line replacing it, and draws it top centre on the net HUD as offline does; it decides nothing.
   - **Snapshot budget (R4, the #36 plan).** One snapshot must fit one UDP datagram without fragmentation: at most
     1200 bytes of `var_to_bytes` payload (`NetServer.SNAPSHOT_BUDGET`, under a 1400-byte path MTU less ENet and UDP/IP
     headers); never raised. `NetServer.snapshot_for` measures each snapshot it builds; over the budget it drops mob and

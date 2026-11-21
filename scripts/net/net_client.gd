@@ -122,6 +122,10 @@ var extract_progress := 0.0
 var extract_time := Raid.EXTRACT_TIME
 var zone_name := ""
 var zone_kind := ""
+## #493: the raid event line on screen (the text, from RaidEvents.line_text) and the seconds it has left, counted down
+## in the client tick; a later line replaces it and restarts the count. Display only.
+var announcement := ""
+var announcement_left := 0.0
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
@@ -452,6 +456,23 @@ func _apply_event(ev: Array) -> void:
 			_on_result(ev)
 		NetEvent.RAID_STATE:
 			set_raid_state(float(ev[2]), float(ev[3]), float(ev[4]), ev[5], ev[6])
+		NetEvent.ANNOUNCE:
+			_on_announce(int(ev[2]))
+
+
+## #493: show line `id`. The breach line names this client's own breached zone (derived from the seed, #327), not the
+## server's: the wire carries no name.
+func _on_announce(id: int) -> void:
+	var zone := ""
+	if raid != null and raid.client_breach >= 0 and raid.client_breach < raid.client_zones.size():
+		zone = raid.client_zones[raid.client_breach].zone_name
+	announcement = RaidEvents.line_text(id, zone)
+	announcement_left = RaidEvents.ANNOUNCE_TIME
+
+
+## The line on screen: "" once it has timed out or this avatar's raid is over.
+func shown_text() -> String:
+	return announcement if announcement_left > 0.0 and result == null else ""
 
 
 ## #268 D2: take the server's clock and this avatar's extract progress (RAID_STATE).
@@ -478,6 +499,7 @@ func extract_seconds() -> float:
 ## Count the server's clock down (and the extract progress up, in a zone) between its updates, on the client's own tick.
 ## Never ends anything: at 0 the clock just reads 0 until the server's MIA result arrives.
 func _count_on(delta: float) -> void:
+	announcement_left = maxf(announcement_left - delta, 0.0)
 	if result != null:
 		return # this avatar's raid is over
 	if time_left > 0.0:

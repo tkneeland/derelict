@@ -6,11 +6,17 @@ extends Node
 ## does (setup_server, #266).
 
 signal announced(text: String)
+## #493: the same line as a fixed id (Line), what the dedicated server sends a client instead of text.
+signal announced_line(id: int)
 signal blackout_changed(active: bool)
 ## Surge: the positions the extra crawlers spawn at (Main, or the server's NetRaid, instantiates them).
 signal surge_spawned(positions: Array)
 
 enum Kind { NONE, BLACKOUT, SURGE, BREACH, SUPPLY }
+## #493: every announcement line the wire can name (NetEvent.ANNOUNCE). One table: line_text is the only place the
+## strings live, for the offline HUD and a networked client alike. The blackout trigger line and POWER RESTORED have no
+## id yet (#457).
+enum Line { ROLL_BLACKOUT = 1, ROLL_SURGE, ROLL_BREACH, ROLL_SUPPLY, SURGE, BREACH, SUPPLY }
 
 const EVENT_CHANCE := 0.4
 const BLACKOUT_MIN := 180.0 # 3-8 min in
@@ -125,6 +131,45 @@ static func supply_spot(level: Level, seed: int, from: Vector2) -> Vector2:
 	return far[_rng(seed, 4).randi() % far.size()]
 
 
+## True when `id` names a Line.
+static func is_line(id: int) -> bool:
+	return id >= Line.ROLL_BLACKOUT and id <= Line.SUPPLY
+
+
+## The roll line's id for an event kind, or 0 for none.
+static func roll_line(k: Kind) -> int:
+	match k:
+		Kind.BLACKOUT:
+			return Line.ROLL_BLACKOUT
+		Kind.SURGE:
+			return Line.ROLL_SURGE
+		Kind.BREACH:
+			return Line.ROLL_BREACH
+		Kind.SUPPLY:
+			return Line.ROLL_SUPPLY
+	return 0
+
+
+## The text of line `id` ("" for an unknown id). `zone_name` fills the breach line; empty it reads "An exit".
+static func line_text(id: int, zone_name := "") -> String:
+	match id:
+		Line.ROLL_BLACKOUT:
+			return "EVENT: " + kind_name(Kind.BLACKOUT)
+		Line.ROLL_SURGE:
+			return "EVENT: " + kind_name(Kind.SURGE)
+		Line.ROLL_BREACH:
+			return "EVENT: " + kind_name(Kind.BREACH)
+		Line.ROLL_SUPPLY:
+			return "EVENT: " + kind_name(Kind.SUPPLY)
+		Line.SURGE:
+			return "INFESTATION SURGE: something is coming."
+		Line.BREACH:
+			return "HULL BREACH: %s is sealed. Find another way out." % (zone_name if zone_name != "" else "An exit")
+		Line.SUPPLY:
+			return "SUPPLY DROP: a beacon marks a crate somewhere far away."
+	return ""
+
+
 static func kind_name(k: Kind) -> String:
 	match k:
 		Kind.BLACKOUT:
@@ -158,7 +203,7 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 	kind = roll(_seed)
 	trigger_at = trigger_time(_seed, kind, raid.raid_duration)
 	if kind != Kind.NONE:
-		_announce("EVENT: " + kind_name(kind))
+		_say(roll_line(kind))
 
 
 ## The dedicated server's events (#266, #36 S4 D3): the same seeded roll and trigger time as setup, with no Raid and no
@@ -190,7 +235,15 @@ func force(k: Kind) -> void:
 	triggered = false
 	trigger_at = elapsed
 	if k != Kind.NONE:
-		_announce("EVENT: " + kind_name(k))
+		_say(roll_line(k))
+
+
+## #493: the raid's standing line as a Line id, or 0 for none: the breach line once its zone is sealed, else the roll
+## line of a rolled event. What a peer entering the raid for the first time is told.
+func standing_line() -> int:
+	if kind == Kind.BREACH and breached_zone != null:
+		return Line.BREACH
+	return roll_line(kind)
 
 
 ## "Event: Hull breach" for the result screen; empty on an eventless raid.
@@ -236,7 +289,7 @@ func _trigger() -> void:
 			_surge_left = SURGE_WARNING
 			if not _server:
 				Sfx.play_at(&"crawler_screech", _player.global_position, 0.0, true)
-			_announce("INFESTATION SURGE: something is coming.")
+			_say(Line.SURGE)
 		Kind.BREACH:
 			_breach(_raid.zones if _raid != null else _zones) # a server has no _raid: its zones come from begin_server
 		Kind.SUPPLY:
@@ -258,9 +311,7 @@ func _breach(zones: Array[ExtractZone]) -> void:
 		return
 	breached_zone = zones[i]
 	breached_zone.breach()
-	if _server:
-		return
-	_announce("HULL BREACH: %s is sealed. Find another way out." % breached_zone.zone_name)
+	_say(Line.BREACH, breached_zone.zone_name)
 
 
 ## Out-of-sight spots 128-640 px from the player among the level's room spawn points, in a seeded order.
@@ -296,7 +347,8 @@ func _drop_supply() -> void:
 	_level.add_child(supply_crate)
 	supply_crate.global_position = at
 	if _server:
-		return # an ordinary server container: no beacon, sound or announcement (S7)
+		_say(Line.SUPPLY)
+		return # an ordinary server container: no beacon or sound (#494); the line goes out (#493)
 	beacon = PointLight2D.new()
 	beacon.texture = Darkness.radial_texture(Darkness.EMERGENCY_RADIUS * 3)
 	beacon.color = BEACON_COLOR
@@ -304,7 +356,13 @@ func _drop_supply() -> void:
 	_level.add_child(beacon)
 	beacon.global_position = at + Vector2(0, -8)
 	Sfx.play_at(&"timer_warning", at, 0.0, true)
-	_announce("SUPPLY DROP: a beacon marks a crate somewhere far away.")
+	_say(Line.SUPPLY)
+
+
+## Announce line `id` (zone_name fills the breach line): the offline text, and the id for a server to send.
+func _say(id: int, zone_name := "") -> void:
+	_announce(line_text(id, zone_name))
+	announced_line.emit(id)
 
 
 func _announce(text: String) -> void:
