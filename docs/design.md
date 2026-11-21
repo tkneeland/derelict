@@ -232,7 +232,8 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   reopened by the power switch) is closed for the whole raid; at least one non-conditional extract always stays open.
   **Supply drop:** halfway through, a `LootTable.VAULT` crate appears in a far crate spot with a cyan beacon light and a
   map-wide beacon sound (existing `timer_warning`; no new sfx). Debug key **Y** forces the next event (cycles
-  blackout, surge, breach, supply) at once. Tests: `tests/test_events.gd`.
+  blackout, surge, breach, supply) at once. Tests: `tests/test_events.gd`. Networked (#457): the dedicated
+  server runs the blackout and sends it to every live client as a `BLACKOUT` event (see "Raid events (D3)").
 
 ## Movement and combat
 
@@ -1706,7 +1707,9 @@ management** (deciding what each peer may know).
   on a gun, in slot order: `NetLoot.stack_entry`) and `BUSY_ATTACH` (4) in `OWN`'s busy bits, with the `ATTACH` raid
   intent: shapes a protocol-15 peer would refuse as malformed, so the bump refuses it at the hello; 17 (#493) the
   `ANNOUNCE` event (a raid event line by fixed `RaidEvents.Line` id; see Raid events (D3)): a new event shape a
-  protocol-16 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
+  protocol-16 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 18 (#457) the `BLACKOUT`
+  event (`[kind, tick, on]`, one bool for both edges): a protocol-17 peer would refuse it as malformed mid-raid, so the
+  bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
@@ -1721,8 +1724,9 @@ management** (deciding what each peer may know).
     never ticks on a client, so it neither drains nor flickers. Only avatars in sight are puppets, so the new field
     shows nothing the player could not already see.
   - **Ambience.** `Ambience` (drone, eerie one-shots, flickering emergency lights, ducking on the local shots) on the
-    local avatar and the client's lights, after `Ambience.load_settings()`. **Not built:** the blackout
-    (`RaidEvents.blackout_changed` does not reach clients, so the lights never go out together), `LairLights` and
+    local avatar and the client's lights, after `Ambience.load_settings()`. On the server's `BLACKOUT` event (#457) the
+    client hides its emergency lights and drops the drone (`Ambience.blackout`), and shows them again on the event's
+    end; a late joiner or a reattach starts dark when a blackout is running. **Not built:** `LairLights` and
     `StalkerDread` (a client has no captain or stalker node).
   - **Minimap.** `Minimap.setup(level, local avatar, fog, null)` in the net HUD layer. With no client `Raid`, an extract
     shows open when it is not conditional, except the breached zone, which shows shut (`Minimap.set_breached`); the
@@ -1764,6 +1768,9 @@ management** (deciding what each peer may know).
   - Protocol 10 (#267 D3): a grenade's `BULLET_SPAWN` is 10 fields (`NS_AVATAR`, `PROJ_GRENADE`, its gravity) and its
     `BULLET_ENTER` 7 (`PROJ_GRENADE`, gravity); `EXPLOSION` (grenade id, position) to the peers in sight of a blast;
     `SOUND` with the positional `BLAST` cue to the rest within 900 px; `REFUSED` (reason, door uid) to the actor alone.
+  - `BLACKOUT [kind, tick, on: bool]` (#457, protocol 18): the blackout starts (`true`) or ends (`false`), one event per
+    edge, to every live peer in the raid (not KIA or extracted). A peer that joins or reattaches while a blackout runs
+    is sent one `true` after its `raid_info`. The client keeps it as `NetClient.blackout` (with `blackout_changed`).
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
     malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and the own
     state joined in #267 (`CONTENTS`, `OWN`: "Server loot"); raid results joined in #268 (`RESULT` and `RAID_STATE`:
@@ -2062,19 +2069,25 @@ management** (deciding what each peer may know).
     tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
     it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at a far crate spot chosen by
     offline's rule (`RaidEvents.supply_spot`, around `surge_origin`) as an ordinary server container (#267:
-    server-rolled contents, intents, N7a sight filtering). The drop's beacon light and sound, the blackout and the
-    surge's screech are a new event shape that comes with the presentation slice (S7), and none of them are sent.
+    server-rolled contents, intents, N7a sight filtering). The drop's beacon light and sound and the surge's
+    screech are a new event shape that comes with the presentation slice (S7), and none of them are sent (#494). The
+    blackout acts on the server (#457): `RaidEvents` runs it for `BLACKOUT_TIME` or until a `POWER` flip ends it early,
+    and each edge goes to every live peer as `BLACKOUT [kind, tick, on]`. It changes only lights and ambience, so no
+    loot, damage or extraction rule reads it. A peer that joins or reattaches mid-blackout is sent one `true` after its
+    `raid_info`, so it starts dark.
     The event's announcement is sent (#493, protocol 17) as `ANNOUNCE [kind, tick, line id]`, where the id is a fixed
-    line (`RaidEvents.Line`: the four `EVENT: <name>` roll lines, the surge, the breach and the supply drop; never free
-    text, and none yet for the blackout trigger or POWER RESTORED, #457). `RaidEvents.line_text` is the one table of
-    texts, so the offline HUD and the client show the same words; the breach line is formatted with the client's own
-    breached zone (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach
-    happen at start, before any peer joins, so a peer's first entry into the raid is sent the raid's standing line: the
-    breach line when its zone is sealed, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line
-    that fires while peers are in the raid (the surge, the supply drop) goes at once to every remote peer then in it
-    that has not extracted or finished its run. A line that fired before a peer joined is not replayed, and a reattach
-    (#363) is sent no announcement. The client keeps the line for `RaidEvents.ANNOUNCE_TIME`, counted in its own tick, a
-    later line replacing it, and draws it top centre on the net HUD as offline does; it decides nothing.
+    line (`RaidEvents.Line`: the four `EVENT: <name>` roll lines, the surge, the breach and the supply drop, plus
+    `BLACKOUT` and `POWER_RESTORED` from #457; never free text). `RaidEvents.line_text` is the one table of texts, so
+    the offline HUD and the client show the same words; the breach line is formatted with the client's own breached
+    zone (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach happen at
+    start, before any peer joins, and a blackout may already be running when one does, so a peer's first entry into
+    the raid is sent the raid's standing line: the breach line when its zone is sealed, the blackout line while a
+    blackout is running, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line that fires while
+    peers are in the raid (the surge, the supply drop, the blackout trigger, POWER RESTORED) goes at once to every
+    remote peer then in it that has not extracted or finished its run. Any other line that fired before a peer joined
+    is not replayed, and a reattach (#363) is sent no announcement. The client keeps the line for
+    `RaidEvents.ANNOUNCE_TIME`, counted in its own tick, a later line replacing it, and draws it top centre on the net
+    HUD as offline does; it decides nothing.
   - **Snapshot budget (R4, the #36 plan).** One snapshot must fit one UDP datagram without fragmentation: at most
     1200 bytes of `var_to_bytes` payload (`NetServer.SNAPSHOT_BUDGET`, under a 1400-byte path MTU less ENet and UDP/IP
     headers); never raised. `NetServer.snapshot_for` measures each snapshot it builds; over the budget it drops mob and
@@ -2206,7 +2219,8 @@ management** (deciding what each peer may know).
       power switch, or `PAY` with `zone` = the 1-based index into the level's extracts in the level's order (the order
       the server builds `Raid.zones` in; derived from the level on both sides, never a position) in a smuggler's zone
       (`NetClient.rule_intent`). The client cannot tell whether the switch is on or the zone open, so it proposes and
-      the server validates (a repeat is a counted STATE rejection). The server sends no rejection reason, so the client
+      the server validates (a repeat is a counted STATE rejection). A `POWER` flip also ends a running blackout on the
+      server, which then sends `BLACKOUT` off (#457). The server sends no rejection reason, so the client
       shows no refusal text for these (the locked vault door's REFUSED is the only one).
     - **Result screen.** The `RESULT` event opens the single-player `RaidSummary` on the rebuilt `RaidStats`
       (`NetRaid._on_result_received`, display clients only; a test's `show_summary` is read only in a debug build). Continue (button, Enter, Space, Esc, R) calls

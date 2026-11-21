@@ -53,6 +53,9 @@ extends RefCounted
 ## Protocol 17 (#493) adds the raid event announcement, to every remote peer in the raid (the _send kind is &"event"):
 ##   ANNOUNCE       [kind, tick, line id (a RaidEvents.Line, a fixed message; never text)]  (the client formats it from
 ##                  RaidEvents.line_text, the breach line with its own breached zone's name)
+## Protocol 18 (#457) adds the blackout, to every live peer in the raid (the _send kind is &"event"):
+##   BLACKOUT       [kind, tick, on: bool]  (the lights go out (true) or come back (false): one event per edge; a peer
+##                  that joins or reattaches mid-blackout is sent one true)
 
 const BULLET_SPAWN := 1
 const BULLET_HIT := 2
@@ -69,6 +72,7 @@ const REFUSED := 12
 const RESULT := 13
 const RAID_STATE := 14
 const ANNOUNCE := 15
+const BLACKOUT := 16
 
 ## SOUND cues: a small int naming what was heard, never who made it. ACID (#266): a spitter's lob. BOSS_ROAR (#266 D3):
 ## the captain's roar at a phase change and at its death, heard map-wide offline; on the wire a map-wide cue, so it never
@@ -162,6 +166,11 @@ static func result(tick: int, st: RaidStats) -> Array:
 ## A raid event line (#493): `line` is a RaidEvents.Line id, never text; the client formats it (RaidEvents.line_text).
 static func announce(tick: int, line: int) -> Array:
 	return [ANNOUNCE, tick, line]
+
+
+## The blackout starting (`on`) or ending (#457).
+static func blackout(tick: int, on: bool) -> Array:
+	return [BLACKOUT, tick, on]
 
 
 ## The server's raid clock and this peer's own extract progress (#268 D2): `time_left` seconds on the raid clock,
@@ -335,6 +344,8 @@ static func valid(ev: Variant) -> bool:
 			return _valid_raid_state(a)
 		ANNOUNCE:
 			return a.size() == 3 and typeof(a[2]) == TYPE_INT and RaidEvents.is_line(int(a[2]))
+		BLACKOUT:
+			return a.size() == 3 and typeof(a[2]) == TYPE_BOOL
 	return false
 
 

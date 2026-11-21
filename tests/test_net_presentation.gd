@@ -193,7 +193,7 @@ func scenario_ambience_minimap() -> void:
 	print("-- ambience_minimap")
 	check(A.ambience != null and A.ambience.get_parent() == A and A.ambience.listener.call() == A.client.local.global_position,
 		"A has an Ambience listening at its avatar")
-	check(A.ambience != null and not A.ambience.blackout, "the blackout stays off (it does not reach clients)")
+	check(A.ambience != null and not A.ambience.blackout, "the blackout stays off (seed 4242 rolls no event)")
 	check(A.minimap != null and A.minimap.get_parent() == A.hud, "A has a Minimap in the net HUD layer")
 	if A.minimap == null:
 		_abort = true
