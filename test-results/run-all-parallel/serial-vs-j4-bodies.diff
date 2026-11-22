@@ -1,0 +1,1851 @@
+5005c5005
+< PASS: lights elsewhere on the map are untouched (43)
+---
+> PASS: lights elsewhere on the map are untouched (45)
+5120,5121c5120,5123
+< PASS: main spawns one brute per Level.brute_spawns (1)
+< PASS: brute at (850.4993, 127.9253) stands on a walkable floor
+---
+> PASS: main spawns one brute per Level.brute_spawns (2)
+> PASS: brute at (594.4993, 127.9253) stands on a walkable floor
+> PASS: spawned brute hunts the player
+> PASS: brute at (1245.601, 415.9253) stands on a walkable floor
+5123c5125
+< brute tests: 62 checks, 0 failed
+---
+> brute tests: 64 checks, 0 failed
+5615c5617
+< PASS: the raid map has empty hull cells ([(2, 0), (5, 0), (7, 2)])
+---
+> PASS: the raid map has empty hull cells ([(1, 0), (5, 0), (3, 0), (7, 2)])
+5694,5695c5696,5697
+< PASS: crawler at (868.0005, 271.9253) stands on a walkable floor
+< PASS: crawler at (868.0005, 271.9253) is below the top floor
+---
+> PASS: crawler at (1996.857, 271.9253) stands on a walkable floor
+> PASS: crawler at (1996.857, 271.9253) is below the top floor
+5697,5698c5699,5700
+< PASS: crawler at (1620.0, 415.9253) stands on a walkable floor
+< PASS: crawler at (1620.0, 415.9253) is below the top floor
+---
+> PASS: crawler at (1860.0, 415.9253) stands on a walkable floor
+> PASS: crawler at (1860.0, 415.9253) is below the top floor
+5700,5701c5702,5703
+< PASS: crawler at (548.0005, 559.9252) stands on a walkable floor
+< PASS: crawler at (548.0005, 559.9252) is below the top floor
+---
+> PASS: crawler at (1124.0, 559.9252) stands on a walkable floor
+> PASS: crawler at (1124.0, 559.9252) is below the top floor
+5852c5854
+< PASS: main spawns the level's doors (got 7 of 7)
+---
+> PASS: main spawns the level's doors (got 8 of 8)
+6095c6097
+< PASS: it stays in world space over the target ((1182.556, 327.9048))
+---
+> PASS: it stays in world space over the target ((1183.159, 328.0351))
+7209c7211
+< PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-21T19:09:27 frame=450.0ms scene=none run=56912:script tests/test_hitch.gd phases=[] win=[focus=1 draw=0 mode=minimized screen=-1 hz=-1 vsync=1] class=unknown mon=[nodes=6 objects=1590 draw_calls=0 vmem=0MB] events=[ev2@516, ev3@516, ev4@516, ev5@516, ev6@516, ev7@516, ev8@516, ev9@516])
+---
+> PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-21T19:04:34 frame=450.0ms scene=none run=49635:script tests/test_hitch.gd phases=[] win=[focus=1 draw=0 mode=minimized screen=-1 hz=-1 vsync=1] class=unknown mon=[nodes=6 objects=1590 draw_calls=0 vmem=0MB] events=[ev2@820, ev3@820, ev4@820, ev5@820, ev6@821, ev7@821, ev8@821, ev9@821])
+7225c7227
+< PASS: given window state is written (got 2026-11-21T19:09:27 frame=300.0ms scene=none run=56912:script tests/test_hitch.gd phases=[process=900.0, render=0.0, os=0.0, physics=1.0] win=[focus=1 draw=1 drawn=1] class=process mon=[nodes=7 objects=1591 draw_calls=0 vmem=0MB] events=[])
+---
+> PASS: given window state is written (got 2026-11-21T19:04:34 frame=300.0ms scene=none run=49635:script tests/test_hitch.gd phases=[process=900.0, render=0.0, os=0.0, physics=1.0] win=[focus=1 draw=1 drawn=1] class=process mon=[nodes=7 objects=1591 draw_calls=0 vmem=0MB] events=[])
+7233,7234c7235,7236
+< PASS: last_frame ms is the frame just closed (got 500.006)
+< PASS: last_frame phases are populated before the reset (got { "process": 500.006, "render": 0.0, "os": 0.0, "physics": 0.0 })
+---
+> PASS: last_frame ms is the frame just closed (got 500.012)
+> PASS: last_frame phases are populated before the reset (got { "process": 500.012, "render": 0.0, "os": 0.0, "physics": 0.0 })
+7238c7240
+< PASS: a stall in process is attributed to process (got { "process": 160.4, "render": 0.0, "os": 0.0, "physics": 0.1 })
+---
+> PASS: a stall in process is attributed to process (got { "process": 152.6, "render": 0.0, "os": 0.0, "physics": 0.0 })
+7240c7242
+< PASS: a stall in physics is attributed to physics (got { "process": 9.6, "render": 0.0, "os": 0.0, "physics": 153.0 })
+---
+> PASS: a stall in physics is attributed to physics (got { "process": 7.1, "render": 0.0, "os": 0.0, "physics": 158.0 })
+7263c7265
+< PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, SERVICE HATCH, CARGO HATCH)
+---
+> PASS: the objective hint shows at raid start (EXTRACT: SERVICE HATCH, ESCAPE POD)
+7820,7821c7822
+< PASS: main places 8 crates plus the vault's 2-3 (got 11)
+< PASS: a crate is a world feature, not a fog-hidden entity
+---
+> PASS: main places 8 crates plus the vault's 2-3 (got 10)
+7836c7837
+< loot tests: 62 checks, 0 failed
+---
+> loot tests: 61 checks, 0 failed
+8484c8485
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57278".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49810".
+8493c8494
+< NET: server listening on 127.0.0.1:20848 seed 4242
+---
+> NET: server listening on 127.0.0.1:27088 seed 4242
+8497,8500c8498,8501
+< NET: login accepted for peer 1191396355 (debug)
+< NET: joined as peer 1191396355 seed 4242
+< NET: login accepted for peer 872700812 (debug)
+< NET: joined as peer 872700812 seed 4242
+---
+> NET: login accepted for peer 305308861 (debug)
+> NET: joined as peer 305308861 seed 4242
+> NET: login accepted for peer 398034009 (debug)
+> NET: joined as peer 398034009 seed 4242
+8505,8506c8506,8507
+< PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 29 < seq 34)
+< PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (16 snapshots checked, 0 off)
+---
+> PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 31 < seq 33)
+> PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
+8514c8515
+< PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.390 px, over bound by 0.000)
+---
+> PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.392 px, over bound by 0.000)
+8520c8521
+< ERROR: Attempt to call RPC with unknown peer ID: 1191396355.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 398034009.
+8525c8526
+< ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 872700812. Mode is "authority", authority is 1.
+---
+> ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 305308861. Mode is "authority", authority is 1.
+8535c8536
+< NET: refused peer 876888075 (protocol mismatch (client 999, server 18))
+---
+> NET: refused peer 993973677 (protocol mismatch (client 999, server 18))
+8573c8574
+< NET: peer 872700812 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 305308861 left mid-raid; its avatar stays in the raid
+8612c8613
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8621c8622
+< NET: server listening on 127.0.0.1:43398 seed 4242
+---
+> NET: server listening on 127.0.0.1:30486 seed 4242
+8625,8628c8626,8629
+< NET: login accepted for peer 426363593 (debug)
+< NET: joined as peer 426363593 seed 4242
+< NET: login accepted for peer 741557851 (debug)
+< NET: joined as peer 741557851 seed 4242
+---
+> NET: login accepted for peer 2071336484 (debug)
+> NET: joined as peer 2071336484 seed 4242
+> NET: login accepted for peer 1062516672 (debug)
+> NET: joined as peer 1062516672 seed 4242
+8644,8645c8645,8646
+< NET: login accepted for peer 1935235444 (debug)
+< NET: joined as peer 1935235444 seed 4242
+---
+> NET: login accepted for peer 1034562378 (debug)
+> NET: joined as peer 1034562378 seed 4242
+8649c8650
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8660c8661
+< NET: server listening on 127.0.0.1:33186 seed 4
+---
+> NET: server listening on 127.0.0.1:44739 seed 4
+8664,8667c8665,8668
+< NET: login accepted for peer 406353232 (debug)
+< NET: joined as peer 406353232 seed 4
+< NET: login accepted for peer 749309990 (debug)
+< NET: joined as peer 749309990 seed 4
+---
+> NET: login accepted for peer 536594417 (debug)
+> NET: joined as peer 536594417 seed 4
+> NET: login accepted for peer 439942799 (debug)
+> NET: joined as peer 439942799 seed 4
+8669,8670c8670,8671
+< NET: login accepted for peer 1096536427 (debug)
+< NET: joined as peer 1096536427 seed 4
+---
+> NET: login accepted for peer 412993576 (debug)
+> NET: joined as peer 412993576 seed 4
+8677c8678
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8688c8689
+< NET: server listening on 127.0.0.1:32903 seed 10
+---
+> NET: server listening on 127.0.0.1:34077 seed 10
+8692,8695c8693,8696
+< NET: login accepted for peer 2041764537 (debug)
+< NET: joined as peer 2041764537 seed 10
+< NET: login accepted for peer 1528449086 (debug)
+< NET: joined as peer 1528449086 seed 10
+---
+> NET: login accepted for peer 1703994968 (debug)
+> NET: joined as peer 1703994968 seed 10
+> NET: login accepted for peer 329579196 (debug)
+> NET: joined as peer 329579196 seed 10
+8697,8698c8698,8699
+< NET: login accepted for peer 1459570353 (debug)
+< NET: joined as peer 1459570353 seed 10
+---
+> NET: login accepted for peer 1180299100 (debug)
+> NET: joined as peer 1180299100 seed 10
+8702c8703
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8713c8714
+< NET: server listening on 127.0.0.1:27925 seed 4242
+---
+> NET: server listening on 127.0.0.1:26175 seed 4242
+8717,8720c8718,8721
+< NET: login accepted for peer 1759574141 (debug)
+< NET: joined as peer 1759574141 seed 4242
+< NET: login accepted for peer 782361817 (debug)
+< NET: joined as peer 782361817 seed 4242
+---
+> NET: login accepted for peer 309678422 (debug)
+> NET: joined as peer 309678422 seed 4242
+> NET: login accepted for peer 1308110027 (debug)
+> NET: joined as peer 1308110027 seed 4242
+8722,8723c8723,8724
+< NET: login accepted for peer 247725904 (debug)
+< NET: joined as peer 247725904 seed 4242
+---
+> NET: login accepted for peer 297197265 (debug)
+> NET: joined as peer 297197265 seed 4242
+8727c8728
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8738c8739
+< NET: server listening on 127.0.0.1:23312 seed 4242
+---
+> NET: server listening on 127.0.0.1:36170 seed 4242
+8742,8745c8743,8746
+< NET: login accepted for peer 1358236563 (debug)
+< NET: joined as peer 1358236563 seed 4242
+< NET: login accepted for peer 749343489 (debug)
+< NET: joined as peer 749343489 seed 4242
+---
+> NET: login accepted for peer 933224057 (debug)
+> NET: joined as peer 933224057 seed 4242
+> NET: login accepted for peer 1985075596 (debug)
+> NET: joined as peer 1985075596 seed 4242
+8750c8751
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8761c8762
+< NET: server listening on 127.0.0.1:31627 seed 4242
+---
+> NET: server listening on 127.0.0.1:44487 seed 4242
+8765,8769c8766,8770
+< NET: login accepted for peer 880088655 (debug)
+< NET: joined as peer 880088655 seed 4242
+< NET: login accepted for peer 2126364188 (debug)
+< NET: joined as peer 2126364188 seed 4242
+< NET: peer 2126364188 left mid-raid; its avatar stays in the raid
+---
+> NET: login accepted for peer 1065698236 (debug)
+> NET: joined as peer 1065698236 seed 4242
+> NET: login accepted for peer 1153717998 (debug)
+> NET: joined as peer 1153717998 seed 4242
+> NET: peer 1153717998 left mid-raid; its avatar stays in the raid
+8776c8777
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8787c8788
+< NET: server listening on 127.0.0.1:30782 seed 10
+---
+> NET: server listening on 127.0.0.1:42909 seed 10
+8791,8794c8792,8795
+< NET: login accepted for peer 190085349 (debug)
+< NET: joined as peer 190085349 seed 10
+< NET: login accepted for peer 2041873492 (debug)
+< NET: joined as peer 2041873492 seed 10
+---
+> NET: login accepted for peer 1620416739 (debug)
+> NET: joined as peer 1620416739 seed 10
+> NET: login accepted for peer 981825900 (debug)
+> NET: joined as peer 981825900 seed 10
+8799c8800
+< NET: peer 190085349 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1620416739 left mid-raid; its avatar stays in the raid
+8806c8807
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57323".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49812".
+8817c8818
+< NET: server listening on 127.0.0.1:37043 seed 4
+---
+> NET: server listening on 127.0.0.1:41519 seed 4
+8821,8824c8822,8825
+< NET: login accepted for peer 280018088 (debug)
+< NET: joined as peer 280018088 seed 4
+< NET: login accepted for peer 674042664 (debug)
+< NET: joined as peer 674042664 seed 4
+---
+> NET: login accepted for peer 767415769 (debug)
+> NET: joined as peer 767415769 seed 4
+> NET: login accepted for peer 315959287 (debug)
+> NET: joined as peer 315959287 seed 4
+8827c8828
+< NET: peer 280018088 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 767415769 left mid-raid; its avatar stays in the raid
+8829,8830c8830,8831
+< NET: peer 1071349156 reattached to its avatar
+< NET: joined as peer 280018088 seed 4
+---
+> NET: peer 1203965389 reattached to its avatar
+> NET: joined as peer 767415769 seed 4
+8838c8839
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57419".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49823".
+8846c8847
+< NET: server listening on 127.0.0.1:32341 seed 4242
+---
+> NET: server listening on 127.0.0.1:24610 seed 4242
+8850,8853c8851,8854
+< NET: login accepted for peer 1740493480 (debug)
+< NET: joined as peer 1740493480 seed 4242
+< NET: login accepted for peer 796815902 (debug)
+< NET: joined as peer 796815902 seed 4242
+---
+> NET: login accepted for peer 768722238 (debug)
+> NET: joined as peer 768722238 seed 4242
+> NET: login accepted for peer 1892638030 (debug)
+> NET: joined as peer 1892638030 seed 4242
+8898c8899
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57428".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49870".
+8906c8907
+< NET: server listening on 127.0.0.1:31207 seed 4242
+---
+> NET: server listening on 127.0.0.1:20344 seed 4242
+8910,8913c8911,8914
+< NET: login accepted for peer 439474060 (debug)
+< NET: joined as peer 439474060 seed 4242
+< NET: login accepted for peer 1698918263 (debug)
+< NET: joined as peer 1698918263 seed 4242
+---
+> NET: login accepted for peer 5157770 (debug)
+> NET: joined as peer 5157770 seed 4242
+> NET: login accepted for peer 356500062 (debug)
+> NET: joined as peer 356500062 seed 4242
+8989c8990
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57471".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_49952".
+8997c8998
+< NET: server listening on 127.0.0.1:44818 seed 4242
+---
+> NET: server listening on 127.0.0.1:33696 seed 4242
+9001,9004c9002,9005
+< NET: login accepted for peer 1063320737 (debug)
+< NET: joined as peer 1063320737 seed 4242
+< NET: login accepted for peer 837781580 (debug)
+< NET: joined as peer 837781580 seed 4242
+---
+> NET: login accepted for peer 484225869 (debug)
+> NET: joined as peer 484225869 seed 4242
+> NET: login accepted for peer 501802947 (debug)
+> NET: joined as peer 501802947 seed 4242
+9138c9139
+< ERROR: Couldn't open directory at path "user://test_net_auth_profiles_57792".
+---
+> ERROR: Couldn't open directory at path "user://test_net_auth_profiles_50067".
+9146c9147
+< NET: server listening on 127.0.0.1:43420 seed 4242
+---
+> NET: server listening on 127.0.0.1:25812 seed 4242
+9148c9149
+< NET: refused peer 268926566 (dev login refused (dev_disabled))
+---
+> NET: refused peer 1229785590 (dev login refused (dev_disabled))
+9158c9159
+< ERROR: Couldn't open directory at path "user://test_net_auth_profiles_57792".
+---
+> ERROR: Couldn't open directory at path "user://test_net_auth_profiles_50067".
+9168c9169
+< NET: server listening on 127.0.0.1:35966 seed 4242
+---
+> NET: server listening on 127.0.0.1:30608 seed 4242
+9170,9171c9171,9172
+< NET: login accepted for peer 154633989 (debug)
+< NET: joined as peer 154633989 seed 4242
+---
+> NET: login accepted for peer 1017999935 (debug)
+> NET: joined as peer 1017999935 seed 4242
+9174,9175c9175,9176
+< NET: login accepted for peer 523461047 (debug)
+< NET: joined as peer 523461047 seed 4242
+---
+> NET: login accepted for peer 1792569479 (debug)
+> NET: joined as peer 1792569479 seed 4242
+9177c9178
+< NET: refused peer 1386215133 (player id in use)
+---
+> NET: refused peer 795400335 (player id in use)
+9181c9182
+< NET: server listening on 127.0.0.1:40653 seed 4242
+---
+> NET: server listening on 127.0.0.1:36350 seed 4242
+9183c9184
+< NET: refused peer 416688121 (steam login refused (invalid_ticket))
+---
+> NET: refused peer 1700367203 (steam login refused (invalid_ticket))
+9188,9189c9189,9190
+< NET: login accepted for peer 381339631 (steam)
+< NET: joined as peer 381339631 seed 4242
+---
+> NET: login accepted for peer 796252037 (steam)
+> NET: joined as peer 796252037 seed 4242
+9196c9197
+< NET: refused peer 1302297548 (player already had a run in this raid)
+---
+> NET: refused peer 1565990743 (player already had a run in this raid)
+9199,9201c9200,9202
+< NET: server listening on 127.0.0.1:27554 seed 4242
+< NET: login accepted for peer 1017029376 (steam)
+< NET: joined as peer 1017029376 seed 4242
+---
+> NET: server listening on 127.0.0.1:24845 seed 4242
+> NET: login accepted for peer 217826230 (steam)
+> NET: joined as peer 217826230 seed 4242
+9203,9204c9204,9205
+< NET: login accepted for peer 317306364 (steam)
+< NET: joined as peer 317306364 seed 4242
+---
+> NET: login accepted for peer 1452141744 (steam)
+> NET: joined as peer 1452141744 seed 4242
+9206c9207
+< NET: refused peer 485742233 (player id in use)
+---
+> NET: refused peer 1863204810 (player id in use)
+9209c9210
+< NET: peer 1017029376 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 217826230 left mid-raid; its avatar stays in the raid
+9211c9212
+< NET: refused peer 920912898 (steam login refused (invalid_ticket))
+---
+> NET: refused peer 1490425998 (steam login refused (invalid_ticket))
+9214,9215c9215,9216
+< NET: peer 1793648656 reattached to its avatar
+< NET: joined as peer 1017029376 seed 4242
+---
+> NET: peer 1006119884 reattached to its avatar
+> NET: joined as peer 217826230 seed 4242
+9217c9218
+< NET: refused peer 705311775 (dev login refused (dev_disabled))
+---
+> NET: refused peer 156264954 (dev login refused (dev_disabled))
+9222c9223
+< NET: server listening on 127.0.0.1:31944 seed 4242
+---
+> NET: server listening on 127.0.0.1:34300 seed 4242
+9224c9225
+< NET: refused peer 1420975226 (steam login refused (unavailable))
+---
+> NET: refused peer 93371468 (steam login refused (unavailable))
+9231c9232
+< NET: server listening on 127.0.0.1:31962 seed 4242
+---
+> NET: server listening on 127.0.0.1:44108 seed 4242
+9234,9235c9235,9236
+< NET: login accepted for peer 450528454 (steam)
+< NET: joined as peer 450528454 seed 4242
+---
+> NET: login accepted for peer 996090601 (steam)
+> NET: joined as peer 996090601 seed 4242
+9247c9248
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57814".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50079".
+9254c9255
+< NET: server listening on 127.0.0.1:43696 seed 4242
+---
+> NET: server listening on 127.0.0.1:43811 seed 4242
+9258,9261c9259,9262
+< NET: login accepted for peer 1169398995 (debug)
+< NET: joined as peer 1169398995 seed 4242
+< NET: login accepted for peer 583442604 (debug)
+< NET: joined as peer 583442604 seed 4242
+---
+> NET: login accepted for peer 1512262549 (debug)
+> NET: joined as peer 1512262549 seed 4242
+> NET: login accepted for peer 395713646 (debug)
+> NET: joined as peer 395713646 seed 4242
+9265c9266
+< PASS: the server charge equals an offline FlashlightBattery run for the same ticks (0.9895139 vs 0.9895139)
+---
+> PASS: the server charge equals an offline FlashlightBattery run for the same ticks (0.9894444 vs 0.9894444)
+9292c9293
+< PASS: B's server charge drained (0.96201)
+---
+> PASS: B's server charge drained (0.96208)
+9294c9295
+< PASS: the drained charge is in B's server profile (0.96201)
+---
+> PASS: the drained charge is in B's server profile (0.96208)
+9328c9329
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57881".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50107".
+9335c9336
+< NET: server listening on 127.0.0.1:29076 seed 4242
+---
+> NET: server listening on 127.0.0.1:23624 seed 4242
+9339,9342c9340,9343
+< NET: login accepted for peer 99611326 (debug)
+< NET: joined as peer 99611326 seed 4242
+< NET: login accepted for peer 1595572647 (debug)
+< NET: joined as peer 1595572647 seed 4242
+---
+> NET: login accepted for peer 601302664 (debug)
+> NET: joined as peer 601302664 seed 4242
+> NET: login accepted for peer 903544433 (debug)
+> NET: joined as peer 903544433 seed 4242
+9360,9361c9361,9362
+< NET: login accepted for peer 1176780536 (debug)
+< NET: joined as peer 1176780536 seed 4242
+---
+> NET: login accepted for peer 1183462210 (debug)
+> NET: joined as peer 1183462210 seed 4242
+9366c9367
+< NET: peer 1595572647 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 903544433 left mid-raid; its avatar stays in the raid
+9368,9369c9369,9370
+< NET: peer 167062321 reattached to its avatar
+< NET: joined as peer 1595572647 seed 4242
+---
+> NET: peer 929280435 reattached to its avatar
+> NET: joined as peer 903544433 seed 4242
+9374c9375
+< NET: peer 167062321 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 929280435 left mid-raid; its avatar stays in the raid
+9383,9384c9384,9385
+< NET: peer 1800816951 reattached to its avatar
+< NET: joined as peer 1595572647 seed 4242
+---
+> NET: peer 1953088243 reattached to its avatar
+> NET: joined as peer 903544433 seed 4242
+9391c9392
+< NET: refused peer 582993136 (protocol mismatch (client 17, server 18))
+---
+> NET: refused peer 456105602 (protocol mismatch (client 17, server 18))
+9398c9399
+< NET: peer 1176780536 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1183462210 left mid-raid; its avatar stays in the raid
+9405c9406
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57896".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50114".
+9413c9414
+< NET: server listening on 127.0.0.1:25813 seed 4242
+---
+> NET: server listening on 127.0.0.1:38822 seed 4242
+9417,9420c9418,9421
+< NET: login accepted for peer 488512727 (debug)
+< NET: joined as peer 488512727 seed 4242
+< NET: login accepted for peer 1730287075 (debug)
+< NET: joined as peer 1730287075 seed 4242
+---
+> NET: login accepted for peer 391986472 (debug)
+> NET: joined as peer 391986472 seed 4242
+> NET: login accepted for peer 1562336427 (debug)
+> NET: joined as peer 1562336427 seed 4242
+9427,9438c9428,9439
+< NET: login accepted for peer 1865129385 (debug)
+< NET: joined as peer 1865129385 seed 4242
+< NET: login accepted for peer 682332147 (debug)
+< NET: joined as peer 682332147 seed 4242
+< NET: login accepted for peer 89207582 (debug)
+< NET: joined as peer 89207582 seed 4242
+< NET: login accepted for peer 99377678 (debug)
+< NET: joined as peer 99377678 seed 4242
+< NET: login accepted for peer 1726606912 (debug)
+< NET: joined as peer 1726606912 seed 4242
+< NET: login accepted for peer 347769600 (debug)
+< NET: joined as peer 347769600 seed 4242
+---
+> NET: login accepted for peer 1419884871 (debug)
+> NET: joined as peer 1419884871 seed 4242
+> NET: login accepted for peer 303116009 (debug)
+> NET: joined as peer 303116009 seed 4242
+> NET: login accepted for peer 1671253325 (debug)
+> NET: joined as peer 1671253325 seed 4242
+> NET: login accepted for peer 710268763 (debug)
+> NET: joined as peer 710268763 seed 4242
+> NET: login accepted for peer 778475365 (debug)
+> NET: joined as peer 778475365 seed 4242
+> NET: login accepted for peer 1191515309 (debug)
+> NET: joined as peer 1191515309 seed 4242
+9472c9473
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_57956".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50162".
+9480c9481
+< NET: server listening on 127.0.0.1:43466 seed 4242
+---
+> NET: server listening on 127.0.0.1:44112 seed 4242
+9484,9497c9485,9498
+< NET: login accepted for peer 1842942517 (debug)
+< NET: joined as peer 1842942517 seed 4242
+< NET: login accepted for peer 1734681107 (debug)
+< NET: joined as peer 1734681107 seed 4242
+< PASS: N15: peer 1842942517's server avatar holds only the pistol, magazine full (no default SMG)
+< PASS: N15: peer 1842942517 carries the kit's bag
+< PASS: N15: peer 1842942517 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+< PASS: PvP: peer 1842942517's bullets hit players too
+< PASS: peer 1842942517's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+< PASS: N15: peer 1734681107's server avatar holds only the pistol, magazine full (no default SMG)
+< PASS: N15: peer 1734681107 carries the kit's bag
+< PASS: N15: peer 1734681107 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+< PASS: PvP: peer 1734681107's bullets hit players too
+< PASS: peer 1734681107's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+---
+> NET: login accepted for peer 1668408398 (debug)
+> NET: joined as peer 1668408398 seed 4242
+> NET: login accepted for peer 1659232320 (debug)
+> NET: joined as peer 1659232320 seed 4242
+> PASS: N15: peer 1659232320's server avatar holds only the pistol, magazine full (no default SMG)
+> PASS: N15: peer 1659232320 carries the kit's bag
+> PASS: N15: peer 1659232320 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+> PASS: PvP: peer 1659232320's bullets hit players too
+> PASS: peer 1659232320's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+> PASS: N15: peer 1668408398's server avatar holds only the pistol, magazine full (no default SMG)
+> PASS: N15: peer 1668408398 carries the kit's bag
+> PASS: N15: peer 1668408398 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+> PASS: PvP: peer 1668408398's bullets hit players too
+> PASS: peer 1668408398's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+9501,9507c9502,9508
+< PASS: shot 0 fired on the forged frame (seq 109, event seq 109)
+< PASS: shot 0: the server's direction is the forged aim plus the salted roll (0.003105 rad, salted 0.003105 rad)
+< PASS: shot 1 fired on the forged frame (seq 128, event seq 128)
+< PASS: shot 1: the server's direction is the forged aim plus the salted roll (-0.007073 rad, salted -0.007073 rad)
+< PASS: shot 2 fired on the forged frame (seq 147, event seq 147)
+< PASS: shot 2: the server's direction is the forged aim plus the salted roll (0.005078 rad, salted 0.005078 rad)
+< PASS: the unsalted cancel fails: the shots miss the intended line by up to 0.014612 rad
+---
+> PASS: shot 0 fired on the forged frame (seq 108, event seq 108)
+> PASS: shot 0: the server's direction is the forged aim plus the salted roll (-0.013314 rad, salted -0.013314 rad)
+> PASS: shot 1 fired on the forged frame (seq 126, event seq 126)
+> PASS: shot 1: the server's direction is the forged aim plus the salted roll (-0.014083 rad, salted -0.014083 rad)
+> PASS: shot 2 fired on the forged frame (seq 144, event seq 144)
+> PASS: shot 2: the server's direction is the forged aim plus the salted roll (0.000661 rad, salted 0.000661 rad)
+> PASS: the unsalted cancel fails: the shots miss the intended line by up to 0.007690 rad
+9509c9510
+< ERROR: Attempt to call RPC with unknown peer ID: 1734681107.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 1668408398.
+9514c9515
+< ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1734681107. Mode is "authority", authority is 1.
+---
+> ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1668408398. Mode is "authority", authority is 1.
+9516c9517
+< ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1842942517. Mode is "authority", authority is 1.
+---
+> ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1659232320. Mode is "authority", authority is 1.
+9575c9576
+< PASS: S2.4: the salt is in none of 661 outbox payloads (0 found)
+---
+> PASS: S2.4: the salt is in none of 658 outbox payloads (0 found)
+9597c9598
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58083".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50221".
+9605c9606
+< NET: server listening on 127.0.0.1:43244 seed 4242
+---
+> NET: server listening on 127.0.0.1:26719 seed 4242
+9609,9612c9610,9613
+< NET: login accepted for peer 1466025995 (debug)
+< NET: joined as peer 1466025995 seed 4242
+< NET: login accepted for peer 378457138 (debug)
+< NET: joined as peer 378457138 seed 4242
+---
+> NET: login accepted for peer 1513719601 (debug)
+> NET: joined as peer 1513719601 seed 4242
+> NET: login accepted for peer 2023968829 (debug)
+> NET: joined as peer 2023968829 seed 4242
+9658c9659
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58164".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50245".
+9667c9668
+< NET: server listening on 127.0.0.1:40474 seed 4
+---
+> NET: server listening on 127.0.0.1:24649 seed 4
+9671,9674c9672,9675
+< NET: login accepted for peer 210636360 (debug)
+< NET: joined as peer 210636360 seed 4
+< NET: login accepted for peer 231964497 (debug)
+< NET: joined as peer 231964497 seed 4
+---
+> NET: login accepted for peer 150728710 (debug)
+> NET: joined as peer 150728710 seed 4
+> NET: login accepted for peer 6502484 (debug)
+> NET: joined as peer 6502484 seed 4
+9693c9694
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58164".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50245".
+9705c9706
+< NET: server listening on 127.0.0.1:28572 seed 9
+---
+> NET: server listening on 127.0.0.1:21883 seed 9
+9709,9712c9710,9713
+< NET: login accepted for peer 588151351 (debug)
+< NET: joined as peer 588151351 seed 9
+< NET: login accepted for peer 954302533 (debug)
+< NET: joined as peer 954302533 seed 9
+---
+> NET: login accepted for peer 308030700 (debug)
+> NET: joined as peer 308030700 seed 9
+> NET: login accepted for peer 2065052391 (debug)
+> NET: joined as peer 2065052391 seed 9
+9723c9724
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58164".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50245".
+9734c9735
+< NET: server listening on 127.0.0.1:36395 seed 12
+---
+> NET: server listening on 127.0.0.1:38302 seed 12
+9738,9741c9739,9742
+< NET: login accepted for peer 1951588040 (debug)
+< NET: joined as peer 1951588040 seed 12
+< NET: login accepted for peer 842471926 (debug)
+< NET: joined as peer 842471926 seed 12
+---
+> NET: login accepted for peer 1068427826 (debug)
+> NET: joined as peer 1068427826 seed 12
+> NET: login accepted for peer 893516425 (debug)
+> NET: joined as peer 893516425 seed 12
+9752c9753
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58164".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50245".
+9763c9764
+< NET: server listening on 127.0.0.1:40521 seed 4242
+---
+> NET: server listening on 127.0.0.1:39999 seed 4242
+9767,9770c9768,9771
+< NET: login accepted for peer 1792058703 (debug)
+< NET: joined as peer 1792058703 seed 4242
+< NET: login accepted for peer 2122897922 (debug)
+< NET: joined as peer 2122897922 seed 4242
+---
+> NET: login accepted for peer 929630826 (debug)
+> NET: joined as peer 929630826 seed 4242
+> NET: login accepted for peer 6379135 (debug)
+> NET: joined as peer 6379135 seed 4242
+9774c9775
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58164".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50245".
+9787c9788
+< NET: server listening on 127.0.0.1:40230 seed 10
+---
+> NET: server listening on 127.0.0.1:35951 seed 10
+9791,9794c9792,9795
+< NET: login accepted for peer 1576556829 (debug)
+< NET: joined as peer 1576556829 seed 10
+< NET: login accepted for peer 1890182139 (debug)
+< NET: joined as peer 1890182139 seed 10
+---
+> NET: login accepted for peer 559964253 (debug)
+> NET: joined as peer 559964253 seed 10
+> NET: login accepted for peer 526349481 (debug)
+> NET: joined as peer 526349481 seed 10
+9821c9822
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_58994".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50254".
+9828c9829
+< NET: server listening on 127.0.0.1:20905 seed 4242
+---
+> NET: server listening on 127.0.0.1:23631 seed 4242
+9832,9835c9833,9836
+< NET: login accepted for peer 371880240 (debug)
+< NET: joined as peer 371880240 seed 4242
+< NET: login accepted for peer 982948005 (debug)
+< NET: joined as peer 982948005 seed 4242
+---
+> NET: login accepted for peer 1198140386 (debug)
+> NET: joined as peer 1198140386 seed 4242
+> NET: login accepted for peer 1311480061 (debug)
+> NET: joined as peer 1311480061 seed 4242
+9860,9861c9861,9862
+< NET: server listening on 127.0.0.1:21572 seed 4242
+< PASS: server started (port 21572)
+---
+> NET: server listening on 127.0.0.1:29836 seed 4242
+> PASS: server started (port 29836)
+9864,9865c9865,9866
+< NET: login accepted for peer 236166572 (debug)
+< NET: joined as peer 236166572 seed 4242
+---
+> NET: login accepted for peer 706464806 (debug)
+> NET: joined as peer 706464806 seed 4242
+9869,9870c9870,9871
+< NET: login accepted for peer 15829445 (debug)
+< NET: joined as peer 15829445 seed 4242
+---
+> NET: login accepted for peer 2085448225 (debug)
+> NET: joined as peer 2085448225 seed 4242
+9879c9880
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9884c9885
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9889c9890
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9894c9895
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9899c9900
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9904c9905
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9912c9913
+< ---- fullraid_server_59009_47683.log ----
+---
+> ---- fullraid_server_50282_12392.log ----
+9922,9924c9923,9925
+< NET: server listening on 127.0.0.1:21572 seed 4242
+< NET: login accepted for peer 236166572 (debug)
+< NET: login accepted for peer 15829445 (debug)
+---
+> NET: server listening on 127.0.0.1:29836 seed 4242
+> NET: login accepted for peer 706464806 (debug)
+> NET: login accepted for peer 2085448225 (debug)
+9928c9929
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9933c9934
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9938c9939
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9943c9944
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9948c9949
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9953c9954
+< ERROR: Attempt to call RPC with unknown peer ID: 236166572.
+---
+> ERROR: Attempt to call RPC with unknown peer ID: 706464806.
+9958,9960c9959,9961
+< ---- end fullraid_server_59009_47683.log ----
+< PASS: fullraid_server_59009_47683.log has no script or parse errors
+< ---- fullraid_hunter_59009_47683.log ----
+---
+> ---- end fullraid_server_50282_12392.log ----
+> PASS: fullraid_server_50282_12392.log has no script or parse errors
+> ---- fullraid_hunter_50282_12392.log ----
+9963c9964
+< NET: joined as peer 15829445 seed 4242
+---
+> NET: joined as peer 2085448225 seed 4242
+9966,9968c9967,9969
+< ---- end fullraid_hunter_59009_47683.log ----
+< PASS: fullraid_hunter_59009_47683.log has no script or parse errors
+< ---- fullraid_victim_59009_47683.log ----
+---
+> ---- end fullraid_hunter_50282_12392.log ----
+> PASS: fullraid_hunter_50282_12392.log has no script or parse errors
+> ---- fullraid_victim_50282_12392.log ----
+9971c9972
+< NET: joined as peer 236166572 seed 4242
+---
+> NET: joined as peer 706464806 seed 4242
+9974,9975c9975,9976
+< ---- end fullraid_victim_59009_47683.log ----
+< PASS: fullraid_victim_59009_47683.log has no script or parse errors
+---
+> ---- end fullraid_victim_50282_12392.log ----
+> PASS: fullraid_victim_50282_12392.log has no script or parse errors
+10023c10024
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_59395".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50293".
+10031c10032
+< NET: server listening on 127.0.0.1:43637 seed 4242
+---
+> NET: server listening on 127.0.0.1:42353 seed 4242
+10035,10038c10036,10039
+< NET: login accepted for peer 1799269360 (debug)
+< NET: joined as peer 1799269360 seed 4242
+< NET: login accepted for peer 1560348987 (debug)
+< NET: joined as peer 1560348987 seed 4242
+---
+> NET: login accepted for peer 57236464 (debug)
+> NET: joined as peer 57236464 seed 4242
+> NET: login accepted for peer 1570325582 (debug)
+> NET: joined as peer 1570325582 seed 4242
+10050,10051c10051,10052
+< PASS: fixture: B walked right to x 447.7
+< PASS: fixture: before the wall A sees B at x 448 and draws it
+---
+> PASS: fixture: B walked right to x 445.7
+> PASS: fixture: before the wall A sees B at x 446 and draws it
+10055c10056
+< PASS: fixture: the wall hid B from A at every tick of the interval (B at x 460)
+---
+> PASS: fixture: the wall hid B from A at every tick of the interval (B at x 458)
+10057,10059c10058,10060
+< PASS: S3.1: the interval opens at the GONE for B (tick 198), sent and received; that one is exempt
+< PASS: S3.1: no N7a leak of B in the viewer's outbox, ticks 198-304 (42 payloads, 4 events checked; 0 leaks)
+< PASS: S3.1: no N7a leak of B in what the viewer's client received, ticks 198-304 (40 snapshots and events; 0 leaks)
+---
+> PASS: S3.1: the interval opens at the GONE for B (tick 195), sent and received; that one is exempt
+> PASS: S3.1: no N7a leak of B in the viewer's outbox, ticks 195-300 (42 payloads, 4 events checked; 0 leaks)
+> PASS: S3.1: no N7a leak of B in what the viewer's client received, ticks 195-300 (40 snapshots and events; 0 leaks)
+10065c10066
+< PASS: S3.2: B left A's sight: one GONE (tick 387), and A has no B puppet from that moment
+---
+> PASS: S3.2: B left A's sight: one GONE (tick 384), and A has no B puppet from that moment
+10068,10069c10069,10070
+< PASS: fixture: 26 held snapshots built before the GONE list B and are newer than A's newest (306)
+< PASS: S3.3: 26 snapshots built before the GONE (ticks 309-384), delivered after it, were applied (A's newest became 384) and did not bring B's puppet back
+---
+> PASS: fixture: 26 held snapshots built before the GONE list B and are newer than A's newest (303)
+> PASS: S3.3: 26 snapshots built before the GONE (ticks 306-381), delivered after it, were applied (A's newest became 381) and did not bring B's puppet back
+10072c10073
+< PASS: fixture: B (x 709) is outside A's sight and within 900 px of A
+---
+> PASS: fixture: B (x 707) is outside A's sight and within 900 px of A
+10075,10077c10076,10078
+< PASS: S3.4: the entry is [kind, tick, bullet id, position, velocity]: no shooter id, no seq (A did not move: [7, 475, 4, (604.1692, 396.727), (-899.9781, 6.281604)])
+< PASS: S3.4: it enters at (604.1692, 396.727), inside A's sight, one tick past the edge (from (619.1688, 396.6223); B at (709.166, 415.9253))
+< PASS: F2: the entry's position is the bullet's at the entry's tick on the spawn's timeline (spawn [469, (694.167, 396.0988)]; entry tick 475 at (604.1692, 396.727))
+---
+> PASS: S3.4: the entry is [kind, tick, bullet id, position, velocity]: no shooter id, no seq (A did not move: [7, 471, 4, (602.1, 396.8363), (-899.9698, 7.367974)])
+> PASS: S3.4: it enters at (602.1, 396.8363), inside A's sight, one tick past the edge (from (617.0995, 396.7135); B at (707.0961, 415.9253))
+> PASS: F2: the entry's position is the bullet's at the entry's tick on the spawn's timeline (spawn [465, (692.0971, 396.0995)]; entry tick 471 at (602.1, 396.8363))
+10079c10080
+< PASS: S3.5: B's hit on A: A's HP 100 -> 82, and A got one DAMAGE [kind, tick, 18, direction (-0.999976, 0.00698)], nothing else
+---
+> PASS: S3.5: B's hit on A: A's HP 100 -> 82, and A got one DAMAGE [kind, tick, 18, direction (-0.999966, 0.008187)], nothing else
+10081,10082c10082,10083
+< PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in the viewer's outbox, ticks 388-509 (46 payloads, 4 events checked; 0 leaks)
+< PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in what the viewer's client received, ticks 388-509 (44 snapshots and events; 0 leaks)
+---
+> PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in the viewer's outbox, ticks 385-505 (46 payloads, 4 events checked; 0 leaks)
+> PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in what the viewer's client received, ticks 385-505 (44 snapshots and events; 0 leaks)
+10086,10088c10087,10089
+< PASS: F1: A got one BULLET_ENTER, at the first position clear of the margin, on the spawn's timeline ([[7, 523, 5, (600.0017, 395.6993), (-899.8979, -13.5583)]])
+< PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in the viewer's outbox, ticks 519-557 (18 payloads, 4 events checked; 0 leaks)
+< PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in what the viewer's client received, ticks 519-557 (17 snapshots and events; 0 leaks)
+---
+> PASS: F1: A got one BULLET_ENTER, at the first position clear of the margin, on the spawn's timeline ([[7, 518, 5, (600.0009, 396.0834), (-899.95, 9.486125)]])
+> PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in the viewer's outbox, ticks 515-552 (18 payloads, 4 events checked; 0 leaks)
+> PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in what the viewer's client received, ticks 515-552 (17 snapshots and events; 0 leaks)
+10091,10092c10092,10093
+< NET: login accepted for peer 2059567498 (debug)
+< NET: joined as peer 2059567498 seed 4242
+---
+> NET: login accepted for peer 1448563342 (debug)
+> NET: joined as peer 1448563342 seed 4242
+10095c10096
+< PASS: F4: C got no hit for bullet 6 and one BULLET_DESPAWN where it left C's sight (tick 612, at (618.9949, 394.3102); the hit on B at tick 618)
+---
+> PASS: F4: C got no hit for bullet 6 and one BULLET_DESPAWN where it left C's sight (tick 609, at (618.9989, 396.4484); the hit on B at tick 615)
+10098,10099c10099,10100
+< PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in the viewer's outbox, ticks 569-624 (24 payloads, 2 events checked; 0 leaks)
+< PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in what the viewer's client received, ticks 569-624 (22 snapshots and events; 0 leaks)
+---
+> PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in the viewer's outbox, ticks 564-621 (24 payloads, 2 events checked; 0 leaks)
+> PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in what the viewer's client received, ticks 564-621 (22 snapshots and events; 0 leaks)
+10102c10103
+< PASS: fixture: C is killed in action (server tick 624)
+---
+> PASS: fixture: C is killed in action (server tick 621)
+10105c10106
+< PASS: F7: the dead C got one GONE for A at its next snapshot (tick 627; KIA at 624) and no longer draws A
+---
+> PASS: F7: the dead C got one GONE for A at its next snapshot (tick 624; KIA at 621) and no longer draws A
+10109,10111c10110,10112
+< PASS: fixture: A's sight (test-computed) reached B at tick 731
+< PASS: S3.2: B entered A's sight at tick 731; the first snapshot after it (tick 732) lists B
+< PASS: S3.3: that snapshot (built after the GONE at 387) reached A and re-created B's puppet
+---
+> PASS: fixture: A's sight (test-computed) reached B at tick 728
+> PASS: S3.2: B entered A's sight at tick 728; the first snapshot after it (tick 729) lists B
+> PASS: S3.3: that snapshot (built after the GONE at 384) reached A and re-created B's puppet
+10113c10114
+< NET: peer 1799269360 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1570325582 left mid-raid; its avatar stays in the raid
+10185c10186
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_59546".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50347".
+10192c10193
+< NET: server listening on 127.0.0.1:27922 seed 4242
+---
+> NET: server listening on 127.0.0.1:40842 seed 4242
+10195c10196
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_59546".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50347".
+10202c10203
+< NET: server listening on 127.0.0.1:30447 seed 4242
+---
+> NET: server listening on 127.0.0.1:22933 seed 4242
+10207c10208
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_59546".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50347".
+10215c10216
+< NET: server listening on 127.0.0.1:44451 seed 4242
+---
+> NET: server listening on 127.0.0.1:44323 seed 4242
+10219,10222c10220,10223
+< NET: login accepted for peer 159794673 (debug)
+< NET: joined as peer 159794673 seed 4242
+< NET: login accepted for peer 1457183068 (debug)
+< NET: joined as peer 1457183068 seed 4242
+---
+> NET: login accepted for peer 851120454 (debug)
+> NET: joined as peer 851120454 seed 4242
+> NET: login accepted for peer 226879224 (debug)
+> NET: joined as peer 226879224 seed 4242
+10243c10244
+< PASS: both takes are queued before the server tick runs, the higher peer id's (1457183068) first
+---
+> PASS: both takes are queued before the server tick runs, the higher peer id's (851120454) first
+10245c10246
+< PASS: S5.2: exactly the lower peer id (159794673) got the battery
+---
+> PASS: S5.2: exactly the lower peer id (226879224) got the battery
+10290,10291c10291,10292
+< PASS: fixture: A carries its real loadout (rifle) and vest, a bandage in the pouch ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"vest": 1 })
+< PASS: S5.4: A's body holds everything it carried and wore ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"vest": 1 })
+---
+> PASS: fixture: A carries its real loadout (rifle) and vest, a bandage in the pouch ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"battery": 2, &"vest": 1 })
+> PASS: S5.4: A's body holds everything it carried and wore ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"battery": 2, &"vest": 1 })
+10293c10294
+< NET: raid result KILLED IN ACTION, extract -, 5 item lines (544 cr), 0 XP, 0 kills
+---
+> NET: raid result KILLED IN ACTION, extract -, 6 item lines (584 cr), 0 XP, 0 kills
+10305c10306
+< PASS: fixture: B jumped on the server (70.9 px)
+---
+> PASS: fixture: B jumped on the server (71.4 px)
+10313c10314
+< NET: peer 159794673 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 851120454 left mid-raid; its avatar stays in the raid
+10330c10331
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_59669".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50412".
+10338c10339
+< NET: server listening on 127.0.0.1:42682 seed 4242
+---
+> NET: server listening on 127.0.0.1:38774 seed 4242
+10342,10345c10343,10346
+< NET: login accepted for peer 1531173773 (debug)
+< NET: joined as peer 1531173773 seed 4242
+< NET: login accepted for peer 2089676576 (debug)
+< NET: joined as peer 2089676576 seed 4242
+---
+> NET: login accepted for peer 780778334 (debug)
+> NET: joined as peer 780778334 seed 4242
+> NET: login accepted for peer 726909857 (debug)
+> NET: joined as peer 726909857 seed 4242
+10347,10348c10348,10349
+< NET: login accepted for peer 1467074624 (debug)
+< NET: joined as peer 1467074624 seed 4242
+---
+> NET: login accepted for peer 1535659111 (debug)
+> NET: joined as peer 1535659111 seed 4242
+10417c10418
+< PASS: C drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 751, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
+---
+> PASS: C drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 752, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
+10455c10456
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_59764".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50473".
+10464c10465
+< NET: server listening on 127.0.0.1:44409 seed 4242
+---
+> NET: server listening on 127.0.0.1:41558 seed 4242
+10468,10471c10469,10472
+< NET: login accepted for peer 668846711 (debug)
+< NET: joined as peer 668846711 seed 4242
+< NET: login accepted for peer 9246146 (debug)
+< NET: joined as peer 9246146 seed 4242
+---
+> NET: login accepted for peer 1937132781 (debug)
+> NET: joined as peer 1937132781 seed 4242
+> NET: login accepted for peer 4135409 (debug)
+> NET: joined as peer 4135409 seed 4242
+10480c10481
+< PASS: fixture: B walked right to x 506
+---
+> PASS: fixture: B walked right to x 508
+10483c10484
+< PASS: noticing: with both flashlights off, a gunner 168 px from A and 153 px from B (dark notice range 132 px) notices neither
+---
+> PASS: noticing: with both flashlights off, a gunner 168 px from A and 155 px from B (dark notice range 132 px) notices neither
+10486c10487
+< PASS: fixture: A killed gunner 1 on the server (5 shots)
+---
+> PASS: fixture: A killed gunner 1 on the server (4 shots)
+10492c10493
+< PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 294), and its body entry [id, GUNNER, position] from that snapshot on (first at 294; 8 snapshots, positions right)
+---
+> PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 294), and its body entry [id, GUNNER, position] from that snapshot on (first at 294; 4 snapshots, positions right)
+10495,10500c10496,10501
+< PASS: fixture: B walked right to x 495
+< PASS: fixture: the gunner's candidates are both avatars (first registered: A), and both are well inside its lit notice range
+< PASS: S4.1: the gunner engaged and damaged the nearer avatar B (110 px; HP 100 -> 84, 8 per bullet), not the first registered, and the farther one kept 100 HP
+< PASS: S4.1: B's client got 2 DAMAGE events (amount and direction only) and the gunner's shots as spawns naming mob 2
+< PASS: D2: B's client draws mob 2 as a GUNNER puppet at its server position (off by 0.00 px)
+< PASS: D2: B's client drew 2 cosmetic bullets for the gunner's shots (a mob's spawn is never the own shot)
+---
+> PASS: fixture: B walked right to x 492
+> PASS: fixture: the gunner's candidates are both avatars (first registered: B), and both are well inside its lit notice range
+> PASS: S4.1: the gunner engaged and damaged the nearer avatar A (110 px; HP 100 -> 84, 8 per bullet), not the first registered, and the farther one kept 100 HP
+> PASS: S4.1: A's client got 2 DAMAGE events (amount and direction only) and the gunner's shots as spawns naming mob 2
+> PASS: D2: A's client draws mob 2 as a GUNNER puppet at its server position (off by 0.00 px)
+> PASS: D2: A's client drew 2 cosmetic bullets for the gunner's shots (a mob's spawn is never the own shot)
+10502c10503
+< PASS: fixture: the gunner, moved out of A's sight, has not fired and is known to A no more (1 GONE before tick 433)
+---
+> PASS: fixture: the gunner, moved out of A's sight, has not fired and is known to A no more (1 GONE before tick 422)
+10508,10511c10509,10512
+< PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 433-500 (32 payloads, 9 events checked; 0 leaks)
+< PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 433-500 (31 snapshots and events; 0 leaks)
+< PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 433-500 (32 payloads, 9 events checked; 0 leaks)
+< PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 433-500 (31 snapshots and events; 0 leaks)
+---
+> PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 422-489 (34 payloads, 9 events checked; 0 leaks)
+> PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 422-489 (32 snapshots and events; 0 leaks)
+> PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 422-489 (34 payloads, 9 events checked; 0 leaks)
+> PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 422-489 (32 snapshots and events; 0 leaks)
+10518,10519c10519,10520
+< PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 517-561 (16 payloads, 0 events checked; 0 leaks)
+< PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 517-561 (15 snapshots and events; 0 leaks)
+---
+> PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 505-549 (16 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 505-549 (15 snapshots and events; 0 leaks)
+10522,10525c10523,10526
+< PASS: fixture: the gunner (every sample point out of A's sight at all 67 ticks) fired 3 shots, each from a muzzle inside A's sight rect (first at (609.4197, 396.25))
+< PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 28.1 px from its position)
+< PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 571-638 (32 payloads, 9 events checked; 0 leaks)
+< PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 571-638 (31 snapshots and events; 0 leaks)
+---
+> PASS: fixture: the gunner (every sample point out of A's sight at all 67 ticks) fired 3 shots, each from a muzzle inside A's sight rect (first at (609.4439, 396.7903))
+> PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 27.6 px from its position)
+> PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 559-626 (32 payloads, 9 events checked; 0 leaks)
+> PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 559-626 (31 snapshots and events; 0 leaks)
+10534,10535c10535,10536
+< PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 792-893 (38 payloads, 3 events checked; 0 leaks)
+< PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 792-893 (37 snapshots and events; 0 leaks)
+---
+> PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 780-881 (39 payloads, 3 events checked; 0 leaks)
+> PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 780-881 (37 snapshots and events; 0 leaks)
+10539c10540
+< PASS: fixture: the gunner (x 624.0, out of A's sight at all 22 ticks it lived) died as body 3, one of whose points is in A's sight
+---
+> PASS: fixture: the gunner (x 624.0, out of A's sight at all 24 ticks it lived) died as body 3, one of whose points is in A's sight
+10541,10542c10542,10543
+< PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1079-1101 (9 payloads, 0 events checked; 0 leaks)
+< PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1079-1101 (8 snapshots and events; 0 leaks)
+---
+> PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1068-1092 (10 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1068-1092 (9 snapshots and events; 0 leaks)
+10550,10557c10551,10558
+< PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1123-1184 (22 payloads, 1 events checked; 0 leaks)
+< PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1123-1184 (21 snapshots and events; 0 leaks)
+< PASS: fixture: vent crawler 32 was out of A's sight from its first recorded tick 1125 to 1184
+< PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1125-1184 (21 payloads, 0 events checked; 0 leaks)
+< PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1125-1184 (20 snapshots and events; 0 leaks)
+< PASS: fixture: vent crawler 33 was out of A's sight from its first recorded tick 1125 to 1184
+< PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1125-1184 (21 payloads, 0 events checked; 0 leaks)
+< PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1125-1184 (20 snapshots and events; 0 leaks)
+---
+> PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1114-1175 (22 payloads, 1 events checked; 0 leaks)
+> PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1114-1175 (21 snapshots and events; 0 leaks)
+> PASS: fixture: vent crawler 32 was out of A's sight from its first recorded tick 1116 to 1175
+> PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1116-1175 (21 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1116-1175 (20 snapshots and events; 0 leaks)
+> PASS: fixture: vent crawler 33 was out of A's sight from its first recorded tick 1116 to 1175
+> PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1116-1175 (21 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1116-1175 (20 snapshots and events; 0 leaks)
+10560c10561
+< PASS: D3: the server stalker's player_sees reads every live avatar's eye (a clear ray within 400 px): it sees (80.0, 396.0) only A sees and (744.5001, 395.9253) only B sees, and not (494.5001, -404.0747)
+---
+> PASS: D3: the server stalker's player_sees reads every live avatar's eye (a clear ray within 400 px): it sees (80.0, 396.0) only A sees and (742.4301, 395.9253) only B sees, and not (492.4301, -404.0747)
+10562,10564c10563,10565
+< PASS: D3: the stalker was in the vents at ticks 1186-1335, its sight points in A's sight at every one, and mob_relevant kept it from A
+< PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1186-1335 (53 payloads, 0 events checked; 0 leaks)
+< PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1186-1335 (50 snapshots and events; 0 leaks)
+---
+> PASS: D3: the stalker was in the vents at ticks 1177-1326, its sight points in A's sight at every one, and mob_relevant kept it from A
+> PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1177-1326 (53 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1177-1326 (50 snapshots and events; 0 leaks)
+10570,10571c10571,10572
+< INFO: surge around (184.0, 416.0): server [[(56.0, 416.0), 3769706793], [(408.0, 272.0), 408410779], [(312.0, 416.0), 900525396]], offline [[(56.0, 416.0), 3769706793], [(408.0, 272.0), 408410779], [(312.0, 416.0), 900525396]]
+< PASS: D3: a forced surge spawned 3 crawlers on the server at single player's positions with its loot seeds, for the same origin (184.0, 416.0)
+---
+> INFO: surge around (492.4301, 415.9253): server [[(200.0, 96.0), 3769706793], [(408.0, 272.0), 408410779], [(328.0, 96.0), 900525396]], offline [[(200.0, 96.0), 3769706793], [(408.0, 272.0), 408410779], [(328.0, 96.0), 900525396]]
+> PASS: D3: a forced surge spawned 3 crawlers on the server at single player's positions with its loot seeds, for the same origin (492.4301, 415.9253)
+10573,10575c10574,10580
+< PASS: fixture: 1 of the 3 surge crawlers stayed out of A's sight (origin (184.0, 416.0): the first live avatar's)
+< PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1534-1579 (16 payloads, 0 events checked; 0 leaks)
+< PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1534-1579 (15 snapshots and events; 0 leaks)
+---
+> PASS: fixture: 3 of the 3 surge crawlers stayed out of A's sight (origin (492.4301, 415.9253): the first live avatar's)
+> PASS: S4.2 (d) (surge crawler 34): no N7a leak in A's outbox, ticks 1525-1570 (16 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (d) (surge crawler 34): no N7a leak in what A's client received, ticks 1525-1570 (15 snapshots and events; 0 leaks)
+> PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1525-1570 (16 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1525-1570 (15 snapshots and events; 0 leaks)
+> PASS: S4.2 (d) (surge crawler 36): no N7a leak in A's outbox, ticks 1525-1570 (16 payloads, 0 events checked; 0 leaks)
+> PASS: S4.2 (d) (surge crawler 36): no N7a leak in what A's client received, ticks 1525-1570 (15 snapshots and events; 0 leaks)
+10577,10578c10582,10583
+< PASS: R4: with 30 more gunners near A, A's 4 snapshots since stay within the 1200-byte budget (largest 1180), 184 entries dropped
+< PASS: R4: the cut keeps the nearest (farthest listed 118.0 px, nearest left out 122.0 px): each far gunner A knew got A a GONE in the mob namespace and left its client
+---
+> PASS: R4: with 30 more gunners near A, A's 4 snapshots since stay within the 1200-byte budget (largest 1180), 168 entries dropped
+> PASS: R4: the cut keeps the nearest (farthest listed 114.0 px, nearest left out 118.0 px): each far gunner A knew got A a GONE in the mob namespace and left its client
+10581,10582c10586,10587
+< PASS: D2: A's branch has 9 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
+< PASS: D2: B's branch has 11 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
+---
+> PASS: D2: A's branch has 7 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
+> PASS: D2: B's branch has 9 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
+10584c10589
+< INFO: S4.5 [networked run] snapshot bytes max 1180, p95 788 over 1070 snapshots (largest before the R4 cut 2084; 8 snapshots cut, 184 entries dropped)
+---
+> INFO: S4.5 [networked run] snapshot bytes max 1180, p95 788 over 1065 snapshots (largest before the R4 cut 2012; 8 snapshots cut, 168 entries dropped)
+10586c10591,10601
+< NET: server listening on 127.0.0.1:25507 seed 4242
+---
+> ERROR: Couldn't open directory at path "user://server_profiles".
+>    at: get_files_at (core/io/dir_access.cpp:572)
+>    GDScript backtrace (most recent call first):
+>        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+>        [1] start_server (res://scripts/net/net_raid.gd:239)
+>        [2] perf_start (res://tests/net_harness.gd:221)
+>        [3] scenario_perf_report (res://tests/test_net_mobs.gd:1624)
+>        [4] _initialize (res://tests/test_net_mobs.gd:147)
+>        [5] scenario_snapshot_cut (res://tests/test_net_mobs.gd:1571)
+>        [6] ticks (res://tests/net_harness.gd:135)
+> NET: server listening on 127.0.0.1:30660 seed 4242
+10588,10589c10603,10604
+< INFO: S4.4 [spread] server tick (whole physics frame) p50 3.114 ms, p95 10.834 ms, max 12.147 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
+< INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.789 ms, p95 8.573 ms
+---
+> INFO: S4.4 [spread] server tick (whole physics frame) p50 2.486 ms, p95 10.242 ms, max 34.754 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
+> INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.670 ms, p95 7.933 ms
+10594c10609,10618
+< NET: server listening on 127.0.0.1:43487 seed 4242
+---
+> ERROR: Couldn't open directory at path "user://server_profiles".
+>    at: get_files_at (core/io/dir_access.cpp:572)
+>    GDScript backtrace (most recent call first):
+>        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+>        [1] start_server (res://scripts/net/net_raid.gd:239)
+>        [2] perf_start (res://tests/net_harness.gd:221)
+>        [3] scenario_perf_report (res://tests/test_net_mobs.gd:1624)
+>        [4] _initialize (res://tests/test_net_mobs.gd:148)
+>        [5] scenario_perf_report (res://tests/test_net_mobs.gd:1647)
+> NET: server listening on 127.0.0.1:25758 seed 4242
+10596,10597c10620,10621
+< INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 3.838 ms, p95 13.593 ms, max 20.755 ms over 600 ticks (8 avatars, 36 mobs, 4 bodies, 421 bullets fired)
+< INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.764 ms, p95 10.133 ms
+---
+> INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 3.469 ms, p95 11.274 ms, max 21.107 ms over 600 ticks (8 avatars, 36 mobs, 4 bodies, 421 bullets fired)
+> INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.714 ms, p95 8.405 ms
+10601,10603c10625,10627
+< INFO: S4.5 snapshot bytes max 1188, p95 1188 (budget 1200) over 4270 snapshots in 3 runs; largest before the R4 cut 2084, 19384 entries dropped
+< PASS: S4.5: every snapshot of every run (4270 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1188), the worst case kept within it by the R4 cut (19384 entries dropped)
+< net mobs tests: 116 checks, 0 failed
+---
+> INFO: S4.5 snapshot bytes max 1188, p95 1188 (budget 1200) over 4265 snapshots in 3 runs; largest before the R4 cut 2012, 19368 entries dropped
+> PASS: S4.5: every snapshot of every run (4265 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1188), the worst case kept within it by the R4 cut (19368 entries dropped)
+> net mobs tests: 120 checks, 0 failed
+10608c10632
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_60146".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50667".
+10616c10640
+< NET: server listening on 127.0.0.1:24967 seed 4242
+---
+> NET: server listening on 127.0.0.1:44187 seed 4242
+10620,10623c10644,10647
+< NET: login accepted for peer 186814396 (debug)
+< NET: joined as peer 186814396 seed 4242
+< NET: login accepted for peer 1906565721 (debug)
+< NET: joined as peer 1906565721 seed 4242
+---
+> NET: login accepted for peer 837799260 (debug)
+> NET: joined as peer 837799260 seed 4242
+> NET: login accepted for peer 1233178642 (debug)
+> NET: joined as peer 1233178642 seed 4242
+10695c10719
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_60183".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50781".
+10702c10726
+< NET: server listening on 127.0.0.1:28401 seed 4242
+---
+> NET: server listening on 127.0.0.1:35308 seed 4242
+10706,10709c10730,10733
+< NET: login accepted for peer 1136354148 (debug)
+< NET: joined as peer 1136354148 seed 4242
+< NET: login accepted for peer 558026131 (debug)
+< NET: joined as peer 558026131 seed 4242
+---
+> NET: login accepted for peer 802234154 (debug)
+> NET: joined as peer 802234154 seed 4242
+> NET: login accepted for peer 1141261413 (debug)
+> NET: joined as peer 1141261413 seed 4242
+10756c10780
+< NET: refused peer 705326014 (protocol mismatch (client 12, server 18))
+---
+> NET: refused peer 1066217554 (protocol mismatch (client 12, server 18))
+10767,10768c10791,10798
+< NET: server listening on 127.0.0.1:34281 seed 4242
+< PASS: server started (port 34281)
+---
+> ERROR: Couldn't open directory at path "user://server_profiles".
+>    at: get_files_at (core/io/dir_access.cpp:572)
+>    GDScript backtrace (most recent call first):
+>        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+>        [1] start_server (res://scripts/net/net_raid.gd:239)
+>        [2] _ready (res://scripts/net/net_raid.gd:207)
+> NET: server listening on 127.0.0.1:38745 seed 4242
+> PASS: server started (port 38745)
+10773,10777c10803,10807
+< NET: login accepted for peer 924971634 (debug)
+< NET: login accepted for peer 1671648146 (debug)
+< NET: joined as peer 924971634 seed 4242
+< NET: joined as peer 1671648146 seed 4242
+< ERROR: Thread 60200 exited with errno: 10
+---
+> NET: login accepted for peer 1381512825 (debug)
+> NET: login accepted for peer 592237801 (debug)
+> NET: joined as peer 1381512825 seed 4242
+> NET: joined as peer 592237801 seed 4242
+> ERROR: Thread 50828 exited with errno: 10
+10782c10812
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10787c10817
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10792c10822
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10797c10827
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10802c10832
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10807c10837
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10812c10842
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10817c10847
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10822c10852
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10827c10857
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10832c10862
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10837c10867
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10842c10872
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10847c10877
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10852c10882
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10857c10887
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10862c10892
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10867c10897
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10872c10902
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10877c10907
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10882c10912
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10887c10917
+< ERROR: Thread 60224 exited with errno: 10
+---
+> ERROR: Thread 50839 exited with errno: 10
+10892c10922
+< ERROR: Thread 60225 exited with errno: 10
+---
+> ERROR: Thread 50840 exited with errno: 10
+10898c10928
+< ---- net_server_60199_47336.log ----
+---
+> ---- net_server_50819_20181.log ----
+10902,10907c10932,10943
+< NET: server listening on 127.0.0.1:34281 seed 4242
+< NET: login accepted for peer 924971634 (debug)
+< NET: login accepted for peer 1671648146 (debug)
+< ---- end net_server_60199_47336.log ----
+< PASS: net_server_60199_47336.log has no script or parse errors
+< ---- net_a_60199_47336.log ----
+---
+> ERROR: Couldn't open directory at path "user://server_profiles".
+>    at: get_files_at (core/io/dir_access.cpp:572)
+>    GDScript backtrace (most recent call first):
+>        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+>        [1] start_server (res://scripts/net/net_raid.gd:239)
+>        [2] _ready (res://scripts/net/net_raid.gd:207)
+> NET: server listening on 127.0.0.1:38745 seed 4242
+> NET: login accepted for peer 1381512825 (debug)
+> NET: login accepted for peer 592237801 (debug)
+> ---- end net_server_50819_20181.log ----
+> PASS: net_server_50819_20181.log has no script or parse errors
+> ---- net_a_50819_20181.log ----
+10910,10913c10946,10949
+< NET: joined as peer 924971634 seed 4242
+< ---- end net_a_60199_47336.log ----
+< PASS: net_a_60199_47336.log has no script or parse errors
+< ---- net_b_60199_47336.log ----
+---
+> NET: joined as peer 1381512825 seed 4242
+> ---- end net_a_50819_20181.log ----
+> PASS: net_a_50819_20181.log has no script or parse errors
+> ---- net_b_50819_20181.log ----
+10916,10919c10952,10955
+< NET: joined as peer 1671648146 seed 4242
+< ---- end net_b_60199_47336.log ----
+< PASS: net_b_60199_47336.log has no script or parse errors
+< PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 195)
+---
+> NET: joined as peer 592237801 seed 4242
+> ---- end net_b_50819_20181.log ----
+> PASS: net_b_50819_20181.log has no script or parse errors
+> PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 198)
+10922c10958
+< ERROR: Thread 60200 exited with errno: 10
+---
+> ERROR: Thread 50828 exited with errno: 10
+10928c10964
+< ERROR: Thread 60224 exited with errno: 10
+---
+> ERROR: Thread 50839 exited with errno: 10
+10934c10970
+< ERROR: Thread 60225 exited with errno: 10
+---
+> ERROR: Thread 50840 exited with errno: 10
+10944c10980
+< ERROR: Couldn't open directory at path "/var/folders/bw/092p261x06l7w8fjg74_rr600000gn/T/derelict-tests.n6UNc4/home/Library/Application Support/Godot/app_userdata/Derelict/test_net_profile_profiles_60257".
+---
+> ERROR: Couldn't open directory at path "/var/folders/bw/092p261x06l7w8fjg74_rr600000gn/T/derelict-tests.oXzKFm/h80/Library/Application Support/Godot/app_userdata/Derelict/test_net_profile_profiles_50826".
+10982c11018
+< ERROR: Couldn't open directory at path "user://test_net_profile_profiles_60257".
+---
+> ERROR: Couldn't open directory at path "user://test_net_profile_profiles_50826".
+10989c11025
+< NET: server listening on 127.0.0.1:44138 seed 4242
+---
+> NET: server listening on 127.0.0.1:21907 seed 4242
+10992,10995c11028,11031
+< NET: login accepted for peer 779744967 (debug)
+< NET: joined as peer 779744967 seed 4242
+< NET: login accepted for peer 410029309 (debug)
+< NET: joined as peer 410029309 seed 4242
+---
+> NET: login accepted for peer 1066339348 (debug)
+> NET: joined as peer 1066339348 seed 4242
+> NET: login accepted for peer 1996000956 (debug)
+> NET: joined as peer 1996000956 seed 4242
+11049,11050c11085,11086
+< NET: login accepted for peer 23554732 (debug)
+< NET: joined as peer 23554732 seed 4242
+---
+> NET: login accepted for peer 712500880 (debug)
+> NET: joined as peer 712500880 seed 4242
+11052c11088
+< NET: peer 23554732 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 712500880 left mid-raid; its avatar stays in the raid
+11056,11057c11092,11093
+< NET: peer 1939266765 reattached to its avatar
+< NET: joined as peer 23554732 seed 4242
+---
+> NET: peer 1385051416 reattached to its avatar
+> NET: joined as peer 712500880 seed 4242
+11059c11095
+< NET: peer 1939266765 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1385051416 left mid-raid; its avatar stays in the raid
+11064c11100
+< NET: refused peer 1370365612 (player already had a run in this raid)
+---
+> NET: refused peer 449301668 (player already had a run in this raid)
+11071c11107
+< NET: refused peer 248533272 (dev login refused (bad_name))
+---
+> NET: refused peer 1338192707 (dev login refused (bad_name))
+11075c11111
+< NET: refused peer 2011571881 (dev login refused (bad_name))
+---
+> NET: refused peer 592775032 (dev login refused (bad_name))
+11079c11115
+< NET: refused peer 60805288 (dev login refused (bad_name))
+---
+> NET: refused peer 1984657960 (dev login refused (bad_name))
+11083c11119
+< NET: refused peer 1306786688 (player id in use)
+---
+> NET: refused peer 866746640 (player id in use)
+11099c11135
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_60371".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50856".
+11106c11142
+< NET: server listening on 127.0.0.1:39918 seed 4242
+---
+> NET: server listening on 127.0.0.1:42974 seed 4242
+11110,11113c11146,11149
+< NET: login accepted for peer 148613276 (debug)
+< NET: joined as peer 148613276 seed 4242
+< NET: login accepted for peer 1995685954 (debug)
+< NET: joined as peer 1995685954 seed 4242
+---
+> NET: login accepted for peer 1146793704 (debug)
+> NET: joined as peer 1146793704 seed 4242
+> NET: login accepted for peer 1650819166 (debug)
+> NET: joined as peer 1650819166 seed 4242
+11117,11118c11153,11154
+< NET: login accepted for peer 953465697 (debug)
+< NET: joined as peer 953465697 seed 4242
+---
+> NET: login accepted for peer 1813672284 (debug)
+> NET: joined as peer 1813672284 seed 4242
+11174c11210
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_60441".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50927".
+11182c11218
+< NET: server listening on 127.0.0.1:22379 seed 4242
+---
+> NET: server listening on 127.0.0.1:39607 seed 4242
+11186,11189c11222,11225
+< NET: login accepted for peer 12273910 (debug)
+< NET: joined as peer 12273910 seed 4242
+< NET: login accepted for peer 1782340935 (debug)
+< NET: joined as peer 1782340935 seed 4242
+---
+> NET: login accepted for peer 801230241 (debug)
+> NET: joined as peer 801230241 seed 4242
+> NET: login accepted for peer 675230623 (debug)
+> NET: joined as peer 675230623 seed 4242
+11191,11196c11227,11232
+< NET: login accepted for peer 1006397803 (debug)
+< NET: joined as peer 1006397803 seed 4242
+< NET: login accepted for peer 1220634876 (debug)
+< NET: joined as peer 1220634876 seed 4242
+< NET: login accepted for peer 1762684503 (debug)
+< NET: joined as peer 1762684503 seed 4242
+---
+> NET: login accepted for peer 1915848106 (debug)
+> NET: joined as peer 1915848106 seed 4242
+> NET: login accepted for peer 336160450 (debug)
+> NET: joined as peer 336160450 seed 4242
+> NET: login accepted for peer 1909079062 (debug)
+> NET: joined as peer 1909079062 seed 4242
+11229,11230c11265,11266
+< NET: peer 1006397803 left mid-raid; its avatar stays in the raid
+< NET: peer 1762684503 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1915848106 left mid-raid; its avatar stays in the raid
+> NET: peer 1909079062 left mid-raid; its avatar stays in the raid
+11236c11272
+< NET: refused peer 1396723707 (player already had a run in this raid)
+---
+> NET: refused peer 237512243 (player already had a run in this raid)
+11244c11280
+< NET: refused peer 798221740 (player already had a run in this raid)
+---
+> NET: refused peer 478464404 (player already had a run in this raid)
+11251,11252c11287,11288
+< PASS: peer 1782340935 took a alien_alloy from a crate
+< PASS: peer 12273910 took a scrap from a crate
+---
+> PASS: peer 801230241 took a alien_alloy from a crate
+> PASS: peer 675230623 took a scrap from a crate
+11274,11277c11310,11313
+< NET: login accepted for peer 364529322 (debug)
+< NET: joined as peer 364529322 seed 4242
+< NET: login accepted for peer 319533945 (debug)
+< NET: joined as peer 319533945 seed 4242
+---
+> NET: login accepted for peer 1105706092 (debug)
+> NET: joined as peer 1105706092 seed 4242
+> NET: login accepted for peer 1250267010 (debug)
+> NET: joined as peer 1250267010 seed 4242
+11307c11343
+< NET: refused peer 1421051347 (the raid is over)
+---
+> NET: refused peer 1512922303 (the raid is over)
+11310c11346
+< NET: refused peer 1953306935 (player already had a run in this raid)
+---
+> NET: refused peer 1979942016 (player already had a run in this raid)
+11319c11355
+< PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 12273910: 1, 1782340935: 1, 364529322: 1, 319533945: 1, 1220634876: 1 })
+---
+> PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 801230241: 1, 675230623: 1, 1105706092: 1, 1250267010: 1, 336160450: 1 })
+11341c11377
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_61113".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50947".
+11348c11384
+< NET: server listening on 127.0.0.1:31747 seed 4242
+---
+> NET: server listening on 127.0.0.1:29739 seed 4242
+11352,11355c11388,11391
+< NET: login accepted for peer 872494216 (debug)
+< NET: joined as peer 872494216 seed 4242
+< NET: login accepted for peer 43672719 (debug)
+< NET: joined as peer 43672719 seed 4242
+---
+> NET: login accepted for peer 1420923764 (debug)
+> NET: joined as peer 1420923764 seed 4242
+> NET: login accepted for peer 174493013 (debug)
+> NET: joined as peer 174493013 seed 4242
+11357c11393
+< NET: peer 872494216 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1420923764 left mid-raid; its avatar stays in the raid
+11360,11361c11396,11397
+< NET: peer 217846499 reattached to its avatar
+< NET: joined as peer 872494216 seed 4242
+---
+> NET: peer 1553425509 reattached to its avatar
+> NET: joined as peer 1420923764 seed 4242
+11372c11408
+< NET: peer 217846499 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1553425509 left mid-raid; its avatar stays in the raid
+11374,11375c11410,11411
+< NET: login accepted for peer 1836538743 (debug)
+< NET: joined as peer 1836538743 seed 4242
+---
+> NET: login accepted for peer 1879414901 (debug)
+> NET: joined as peer 1879414901 seed 4242
+11378c11414
+< NET: peer 1836538743 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 1879414901 left mid-raid; its avatar stays in the raid
+11382,11383c11418,11419
+< NET: peer 1453227821 reattached to its avatar
+< NET: joined as peer 872494216 seed 4242
+---
+> NET: peer 934246333 reattached to its avatar
+> NET: joined as peer 1420923764 seed 4242
+11386c11422
+< NET: refused peer 2005047423 (player id in use)
+---
+> NET: refused peer 1068865865 (player id in use)
+11390c11426
+< NET: peer 43672719 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 174493013 left mid-raid; its avatar stays in the raid
+11392c11428
+< NET: refused peer 1575809900 (player already had a run in this raid)
+---
+> NET: refused peer 370258079 (player already had a run in this raid)
+11397,11399c11433,11435
+< NET: login accepted for peer 1475295768 (debug)
+< NET: joined as peer 1475295768 seed 4242
+< NET: peer 1475295768 left mid-raid; its avatar stays in the raid
+---
+> NET: login accepted for peer 1097383282 (debug)
+> NET: joined as peer 1097383282 seed 4242
+> NET: peer 1097383282 left mid-raid; its avatar stays in the raid
+11402c11438
+< NET: refused peer 665618978 (player already had a run in this raid)
+---
+> NET: refused peer 1158594250 (player already had a run in this raid)
+11406c11442
+< NET: peer 1453227821 left mid-raid; its avatar stays in the raid
+---
+> NET: peer 934246333 left mid-raid; its avatar stays in the raid
+11412c11448
+< NET: refused peer 1579467295 (the raid is over)
+---
+> NET: refused peer 1608612199 (the raid is over)
+11416c11452
+< NET: refused peer 169020139 (the raid is over)
+---
+> NET: refused peer 1066325579 (the raid is over)
+11426c11462
+< ERROR: Couldn't open directory at path "user://test_net_harness_profiles_61130".
+---
+> ERROR: Couldn't open directory at path "user://test_net_harness_profiles_50957".
+11433c11469
+< NET: server listening on 127.0.0.1:25762 seed 4242
+---
+> NET: server listening on 127.0.0.1:20971 seed 4242
+11437,11440c11473,11476
+< NET: login accepted for peer 916031731 (debug)
+< NET: joined as peer 916031731 seed 4242
+< NET: login accepted for peer 919750323 (debug)
+< NET: joined as peer 919750323 seed 4242
+---
+> NET: login accepted for peer 204182617 (debug)
+> NET: joined as peer 204182617 seed 4242
+> NET: login accepted for peer 1957741064 (debug)
+> NET: joined as peer 1957741064 seed 4242
+11444,11445c11480,11481
+< PASS: the server's avatar for A stands in SERVICE HATCH after 1916 ticks (budget 4200)
+<   route ticks to the zone: 1916 (31.9 s at 60 ticks/s)
+---
+> PASS: the server's avatar for A stands in SERVICE HATCH after 1917 ticks (budget 4200)
+>   route ticks to the zone: 1917 (31.9 s at 60 ticks/s)
+11684c11720
+< PASS: focus stays in the panel after the row is freed (@Button@269:<Button#159500994672>)
+---
+> PASS: focus stays in the panel after the row is freed (@Button@269:<Button#159467440240>)
+13302c13338
+< PASS: scavenger at (265.4997, 271.9253) stands on a floor
+---
+> PASS: scavenger at (1625.501, 367.9253) stands on a floor
+13304c13340
+< PASS: scavenger at (551.1662, 559.9252) stands on a floor
+---
+> PASS: scavenger at (1881.501, 127.9253) stands on a floor
+13335,13336c13371,13375
+< PASS: objective hint and scav line are both visible at raid start (EXTRACT: SERVICE HATCH, SHUTTLE DOCK | No gun. Scav kit in 5:00.)
+< PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (192.0, 10.0)]
+---
+> PASS: objective hint and scav line are both visible at raid start (EXTRACT: CARGO HATCH, SERVICE HATCH, SHUTTLE DOCK | No gun. Scav kit in 5:00.)
+> PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (263.0, 10.0)]
+> PASS: scav line does not overlap @Label@372
+> PASS: scav line does not overlap @Label@373
+> PASS: scav line does not overlap @Label@374
+13338,13340d13376
+< PASS: scav line does not overlap @Label@376
+< PASS: scav line does not overlap @Label@377
+< PASS: scav line does not overlap @Label@378
+13617c13653
+< PASS: voices were really started on the audio driver (108)
+---
+> PASS: voices were really started on the audio driver (170)
+13621c13657
+< ERROR: 12 resources still in use at exit (run with --verbose for details).
+---
+> ERROR: 9 resources still in use at exit (run with --verbose for details).
+13773c13809
+< PASS: spitter at (1654.0, 127.9253) stands on a walkable floor
+---
+> PASS: spitter at (630.0003, 127.9253) stands on a walkable floor
+13775c13811
+< PASS: spitter at (630.0002, 271.9253) stands on a walkable floor
+---
+> PASS: spitter at (1702.0, 271.9253) stands on a walkable floor
+13777c13813
+< PASS: spitter at (373.9994, 415.924) stands on a walkable floor
+---
+> PASS: spitter at (934.0002, 415.9253) stands on a walkable floor
+14034c14070
+< PASS: main's stalker starts outside the start room ((448.8668, 415.9253))
+---
+> PASS: main's stalker starts outside the start room ((80.86681, 559.9252))
+14128c14164
+< PASS: main spawns every swarm crawler (0 of 0)
+---
+> PASS: main spawns every swarm crawler (5 of 5)
+14385c14421
+< PASS: main spawns one moth per Level.moth_spawns (2)
+---
+> PASS: main spawns one moth per Level.moth_spawns (1)
+14387,14390c14423,14424
+< PASS: a spawned moth at (1687.575, 165.0) hangs under a ceiling tile
+< PASS: a spawned moth hunts the player
+< PASS: a spawned moth at (439.4983, 309.0) hangs under a ceiling tile
+< vent moth tests: 80 checks, 0 failed
+---
+> PASS: a spawned moth at (88.51854, 21.0) hangs under a ceiling tile
+> vent moth tests: 78 checks, 0 failed

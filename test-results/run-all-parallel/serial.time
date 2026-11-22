@@ -1,0 +1,2 @@
+bash ../../tests/run_all.sh > serial.txt 2>&1  281.21s user 65.17s system 49% cpu 11:43.05 total
+exit 0
