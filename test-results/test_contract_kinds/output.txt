@@ -1,4 +1,0 @@
-[531-godot] free 3913 MB: starting
-Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
-
-contract kinds tests: 29 checks, 0 failed
