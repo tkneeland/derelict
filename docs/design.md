@@ -307,6 +307,7 @@ ends and keep everything) or **die** (lose everything except the secure pouch) â
   wheel is off by default (`QuickSlots.THROW_HOLD_CHARGES`, true; false gives it back) and the throw uses the first listed throwable; Heal and Use keep
   their wheel. `QuickSlots.HOLD_OPENS_WHEEL` (default true) is the global
   switch; set it false and holding a key opens no wheel (a hold is a slow tap), freeing the hold for #183.
+  *(decided #182/#183, 2026-11-21: keep hold-Q = charge and the Throw wheel off by default; revisit when a second throwable ships)*
 - **Frag grenades** (#42, `scripts/weapons/grenade.gd`): item `frag` (1x1, 0.4 kg, stacks to 3), found in crates at weight 6.
   Q (`throw_grenade`, the Throw quick key, see Quick-use keys) throws one of the selected throwable (the first listed by default) along the aim angle (aim up to lob over a wall, level for a flat throw). **Hold to charge** (#183): speed rises from `Grenade.MIN_SPEED` 120 to `MAX_SPEED` 420 px/s over `CHARGE_TIME` 0.6 s, released on key-up (a tap throws at 120); the cursor distance no longer sets strength; a thin HUD bar under the crosshair shows the charge; entering a refused state (med, reload, loot, death) cancels the charge and keeps the frag. A full charge at 60 degrees clears a 4-tile wall (apex ~110 px; the previous 120..320 range could not).
   Refused while looting, using a med, reloading or dead; the throw consumes one frag. Flight is a
@@ -1400,7 +1401,7 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
 moves players; shooting and PvP run on the server since #264 (#36 S2), mobs since #266 (#36 S4), and loot and doors
 since #267 (#36 S5); raid rules join in a later slice. Items marked *(default)* are the plan's defaults for the owner's
-open questions H1-H6 on #1; change them here when the owner decides, marked *(decided, ...)*.
+open questions on #1 that are still open (H1, H5, H6; H4 is handled by #516, H2 and H3 are decided); change them here when the owner decides, marked *(decided, ...)*.
 
 Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
 player's body in a networked raid), **input frame** (one tick of a player's controls), **snapshot** (the server's
@@ -1531,16 +1532,15 @@ management** (deciding what each peer may know).
   are separate from gun and visual timers, so a replay never speeds up the gun. The movement state ends with the
   carried weight (#264): a server avatar carries its kit, so a client restores the server's weight with the rest of the
   state and predicts at it (a different weight counts as a mismatch).
-- **N5 Other players** are drawn by snapshot interpolation 100 ms (two snapshot intervals) in the past *(default, H3:
-  set by playtest)*, linearly between the two snapshots around that time, holding the last pose when starved (no
+- **N5 Other players** are drawn by snapshot interpolation 100 ms (two snapshot intervals) in the past *(decided #154 H3, 2026-11-21:
+  100 ms, tuned in the first remote playtest)*, linearly between the two snapshots around that time, holding the last pose when starved (no
   extrapolation). A puppet missing from one snapshot stays; it is removed only once the render time has passed the last
   snapshot that listed it, so a single dropped or short snapshot never flickers it. Puppets are presentation only: no collision, not damageable, no input.
 - **N6 Bullets** (slice 2): projectiles exist only on the server. A peer that can see the shooter gets a spawn event
   (id, shooter, origin, velocity, tick); a peer that cannot gets the bullet only from where it enters its view, with
   no shooter id. Clients fly a cosmetic copy and remove it on the server's hit or despawn event; the shooter's client
   shows its shot at once and matches it to the server's by (shooter, input `seq`). Hits, damage and kills are the
-  server's alone. No lag-compensation rewind at first, since bullets are visible travelling projectiles *(default,
-  H2: revisit after a networked playtest)*.
+  server's alone. No lag-compensation rewind at first, since bullets are visible travelling projectiles *(decided #154 H2, 2026-11-21: no rewind; revisit after the first networked PvP playtest)*.
   - As built (#264, server half): a server avatar's shot spawns a real `Projectile` in the server's world with
     `hit_mask = Projectile.HIT_MASK | Layers.PLAYER` (the shooter excluded by RID, as offline); `Player.take_damage`,
     with armor, runs on the server. The server names each bullet (`NetServer.bullets`) and sends the spawn event (bullet
