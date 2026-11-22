@@ -27,6 +27,7 @@ func _initialize() -> void:
 	test_scav_only_for_a_broke_player()
 	test_quick_move()
 	test_bad_files_give_fresh_profile()
+	test_atomic_save_and_bak()
 	test_carried_guns_are_equipped()
 	test_is_broke()
 	test_buy_count_and_price()
@@ -49,8 +50,12 @@ func check(cond: bool, msg: String) -> void:
 
 
 func _cleanup() -> void:
-	if FileAccess.file_exists(TMP):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+	for suffix in ["", ".bak", ".tmp"]:
+		var g := ProjectSettings.globalize_path(TMP + suffix)
+		if DirAccess.dir_exists_absolute(g):
+			DirAccess.remove_absolute(g)
+		elif FileAccess.file_exists(TMP + suffix):
+			DirAccess.remove_absolute(g)
 
 
 func stack(id: StringName, n := 1) -> ItemStack:
@@ -186,6 +191,50 @@ func test_bad_files_give_fresh_profile() -> void:
 	check(Profile.load_profile().stash.items().is_empty(), "version mismatch gives a fresh profile")
 	write_raw('{"version": 1, "stash": "oops", "loadout": [], "pouch": []}')
 	check(Profile.load_profile().stash.items().is_empty(), "malformed grid gives a fresh profile")
+
+
+func test_atomic_save_and_bak() -> void:
+	_cleanup()
+	var p := Profile.new()
+	p.credits = 1234
+	check(p.save(), "save succeeds")
+	check(not FileAccess.file_exists(TMP + ".tmp"), "no .tmp left after save")
+	check(Profile.load_profile().credits == 1234, "saved profile round-trips")
+	# a failed temp write (a directory squats on .tmp) leaves the old save untouched
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(TMP + ".tmp"))
+	p.credits = 99
+	check(not p.save(), "save returns false when the temp write fails")
+	check(Profile.load_profile().credits == 1234, "old save survives a failed save")
+	_cleanup()
+	# unreadable / newer-version saves are kept as .bak
+	for raw in ['{"version": 99}', "not json", ""]:
+		write_raw(raw)
+		check(Profile.load_profile().stash.items().is_empty(), "bad save %s loads fresh" % raw)
+		check(FileAccess.file_exists(TMP + ".bak") and FileAccess.get_file_as_string(TMP + ".bak") == raw,
+				"original bytes of %s kept in .bak" % raw)
+		_cleanup()
+	write_raw("old bak source")
+	Profile.load_profile()
+	write_raw("[1]")
+	Profile.load_profile()
+	check(FileAccess.get_file_as_string(TMP + ".bak") == "[1]", "a newer .bak replaces the older one")
+	_cleanup()
+	check(Profile.load_profile().stash.items().is_empty() and not FileAccess.file_exists(TMP + ".bak"),
+			"missing file loads fresh and makes no .bak")
+	# a complete .tmp with no real file (Windows crash window) is recovered
+	var q := Profile.new()
+	q.credits = 777
+	q.save()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(TMP), ProjectSettings.globalize_path(TMP + ".tmp"))
+	check(Profile.load_profile().credits == 777, "a complete .tmp is recovered when the save is missing")
+	_cleanup()
+	for mode in ["volatile", "read_only"]:
+		var v := Profile.new()
+		v.set(mode, true)
+		v.save()
+		check(not FileAccess.file_exists(TMP) and not FileAccess.file_exists(TMP + ".tmp") \
+				and not FileAccess.file_exists(TMP + ".bak"), "%s profile writes nothing" % mode)
+	_cleanup()
 
 
 func test_carried_guns_are_equipped() -> void:
