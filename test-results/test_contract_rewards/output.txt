@@ -1,5 +1,4 @@
-$ godot --headless --path . -s tests/test_contract_rewards.gd
+[531-godot] free 4308 MB: starting
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 contract rewards tests: 74 checks, 0 failed
-exit code: 0
