@@ -221,12 +221,28 @@ func test_atomic_save_and_bak() -> void:
 	_cleanup()
 	check(Profile.load_profile().stash.items().is_empty() and not FileAccess.file_exists(TMP + ".bak"),
 			"missing file loads fresh and makes no .bak")
+	# a save that cannot be opened (a directory squats on it) must not replace an earlier good .bak
+	write_raw("good bak")
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(TMP), ProjectSettings.globalize_path(TMP + ".bak"))
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(TMP))
+	Profile._keep_unreadable(TMP) # load_profile never reaches it for a directory, so call the backup step directly
+	check(FileAccess.get_file_as_string(TMP + ".bak") == "good bak", "an unopenable save leaves an earlier .bak alone")
+	_cleanup()
 	# a complete .tmp with no real file (Windows crash window) is recovered
 	var q := Profile.new()
 	q.credits = 777
 	q.save()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(TMP), ProjectSettings.globalize_path(TMP + ".tmp"))
 	check(Profile.load_profile().credits == 777, "a complete .tmp is recovered when the save is missing")
+	_cleanup()
+	# promotion failing (a directory squats on the real path, so the rename cannot land): the .tmp is still loaded
+	# and a copy is kept as .bak, so the next save() cannot destroy the only good copy
+	q.save()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(TMP), ProjectSettings.globalize_path(TMP + ".tmp"))
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(TMP))
+	check(Profile.load_profile().credits == 777, "a .tmp is still loaded when promoting it fails")
+	check(FileAccess.file_exists(TMP + ".bak") and JSON.parse_string(FileAccess.get_file_as_string(TMP + ".bak")) is Dictionary,
+			"a failed promotion keeps the recovered save as .bak")
 	_cleanup()
 	for mode in ["volatile", "read_only"]:
 		var v := Profile.new()
