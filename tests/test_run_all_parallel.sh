@@ -52,5 +52,27 @@ grep -q '^=== tests/fixtures' "$t/i.txt" && bad "tests ran after a failed import
 # --list unchanged by -j
 [ "$(bash tests/run_all.sh --list)" = "$(bash tests/run_all.sh -j 4 --list)" ] || bad "--list differs with -j"
 
+# INT/TERM mid-run with -j 2: exit 130/143, both in-flight fixture processes gone, temp dir removed
+signal_case() { # <label> <signal> <expected-rc>
+  local label=$1 sig=$2 want=$3 i=0 p got log="$t/sig.log" n
+  : >"$log"; rm -rf "$t/tmp"; mkdir -p "$t/tmp"
+  set -m # own process group, and the background run is not started with SIGINT ignored (bash cannot trap that)
+  RUN_ALL_TESTS_DIR=tests/fixtures/run_all_slow RUN_ALL_FIXTURE_LOG="$log" TMPDIR="$t/tmp" \
+    bash tests/run_all.sh -j 2 >"$t/sig_out.txt" 2>&1 &
+  local rpid=$!
+  set +m
+  while [ "$i" -lt 100 ] && [ "$(wc -l <"$log" | tr -d ' ')" -lt 2 ]; do i=$((i + 1)); sleep 0.1; done
+  [ "$(wc -l <"$log" | tr -d ' ')" -ge 2 ] || { bad "$label: both fixtures did not start"; kill -TERM "$rpid" 2>/dev/null; wait "$rpid"; return; }
+  kill -"$sig" "$rpid"
+  wait "$rpid"; got=$?
+  [ "$got" = "$want" ] || bad "$label: exit $got, want $want"
+  for p in $(cat "$log"); do kill -0 "$p" 2>/dev/null && { bad "$label: fixture pid $p still alive"; kill -KILL "$p" 2>/dev/null; }; done
+  n=$(ls "$t/tmp" | wc -l | tr -d ' ')
+  [ "$n" = 0 ] || bad "$label: temp dir left behind: $(ls "$t/tmp")"
+}
+bash -c 'trap "exit 7" INT; kill -INT $$; sleep 1' >/dev/null 2>&1
+if [ $? = 7 ]; then signal_case "INT mid-run" INT 130; else echo "SKIP: INT case (SIGINT ignored at entry)"; fi
+signal_case "TERM mid-run" TERM 143
+
 [ "$fail" = 0 ] && echo "test_run_all_parallel: ok"
 exit $fail
