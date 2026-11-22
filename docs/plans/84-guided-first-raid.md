@@ -73,26 +73,29 @@ Each becomes its own ticket only after the owner answers.
 
 Default in brackets is what happens if nobody answers: nothing is built.
 
-- **Q1 Close-out.** Is #84 done once S1 merges, with later onboarding coming from playtest feedback as normal tickets?
+- **H1 Close-out.** Is #84 done once S1 merges, with later onboarding coming from playtest feedback as normal tickets?
   [yes: close #84 after #531 merges]
-- **Q2 First hub visit.** After the guided raid the player lands on the stash screen with only the help line. Add a
+- **H2 First hub visit.** After the guided raid the player lands on the stash screen with only the help line. Add a
   one-time hint there (sell loot at the Trader, the loadout is what you raid with, Undock to find raids)? [no]
-- **Q3 Guided raid ending.** Should the guided raid's result screen say the tutorial is over and what comes next? [no]
-- **Q4 Gentle first normal raids.** Should the first few real raids be easier (lit, fewer mobs) before the full dark
+- **H3 Guided raid ending.** Should the guided raid's result screen say the tutorial is over and what comes next? [no]
+- **H4 Gentle first normal raids.** Should the first few real raids be easier (lit, fewer mobs) before the full dark
   raids? [no; design.md makes raids dark and scary, so this needs the owner]
-- **Q5 Gated systems.** Does "the game opens up" mean holding back systems (workbench, salvage, attachments) until
+- **H5 Gated systems.** Does "the game opens up" mean holding back systems (workbench, salvage, attachments) until
   later? Today trader stock unlocks by level and everything else is open from the start. [no change]
-- **Q6 Flight teaching.** Space shows the flight controls and the dock prompt in the HUD at all times. Add one-time
+- **H6 Flight teaching.** Space shows the flight controls and the dock prompt in the HUD at all times. Add one-time
   flight prompts on the first undock, like the raid's? [no]
 
 ## 5. Repository considerations
 
-- design.md: S1 changes no decision, so no design.md edit. Any yes to Q2-Q6 is a design change: that ticket updates
+- design.md: S1 changes no decision, so no design.md edit. Any yes to H2-H6 is a design change: that ticket updates
   design.md "Onboarding" in its PR.
 - Debug gating: S1 pins `debug_gate_override = 0`, so it holds in debug builds; no debug input is added.
 - Server authority, inventory, save data: untouched (S1 reads the profile only through existing calls).
-- 640x360 / pixel font: no new UI in S1. Any new hint from Q2-Q6 is measured like `tests/test_navmap.gd` does.
-- Conflict risk: S1 touches one new test file; no `project.godot`.
+- 640x360 / pixel font: no new UI in S1. Any new hint from H2-H6 is measured like `tests/test_navmap.gd` does.
+- Conflict risk: S1 touches one new test file; no `project.godot`. Checked 2026-11-22: the open PRs (#367, #295,
+  #497, this one) are docs/plans-only, and no open issue other than #84/#531 names the tutorial, hub stash or undock
+  hint. A yes to H2/H3/H6 would touch `StashScreen`, `RaidSummary` or `SpaceMap`; re-check against #161/#295
+  (agage-JG, overworld) before filing H6, since that work changes `SpaceMap`.
 
 ## Appendix A: planning probe (13/13 PASS on f1fa231)
 
