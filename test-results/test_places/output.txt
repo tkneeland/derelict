@@ -1,0 +1,28 @@
+[531-godot] free 4437 MB: starting
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: exactly 3 places
+PASS: place order
+PASS: Hub name
+PASS: Friendly town name
+PASS: Lawless town name
+PASS: place names match the enum size
+PASS: negative place has no name
+PASS: out-of-range place has no name
+PASS: hub is Free Traders
+PASS: friendly town is the Authority
+PASS: lawless town is the Pirates
+PASS: towns are rival factions
+PASS: hub is not lawless
+PASS: friendly town is not lawless
+PASS: lawless town is lawless
+PASS: market board at Hub
+PASS: market board at Friendly town
+PASS: market board at Lawless town
+PASS: hub services
+PASS: friendly town services
+PASS: lawless town services
+PASS: hub is the start
+PASS: friendly town is not the start
+PASS: lawless town is not the start
+places tests: 24 checks, 0 failed

@@ -36,6 +36,9 @@ func test_display_names() -> void:
 	check(Places.place_name(Places.Place.HUB) == "Hub", "Hub name")
 	check(Places.place_name(Places.Place.FRIENDLY_TOWN) == "Friendly town", "Friendly town name")
 	check(Places.place_name(Places.Place.LAWLESS_TOWN) == "Lawless town", "Lawless town name")
+	check(Places.PLACE_NAMES.size() == Places.Place.size(), "place names match the enum size")
+	check(Places.place_name(-1) == "", "negative place has no name")
+	check(Places.place_name(Places.Place.size()) == "", "out-of-range place has no name")
 
 
 func test_factions() -> void:
