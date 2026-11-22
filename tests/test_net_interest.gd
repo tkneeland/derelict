@@ -451,6 +451,10 @@ func scenario_hidden_behind_wall() -> void:
 		_abort = true
 		return
 	check(not A.client.puppets.has(b_id), "S3.2: the GONE removed A's B puppet at once (wall)")
+	var fade_key := Vector2i(NetEvent.NS_AVATAR, b_id)
+	var faded: Variant = A.client.fading[fade_key].node if A.client.fading.has(fade_key) else null
+	check(is_instance_valid(faded) and not (faded as Node).is_queued_for_deletion(),
+		"#516: its node fades out instead of vanishing (no longer live: no entry reaches it)")
 	_check_ray_rule_agrees("the wall up", a_id, b_id)
 	var t0: int = int(_gones(A.client, b_id)[-1][1]) # the GONE's own tick opens the interval (that GONE is exempt)
 	var seen := {"hidden": true} # a lambda captures locals by value: share a Dictionary
@@ -460,6 +464,8 @@ func scenario_hidden_behind_wall() -> void:
 	var sounds0 := A.client.sound_log.size()
 	B.client.input_override.move_x = 1.0
 	await H.ticks(20)
+	check(not A.client.fading.has(fade_key) and (not is_instance_valid(faded) or (faded as Node).is_queued_for_deletion()),
+		"#516: 20 ticks on, the fade (%.2f s) is over and B's node is gone" % NetClient.GONE_FADE_SEC)
 	B.client.input_override.move_x = -1.0
 	await H.ticks(20)
 	B.client.input_override.move_x = 0.0

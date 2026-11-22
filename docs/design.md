@@ -1400,7 +1400,7 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
 moves players; shooting and PvP run on the server since #264 (#36 S2), mobs since #266 (#36 S4), and loot and doors
 since #267 (#36 S5); raid rules join in a later slice. Items marked *(default)* are the plan's defaults for the owner's
-open questions H1-H6 on #1; change them here when the owner decides.
+open questions H1-H6 on #1; change them here when the owner decides, marked *(decided, ...)*.
 
 Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
 player's body in a networked raid), **input frame** (one tick of a player's controls), **snapshot** (the server's
@@ -1566,9 +1566,26 @@ management** (deciding what each peer may know).
 - **N7 Interest management.** Each peer's snapshot is built through one filter, `NetServer.relevant(viewer, entity)`.
   Slice 1: every avatar is relevant. From slice 2 an entity's state is sent only while it is in sight of that peer's
   player by the fog's own rule (cast from the shoulder; solid tiles and closed doors block), computed on the server.
-  When sight is lost the server sends one "gone" notice and the client hides the entity at once, as the fog does now:
-  no grace period of live state *(default, H4)*. Sounds go out as positional cue events, never entity state. A hidden
-  enemy's state never reaches the client, so a wallhack has nothing to show.
+  When sight is lost the server sends one "gone" notice and the client fades the entity out over a short time
+  (`NetClient.GONE_FADE_SEC`, 0.25 s, a tunable const), frozen at its last drawn position and pose: no grace period of
+  live state, since nothing more is sent *(decided, #154 H4: "slight fade, makes it look less glitchy and more
+  intentional"; #516)*. Sounds go out as positional cue events, never entity state. A hidden enemy's state never
+  reaches the client, so a wallhack has nothing to show.
+  - **Gone fade (#516).** A remote avatar's, mob's or mob body's puppet hidden by its `GONE` leaves the live tables at
+    once (`NetClient.puppets`, `mob_puppets`, `body_puppets`) and its node goes to `NetClient.fading`: alpha falls
+    linearly from 1 to 0 over the fade, then it is removed. During the fade it is cosmetic only: no interpolation, no
+    movement, no hit marker or interaction, and no new information (the server sends nothing after `GONE`, so it can
+    only show the last state the client already had). No protocol or server change. A snapshot entry newer than the
+    `GONE` (the N11 ordering rule) during the fade cancels it: the same node is live again at full alpha and its live
+    position; one built before the `GONE` stays ignored. Deaths and the raid ending keep their at-once removal; the
+    wire carries no reason with a `GONE`, so the client reads it from what it already has: a body first listed at or
+    after the `GONE`'s tick within `NetClient.DEATH_BODY_PX` (48 px) of the puppet (a mob's body entry, which begins
+    in the snapshot its `GONE` comes with; a KIA avatar's player-body container, where it fell) is a death; an avatar
+    standing in an extract zone is taken as extracted; this avatar dead (its snapshot at 0 HP) or its raid result in
+    ends every fade. These guesses are presentation only: they pick between fading and going, never a death, loot or
+    an extract. A death that leaves no body (a vent moth, a swarm crawler past the pack's loot bodies), a mob the
+    server frees, and any other removal the wire cannot tell from leaving sight (an avatar's peer removed with no body
+    and outside an extract zone) fade. A puppet's flashlight light is not faded (lights ignore modulate).
   - As built (#265, #36 S3): `relevant(viewer, entity)` is the fog's own rule, evaluated per point as one segment cast
     (`NetServer.point_in_sight`): a point is in sight when it is inside the **N13 rect** (640x360 grown by the fog's
     `VIEW_GROW`, 32 px, and the camera's `max_look_ahead`, 80 px, on each side: 864x584, centred on the viewer avatar's
@@ -1591,7 +1608,8 @@ management** (deciding what each peer may know).
     decision is ever made mid-loop, when only some avatars have moved. A viewer killed this tick keeps the eye it had
     when it died, and the end of a bullet it knew is judged from there.
   - **Gone:** an avatar listed in a peer's last snapshot that is not relevant now gets that peer one `GONE` (N11) before
-    the snapshot; a peer removed from the server sends it at once. The client removes the puppet at once (no grace).
+    the snapshot; a peer removed from the server sends it at once. The client ends the live puppet at once (no grace)
+    and fades its node out (#516, "Gone fade" above).
     Since #268 a mid-raid disconnect removes nothing (the avatar stays in the raid, "Raid rules and results"): its
     `GONE` comes when the avatar leaves the raid. A reconnect (#363) keeps the avatar and its entity id, so other
     viewers see no `GONE` and no new puppet.
@@ -1784,11 +1802,12 @@ management** (deciding what each peer may know).
     "Raid rules and results"); raid event lines joined in #493 (`ANNOUNCE`: "Raid events (D3)"). **Ordering rule**
     (built in #265): the client keeps, per entity, the server tick of the last `GONE` (`NetClient.gone_tick`); a
     snapshot at or below it has that entity's entry ignored (it was built before the entity left sight), a later one
-    re-adds it. On a `GONE` the client drops the puppet and the entity's stored entries up to that tick at once. Events
-    for one entity apply in tick order; a cosmetic bullet is fast-forwarded by the ticks it arrived late. Debug builds
-    also keep every applied snapshot (`NetClient.snapshot_log`) and every played sound (`sound_log`: cues and seen
-    remote shots, and from #266 each map-wide cue with a null position), and a test hook (`hold_snapshots`) holds
-    snapshots back to deliver them late (S3.3).
+    re-adds it. On a `GONE` the client drops the live puppet and the entity's stored entries up to that tick at once
+    (its node fades out, #516: N7 "Gone fade"). Events for one entity apply in tick order; a cosmetic bullet is
+    fast-forwarded by the ticks it arrived late. Debug builds also keep every applied snapshot
+    (`NetClient.snapshot_log`) and every played sound (`sound_log`: cues and seen remote shots, and from #266 each
+    map-wide cue with a null position), and a test hook (`hold_snapshots`) holds snapshots back to deliver them late
+    (S3.3).
   - As built (#264 D2, client half; `NetClient`, `CosmeticBullet`): bullets a client draws are `CosmeticBullet` nodes
     (no physics, no collision, no damage, never a `Projectile`); the server's events place and end them.
     - Own shot: when the frame fires and the local gun can (fire-rate timer, magazine, not reloading or switching) the
@@ -2037,15 +2056,16 @@ management** (deciding what each peer may know).
     `Node2D` with the kind's offline placeholder art, facing, anim state and HP bar from the entry, and a white flash
     when its HP drops. It has no collision, physics, AI or `Mob` script, is never damageable and registers no kills.
     Mob puppets are interpolated like avatar puppets (N5: 100 ms behind, no extrapolation) and removed on their
-    namespaced `GONE` or once the render time passes the last snapshot that listed them. Each body entry is a static
-    dead-look `MobPuppet` (its loot is its container entry's: "Client loot UI") removed with its entry or `GONE`. A
-    mob's `BULLET_SPAWN` or `BULLET_ENTER` draws a `CosmeticBullet` (`acid` for `PROJ_ACID`, lobbed under the gravity
-    its event carries), never the own predicted shot; its sound plays at the origin by cue. Puppets and mob cosmetics
-    register with the client fog. Protocol stays 7. The captain and the stalker draw with their offline looks (D3): the
-    captain's growths follow the phase its HP fraction gives, without the wind-up flash; the stalker has its pale eyes
-    and no health bar. A vent crawler is a crawler. Only a body entry draws a corpse: a swarm crawler past the pack's
-    first `SWARM_LOOT_BODIES` and a vent moth leave no body, so a client's puppet of one simply goes on its `GONE`
-    (offline they leave a corpse look for a moment; that presentation is S7).
+    namespaced `GONE` (faded out since #516, unless it was a death: N7 "Gone fade") or once the render time passes the
+    last snapshot that listed them. Each body entry is a static dead-look `MobPuppet` (its loot is its container
+    entry's: "Client loot UI") removed with its entry or faded out on its `GONE`. A mob's `BULLET_SPAWN` or
+    `BULLET_ENTER` draws a `CosmeticBullet` (`acid` for `PROJ_ACID`, lobbed under the gravity its event carries), never
+    the own predicted shot; its sound plays at the origin by cue. Puppets and mob cosmetics register with the client
+    fog. Protocol stays 7. The captain and the stalker draw with their offline looks (D3): the captain's growths follow
+    the phase its HP fraction gives, without the wind-up flash; the stalker has its pale eyes and no health bar. A vent
+    crawler is a crawler. Only a body entry draws a corpse: a swarm crawler past the pack's first `SWARM_LOOT_BODIES`
+    and a vent moth leave no body, so a client's puppet of one fades out on its `GONE` (#516; offline they leave a
+    corpse look for a moment; that presentation is S7).
   - **Captain (D3).** `NetRaid._spawn_mobs` spawns it after the regular kinds through `MobSpawner.spawn_captain`, as
     `Main` does: on a level with a lair, with its loot seed index, lair rect and vents. Its phase-2 vent crawlers are
     added under the `Mobs` node, so each gets the next mob id and every live avatar as a candidate (`add_mob`); they
