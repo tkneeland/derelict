@@ -37,6 +37,9 @@ func test_category_names() -> void:
 		check(ShipModules.category_name(i) == expected[i], "category name " + expected[i])
 		seen[ShipModules.category_name(i)] = true
 	check(seen.size() == 5 and not seen.has(""), "category names unique and non-empty")
+	check(ShipModules.CATEGORY_NAMES.size() == ShipModules.Category.size(), "category names match the enum size")
+	check(ShipModules.category_name(-1) == "", "negative category has no name")
+	check(ShipModules.category_name(ShipModules.Category.size()) == "", "out-of-range category has no name")
 
 
 func test_crafted_ids() -> void:
@@ -55,6 +58,10 @@ func test_crafted_names() -> void:
 		seen[n] = true
 	check(seen.size() == 3, "crafted names unique")
 	check(ShipModules.crafted_name(&"shielded_hold") == "Shielded hold", "Shielded hold name")
+	check(ShipModules.crafted_name(&"nope") == "", "unknown crafted module has no name")
+	check(ShipModules.CRAFTED_NAMES.size() == ShipModules.CRAFTED.size(), "crafted names match the crafted ids")
+	check(ShipModules.SHIELDED_HOLD == &"shielded_hold", "SHIELDED_HOLD id")
+	check(ShipModules.CRAFTED.has(ShipModules.SHIELDED_HOLD), "CRAFTED contains SHIELDED_HOLD")
 
 
 func test_shielded_hold_matches_factions() -> void:

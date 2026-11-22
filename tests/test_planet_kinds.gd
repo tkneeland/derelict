@@ -40,6 +40,9 @@ func test_kinds() -> void:
 		names.append(PlanetKinds.kind_name(k))
 	check(names.size() == 4 and _names_ok(names), "kind names non-empty and unique")
 	check(PlanetKinds.kind_name(PlanetKinds.Kind.LAWLESS_TOWN) == "Lawless town", "lawless town name")
+	check(PlanetKinds.KIND_NAMES.size() == PlanetKinds.Kind.size(), "kind names match the enum size")
+	check(PlanetKinds.kind_name(-1) == "", "negative kind has no name")
+	check(PlanetKinds.kind_name(PlanetKinds.Kind.size()) == "", "out-of-range kind has no name")
 
 
 func test_is_town() -> void:
@@ -58,6 +61,9 @@ func test_raid_sites() -> void:
 	for s in PlanetKinds.RaidSite.values():
 		names.append(PlanetKinds.site_name(s))
 	check(names.size() == 3 and _names_ok(names), "site names non-empty and unique")
+	check(PlanetKinds.RAID_SITE_NAMES.size() == PlanetKinds.RaidSite.size(), "site names match the enum size")
+	check(PlanetKinds.site_name(-1) == "", "negative site has no name")
+	check(PlanetKinds.site_name(PlanetKinds.RaidSite.size()) == "", "out-of-range site has no name")
 
 
 func test_events() -> void:

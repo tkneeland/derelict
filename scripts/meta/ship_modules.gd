@@ -10,8 +10,11 @@ enum Category { WEAPON, DEFENSE, UTILITY, CARGO, CREW }
 
 const CATEGORY_NAMES: Array[String] = ["Weapon", "Defense", "Utility", "Cargo", "Crew"]
 
-## Crafted ship modules (Q61). Ids match Factions.unlocks (&"shielded_hold").
-const CRAFTED: Array[StringName] = [&"hold_expander", &"fuel_tank", &"shielded_hold"]
+## The shielded hold module id; also a Factions unlock (the other crafted ids are not).
+const SHIELDED_HOLD := &"shielded_hold"
+
+## Crafted ship modules (Q61). Only shielded_hold is also a Factions unlock.
+const CRAFTED: Array[StringName] = [&"hold_expander", &"fuel_tank", SHIELDED_HOLD]
 
 const CRAFTED_NAMES: Dictionary = {
 	&"hold_expander": "Hold expander",
@@ -21,8 +24,8 @@ const CRAFTED_NAMES: Dictionary = {
 
 
 static func category_name(c: int) -> String:
-	return CATEGORY_NAMES[c]
+	return CATEGORY_NAMES[c] if c >= 0 and c < CATEGORY_NAMES.size() else ""
 
 
 static func crafted_name(id: StringName) -> String:
-	return CRAFTED_NAMES[id]
+	return CRAFTED_NAMES.get(id, "")
