@@ -5017,7 +5017,7 @@ PASS: it hunts the player, keeps to its lair and knows the lair's vents
 PASS: the lair's emergency lights start on (3)
 PASS: they stay on in phase 2
 PASS: in phase 3 every lair light is off
-PASS: lights elsewhere on the map are untouched (41)
+PASS: lights elsewhere on the map are untouched (39)
 PASS: there is a light away from the captain to move next to it
 PASS: a light near the enraged captain fades (0.41 of 1.00)
 PASS: the captain starts out of the player's sight
@@ -5132,10 +5132,8 @@ PASS: no brute in the start room or within 2 rooms of it (40 seeds)
 PASS: brutes are rare but real: 26 of 40 maps have some, 14 have none
 PASS: gunner, crawler, scavenger, spitter, crate and door picks are the same with or without brute markers
 PASS: the guided first raid clears every brute spawn
-PASS: main spawns one brute per Level.brute_spawns (1)
-PASS: brute at (226.1502, 415.9253) stands on a walkable floor
-PASS: spawned brute hunts the player
-brute tests: 62 checks, 0 failed
+PASS: main spawns one brute per Level.brute_spawns (0)
+brute tests: 60 checks, 0 failed
 === tests/test_camera.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -5627,7 +5625,7 @@ PASS: the map silhouette varies over the seeds (19 distinct)
 PASS: an empty cell is solid hull, every tile
 PASS: empty cells sit on the grid's border above the bottom floor
 PASS: a small grid keeps every cell and only 1x1 rooms
-PASS: the raid map has empty hull cells ([(6, 0)])
+PASS: the raid map has empty hull cells ([(2, 0), (7, 0), (1, 0), (7, 1)])
 PASS: the camera limits span the whole grid, empty cells included
 PASS: the raid has its fog, minimap and darkness tint
 PASS: the inside of an empty cell is never seen by the fog nor drawn on the minimap
@@ -5706,14 +5704,14 @@ PASS: it is a creature body
 PASS: the body holds scrap or alien alloy and no gun ([&"alien_alloy", &"scrap"])
 PASS: the same seed rolls the same crawler body
 PASS: main spawns 3 crawlers (got 3)
-PASS: crawler at (596.0005, 271.9253) stands on a walkable floor
-PASS: crawler at (596.0005, 271.9253) is below the top floor
+PASS: crawler at (1828.06, 271.9253) stands on a walkable floor
+PASS: crawler at (1828.06, 271.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (1476.0, 415.9253) stands on a walkable floor
-PASS: crawler at (1476.0, 415.9253) is below the top floor
+PASS: crawler at (1288.06, 415.9253) stands on a walkable floor
+PASS: crawler at (1288.06, 415.9253) is below the top floor
 PASS: spawned crawler hunts the player
-PASS: crawler at (2008.0, 559.9252) stands on a walkable floor
-PASS: crawler at (2008.0, 559.9252) is below the top floor
+PASS: crawler at (1492.0, 559.9252) stands on a walkable floor
+PASS: crawler at (1492.0, 559.9252) is below the top floor
 PASS: spawned crawler hunts the player
 crawler tests: 44 checks, 0 failed
 === tests/test_dark.gd ===
@@ -5864,7 +5862,7 @@ PASS: door at (1128.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (1128.0, 704.0) is on the middle or ground storey
 PASS: door at (2008.0, 704.0) fills a 3-tile gap in a wall, on a solid floor
 PASS: door at (2008.0, 704.0) is on the middle or ground storey
-PASS: main spawns the level's doors (got 8 of 8)
+PASS: main spawns the level's doors (got 4 of 4)
 door tests: 35 checks, 0 failed
 === tests/test_durability.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -6107,7 +6105,7 @@ PASS: the damage number still spawns in a dark raid (got 1)
 PASS: the number is drawn outside the CanvasModulate's canvas
 PASS: the number is still registered with the fog (hidden out of sight)
 PASS: it still reads the damage in white
-PASS: it stays in world space over the target ((1187.585, 327.8925))
+PASS: it stays in world space over the target ((1186.657, 328.0643))
 PASS: a hit out of sight still shows no number in the dark
 PASS: without darkness the number is a plain child of the world
 PASS: a hit with no shooter shows nothing
@@ -7221,7 +7219,7 @@ PASS: the session line is written once per log path per process, before the firs
 PASS: line carries frame ms
 PASS: line carries scene and events
 PASS: line carries the newest event
-PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-21T17:45:35 frame=450.0ms scene=none run=90633:script tests/test_hitch.gd phases=[] win=[focus=1 draw=0 mode=minimized screen=-1 hz=-1 vsync=1] class=unknown mon=[nodes=6 objects=1590 draw_calls=0 vmem=0MB] events=[ev2@546, ev3@546, ev4@546, ev5@546, ev6@546, ev7@546, ev8@546, ev9@546])
+PASS: line names the process and the test script, so test runs are not mistaken for the game (got 2026-11-21T18:49:45 frame=450.0ms scene=none run=34332:script tests/test_hitch.gd phases=[] win=[focus=1 draw=0 mode=minimized screen=-1 hz=-1 vsync=1] class=unknown mon=[nodes=6 objects=1590 draw_calls=0 vmem=0MB] events=[ev2@519, ev3@519, ev4@519, ev5@519, ev6@519, ev7@519, ev8@519, ev9@519])
 PASS: line carries engine monitors
 PASS: line carries win=[...] and class=
 PASS: win and class come before mon (phases=[ and events=[ parsers keep working)
@@ -7237,7 +7235,7 @@ PASS: empty phases are unknown
 PASS: headless never classifies no-draw (uses the dominant phase)
 PASS: record_frame with two arguments still works
 PASS: record_frame accepts a window state
-PASS: given window state is written (got 2026-11-21T17:45:35 frame=300.0ms scene=none run=90633:script tests/test_hitch.gd phases=[process=900.0, render=0.0, os=0.0, physics=1.0] win=[focus=1 draw=1 drawn=1] class=process mon=[nodes=7 objects=1591 draw_calls=0 vmem=0MB] events=[])
+PASS: given window state is written (got 2026-11-21T18:49:45 frame=300.0ms scene=none run=34332:script tests/test_hitch.gd phases=[process=900.0, render=0.0, os=0.0, physics=1.0] win=[focus=1 draw=1 drawn=1] class=process mon=[nodes=7 objects=1591 draw_calls=0 vmem=0MB] events=[])
 PASS: window_state has focus
 PASS: window_state has draw
 PASS: window_state has mode
@@ -7250,9 +7248,9 @@ PASS: last_frame phases are populated before the reset (got { "process": 500.006
 PASS: phase_ms() is reset after the frame
 PASS: a `godot -s` run logs to user://hitches_scripts.log, not the player's hitches.log (got user://hitches_scripts.log)
 PASS: a 150 ms stall in process is logged with phases
-PASS: a stall in process is attributed to process (got { "process": 160.3, "render": 0.0, "os": 0.0, "physics": 0.0 })
+PASS: a stall in process is attributed to process (got { "process": 153.8, "render": 0.0, "os": 0.0, "physics": 0.0 })
 PASS: a 150 ms stall in physics is logged with phases
-PASS: a stall in physics is attributed to physics (got { "process": 5.8, "render": 0.0, "os": 0.0, "physics": 153.7 })
+PASS: a stall in physics is attributed to physics (got { "process": 6.3, "render": 0.0, "os": 0.0, "physics": 158.9 })
 phase checks ran for: process, physics (headless)
 hitch tests: 0 failed
 === tests/test_hud.gd ===
@@ -7275,7 +7273,7 @@ PASS: it fades after the timeout (0.60)
 PASS: it is gone after the fade
 PASS: the same hint does not reappear
 PASS: a changed hint reappears
-PASS: the objective hint shows at raid start (EXTRACT: ESCAPE POD, SHUTTLE DOCK)
+PASS: the objective hint shows at raid start (EXTRACT: LOADING DOCK, CARGO HATCH)
 PASS: the top-left text holds no HP or weight readout
 PASS: the hint fades out after its timeout
 PASS: weight is hidden under the limit
@@ -7832,8 +7830,7 @@ PASS: the body lies where the player died
 PASS: the body stays in the level
 PASS: the body is a fog-hidden entity, like a mob
 PASS: the level has 8 crate spots (got 8)
-PASS: main places 8 crates plus the vault's 2-3 (got 11)
-PASS: a crate is a world feature, not a fog-hidden entity
+PASS: main places 8 crates plus the vault's 2-3 (got 10)
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
 PASS: a crate is a world feature, not a fog-hidden entity
@@ -7848,7 +7845,7 @@ PASS: every crate stands on a floor tile in open air
 PASS: crates are spread over all 4 floors (got 4)
 PASS: every crate is filled at raid start
 PASS: the HUD has a loot panel
-loot tests: 62 checks, 0 failed
+loot tests: 61 checks, 0 failed
 === tests/test_meds.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -8496,7 +8493,7 @@ PASS: sample_local aim equals _update_aim (-1.7920 vs -1.7920)
 PASS: sample_local aim equals _update_aim (-1.3938 vs -1.3938)
 PASS: #512: seeded two dev_fr_* leftovers into the shared user://server_profiles
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90913".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34617".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8505,39 +8502,39 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90913".
        [3] _start_harness (res://tests/test_net.gd:433)
        [4] _initialize (res://tests/test_net.gd:55)
        [5] test_player_units (res://tests/test_net.gd:419)
-NET: server listening on 127.0.0.1:27847 seed 4242
+NET: server listening on 127.0.0.1:24034 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1144146674 (debug)
-NET: joined as peer 1144146674 seed 4242
-NET: login accepted for peer 1947195576 (debug)
-NET: joined as peer 1947195576 seed 4242
+NET: login accepted for peer 393511904 (debug)
+NET: joined as peer 393511904 seed 4242
+NET: login accepted for peer 693581888 (debug)
+NET: joined as peer 693581888 seed 4242
 PASS: #512: the harness server ignored the dev_fr_* leftovers in the shared user://server_profiles
 PASS: both clients built the server's map (seed 4242)
 PASS: fixture: 96 px of open floor each side of the spawn
 -- two_clients_see_each_other
-PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 29 < seq 33)
-PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (16 snapshots checked, 0 off)
+PASS: (a) A's prediction moves right on the first tick, before any snapshot acks it (ack 31 < seq 33)
+PASS: (c) A: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
 PASS: (b) the server's A moved 81.6 px right (>= 40)
-PASS: (d) B sees A: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.392 px, over bound by 0.000)
+PASS: (d) B sees A: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.390 px, over bound by 0.000)
 PASS: (d) B's starved ticks during the move: 0 (stalled ticks 0)
 PASS: (e) 60 frames after A stops, B sees A within 1.0 px (0.000)
 PASS: (e) A's prediction within 0.5 px of the server's A (0.000)
 PASS: (f) the server's B moved 81.6 px left (>= 40)
 PASS: (f) B: prediction at the acked seq equals the server's within 0.01 px (15 snapshots checked, 0 off)
-PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.389 px, over bound by 0.000)
+PASS: (f) A sees B: puppet within 1 px of the server's history at its render tick, wider only across a skipped snapshot (41 ticks, 0 loosened, worst 0.392 px, over bound by 0.000)
 PASS: (f) A's starved ticks: 0 (stalled ticks 0)
 PASS: (f) 60 frames after B stops, A sees B within 1.0 px (0.000)
 PASS: (f) B's prediction within 0.5 px of the server's B (0.000)
 PASS: (g) the server raid has no Mob or Projectile; its only containers are the level's 10 crates and its only doors the level's 4 ([])
 -- forged_position_ignored
-ERROR: Attempt to call RPC with unknown peer ID: 1947195576.
+ERROR: Attempt to call RPC with unknown peer ID: 693581888.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] scenario_forged_position_ignored (res://tests/test_net.gd:673)
        [1] _ticks (res://tests/test_net.gd:489)
-ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 1144146674. Mode is "authority", authority is 1.
+ERROR: RPC '_net_snapshot' is not allowed on node /root/S/NetRaid from: 393511904. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
 PASS: (1)-(3) the server's B stays at its spawn (moved 0.0000 px)
 PASS: (1)-(3) A's puppet of B never moves (worst 0.0000 px)
@@ -8547,7 +8544,7 @@ PASS: (4) move_x = 50 for 30 ticks moves B 60.86 px in 40 ticks (<= 87.7)
 PASS: (5) an 8-frame burst moves B 15.32 px, the one-per-tick control 15.32 px (within 2.2)
 -- hardening
 PASS: (1) the stale-version client starts
-NET: refused peer 1364717625 (protocol mismatch (client 999, server 18))
+NET: refused peer 494865562 (protocol mismatch (client 999, server 18))
 NET: login failed: This game version does not match the server's.
 PASS: (1) the server spawned no avatar for the mismatched version (peers 2, avatars 2)
 PASS: (1) the mismatched client never got raid_info
@@ -8585,7 +8582,7 @@ PASS: (4) malformed raid_info #13 is refused without building anything
 PASS: (5) the puppet survives one snapshot without it
 PASS: (5) the same puppet node is still there once real snapshots list it again
 PASS: (4) malformed snapshots are rejected and not stored
-NET: peer 1144146674 left mid-raid; its avatar stays in the raid
+NET: peer 393511904 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: (5) a peer that disconnects mid-raid keeps its avatar in the raid (#268, Q23): A still draws it
 PASS: S2.7: the sentinel Profile.current is unchanged after the server ran
@@ -8624,7 +8621,7 @@ PASS: breach line formats the zone name
 PASS: offline force() shows the roll line text from the table
 -- live trigger line, countdown, replace
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8633,14 +8630,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [3] _start (res://tests/test_net_announce.gd:69)
        [4] scenario_live_and_timing (res://tests/test_net_announce.gd:156)
        [5] _initialize (res://tests/test_net_announce.gd:40)
-NET: server listening on 127.0.0.1:23843 seed 4242
+NET: server listening on 127.0.0.1:24691 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 435923600 (debug)
-NET: joined as peer 435923600 seed 4242
-NET: login accepted for peer 1449230088 (debug)
-NET: joined as peer 1449230088 seed 4242
+NET: login accepted for peer 1326283476 (debug)
+NET: joined as peer 1326283476 seed 4242
+NET: login accepted for peer 366804555 (debug)
+NET: joined as peer 366804555 seed 4242
 PASS: precondition: the raid rolled no event
 PASS: precondition: both clients are in the raid
 PASS: precondition: neither client has had a line
@@ -8656,12 +8653,12 @@ PASS: and restarted the timer (6.00 s)
 PASS: after ANNOUNCE_TIME the line is cleared
 PASS: the net HUD shows nothing once cleared
 PASS: the net HUD shows a fresh line
-NET: login accepted for peer 633130610 (debug)
-NET: joined as peer 633130610 seed 4242
+NET: login accepted for peer 397646510 (debug)
+NET: joined as peer 397646510 seed 4242
 PASS: a late joiner gets only the standing line, not the surge line that fired before it joined ([2])
 -- standing line: breach
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8672,24 +8669,24 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:41)
        [6] scenario_live_and_timing (res://tests/test_net_announce.gd:200)
        [7] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:31791 seed 4
+NET: server listening on 127.0.0.1:21411 seed 4
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1782099536 (debug)
-NET: joined as peer 1782099536 seed 4
-NET: login accepted for peer 1336105000 (debug)
-NET: joined as peer 1336105000 seed 4
+NET: login accepted for peer 278569579 (debug)
+NET: joined as peer 278569579 seed 4
+NET: login accepted for peer 906105012 (debug)
+NET: joined as peer 906105012 seed 4
 PASS: precondition: the raid is a sealed breach
-NET: login accepted for peer 447774236 (debug)
-NET: joined as peer 447774236 seed 4
+NET: login accepted for peer 671348119 (debug)
+NET: joined as peer 671348119 seed 4
 PASS: precondition: C derived a breached zone
 PASS: C got exactly the breach line ([6])
 PASS: C shows the breach line with its own breached zone's name (SHUTTLE DOCK)
 PASS: and it is the server's sealed zone
 -- standing line: rolled event
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8700,21 +8697,21 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:42)
        [6] scenario_standing_breach (res://tests/test_net_announce.gd:219)
        [7] wait (res://tests/net_harness.gd:130)
-NET: server listening on 127.0.0.1:21492 seed 10
+NET: server listening on 127.0.0.1:32232 seed 10
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 308382798 (debug)
-NET: joined as peer 308382798 seed 10
-NET: login accepted for peer 1635199001 (debug)
-NET: joined as peer 1635199001 seed 10
+NET: login accepted for peer 280103229 (debug)
+NET: joined as peer 280103229 seed 10
+NET: login accepted for peer 1915711942 (debug)
+NET: joined as peer 1915711942 seed 10
 PASS: precondition: a supply raid, not yet dropped
-NET: login accepted for peer 1255853145 (debug)
-NET: joined as peer 1255853145 seed 10
+NET: login accepted for peer 1650867185 (debug)
+NET: joined as peer 1650867185 seed 10
 PASS: C shows EVENT: Supply drop ([4])
 -- standing line: eventless raid
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8725,21 +8722,21 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:43)
        [6] scenario_standing_rolled (res://tests/test_net_announce.gd:232)
        [7] wait (res://tests/net_harness.gd:130)
-NET: server listening on 127.0.0.1:20970 seed 4242
+NET: server listening on 127.0.0.1:41974 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1367583297 (debug)
-NET: joined as peer 1367583297 seed 4242
-NET: login accepted for peer 1763674147 (debug)
-NET: joined as peer 1763674147 seed 4242
+NET: login accepted for peer 254632446 (debug)
+NET: joined as peer 254632446 seed 4242
+NET: login accepted for peer 236243398 (debug)
+NET: joined as peer 236243398 seed 4242
 PASS: precondition: the raid rolled no event
-NET: login accepted for peer 2033914652 (debug)
-NET: joined as peer 2033914652 seed 4242
+NET: login accepted for peer 393119488 (debug)
+NET: joined as peer 393119488 seed 4242
 PASS: C was sent nothing and shows nothing
 -- a blackout announces its roll and then its trigger line
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8750,19 +8747,19 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:44)
        [6] scenario_standing_none (res://tests/test_net_announce.gd:245)
        [7] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:38901 seed 4242
+NET: server listening on 127.0.0.1:22103 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 971447061 (debug)
-NET: joined as peer 971447061 seed 4242
-NET: login accepted for peer 1872975436 (debug)
-NET: joined as peer 1872975436 seed 4242
+NET: login accepted for peer 248942323 (debug)
+NET: joined as peer 248942323 seed 4242
+NET: login accepted for peer 1629619305 (debug)
+NET: joined as peer 1629619305 seed 4242
 PASS: the server's blackout has triggered
 PASS: each client got exactly the roll line then the trigger line ([1, 8], [1, 8])
 -- a disconnected avatar is sent no line
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8773,22 +8770,22 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:45)
        [6] scenario_blackout (res://tests/test_net_announce.gd:290)
        [7] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:28348 seed 4242
+NET: server listening on 127.0.0.1:34891 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 2017498672 (debug)
-NET: joined as peer 2017498672 seed 4242
-NET: login accepted for peer 437954303 (debug)
-NET: joined as peer 437954303 seed 4242
-NET: peer 2017498672 left mid-raid; its avatar stays in the raid
+NET: login accepted for peer 9658288 (debug)
+NET: joined as peer 9658288 seed 4242
+NET: login accepted for peer 498228047 (debug)
+NET: joined as peer 498228047 seed 4242
+NET: peer 9658288 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: A, still live, got both lines ([2, 5])
 PASS: A's outbox holds both ANNOUNCEs ([2, 5])
 PASS: B's peer was sent no ANNOUNCE ([])
 -- an unknown id is refused
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8799,26 +8796,26 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:46)
        [6] scenario_liveness (res://tests/test_net_announce.gd:266)
        [7] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:38114 seed 10
+NET: server listening on 127.0.0.1:20438 seed 10
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 101433137 (debug)
-NET: joined as peer 101433137 seed 10
-NET: login accepted for peer 508687665 (debug)
-NET: joined as peer 508687665 seed 10
+NET: login accepted for peer 1520959552 (debug)
+NET: joined as peer 1520959552 seed 10
+NET: login accepted for peer 1079026554 (debug)
+NET: joined as peer 1079026554 seed 10
 PASS: precondition: A shows EVENT: Supply drop
 PASS: precondition: A is connected
 NET: malformed event
 NET: disconnected
-NET: peer 101433137 left mid-raid; its avatar stays in the raid
+NET: peer 1520959552 left mid-raid; its avatar stays in the raid
 PASS: the event with id 99 was not kept ([4])
 PASS: and it was not counted as received (2)
 PASS: the line on screen is unchanged: the bad one was refused
 PASS: store_event itself refuses it, which is what makes NetRaid disconnect with NET: malformed event
 -- a reattach (#363) gets no announcement
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34653".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8829,20 +8826,20 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_90952".
        [5] _initialize (res://tests/test_net_announce.gd:47)
        [6] scenario_malformed (res://tests/test_net_announce.gd:317)
        [7] wait (res://tests/net_harness.gd:130)
-NET: server listening on 127.0.0.1:44815 seed 4
+NET: server listening on 127.0.0.1:20443 seed 4
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1155140943 (debug)
-NET: joined as peer 1155140943 seed 4
-NET: login accepted for peer 1359632276 (debug)
-NET: joined as peer 1359632276 seed 4
+NET: login accepted for peer 391832160 (debug)
+NET: joined as peer 391832160 seed 4
+NET: login accepted for peer 643836048 (debug)
+NET: joined as peer 643836048 seed 4
 PASS: precondition: a breach raid, which has a standing line
 PASS: precondition: A got the standing line on first entry
-NET: peer 1155140943 left mid-raid; its avatar stays in the raid
+NET: peer 391832160 left mid-raid; its avatar stays in the raid
 NET: disconnected
-NET: peer 1490790648 reattached to its avatar
-NET: joined as peer 1155140943 seed 4
+NET: peer 1578030787 reattached to its avatar
+NET: joined as peer 391832160 seed 4
 PASS: precondition: A2 took over the same avatar
 PASS: the reattach was sent no ANNOUNCE
 net announce tests: 91 checks, 0 failed
@@ -8850,7 +8847,7 @@ net announce tests: 91 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91138".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34752".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8858,14 +8855,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91138".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_armor_swap.gd:61)
        [4] _initialize (res://tests/test_net_armor_swap.gd:37)
-NET: server listening on 127.0.0.1:41601 seed 4242
+NET: server listening on 127.0.0.1:22696 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 2025440957 (debug)
-NET: joined as peer 2025440957 seed 4242
-NET: login accepted for peer 1309153027 (debug)
-NET: joined as peer 1309153027 seed 4242
+NET: login accepted for peer 1714286993 (debug)
+NET: joined as peer 1714286993 seed 4242
+NET: login accepted for peer 1807363999 (debug)
+NET: joined as peer 1807363999 seed 4242
 PASS: fixture: A has its loot UI, the plate on its server avatar's chest
 -- (a) shift-click on bag armor with no room for the replaced piece
 PASS: fixture: the server avatar cannot equip the vest (no room for the plate it replaces)
@@ -8910,7 +8907,7 @@ net armor swap tests: 37 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91184".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34833".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -8918,14 +8915,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91184".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_attachment_swap.gd:60)
        [4] _initialize (res://tests/test_net_attachment_swap.gd:36)
-NET: server listening on 127.0.0.1:44569 seed 4242
+NET: server listening on 127.0.0.1:24450 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 92095757 (debug)
-NET: joined as peer 92095757 seed 4242
-NET: login accepted for peer 1967035230 (debug)
-NET: joined as peer 1967035230 seed 4242
+NET: login accepted for peer 1953227922 (debug)
+NET: joined as peer 1953227922 seed 4242
+NET: login accepted for peer 1108084350 (debug)
+NET: joined as peer 1108084350 seed 4242
 PASS: fixture: A has its loot UI
 -- refused (shift): the bag stays open, no swap
 PASS: fixture: the server avatar is busy with another swap
@@ -9001,7 +8998,7 @@ PASS: an ATTACH survives the raid intent packet, its slot a StringName
 PASS: an ATTACH with a slot that is not a String, an extra field or a missing field decodes to nothing
 PASS: a sell intent for a gun with attachments is refused and changes nothing
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91299".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_34945".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9009,14 +9006,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91299".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_attachments.gd:179)
        [4] _initialize (res://tests/test_net_attachments.gd:51)
-NET: server listening on 127.0.0.1:36889 seed 4242
+NET: server listening on 127.0.0.1:34527 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1309189808 (debug)
-NET: joined as peer 1309189808 seed 4242
-NET: login accepted for peer 913372663 (debug)
-NET: joined as peer 913372663 seed 4242
+NET: login accepted for peer 64612646 (debug)
+NET: joined as peer 64612646 seed 4242
+NET: login accepted for peer 1286034838 (debug)
+NET: joined as peer 1286034838 seed 4242
 -- arming
 PASS: fixture: A holds its bare SMG (server and predicted avatar) and carries ammo, a scope, a suppressor and an extended mag
 -- AC8 a swap is a server intent
@@ -9150,7 +9147,7 @@ PASS: a validator with an app id and key is configured
 PASS: the request names the app and the hex ticket
 -- (a) a server without --allow-dev-login rejects the dev login
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_auth_profiles_91688".
+ERROR: Couldn't open directory at path "user://test_net_auth_profiles_35112".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9158,9 +9155,9 @@ ERROR: Couldn't open directory at path "user://test_net_auth_profiles_91688".
        [2] _server (res://tests/test_net_auth.gd:166)
        [3] scenario_dev_refused (res://tests/test_net_auth.gd:205)
        [4] _initialize (res://tests/test_net_auth.gd:40)
-NET: server listening on 127.0.0.1:20476 seed 4242
+NET: server listening on 127.0.0.1:21272 seed 4242
 PASS: the dev-login client starts
-NET: refused peer 163671939 (dev login refused (dev_disabled))
+NET: refused peer 1056674681 (dev login refused (dev_disabled))
 NET: login failed: This server does not allow the debug login.
 PASS: the client is told dev_disabled
 PASS: the client has a clear message to show
@@ -9170,7 +9167,7 @@ PASS: no profile was created for the refused name
 PASS: the failed client closed its connection (it returns to the title)
 -- (b) the debug login on a server that allows it
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_auth_profiles_91688".
+ERROR: Couldn't open directory at path "user://test_net_auth_profiles_35112".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9180,74 +9177,74 @@ ERROR: Couldn't open directory at path "user://test_net_auth_profiles_91688".
        [4] _initialize (res://tests/test_net_auth.gd:41)
        [5] scenario_dev_refused (res://tests/test_net_auth.gd:217)
        [6] _ticks (res://tests/test_net_auth.gd:194)
-NET: server listening on 127.0.0.1:27851 seed 4242
+NET: server listening on 127.0.0.1:21074 seed 4242
 PASS: the dev client starts
-NET: login accepted for peer 150825943 (debug)
-NET: joined as peer 150825943 seed 4242
+NET: login accepted for peer 1985144284 (debug)
+NET: joined as peer 1985144284 seed 4242
 PASS: the server derived the id dev_t156_alice
 PASS: a client with a steam-looking dev name starts
-NET: login accepted for peer 1182744128 (debug)
-NET: joined as peer 1182744128 seed 4242
+NET: login accepted for peer 646709213 (debug)
+NET: joined as peer 646709213 seed 4242
 PASS: it is dev_steam_<id>, never steam_<id>
-NET: refused peer 2071048863 (player id in use)
+NET: refused peer 1642478308 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: the duplicate is refused (in_use) and gets no profile
 -- (c) stubbed Steam validation
-NET: server listening on 127.0.0.1:31045 seed 4242
+NET: server listening on 127.0.0.1:34358 seed 4242
 PASS: the client with an unknown ticket starts
-NET: refused peer 1091326280 (steam login refused (invalid_ticket))
+NET: refused peer 349778211 (steam login refused (invalid_ticket))
 NET: login failed: Steam did not accept your login. Restart Steam and try again.
 PASS: the invalid ticket is rejected with invalid_ticket
 PASS: no avatar, raid_info or profile for it
 PASS: the client with a valid ticket starts
-NET: login accepted for peer 366988987 (steam)
-NET: joined as peer 366988987 seed 4242
+NET: login accepted for peer 1870895172 (steam)
+NET: joined as peer 1870895172 seed 4242
 PASS: the valid ticket maps to the player id steam_76561198000000001
 PASS: the server stored the profile under the Steam id
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
 NET: raid finished (1 runs)
 NET: my result KILLED IN ACTION, extract -, killer Unknown
 NET: disconnected
-NET: refused peer 335590498 (player already had a run in this raid)
+NET: refused peer 1329881619 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: the same account cannot rejoin the raid it already played (played)
-NET: server listening on 127.0.0.1:26417 seed 4242
-NET: login accepted for peer 140462910 (steam)
-NET: joined as peer 140462910 seed 4242
+NET: server listening on 127.0.0.1:22108 seed 4242
+NET: login accepted for peer 698177268 (steam)
+NET: joined as peer 698177268 seed 4242
 PASS: a later session (another ticket, same account) is the same player id with the same stored profile
-NET: login accepted for peer 1701919480 (steam)
-NET: joined as peer 1701919480 seed 4242
+NET: login accepted for peer 1961843208 (steam)
+NET: joined as peer 1961843208 seed 4242
 PASS: another Steam account is another player id with a fresh profile
-NET: refused peer 1829102686 (player id in use)
+NET: refused peer 1791820566 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: the same account twice at once is refused (in_use)
-NET: peer 140462910 left mid-raid; its avatar stays in the raid
+NET: peer 698177268 left mid-raid; its avatar stays in the raid
 NET: disconnected
-NET: refused peer 340802658 (steam login refused (invalid_ticket))
+NET: refused peer 1870417294 (steam login refused (invalid_ticket))
 NET: login failed: Steam did not accept your login. Restart Steam and try again.
 PASS: #363: an invalid ticket cannot take the held avatar (invalid_ticket), which stays held
-NET: peer 930545142 reattached to its avatar
-NET: joined as peer 140462910 seed 4242
+NET: peer 1614166595 reattached to its avatar
+NET: joined as peer 698177268 seed 4242
 PASS: #363: the same Steam account logging in again within the window reattaches to its held avatar
-NET: refused peer 1556252908 (dev login refused (dev_disabled))
+NET: refused peer 1627103451 (dev login refused (dev_disabled))
 NET: login failed: This server does not allow the debug login.
 PASS: a dev login on a server without the flag is refused without asking Steam
 -- (d) no Steam validator / no credential
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:34397 seed 4242
+NET: server listening on 127.0.0.1:24633 seed 4242
 PASS: the default server validator is unconfigured without the environment
-NET: refused peer 566908180 (steam login refused (unavailable))
+NET: refused peer 1654794472 (steam login refused (unavailable))
 NET: login failed: The server cannot check Steam logins right now.
 PASS: an unconfigured server refuses every ticket as unavailable
 PASS: a client with no credential does not start
 NET: login failed: Steam is not running, so you cannot log in. Start Steam and try again.
 PASS: it reports no_steam and never connects (message: Steam is not running, so you cannot log in. Start Steam and try again.)
 -- (e) a peer that drops while Steam is being asked
-NET: server listening on 127.0.0.1:39024 seed 4242
+NET: server listening on 127.0.0.1:36181 seed 4242
 NET: disconnected
 PASS: no avatar appeared for the peer that left
-NET: login accepted for peer 2122613345 (steam)
-NET: joined as peer 2122613345 seed 4242
+NET: login accepted for peer 273983137 (steam)
+NET: joined as peer 273983137 seed 4242
 PASS: the server carried on
 net auth tests: 96 checks, 0 failed
 === tests/test_net_battery.gd ===
@@ -9259,25 +9256,25 @@ PASS: the combat own-state has 8 fields
 PASS: #347: there is no BATTERY raid intent: the server swaps by itself
 PASS: own state [6] is the charge, [7] the swap progress (0 idle)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91702".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35128".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_battery.gd:32)
-NET: server listening on 127.0.0.1:27397 seed 4242
+NET: server listening on 127.0.0.1:37648 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1402880622 (debug)
-NET: joined as peer 1402880622 seed 4242
-NET: login accepted for peer 307652923 (debug)
-NET: joined as peer 307652923 seed 4242
+NET: login accepted for peer 1607035469 (debug)
+NET: joined as peer 1607035469 seed 4242
+NET: login accepted for peer 262064398 (debug)
+NET: joined as peer 262064398 seed 4242
 -- AC1 drain
 PASS: the server avatar's battery is fitted (dark raid), without the debug spare, light on
 PASS: the server drained over 120 ticks (0.008333)
-PASS: the server charge equals an offline FlashlightBattery run for the same ticks (0.9894444 vs 0.9894444)
+PASS: the server charge equals an offline FlashlightBattery run for the same ticks (0.9895139 vs 0.9895139)
 PASS: and falls by N * dt / BATTERY_LIFE_SEC
 -- forged and refused swaps (debug build: false)
 PASS: forged: a forged battery intent (no such intent since #347) is rejected (malformed), counted, and changes nothing
@@ -9340,21 +9337,21 @@ PASS: U5: before the trigger the standing line is the roll line
 PASS: U5: during the blackout the standing line is the blackout trigger line
 PASS: U5: after the power comes back it is the roll line again
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91791".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35237".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_blackout.gd:40)
-NET: server listening on 127.0.0.1:34743 seed 4242
+NET: server listening on 127.0.0.1:42542 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 150738613 (debug)
-NET: joined as peer 150738613 seed 4242
-NET: login accepted for peer 1748967277 (debug)
-NET: joined as peer 1748967277 seed 4242
+NET: login accepted for peer 389456015 (debug)
+NET: joined as peer 389456015 seed 4242
+NET: login accepted for peer 1656228456 (debug)
+NET: joined as peer 1656228456 seed 4242
 -- N1 baseline
 PASS: N1: A's emergency lights are all visible
 PASS: N1: nothing is dark
@@ -9372,21 +9369,21 @@ PASS: N3: a repeated start sends no second event
 PASS: N4: fixture: A's avatar is away from the switch
 PASS: N4: the blackout and A's dark lights are unchanged
 -- N5 late joiner
-NET: login accepted for peer 1152100535 (debug)
-NET: joined as peer 1152100535 seed 4242
+NET: login accepted for peer 449892580 (debug)
+NET: joined as peer 449892580 seed 4242
 PASS: N5: C was sent one true, after its raid_info
 PASS: N5: a presentation built mid-blackout starts dark
 PASS: N5: C's first entry was told the blackout line ([8])
 -- N6 reattach
-NET: peer 150738613 left mid-raid; its avatar stays in the raid
+NET: peer 1656228456 left mid-raid; its avatar stays in the raid
 NET: disconnected
-NET: peer 816522741 reattached to its avatar
-NET: joined as peer 150738613 seed 4242
+NET: peer 893694198 reattached to its avatar
+NET: joined as peer 1656228456 seed 4242
 PASS: N6: B2 holds B's entity id
 PASS: N6: the reattach was sent one true, after its raid_info
 PASS: N6: a reattach is sent no announcement
 -- N6b held across the end
-NET: peer 816522741 left mid-raid; its avatar stays in the raid
+NET: peer 893694198 left mid-raid; its avatar stays in the raid
 NET: disconnected
 -- N7 the power switch ends it
 PASS: N7: fixture: A's avatar is at the switch
@@ -9395,29 +9392,29 @@ PASS: N7: one false to each live peer
 PASS: N7: none to the held peer
 PASS: N7: A's and C's lights are back and their drone restored
 PASS: N7: each live client got exactly one POWER RESTORED ([9])
-NET: peer 777123688 reattached to its avatar
-NET: joined as peer 150738613 seed 4242
+NET: peer 1878546078 reattached to its avatar
+NET: joined as peer 1656228456 seed 4242
 PASS: N7: a peer held across the end gets no stale true and no announcement
 -- N8 natural end
 PASS: N8: one true each for the second blackout
 PASS: N8: one false each at the natural end
 PASS: N8: A's lights are visible again
 -- N9 stale protocol
-NET: refused peer 1150172202 (protocol mismatch (client 17, server 18))
+NET: refused peer 146932021 (protocol mismatch (client 17, server 18))
 NET: login failed: This game version does not match the server's.
 PASS: N9: a protocol 17 hello is refused: no peer, no raid_info
 -- N10 malformed on the wire
 PASS: N10: precondition: C is light before the malformed event
 NET: malformed event
 NET: disconnected
-NET: peer 1152100535 left mid-raid; its avatar stays in the raid
+NET: peer 449892580 left mid-raid; its avatar stays in the raid
 PASS: N10: C refused the malformed BLACKOUT (not applied, not stored) and disconnected
 net blackout tests: 56 checks, 0 failed
 === tests/test_net_capacity.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91888".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35501".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9425,32 +9422,32 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_91888".
        [2] start (res://tests/net_harness.gd:158)
        [3] _run (res://tests/test_net_capacity.gd:27)
        [4] _initialize (res://tests/test_net_capacity.gd:19)
-NET: server listening on 127.0.0.1:30033 seed 4242
+NET: server listening on 127.0.0.1:29988 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1059373662 (debug)
-NET: joined as peer 1059373662 seed 4242
-NET: login accepted for peer 1902160325 (debug)
-NET: joined as peer 1902160325 seed 4242
+NET: login accepted for peer 1070566064 (debug)
+NET: joined as peer 1070566064 seed 4242
+NET: login accepted for peer 506047691 (debug)
+NET: joined as peer 506047691 seed 4242
 PASS: client 3 starts
 PASS: client 4 starts
 PASS: client 5 starts
 PASS: client 6 starts
 PASS: client 7 starts
 PASS: client 8 starts
-NET: login accepted for peer 813400898 (debug)
-NET: joined as peer 813400898 seed 4242
-NET: login accepted for peer 408575606 (debug)
-NET: joined as peer 408575606 seed 4242
-NET: login accepted for peer 1143711844 (debug)
-NET: joined as peer 1143711844 seed 4242
-NET: login accepted for peer 1164752899 (debug)
-NET: joined as peer 1164752899 seed 4242
-NET: login accepted for peer 1359362799 (debug)
-NET: joined as peer 1359362799 seed 4242
-NET: login accepted for peer 969631097 (debug)
-NET: joined as peer 969631097 seed 4242
+NET: login accepted for peer 1677765174 (debug)
+NET: joined as peer 1677765174 seed 4242
+NET: login accepted for peer 1001509098 (debug)
+NET: joined as peer 1001509098 seed 4242
+NET: login accepted for peer 10636819 (debug)
+NET: joined as peer 10636819 seed 4242
+NET: login accepted for peer 19052522 (debug)
+NET: joined as peer 19052522 seed 4242
+NET: login accepted for peer 1204508914 (debug)
+NET: joined as peer 1204508914 seed 4242
+NET: login accepted for peer 713985256 (debug)
+NET: joined as peer 713985256 seed 4242
 PASS: 8 clients joined through the real hello and dev login
 PASS: each of the 8 clients receives snapshots
 PASS: the server lists 8 peers
@@ -9484,7 +9481,7 @@ PASS: the roll changes with seq, peer id and raid seed
 PASS: each server draws its own 16-byte salt
 PASS: the N15 bag: a pistol, 36 rounds (3 pistol magazines of 12) in one ammo stack, one bandage ({ &"pistol": 1, &"ammo": 36, &"bandage": 1 })
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92017".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35733".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9492,43 +9489,43 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92017".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_combat.gd:174)
        [4] _initialize (res://tests/test_net_combat.gd:70)
-NET: server listening on 127.0.0.1:35261 seed 4242
+NET: server listening on 127.0.0.1:30942 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1729746101 (debug)
-NET: joined as peer 1729746101 seed 4242
-NET: login accepted for peer 1634487223 (debug)
-NET: joined as peer 1634487223 seed 4242
-PASS: N15: peer 1634487223's server avatar holds only the pistol, magazine full (no default SMG)
-PASS: N15: peer 1634487223 carries the kit's bag
-PASS: N15: peer 1634487223 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
-PASS: PvP: peer 1634487223's bullets hit players too
-PASS: peer 1634487223's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
-PASS: N15: peer 1729746101's server avatar holds only the pistol, magazine full (no default SMG)
-PASS: N15: peer 1729746101 carries the kit's bag
-PASS: N15: peer 1729746101 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
-PASS: PvP: peer 1729746101's bullets hit players too
-PASS: peer 1729746101's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+NET: login accepted for peer 310345943 (debug)
+NET: joined as peer 310345943 seed 4242
+NET: login accepted for peer 328896165 (debug)
+NET: joined as peer 328896165 seed 4242
+PASS: N15: peer 310345943's server avatar holds only the pistol, magazine full (no default SMG)
+PASS: N15: peer 310345943 carries the kit's bag
+PASS: N15: peer 310345943 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+PASS: PvP: peer 310345943's bullets hit players too
+PASS: peer 310345943's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
+PASS: N15: peer 328896165's server avatar holds only the pistol, magazine full (no default SMG)
+PASS: N15: peer 328896165 carries the kit's bag
+PASS: N15: peer 328896165 has an empty pouch, and no per-avatar credits (#268: the smuggler is paid from the server profile)
+PASS: PvP: peer 328896165's bullets hit players too
+PASS: peer 328896165's client predicts at the kit's weight from the snapshot (0.2975, server 0.2975)
 PASS: fixture: B stands 60.9 px right of A
 -- forged_aim_still_spreads
 PASS: fixture: A stands on the floor, pistol spread 1 degree
-PASS: shot 0 fired on the forged frame (seq 108, event seq 108)
-PASS: shot 0: the server's direction is the forged aim plus the salted roll (0.005265 rad, salted 0.005265 rad)
-PASS: shot 1 fired on the forged frame (seq 126, event seq 126)
-PASS: shot 1: the server's direction is the forged aim plus the salted roll (0.014658 rad, salted 0.014658 rad)
-PASS: shot 2 fired on the forged frame (seq 144, event seq 144)
-PASS: shot 2: the server's direction is the forged aim plus the salted roll (-0.002616 rad, salted -0.002616 rad)
-PASS: the unsalted cancel fails: the shots miss the intended line by up to 0.015432 rad
+PASS: shot 0 fired on the forged frame (seq 109, event seq 109)
+PASS: shot 0: the server's direction is the forged aim plus the salted roll (0.010596 rad, salted 0.010596 rad)
+PASS: shot 1 fired on the forged frame (seq 128, event seq 128)
+PASS: shot 1: the server's direction is the forged aim plus the salted roll (-0.013166 rad, salted -0.013166 rad)
+PASS: shot 2 fired on the forged frame (seq 147, event seq 147)
+PASS: shot 2: the server's direction is the forged aim plus the salted roll (-0.005985 rad, salted -0.005985 rad)
+PASS: the unsalted cancel fails: the shots miss the intended line by up to 0.027351 rad
 -- forged_traffic
-ERROR: Attempt to call RPC with unknown peer ID: 1729746101.
+ERROR: Attempt to call RPC with unknown peer ID: 328896165.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] scenario_forged_traffic (res://tests/test_net_combat.gd:303)
        [1] ticks (res://tests/net_harness.gd:135)
-ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1729746101. Mode is "authority", authority is 1.
+ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 328896165. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
-ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 1634487223. Mode is "authority", authority is 1.
+ERROR: RPC '_net_event' is not allowed on node /root/S/NetRaid from: 310345943. Mode is "authority", authority is 1.
    at: _process_rpc (modules/multiplayer/scene_rpc_interface.cpp:261)
 PASS: the RPC config of NetRaid: _net_input is the only any_peer method; _net_event, _net_snapshot, _net_raid_info and _net_profile are authority ([&"_net_input", &"_net_raid_info", &"_net_profile", &"_net_snapshot", &"_net_event"])
 PASS: five damage/HP/kill-shaped input packets rejected (5)
@@ -9587,7 +9584,7 @@ PASS: every shot came out of the carried ammo (18 shots = magazine 3 -> 9, plus 
 PASS: the magazine emptied at shot 3: the next shot came 56 ticks later (reload 54 ticks)
 PASS: the magazine emptied at shot 15: the next shot came 56 ticks later (reload 54 ticks)
 PASS: the outbox recorded every payload kind ([&"raid_info", &"profile", &"own", &"snapshot", &"raid_state", &"event", &"result"])
-PASS: S2.4: the salt is in none of 658 outbox payloads (0 found)
+PASS: S2.4: the salt is in none of 661 outbox payloads (0 found)
 PASS: S2.4: the salt is in none of 103 captured output lines
 PASS: S2.7: the sentinel Profile.current is the same, unchanged profile after the server ran
 PASS: S2.7: none of the 40 scripts a server instantiates names Profile.current []
@@ -9609,7 +9606,7 @@ PASS: leak checker (door namespace): another door's entry -> clean []
 PASS: leak checker (door namespace): a container GONE with X's number -> clean []
 PASS: leak checker (door namespace): X's position in another payload (a door's place is the shared level's) -> clean []
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92090".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35926".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9617,14 +9614,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92090".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_doors.gd:134)
        [4] _initialize (res://tests/test_net_doors.gd:50)
-NET: server listening on 127.0.0.1:42822 seed 4242
+NET: server listening on 127.0.0.1:39398 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 29066120 (debug)
-NET: joined as peer 29066120 seed 4242
-NET: login accepted for peer 2128951723 (debug)
-NET: joined as peer 2128951723 seed 4242
+NET: login accepted for peer 359824041 (debug)
+NET: joined as peer 359824041 seed 4242
+NET: login accepted for peer 1932545803 (debug)
+NET: joined as peer 1932545803 seed 4242
 -- the level's doors on the server and each client
 PASS: the server spawned the level's doors and vault door (4 of 4)
 PASS: every server door is in the server's level, closed, and simulated (not net-driven)
@@ -9670,7 +9667,7 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 -- hull breach, seed 4
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35954".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9679,14 +9676,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
        [3] _start (res://tests/test_net_events.gd:61)
        [4] scenario_breach (res://tests/test_net_events.gd:125)
        [5] _initialize (res://tests/test_net_events.gd:47)
-NET: server listening on 127.0.0.1:31649 seed 4
+NET: server listening on 127.0.0.1:31144 seed 4
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1296354061 (debug)
-NET: joined as peer 1296354061 seed 4
-NET: login accepted for peer 933176818 (debug)
-NET: joined as peer 933176818 seed 4
+NET: login accepted for peer 1221874345 (debug)
+NET: joined as peer 1221874345 seed 4
+NET: login accepted for peer 1586873372 (debug)
+NET: joined as peer 1586873372 seed 4
 PASS: the seed rolls a hull breach and the mobless server runs the event
 PASS: AC1: the server's breached zone (2) is breached and shut at the start (raid clock 0.27 s)
 PASS: AC1: exactly one zone is breached
@@ -9705,7 +9702,7 @@ PASS: AC1: B, in another open zone, extracted
 PASS: AC1: A stood in the breached zone for more than the 8 s extract time and was not extracted
 -- hull breach, seed 9
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35954".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9717,14 +9714,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
        [6] scenario_breach (res://tests/test_net_events.gd:179)
        [7] _extract_scenario (res://tests/test_net_events.gd:212)
        [8] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:22130 seed 9
+NET: server listening on 127.0.0.1:21709 seed 9
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 213471698 (debug)
-NET: joined as peer 213471698 seed 9
-NET: login accepted for peer 2054576733 (debug)
-NET: joined as peer 2054576733 seed 9
+NET: login accepted for peer 96323572 (debug)
+NET: joined as peer 96323572 seed 9
+NET: login accepted for peer 1885567501 (debug)
+NET: joined as peer 1885567501 seed 9
 PASS: the seed rolls a hull breach and the mobless server runs the event
 PASS: AC1: the server's breached zone (1) is breached and shut at the start (raid clock 0.30 s)
 PASS: AC1: exactly one zone is breached
@@ -9735,7 +9732,7 @@ PASS: AC2: the client's minimap draws the breached zone (LOADING DOCK) shut
 PASS: AC2: building the client zones twice leaves 3 zones
 -- hull breach, seed 12
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35954".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9746,14 +9743,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
        [5] _initialize (res://tests/test_net_events.gd:47)
        [6] scenario_breach (res://tests/test_net_events.gd:179)
        [7] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:22185 seed 12
+NET: server listening on 127.0.0.1:44870 seed 12
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1001992229 (debug)
-NET: joined as peer 1001992229 seed 12
-NET: login accepted for peer 438322648 (debug)
-NET: joined as peer 438322648 seed 12
+NET: login accepted for peer 1555187921 (debug)
+NET: joined as peer 1555187921 seed 12
+NET: login accepted for peer 1262075525 (debug)
+NET: joined as peer 1262075525 seed 12
 PASS: the seed rolls a hull breach and the mobless server runs the event
 PASS: AC1: the server's breached zone (2) is breached and shut at the start (raid clock 0.30 s)
 PASS: AC1: exactly one zone is breached
@@ -9764,7 +9761,7 @@ PASS: AC2: the client's minimap draws the breached zone (LOADING DOCK) shut
 PASS: AC2: building the client zones twice leaves 4 zones
 -- no event, seed 4242
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35954".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9775,18 +9772,18 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
        [5] _initialize (res://tests/test_net_events.gd:51)
        [6] scenario_breach (res://tests/test_net_events.gd:179)
        [7] ticks (res://tests/net_harness.gd:135)
-NET: server listening on 127.0.0.1:25627 seed 4242
+NET: server listening on 127.0.0.1:28129 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 2135676546 (debug)
-NET: joined as peer 2135676546 seed 4242
-NET: login accepted for peer 53998917 (debug)
-NET: joined as peer 53998917 seed 4242
+NET: login accepted for peer 1319665043 (debug)
+NET: joined as peer 1319665043 seed 4242
+NET: login accepted for peer 38862449 (debug)
+NET: joined as peer 38862449 seed 4242
 PASS: AC2: a seed with no event breaches no zone, on the server or the client
 -- supply drop, seed 10
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_35954".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -9799,14 +9796,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92202".
        [7] _start (res://tests/test_net_events.gd:79)
        [8] start (res://tests/net_harness.gd:188)
        [9] wait (res://tests/net_harness.gd:130)
-NET: server listening on 127.0.0.1:20213 seed 10
+NET: server listening on 127.0.0.1:38555 seed 10
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1988846253 (debug)
-NET: joined as peer 1988846253 seed 10
-NET: login accepted for peer 542791686 (debug)
-NET: joined as peer 542791686 seed 10
+NET: login accepted for peer 718115139 (debug)
+NET: joined as peer 718115139 seed 10
+NET: login accepted for peer 1255793038 (debug)
+NET: joined as peer 1255793038 seed 10
 PASS: the seed rolls a supply drop at half the raid (25 s)
 PASS: AC3: no supply crate at the start (10 crates, the level's own)
 PASS: AC4: fixture: moving B before the drop changes neither the drop origin nor the drop spot
@@ -9833,21 +9830,21 @@ net events tests: 67 checks, 0 failed
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_92603".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_36462".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_fog.gd:24)
-NET: server listening on 127.0.0.1:39742 seed 4242
+NET: server listening on 127.0.0.1:22762 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 134627532 (debug)
-NET: joined as peer 134627532 seed 4242
-NET: login accepted for peer 1312422862 (debug)
-NET: joined as peer 1312422862 seed 4242
+NET: login accepted for peer 1567798678 (debug)
+NET: joined as peer 1567798678 seed 4242
+NET: login accepted for peer 1467069967 (debug)
+NET: joined as peer 1467069967 seed 4242
 -- fog
 PASS: each client branch has exactly one FogOfWar
 PASS: the server branch has no FogOfWar
@@ -9872,17 +9869,17 @@ ERROR: Couldn't open directory at path "user://server_profiles".
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] _ready (res://scripts/net/net_raid.gd:207)
-NET: server listening on 127.0.0.1:20571 seed 4242
-PASS: server started (port 20571)
+NET: server listening on 127.0.0.1:33254 seed 4242
+PASS: server started (port 33254)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: login accepted for peer 814225189 (debug)
-NET: joined as peer 814225189 seed 4242
+NET: login accepted for peer 2010687583 (debug)
+NET: joined as peer 2010687583 seed 4242
 PASS: the victim joined
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: login accepted for peer 238156902 (debug)
-NET: joined as peer 238156902 seed 4242
+NET: login accepted for peer 1891934243 (debug)
+NET: joined as peer 1891934243 seed 4242
 PASS: the hunter joined
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
 NET: my result KILLED IN ACTION, extract -, killer another player
@@ -9891,32 +9888,32 @@ NET: raid finished (2 runs)
 NET: my result EXTRACTED, extract SERVICE HATCH, killer -
 NET: disconnected
 NET: disconnected
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
@@ -9924,7 +9921,7 @@ ERROR: Attempt to call RPC with unknown peer ID: 814225189.
 PASS: the server exited by itself after the raid
 PASS: the server's exit code is 0 (OS.get_process_exit_code: 0)
 PASS: all three children have exited
----- fullraid_server_92613_70133.log ----
+---- fullraid_server_36467_94691.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
@@ -9934,60 +9931,60 @@ ERROR: Couldn't open directory at path "user://server_profiles".
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] _ready (res://scripts/net/net_raid.gd:207)
-NET: server listening on 127.0.0.1:20571 seed 4242
-NET: login accepted for peer 814225189 (debug)
-NET: login accepted for peer 238156902 (debug)
+NET: server listening on 127.0.0.1:33254 seed 4242
+NET: login accepted for peer 2010687583 (debug)
+NET: login accepted for peer 1891934243 (debug)
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
 NET: raid result EXTRACTED, extract SERVICE HATCH, 0 item lines (0 cr), 50 XP, 1 kills
 NET: raid finished (2 runs)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
-ERROR: Attempt to call RPC with unknown peer ID: 814225189.
+ERROR: Attempt to call RPC with unknown peer ID: 2010687583.
    at: _send_rpc (modules/multiplayer/scene_rpc_interface.cpp:316)
    GDScript backtrace (most recent call first):
        [0] _send (res://scripts/net/net_raid.gd:620)
        [1] _physics_process (res://scripts/net/net_raid.gd:1254)
----- end fullraid_server_92613_70133.log ----
-PASS: fullraid_server_92613_70133.log has no script or parse errors
----- fullraid_hunter_92613_70133.log ----
+---- end fullraid_server_36467_94691.log ----
+PASS: fullraid_server_36467_94691.log has no script or parse errors
+---- fullraid_hunter_36467_94691.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 238156902 seed 4242
+NET: joined as peer 1891934243 seed 4242
 NET: my result EXTRACTED, extract SERVICE HATCH, killer -
 NET: disconnected
----- end fullraid_hunter_92613_70133.log ----
-PASS: fullraid_hunter_92613_70133.log has no script or parse errors
----- fullraid_victim_92613_70133.log ----
+---- end fullraid_hunter_36467_94691.log ----
+PASS: fullraid_hunter_36467_94691.log has no script or parse errors
+---- fullraid_victim_36467_94691.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 814225189 seed 4242
+NET: joined as peer 2010687583 seed 4242
 NET: my result KILLED IN ACTION, extract -, killer another player
 NET: disconnected
----- end fullraid_victim_92613_70133.log ----
-PASS: fullraid_victim_92613_70133.log has no script or parse errors
+---- end fullraid_victim_36467_94691.log ----
+PASS: fullraid_victim_36467_94691.log has no script or parse errors
 PASS: the victim ended KIA, killed by another player (the server's damage rules)
 PASS: the hunter EXTRACTED at SERVICE HATCH (the server's 8 s rule)
 PASS: the server logged both results
@@ -10035,7 +10032,7 @@ PASS: 11 malformed GONE / BULLET_ENTER / SOUND events are all refused
 PASS: protocol 6 or later (S3 events and sight-filtered snapshots; 18)
 PASS: the N7a leak checker reports a leak of each clause (id, position, hitbox, attacker; and an unknown truth) in every leaf type (Vector2i, Rect2, packed arrays, float pairs), and passes a SOUND cue, a bare damage event and the end of a bullet X fired while seen
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93053".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_36798".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -10043,14 +10040,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93053".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_interest.gd:170)
        [4] _initialize (res://tests/test_net_interest.gd:77)
-NET: server listening on 127.0.0.1:44048 seed 4242
+NET: server listening on 127.0.0.1:29089 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 999488960 (debug)
-NET: joined as peer 999488960 seed 4242
-NET: login accepted for peer 929756312 (debug)
-NET: joined as peer 929756312 seed 4242
+NET: login accepted for peer 464185435 (debug)
+NET: joined as peer 464185435 seed 4242
+NET: login accepted for peer 1788249259 (debug)
+NET: joined as peer 1788249259 seed 4242
 PASS: N13: the server's sight rect is 640x360 grown by 32 + 80 px on each side, centred on the shoulder eye ([P: (-248.0, 104.0), S: (864.0, 584.0)])
 PASS: fixture: at the spawn A and B see each other and draw each other
 PASS: N7 (at the spawn): the server's segment cast agrees with the fog polygon at all 1189 grid points (95 in sight; disagree at [])
@@ -10062,70 +10059,70 @@ PASS: scoped: A's rect is 640x360 grown by 32 + 160 px on each side ([P: (-328.0
 PASS: scoped: B's own rect (no scope in hand) stays (864.0, 584.0)
 PASS: with the scoped gun gone A's rect is the base again and B is not relevant
 -- hidden_behind_wall
-PASS: fixture: B walked right to x 445.7
-PASS: fixture: before the wall A sees B at x 446 and draws it
+PASS: fixture: B walked right to x 447.7
+PASS: fixture: before the wall A sees B at x 448 and draws it
 PASS: S3.2: the GONE removed A's B puppet at once (wall)
 PASS: N7 (the wall up): the server's segment cast agrees with the fog polygon at all 1189 grid points (57 in sight; disagree at [])
 PASS: N7 (the wall up): relevant() agrees with the fog polygon for the entity at all 41 places on its row (13 relevant; disagree at [])
-PASS: fixture: the wall hid B from A at every tick of the interval (B at x 458)
+PASS: fixture: the wall hid B from A at every tick of the interval (B at x 460)
 PASS: fixture: B fired 3 shots while hidden (3)
-PASS: S3.1: the interval opens at the GONE for B (tick 195), sent and received; that one is exempt
-PASS: S3.1: no N7a leak of B in the viewer's outbox, ticks 195-300 (42 payloads, 4 events checked; 0 leaks)
-PASS: S3.1: no N7a leak of B in what the viewer's client received, ticks 195-300 (40 snapshots and events; 0 leaks)
+PASS: S3.1: the interval opens at the GONE for B (tick 198), sent and received; that one is exempt
+PASS: S3.1: no N7a leak of B in the viewer's outbox, ticks 198-304 (42 payloads, 4 events checked; 0 leaks)
+PASS: S3.1: no N7a leak of B in what the viewer's client received, ticks 198-304 (40 snapshots and events; 0 leaks)
 INFO: N7a container and door clauses: N/A in S3 (the networked raid sends no container or door payload until S5)
 PASS: S3.5: A heard each of B's 3 hidden shots as a SOUND cue [kind, tick, GUNSHOT, muzzle] with no entity id (3 cues)
 PASS: S3.5: A's client played the 3 cues positionally (Sfx.play_at)
 PASS: S3.1: none of B's walled-off bullets reached A (no spawn, no entry)
 -- walk_out_and_late_snapshot
-PASS: S3.2: B left A's sight: one GONE (tick 384), and A has no B puppet from that moment
+PASS: S3.2: B left A's sight: one GONE (tick 387), and A has no B puppet from that moment
 PASS: fixture: B was at the N13 rect's edge when the GONE went (x 616.9)
 PASS: S3.2: A still has no B puppet after the GONE
-PASS: fixture: 26 held snapshots built before the GONE list B and are newer than A's newest (303)
-PASS: S3.3: 26 snapshots built before the GONE (ticks 306-381), delivered after it, were applied (A's newest became 381) and did not bring B's puppet back
+PASS: fixture: 26 held snapshots built before the GONE list B and are newer than A's newest (306)
+PASS: S3.3: 26 snapshots built before the GONE (ticks 309-384), delivered after it, were applied (A's newest became 384) and did not bring B's puppet back
 PASS: S3.2: B, out of A's sight, is still not drawn once the snapshots flow again
 -- unseen_shot
-PASS: fixture: B (x 707) is outside A's sight and within 900 px of A
+PASS: fixture: B (x 709) is outside A's sight and within 900 px of A
 PASS: S3.4: no BULLET_SPAWN for B's bullet 4 was sent to or reached A
 PASS: S3.4: A got exactly one BULLET_ENTER for it (1)
-PASS: S3.4: the entry is [kind, tick, bullet id, position, velocity]: no shooter id, no seq (A did not move: [7, 471, 4, (602.0971, 396.0691), (-899.9999, -0.304563)])
-PASS: S3.4: it enters at (602.0971, 396.0691), inside A's sight, one tick past the edge (from (617.0971, 396.0741); B at (707.0961, 415.9253))
-PASS: F2: the entry's position is the bullet's at the entry's tick on the spawn's timeline (spawn [465, (692.0971, 396.0995)]; entry tick 471 at (602.0971, 396.0691))
+PASS: S3.4: the entry is [kind, tick, bullet id, position, velocity]: no shooter id, no seq (A did not move: [7, 475, 4, (604.1838, 397.8394), (-899.8317, 17.40616)])
+PASS: S3.4: it enters at (604.1838, 397.8394), inside A's sight, one tick past the edge (from (619.181, 397.5493); B at (709.166, 415.9253))
+PASS: F2: the entry's position is the bullet's at the entry's tick on the spawn's timeline (spawn [469, (694.167, 396.0988)]; entry tick 475 at (604.1838, 397.8394))
 PASS: S3.4: A's client drew it from the entry point (fast-forwarded 1 ticks), with no shooter, until the hit event
-PASS: S3.5: B's hit on A: A's HP 100 -> 82, and A got one DAMAGE [kind, tick, 18, direction (-1.0, -0.000338)], nothing else
+PASS: S3.5: B's hit on A: A's HP 100 -> 82, and A got one DAMAGE [kind, tick, 18, direction (-0.999813, 0.01934)], nothing else
 PASS: S3.5: A heard the shot as a SOUND cue with no entity id
-PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in the viewer's outbox, ticks 385-505 (46 payloads, 4 events checked; 0 leaks)
-PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in what the viewer's client received, ticks 385-505 (44 snapshots and events; 0 leaks)
+PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in the viewer's outbox, ticks 388-509 (46 payloads, 4 events checked; 0 leaks)
+PASS: S3.4/S3.5 (B outside the rect, shooting A): no N7a leak of B in what the viewer's client received, ticks 388-509 (44 snapshots and events; 0 leaks)
 -- muzzle_entry
 PASS: fixture: B (shoulder x 619.0) is outside A's sight; its muzzle (615.0, 395.9253), aimed at A, is inside A's sight and inside B's hitbox + 2 px [P: (612.0, 385.9253), S: (14.0, 32.0)]
 PASS: F1: no BULLET_ENTER of B's bullet 5 went to A within B's hitbox + 2 px (its muzzle (615.0, 395.9253) is inside; 1 entries, 0 near)
-PASS: F1: A got one BULLET_ENTER, at the first position clear of the margin, on the spawn's timeline ([[7, 518, 5, (600.0007, 396.0681), (-899.9592, 8.570357)]])
-PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in the viewer's outbox, ticks 515-552 (18 payloads, 4 events checked; 0 leaks)
-PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in what the viewer's client received, ticks 515-552 (17 snapshots and events; 0 leaks)
+PASS: F1: A got one BULLET_ENTER, at the first position clear of the margin, on the spawn's timeline ([[7, 523, 5, (600.0014, 395.721), (-899.9165, -12.25574)]])
+PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in the viewer's outbox, ticks 519-557 (18 payloads, 4 events checked; 0 leaks)
+PASS: F1 (B's muzzle inside its own hitbox, B past A's rect): no N7a leak of B in what the viewer's client received, ticks 519-557 (17 snapshots and events; 0 leaks)
 -- third_party_end
 PASS: client C starts
-NET: login accepted for peer 1806374163 (debug)
-NET: joined as peer 1806374163 seed 4242
+NET: login accepted for peer 11939850 (debug)
+NET: joined as peer 11939850 seed 4242
 PASS: fixture: C (x 184, crouched) sees A and not B (x 700)
 PASS: fixture: A's one bullet 6 hit B (B got the hit), and C, who sees A, got its spawn
-PASS: F4: C got no hit for bullet 6 and one BULLET_DESPAWN where it left C's sight (tick 609, at (618.9921, 398.5876); the hit on B at tick 615)
+PASS: F4: C got no hit for bullet 6 and one BULLET_DESPAWN where it left C's sight (tick 612, at (618.998, 397.123); the hit on B at tick 618)
 PASS: F4: the shooter A, who cannot see B either, got a despawn and no hit
 PASS: F9: C, who saw A fire, played the shot at its origin (198.999, 396.1722)
-PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in the viewer's outbox, ticks 564-621 (24 payloads, 2 events checked; 0 leaks)
-PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in what the viewer's client received, ticks 564-621 (22 snapshots and events; 0 leaks)
+PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in the viewer's outbox, ticks 569-624 (24 payloads, 2 events checked; 0 leaks)
+PASS: F4 (C; B hidden from C since it joined): no N7a leak of B in what the viewer's client received, ticks 569-624 (22 snapshots and events; 0 leaks)
 -- kia_viewer
 PASS: fixture: C draws A before it dies
-PASS: fixture: C is killed in action (server tick 621)
+PASS: fixture: C is killed in action (server tick 624)
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
 NET: my result KILLED IN ACTION, extract -, killer Unknown
-PASS: F7: the dead C got one GONE for A at its next snapshot (tick 624; KIA at 621) and no longer draws A
+PASS: F7: the dead C got one GONE for A at its next snapshot (tick 627; KIA at 624) and no longer draws A
 PASS: F7: since its death C got 20 own snapshots listing no other avatar and, while A and B fired 2 shots, no spawn, entry or sound cue ([])
 PASS: a KIA avatar is nobody's: A got a GONE for the dead C
 -- walk_back_in
-PASS: fixture: A's sight (test-computed) reached B at tick 728
-PASS: S3.2: B entered A's sight at tick 728; the first snapshot after it (tick 729) lists B
-PASS: S3.3: that snapshot (built after the GONE at 384) reached A and re-created B's puppet
+PASS: fixture: A's sight (test-computed) reached B at tick 731
+PASS: S3.2: B entered A's sight at tick 731; the first snapshot after it (tick 732) lists B
+PASS: S3.3: that snapshot (built after the GONE at 387) reached A and re-created B's puppet
 -- disconnect_gone
-NET: peer 929756312 left mid-raid; its avatar stays in the raid
+NET: peer 464185435 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: Q23 (#268): B's disconnect sends no GONE; its avatar stays in the raid and A still draws it
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (109 cr), 0 XP, 0 kills
@@ -10197,29 +10194,29 @@ PASS: leak checker (container namespace): another container's entry -> clean
 PASS: leak checker (container namespace): a mob body's GONE with X's number -> clean
 -- F1: each server rolls its loot seed
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93252".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37082".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] check_loot_seed_rolled (res://tests/test_net_loot.gd:818)
        [3] _initialize (res://tests/test_net_loot.gd:110)
-NET: server listening on 127.0.0.1:34686 seed 4242
+NET: server listening on 127.0.0.1:29155 seed 4242
 PASS: loot-seed server L1 starts
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93252".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37082".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] check_loot_seed_rolled (res://tests/test_net_loot.gd:818)
        [3] _initialize (res://tests/test_net_loot.gd:110)
-NET: server listening on 127.0.0.1:32872 seed 4242
+NET: server listening on 127.0.0.1:22352 seed 4242
 PASS: loot-seed server L2 starts
 PASS: fixture: both servers built the same 10 crates
 PASS: F1: two servers on one layout seed roll different loot seeds, so their crates hold different loot
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93252".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37082".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -10227,14 +10224,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93252".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_loot.gd:282)
        [4] _initialize (res://tests/test_net_loot.gd:113)
-NET: server listening on 127.0.0.1:44572 seed 4242
+NET: server listening on 127.0.0.1:27006 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1993108295 (debug)
-NET: joined as peer 1993108295 seed 4242
-NET: login accepted for peer 6042505 (debug)
-NET: joined as peer 6042505 seed 4242
+NET: login accepted for peer 446921867 (debug)
+NET: joined as peer 446921867 seed 4242
+NET: login accepted for peer 588822376 (debug)
+NET: joined as peer 588822376 seed 4242
 -- arming from the server profile
 PASS: A's avatar carries its server profile's own loadout, armor and pouch
 PASS: A's bag is its real loadout, not the kit ({ &"rifle": 1, &"ammo": 60, &"medkit": 1 })
@@ -10255,9 +10252,9 @@ PASS: S5.1: the smg is in A's server bag and gone from the crate
 PASS: S5.1: A's client shows it in its bag and not in the crate
 PASS: A's open and take were applied, none rejected
 -- S5.2 the same take from A and B in one tick
-PASS: both takes are queued before the server tick runs, the higher peer id's (1993108295) first
+PASS: both takes are queued before the server tick runs, the higher peer id's (588822376) first
 PASS: one server tick ran
-PASS: S5.2: exactly the lower peer id (6042505) got the battery
+PASS: S5.2: exactly the lower peer id (446921867) got the battery
 PASS: S5.2: the higher peer id's take is rejected and counted
 PASS: S5.2: no item uid exists twice across every server bag, pouch, hand, armor and container ([])
 PASS: S5.2: no uid twice in either client's mirrors, and the stack only in the winner's bag mirror
@@ -10302,10 +10299,10 @@ PASS: S5.6: no leak of the pile in B's received record ([])
 PASS: S5.6: no stack of A's bag, pouch, crate or pile in B's outbox
 PASS: S5.6: no stack of A's bag, pouch, crate or pile in B's received record
 -- S5.4 B loots A's body
-PASS: fixture: A carries its real loadout (rifle) and vest, a bandage in the pouch ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"vest": 1 })
-PASS: S5.4: A's body holds everything it carried and wore ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"vest": 1 })
+PASS: fixture: A carries its real loadout (rifle) and vest, a bandage in the pouch ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"battery": 2, &"vest": 1 })
+PASS: S5.4: A's body holds everything it carried and wore ({ &"rifle": 1, &"ammo": 60, &"medkit": 1, &"smg": 1, &"battery": 2, &"vest": 1 })
 PASS: S5.4: the pouch stays out of the body, and it is A's loadout, not the kit
-NET: raid result KILLED IN ACTION, extract -, 5 item lines (544 cr), 0 XP, 0 kills
+NET: raid result KILLED IN ACTION, extract -, 6 item lines (584 cr), 0 XP, 0 kills
 NET: my result KILLED IN ACTION, extract -, killer Unknown
 PASS: truth: B cannot see A's body
 PASS: S5.6: the body's state reaches B in nothing while B cannot see it ([] [])
@@ -10317,7 +10314,7 @@ PASS: B can fight with the rifle it looted
 -- F3: B's prediction mirrors its armor and its med use
 PASS: fixture: B has 600 px of open floor to walk on while healing
 PASS: B's client mirrors its armor: the spring perk, the weight and the jump velocity match the server's
-PASS: fixture: B jumped on the server (70.9 px)
+PASS: fixture: B jumped on the server (71.4 px)
 PASS: F3: B's jump in spring boots needed no reconciliation correction (0)
 PASS: B's client sends its MED intent (the bandage)
 PASS: fixture: B walked 123 px while its bandage healed on the server
@@ -10325,10 +10322,10 @@ PASS: F3: walking while healing needed 2 reconciliation corrections (at most 4)
 -- F9: B disconnects holding a stack
 PASS: fixture: a bandage in B's server pouch, mid-raid
 PASS: B holds its pouch's bandage on the cursor, in no grid
-NET: peer 6042505 left mid-raid; its avatar stays in the raid
+NET: peer 588822376 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: F9: on the disconnect the held bandage went back to the pouch (B's avatar stays in the raid, #268), so the profile keeps it
-PASS: F1: the loot seed is in none of 573 outbox payloads (0 found)
+PASS: F1: the loot seed is in none of 574 outbox payloads (0 found)
 PASS: F1: the loot seed is in none of 139 captured output lines
 net loot tests: 113 checks, 0 failed
 === tests/test_net_loot_ui.gd ===
@@ -10342,7 +10339,7 @@ PASS: EXPLOSION [kind, tick, id, position], the positional BLAST cue and REFUSED
 PASS: 15 malformed protocol-10 events are all refused
 PASS: protocol 10 or later (grenades, EXPLOSION, BLAST, REFUSED, MED and THROW; 18)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93309".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37141".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -10350,17 +10347,17 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93309".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_loot_ui.gd:144)
        [4] _initialize (res://tests/test_net_loot_ui.gd:62)
-NET: server listening on 127.0.0.1:24082 seed 4242
+NET: server listening on 127.0.0.1:24430 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 2129218618 (debug)
-NET: joined as peer 2129218618 seed 4242
-NET: login accepted for peer 496044913 (debug)
-NET: joined as peer 496044913 seed 4242
+NET: login accepted for peer 1594213012 (debug)
+NET: joined as peer 1594213012 seed 4242
+NET: login accepted for peer 226236043 (debug)
+NET: joined as peer 226236043 seed 4242
 PASS: client C starts
-NET: login accepted for peer 10615896 (debug)
-NET: joined as peer 10615896 seed 4242
+NET: login accepted for peer 1074150830 (debug)
+NET: joined as peer 1074150830 seed 4242
 PASS: a test builds A's loot UI (a networked Looting session and the real LootPanel); B, headless, and the server have none
 PASS: fixture: a crate with loot near the spawn and one far from it
 -- S5.1 through A's loot panel
@@ -10425,11 +10422,11 @@ PASS: the grenade A threw damages B and C on the server (B 39.6, C 42.8)
 PASS: B's client gets DAMAGE carrying the amount and direction only ([[4, 891, 60.4344056049983, (-0.447214, -0.894427)]])
 PASS: B gets the grenade as an entry with no thrower id, never its spawn
 PASS: B, in sight of the blast, gets the EXPLOSION and draws it
-PASS: B drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 768, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
+PASS: B drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 769, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
 PASS: N7a: nothing of the hidden thrower A reaches B (outbox [], received [])
 PASS: C gets the grenade as an entry with no thrower id, never its spawn
 PASS: C, in sight of the blast, gets the EXPLOSION and draws it
-PASS: C drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 752, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
+PASS: C drew a cosmetic grenade from the entry and removed it at the explosion ([{ "tick": 751, "id": 1, "seq": -1, "shooter": -1, "predicted": false, "origin": (846.0, 230.0), "dir": (0.0, 0.0), "snapped": false, "late": 1, "snap_origin": (0.0, 0.0), "snap_dir": (0.0, 0.0), "removed": true, "removed_by": "explosion", "entered": true, "shooter_ns": 0, "kind": 2, "gravity": 600.0 }])
 PASS: N7a: nothing of the hidden thrower A reaches C (outbox [], received [])
 PASS: A, out of sight of the blast, gets no EXPLOSION, only a BLAST cue within hearing (1)
 -- F2: a grenade kill is its thrower's
@@ -10467,7 +10464,7 @@ PASS: N11 per namespace: a mob GONE hides mob 3 (body 3 stays), a snapshot built
 PASS: the N7a leak checker reports a mob's or a body's id in its own namespace (snapshot entry, GONE, mob spawn), its position, hitbox and bullets, and passes the same number in another namespace, a tick, a bullet id and a SOUND cue
 PASS: fixture: single player's Main built seed 4242 (got 4242)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93644".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37303".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -10476,14 +10473,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93644".
        [3] _start (res://tests/test_net_mobs.gd:469)
        [4] _initialize (res://tests/test_net_mobs.gd:125)
        [5] _offline_roster (res://tests/test_net_mobs.gd:369)
-NET: server listening on 127.0.0.1:33017 seed 4242
+NET: server listening on 127.0.0.1:32595 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1065540180 (debug)
-NET: joined as peer 1065540180 seed 4242
-NET: login accepted for peer 1633026185 (debug)
-NET: joined as peer 1633026185 seed 4242
+NET: login accepted for peer 1850673555 (debug)
+NET: joined as peer 1850673555 seed 4242
+NET: login accepted for peer 688256750 (debug)
+NET: joined as peer 688256750 seed 4242
 INFO: 6 roster gunners; A at (184.0, 416.0)
 INFO: seed 4242 regular roster offline: 27 mobs { "Mob": 6, "Crawler": 3, "Scavenger": 2, "Spitter": 3, "Brute": 2, "Crawler (swarm)": 8, "VentMoth": 3 }
 PASS: roster: the server spawned single player's regular-kind roster for seed 4242: 27 mobs, kinds, order and positions equal
@@ -10492,52 +10489,52 @@ PASS: D3: seed 4242 has a lair, and the server spawned its one captain as single
 PASS: D3: with the stalker forced (seed 4242 does not roll one: false), the server spawned one stalker as single player does: position (1128.0, 128.0), seed and 17 roam spots equal
 PASS: D3: the server rolled seed 4242's raid event as single player does: None at 0.0 s
 -- noticing
-PASS: fixture: B walked right to x 506
+PASS: fixture: B walked right to x 508
 PASS: fixture: both server avatars start with the flashlight on
 PASS: noticing: the frame's FLASHLIGHT_PRESSED bit turned both server avatars' flashlights off
-PASS: noticing: with both flashlights off, a gunner 168 px from A and 153 px from B (dark notice range 132 px) notices neither
+PASS: noticing: with both flashlights off, a gunner 168 px from A and 155 px from B (dark notice range 132 px) notices neither
 PASS: noticing: A's flashlight turned on by the bit, pointed at it, makes the gunner notice A (state 1), not the dark B
 -- kill_credit
-PASS: fixture: A killed gunner 1 on the server (5 shots)
+PASS: fixture: A killed gunner 1 on the server (4 shots)
 PASS: S4.3: the dead gunner is a lootable body on the server (body id 1, holding 2 stacks)
 PASS: S4.3: the killing hit was A's, and A's run got the kill and its 25 XP (kill XP 25, kills 1)
 PASS: S4.3: B's run got nothing (kill XP 0, kills 0)
 PASS: N1: the server's ENet peer for A has the throttle off as applied: deceleration 0 (0), acceleration 2, interval 5000 ms (ENet's defaults)
 PASS: N1: the server's ENet packet throttle toward A held at 32/32 through A's fire: no unreliable snapshot was dropped by the sender
-PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 294), and its body entry [id, GUNNER, position] from that snapshot on (first at 294; 8 snapshots, positions right)
+PASS: S4.3: A saw the gunner's mob entry (26 snapshots), one GONE in the mob namespace at its death (tick 294), and its body entry [id, GUNNER, position] from that snapshot on (first at 294; 4 snapshots, positions right)
 PASS: D2: after the GONE A draws no puppet for mob 1 and a static dead-look body puppet for body 1 at the body's position
 -- nearer_of_two
-PASS: fixture: B walked right to x 495
-PASS: fixture: the gunner's candidates are both avatars (first registered: A), and both are well inside its lit notice range
-PASS: S4.1: the gunner engaged and damaged the nearer avatar B (110 px; HP 100 -> 84, 8 per bullet), not the first registered, and the farther one kept 100 HP
-PASS: S4.1: B's client got 2 DAMAGE events (amount and direction only) and the gunner's shots as spawns naming mob 2
-PASS: D2: B's client draws mob 2 as a GUNNER puppet at its server position (off by 0.00 px)
-PASS: D2: B's client drew 2 cosmetic bullets for the gunner's shots (a mob's spawn is never the own shot)
+PASS: fixture: B walked right to x 492
+PASS: fixture: the gunner's candidates are both avatars (first registered: B), and both are well inside its lit notice range
+PASS: S4.1: the gunner engaged and damaged the nearer avatar A (110 px; HP 100 -> 84, 8 per bullet), not the first registered, and the farther one kept 100 HP
+PASS: S4.1: A's client got 2 DAMAGE events (amount and direction only) and the gunner's shots as spawns naming mob 2
+PASS: D2: A's client draws mob 2 as a GUNNER puppet at its server position (off by 0.00 px)
+PASS: D2: A's client drew 2 cosmetic bullets for the gunner's shots (a mob's spawn is never the own shot)
 -- hidden_shooter
-PASS: fixture: the gunner, moved out of A's sight, has not fired and is known to A no more (1 GONE before tick 433)
-PASS: fixture: the gunner (x 700, outside A's N13 rect at every one of 67 ticks) fired 3 shots at B, then died as body 2
+PASS: fixture: the gunner, moved out of A's sight, has not fired and is known to A no more (1 GONE before tick 423)
+PASS: fixture: the gunner (x 700, outside A's N13 rect at every one of 68 ticks) fired 3 shots at B, then died as body 2
 PASS: S4.3: B's killing hit credited B's run with 25 XP
 PASS: B, who sees the gunner, got its mob entries, a BULLET_SPAWN naming mob 3 for each of its 3 shots, one mob GONE at its death and its body entry
 PASS: S4.2: the hidden gunner's bullets reached A only as 3 BULLET_ENTERs [kind, tick, bullet id, position, velocity], never a spawn
 PASS: S4.2: A heard each of the 3 hidden shots as a GUNSHOT cue with no entity id (3 cues)
-PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 433-500 (32 payloads, 9 events checked; 0 leaks)
-PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 433-500 (31 snapshots and events; 0 leaks)
-PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 433-500 (32 payloads, 9 events checked; 0 leaks)
-PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 433-500 (31 snapshots and events; 0 leaks)
+PASS: S4.2 (the mob): no N7a leak in A's outbox, ticks 423-491 (34 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (the mob): no N7a leak in what A's client received, ticks 423-491 (32 snapshots and events; 0 leaks)
+PASS: S4.2 (its body): no N7a leak in A's outbox, ticks 423-491 (34 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (its body): no N7a leak in what A's client received, ticks 423-491 (32 snapshots and events; 0 leaks)
 INFO: N7a container contents: N/A in D1 (a body entry carries no contents; looting is S5)
 -- sight_boundary
   moved roster mob 14 away from x 616 (it stood at (623.4668, 415.9253))
 PASS: fixture: at x 618.0, 2 px past A's sight rect edge (x 616.0), the gunner's sample points are part in, part out of A's sight: [false, false, false, true, false]
 PASS: S4.2 (a): one sample point in A's sight (truth) makes the gunner relevant on the server (mob_relevant), and A got its entry
 PASS: S4.2 (a): 6 px past the edge every sample point is out of A's sight (truth) at all 45 ticks, the server agrees (not relevant), and A got one GONE in the mob namespace
-PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 517-561 (16 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 517-561 (15 snapshots and events; 0 leaks)
+PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in A's outbox, ticks 508-552 (16 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (a mob just past A's sight boundary): no N7a leak in what A's client received, ticks 508-552 (15 snapshots and events; 0 leaks)
 -- muzzle_rule
   moved roster mob 4 away from x 616 (it stood at (622.0, 415.0))
-PASS: fixture: the gunner (every sample point out of A's sight at all 67 ticks) fired 3 shots, each from a muzzle inside A's sight rect (first at (609.4283, 396.5096))
-PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 27.7 px from its position)
-PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 571-638 (32 payloads, 9 events checked; 0 leaks)
-PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 571-638 (31 snapshots and events; 0 leaks)
+PASS: fixture: the gunner (every sample point out of A's sight at all 67 ticks) fired 3 shots, each from a muzzle inside A's sight rect (first at (609.433, 396.6084))
+PASS: S4.2 (b) F1: the hidden gunner's bullets reached A as 3 BULLET_ENTERs and no spawn, none within its hitbox + 2 px (nearest 28.0 px from its position)
+PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in A's outbox, ticks 562-629 (32 payloads, 9 events checked; 0 leaks)
+PASS: S4.2 (b) (a hidden gunner firing into A's sight): no N7a leak in what A's client received, ticks 562-629 (31 snapshots and events; 0 leaks)
 -- shot_timing
   moved roster mob 5 away from x 616 (it stood at (621.4167, 415.9826))
 PASS: fixture: the gunner, moved across A's sight boundary every frame before it fires, fired 4 shots: 3 stamped where it stood in A's sight, 1 out of it
@@ -10546,15 +10543,15 @@ PASS: N1: every one of its shots reached A as a spawn exactly when the server's 
 PASS: fixture: the spitter (x 700, out of A's sight at all 101 ticks) lobbed 1 globs at B
 PASS: S4.2 (c): the hidden spitter's globs reached A only as 1 BULLET_ENTERs [.., ACID, gravity 400], never a spawn, and A drew them under that gravity
 PASS: S4.2 (c): A heard each of the 1 hidden lobs as a positional ACID cue with no entity id (1 cues)
-PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 792-893 (38 payloads, 3 events checked; 0 leaks)
-PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 792-893 (37 snapshots and events; 0 leaks)
+PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in A's outbox, ticks 783-884 (39 payloads, 3 events checked; 0 leaks)
+PASS: S4.2 (c) (a hidden spitter's acid): no N7a leak in what A's client received, ticks 783-884 (37 snapshots and events; 0 leaks)
 PASS: S4.2 (c): in A's sight the spitter's 1 lobs reached A as spawns [.., mob 30, 0, origin, velocity, NS_MOB, ACID, gravity 400], drawn under that gravity
 -- body_of_hidden_mob
   moved roster mob 6 away from x 616 (it stood at (622.0, 415.0))
-PASS: fixture: the gunner (x 624.0, out of A's sight at all 22 ticks it lived) died as body 3, one of whose points is in A's sight
+PASS: fixture: the gunner (x 624.0, out of A's sight at all 24 ticks it lived) died as body 3, one of whose points is in A's sight
 PASS: S4.2 (e): A got body 3's entry, and never the mob's entry or a GONE for it
-PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1079-1101 (9 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1079-1101 (8 snapshots and events; 0 leaks)
+PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in A's outbox, ticks 1071-1095 (10 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (e) (a mob that died out of A's sight, its body in it): no N7a leak in what A's client received, ticks 1071-1095 (9 snapshots and events; 0 leaks)
 -- captain_in_sight
 PASS: fixture: the server has a captain
 PASS: D3: the captain in A's sight reaches A as a CAPTAIN entry [id 28, bits, position] and A draws a CAPTAIN puppet there
@@ -10562,65 +10559,69 @@ PASS: D3: back in its lair, out of A's sight, the captain gets A a GONE in the m
 -- captain_vents
 PASS: D3: in phase 2 the captain's vents put out 2 crawlers, each a server mob with the next ids (32..33, mob namespace), drawn as a CRAWLER, with both avatars as candidates
 PASS: D3: the captain (out of A's sight at all 61 ticks) roared at phase 2, and A and B each got one map-wide cue [SOUND, tick, BOSS_ROAR], no position or id (A played it flat)
-PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1123-1184 (22 payloads, 1 events checked; 0 leaks)
-PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1123-1184 (21 snapshots and events; 0 leaks)
-PASS: fixture: vent crawler 32 was out of A's sight from its first recorded tick 1125 to 1184
-PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1125-1184 (21 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1125-1184 (20 snapshots and events; 0 leaks)
-PASS: fixture: vent crawler 33 was out of A's sight from its first recorded tick 1125 to 1184
-PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1125-1184 (21 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1125-1184 (20 snapshots and events; 0 leaks)
+PASS: S4.2 (the captain): no N7a leak in A's outbox, ticks 1117-1178 (22 payloads, 1 events checked; 0 leaks)
+PASS: S4.2 (the captain): no N7a leak in what A's client received, ticks 1117-1178 (21 snapshots and events; 0 leaks)
+PASS: fixture: vent crawler 32 was out of A's sight from its first recorded tick 1119 to 1178
+PASS: S4.2 (d) (vent crawler 32): no N7a leak in A's outbox, ticks 1119-1178 (21 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (vent crawler 32): no N7a leak in what A's client received, ticks 1119-1178 (20 snapshots and events; 0 leaks)
+PASS: fixture: vent crawler 33 was out of A's sight from its first recorded tick 1119 to 1178
+PASS: S4.2 (d) (vent crawler 33): no N7a leak in A's outbox, ticks 1119-1178 (21 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (vent crawler 33): no N7a leak in what A's client received, ticks 1119-1178 (20 snapshots and events; 0 leaks)
 -- stalker
 PASS: fixture: the server has the forced stalker
-PASS: D3: the server stalker's player_sees reads every live avatar's eye (a clear ray within 400 px): it sees (80.0, 396.0) only A sees and (744.5001, 395.9253) only B sees, and not (494.5001, -404.0747)
+PASS: D3: the server stalker's player_sees reads every live avatar's eye (a clear ray within 400 px): it sees (80.0, 396.0) only A sees and (742.4301, 395.9253) only B sees, and not (492.4301, -404.0747)
 PASS: fixture: the stalker starts at (1000.0, 415.0), out of A's sight and out of both avatars' reach, toward roam spot (1176.0, 560.0) on another storey
-PASS: D3: the stalker was in the vents at ticks 1186-1335, its sight points in A's sight at every one, and mob_relevant kept it from A
-PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1186-1335 (53 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1186-1335 (50 snapshots and events; 0 leaks)
+PASS: D3: the stalker was in the vents at ticks 1180-1329, its sight points in A's sight at every one, and mob_relevant kept it from A
+PASS: S4.2 (the venting stalker): no N7a leak in A's outbox, ticks 1180-1329 (53 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (the venting stalker): no N7a leak in what A's client received, ticks 1180-1329 (50 snapshots and events; 0 leaks)
 PASS: D3: it came out of the vents at (1176.0, 560.0), out of A's sight
 PASS: D3: out of the vents and in A's sight, the stalker reaches A as a STALKER entry [id 29, bits, position] and A draws a STALKER puppet there
 PASS: D3: slipping into the vents in A's sight, the stalker gets A a GONE in the mob namespace and its puppet goes
 -- surge
 PASS: fixture: the server runs the raid's events
-INFO: surge around (184.0, 416.0): server [[(56.0, 416.0), 3769706793], [(408.0, 272.0), 408410779], [(312.0, 416.0), 900525396]], offline [[(56.0, 416.0), 3769706793], [(408.0, 272.0), 408410779], [(312.0, 416.0), 900525396]]
-PASS: D3: a forced surge spawned 3 crawlers on the server at single player's positions with its loot seeds, for the same origin (184.0, 416.0)
+INFO: surge around (492.4301, 415.9253): server [[(200.0, 96.0), 3769706793], [(408.0, 272.0), 408410779], [(328.0, 96.0), 900525396]], offline [[(200.0, 96.0), 3769706793], [(408.0, 272.0), 408410779], [(328.0, 96.0), 900525396]]
+PASS: D3: a forced surge spawned 3 crawlers on the server at single player's positions with its loot seeds, for the same origin (492.4301, 415.9253)
 PASS: D3: the surge's crawlers are server mobs (ids 34..36, mob namespace) with both avatars as candidates
-PASS: fixture: 1 of the 3 surge crawlers stayed out of A's sight (origin (184.0, 416.0): the first live avatar's)
-PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1534-1579 (16 payloads, 0 events checked; 0 leaks)
-PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1534-1579 (15 snapshots and events; 0 leaks)
+PASS: fixture: 3 of the 3 surge crawlers stayed out of A's sight (origin (492.4301, 415.9253): the first live avatar's)
+PASS: S4.2 (d) (surge crawler 34): no N7a leak in A's outbox, ticks 1528-1573 (16 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (surge crawler 34): no N7a leak in what A's client received, ticks 1528-1573 (15 snapshots and events; 0 leaks)
+PASS: S4.2 (d) (surge crawler 35): no N7a leak in A's outbox, ticks 1528-1573 (16 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (surge crawler 35): no N7a leak in what A's client received, ticks 1528-1573 (15 snapshots and events; 0 leaks)
+PASS: S4.2 (d) (surge crawler 36): no N7a leak in A's outbox, ticks 1528-1573 (16 payloads, 0 events checked; 0 leaks)
+PASS: S4.2 (d) (surge crawler 36): no N7a leak in what A's client received, ticks 1528-1573 (15 snapshots and events; 0 leaks)
 -- snapshot_cut
-PASS: R4: with 30 more gunners near A, A's 4 snapshots since stay within the 1200-byte budget (largest 1180), 184 entries dropped
-PASS: R4: the cut keeps the nearest (farthest listed 118.0 px, nearest left out 122.0 px): each far gunner A knew got A a GONE in the mob namespace and left its client
+PASS: R4: with 30 more gunners near A, A's 4 snapshots since stay within the 1200-byte budget (largest 1180), 168 entries dropped
+PASS: R4: the cut keeps the nearest (farthest listed 114.0 px, nearest left out 118.0 px): each far gunner A knew got A a GONE in the mob namespace and left its client
 PASS: R4: once the near gunners went, the far ones fit again and re-entered A's snapshots after their GONE, as a re-sighting: A's client lists and draws them again
 PASS: both clients accepted every mob entry and event and are still connected
-PASS: D2: A's branch has 9 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
-PASS: D2: B's branch has 11 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
+PASS: D2: A's branch has 7 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
+PASS: D2: B's branch has 9 mob and body puppets, and no Mob node, collision or physics processing under them (0 violations)
 PASS: S2.7: the server never touched Profile.current
-INFO: S4.5 [networked run] snapshot bytes max 1180, p95 788 over 1070 snapshots (largest before the R4 cut 2084; 8 snapshots cut, 184 entries dropped)
+INFO: S4.5 [networked run] snapshot bytes max 1180, p95 788 over 1066 snapshots (largest before the R4 cut 2012; 8 snapshots cut, 168 entries dropped)
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:30268 seed 4242
+NET: server listening on 127.0.0.1:38359 seed 4242
 PASS: perf server binds 127.0.0.1 on a random port
-INFO: S4.4 [spread] server tick (whole physics frame) p50 3.030 ms, p95 11.439 ms, max 12.390 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
-INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.764 ms, p95 9.158 ms
+INFO: S4.4 [spread] server tick (whole physics frame) p50 3.067 ms, p95 11.455 ms, max 13.448 ms over 600 ticks (8 avatars, 28 mobs, 0 bodies, 121 bullets fired)
+INFO: S4.4 [spread] net server logic only (events, step, snapshots) p50 0.748 ms, p95 9.075 ms
 INFO: S4.4 [spread] mean 3.7 mob and body entries per snapshot (1600 snapshots)
 INFO: S4.5 [S4.4 spread] snapshot bytes max 676, p95 676 over 1600 snapshots (largest before the R4 cut 676; 0 snapshots cut, 0 entries dropped)
 PASS: S4.4 [spread]: 600 ticks ran with 8 avatars (no network) and the full 28-mob roster
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:28983 seed 4242
+NET: server listening on 127.0.0.1:39723 seed 4242
 PASS: perf server binds 127.0.0.1 on a random port
-INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 3.404 ms, p95 11.474 ms, max 13.872 ms over 600 ticks (8 avatars, 36 mobs, 4 bodies, 421 bullets fired)
-INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.690 ms, p95 8.640 ms
+INFO: S4.4 [clustered, holding fire] server tick (whole physics frame) p50 3.479 ms, p95 11.476 ms, max 14.572 ms over 600 ticks (8 avatars, 36 mobs, 4 bodies, 421 bullets fired)
+INFO: S4.4 [clustered, holding fire] net server logic only (events, step, snapshots) p50 0.708 ms, p95 8.664 ms
 INFO: S4.4 [clustered, holding fire] mean 7.0 mob and body entries per snapshot (1600 snapshots)
 INFO: S4.5 [S4.4 clustered, holding fire] snapshot bytes max 1188, p95 1188 over 1600 snapshots (largest before the R4 cut 1652; 1600 snapshots cut, 19200 entries dropped)
 PASS: S4.4 [clustered, holding fire]: 600 ticks ran with 8 avatars (no network) and the full 28-mob roster, 8 swarm crawlers, 4 bodies, 421 bullets
-INFO: S4.5 snapshot bytes max 1188, p95 1188 (budget 1200) over 4270 snapshots in 3 runs; largest before the R4 cut 2084, 19384 entries dropped
-PASS: S4.5: every snapshot of every run (4270 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1188), the worst case kept within it by the R4 cut (19384 entries dropped)
-net mobs tests: 116 checks, 0 failed
+INFO: S4.5 snapshot bytes max 1188, p95 1188 (budget 1200) over 4266 snapshots in 3 runs; largest before the R4 cut 2012, 19368 entries dropped
+PASS: S4.5: every snapshot of every run (4266 measured at NetRaid._send or snapshot_for) is within the 1200-byte R4 budget (max 1188), the worst case kept within it by the R4 cut (19368 entries dropped)
+net mobs tests: 120 checks, 0 failed
 === tests/test_net_pad_panel.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93928".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37581".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -10628,14 +10629,14 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93928".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_pad_panel.gd:75)
        [4] _initialize (res://tests/test_net_pad_panel.gd:48)
-NET: server listening on 127.0.0.1:34797 seed 4242
+NET: server listening on 127.0.0.1:33906 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1067084384 (debug)
-NET: joined as peer 1067084384 seed 4242
-NET: login accepted for peer 764375387 (debug)
-NET: joined as peer 764375387 seed 4242
+NET: login accepted for peer 154865801 (debug)
+NET: joined as peer 154865801 seed 4242
+NET: login accepted for peer 1804005984 (debug)
+NET: joined as peer 1804005984 seed 4242
 PASS: fixture: the pad is the active device, A has its loot UI
 -- (a) pad A wears the plate from A's bag
 PASS: fixture: A's open bag panel holds the pad focus
@@ -10707,21 +10708,21 @@ PASS: and carry it when on
 PASS: a snapshot with the 9- and 6-field forms is valid
 PASS: the protocol-12 forms and a flashlight field that is not a bool are malformed
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_94049".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_37695".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_presentation.gd:38)
-NET: server listening on 127.0.0.1:37932 seed 4242
+NET: server listening on 127.0.0.1:33810 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 87550031 (debug)
-NET: joined as peer 87550031 seed 4242
-NET: login accepted for peer 1447723774 (debug)
-NET: joined as peer 1447723774 seed 4242
+NET: login accepted for peer 848935176 (debug)
+NET: joined as peer 848935176 seed 4242
+NET: login accepted for peer 118047085 (debug)
+NET: joined as peer 118047085 seed 4242
 -- build
 PASS: fixture: seed 4242 is a dark level with 49 emergency lights
 PASS: before: the headless client has no presentation
@@ -10736,7 +10737,7 @@ PASS: fixture: B stands 80 px from A and A has a puppet of B
 -- flashlights
 PASS: A's puppet of B has a Flashlight
 PASS: B's light starts on, on the server, in the puppet's entry and in its cone
-PASS: B's V press turned its server light off and A's puppet cone out within 40 frames (9)
+PASS: B's V press turned its server light off and A's puppet cone out within 40 frames (11)
 PASS: the puppet's battery never drained on the client
 PASS: a second press brought it back within 40 frames (9)
 PASS: A's own avatar has a Flashlight
@@ -10755,7 +10756,7 @@ PASS: A's bullet ending in the floor (BULLET_HIT kind 2) gave no hit marker
 PASS: a body hit applied 4 ticks late, the cosmetic 60 px past B, still gave a marker
 PASS: a wall hit applied 4 ticks late gave no marker
 PASS: fixture: no vignette before B shoots
-PASS: B's bullet hurting A raised A's hurt vignette (alpha 0.35, A hp 82 of 100)
+PASS: B's bullet hurting A raised A's hurt vignette (alpha 0.34, A hp 82 of 100)
 PASS: A received the DAMAGE event (amount and direction, no attacker)
 -- pause_menu
 PASS: A has a PauseMenu in networked mode
@@ -10768,7 +10769,7 @@ PASS: and closes it
 PASS: Esc does nothing while the result screen is up
 -- refused
 PASS: the protocol-12 client starts
-NET: refused peer 2012683629 (protocol mismatch (client 12, server 18))
+NET: refused peer 663577594 (protocol mismatch (client 12, server 18))
 NET: login failed: This game version does not match the server's.
 PASS: the server refused the protocol-12 hello: no peer, no avatar, no raid_info
 PASS: the matching clients are unaffected
@@ -10779,174 +10780,174 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:27907 seed 4242
-PASS: server started (port 27907)
+NET: server listening on 127.0.0.1:40558 seed 4242
+PASS: server started (port 40558)
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 
-NET: login accepted for peer 129919207 (debug)
-NET: login accepted for peer 1753316062 (debug)
-NET: joined as peer 129919207 seed 4242
-NET: joined as peer 1753316062 seed 4242
-ERROR: Thread 94189 exited with errno: 10
+NET: login accepted for peer 512952944 (debug)
+NET: login accepted for peer 248363593 (debug)
+NET: joined as peer 248363593 seed 4242
+NET: joined as peer 512952944 seed 4242
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:96)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:97)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _kill_all (res://tests/test_net_processes.gd:212)
        [1] _run (res://tests/test_net_processes.gd:98)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:100)
-ERROR: Thread 94190 exited with errno: 10
+ERROR: Thread 37799 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:100)
-ERROR: Thread 94191 exited with errno: 10
+ERROR: Thread 37800 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _any_running (res://tests/test_net_processes.gd:205)
        [1] _run (res://tests/test_net_processes.gd:100)
 PASS: all three children have exited
----- net_server_94183_20212.log ----
+---- net_server_37790_78338.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-NET: server listening on 127.0.0.1:27907 seed 4242
-NET: login accepted for peer 129919207 (debug)
-NET: login accepted for peer 1753316062 (debug)
----- end net_server_94183_20212.log ----
-PASS: net_server_94183_20212.log has no script or parse errors
----- net_a_94183_20212.log ----
+NET: server listening on 127.0.0.1:40558 seed 4242
+NET: login accepted for peer 512952944 (debug)
+NET: login accepted for peer 248363593 (debug)
+---- end net_server_37790_78338.log ----
+PASS: net_server_37790_78338.log has no script or parse errors
+---- net_a_37790_78338.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 1753316062 seed 4242
----- end net_a_94183_20212.log ----
-PASS: net_a_94183_20212.log has no script or parse errors
----- net_b_94183_20212.log ----
+NET: joined as peer 512952944 seed 4242
+---- end net_a_37790_78338.log ----
+PASS: net_a_37790_78338.log has no script or parse errors
+---- net_b_37790_78338.log ----
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-NET: joined as peer 129919207 seed 4242
----- end net_b_94183_20212.log ----
-PASS: net_b_94183_20212.log has no script or parse errors
+NET: joined as peer 248363593 seed 4242
+---- end net_b_37790_78338.log ----
+PASS: net_b_37790_78338.log has no script or parse errors
 PASS: both reports reached 60 ticks after A's autopilot finished (A done at tick 165)
 PASS: B saw A move 81.6 px right of where B first saw it (>= 32)
 PASS: 60+ ticks after A stopped, B's view of A is within 1.0 px of A's reconciled position (0.000 px, tick 237)
-ERROR: Thread 94189 exited with errno: 10
+ERROR: Thread 37795 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _kill_all (res://tests/test_net_processes.gd:212)
        [1] _initialize (res://tests/test_net_processes.gd:33)
        [2] _run (res://tests/test_net_processes.gd:108)
-ERROR: Thread 94190 exited with errno: 10
+ERROR: Thread 37799 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _kill_all (res://tests/test_net_processes.gd:212)
        [1] _initialize (res://tests/test_net_processes.gd:33)
        [2] _run (res://tests/test_net_processes.gd:108)
-ERROR: Thread 94191 exited with errno: 10
+ERROR: Thread 37800 exited with errno: 10
    at: _check_pid_is_running (drivers/unix/os_unix.cpp:862)
    GDScript backtrace (most recent call first):
        [0] _kill_all (res://tests/test_net_processes.gd:212)
@@ -10956,7 +10957,7 @@ net process tests: 8 checks, 0 failed
 === tests/test_net_profile.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
-ERROR: Couldn't open directory at path "/var/folders/bw/092p261x06l7w8fjg74_rr600000gn/T/derelict-tests.JRvILL/home/Library/Application Support/Godot/app_userdata/Derelict/test_net_profile_profiles_94332".
+ERROR: Couldn't open directory at path "/var/folders/bw/092p261x06l7w8fjg74_rr600000gn/T/derelict-tests.h3nw2Y/home/Library/Application Support/Godot/app_userdata/Derelict/test_net_profile_profiles_37872".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] _cleanup_files (res://tests/test_net_profile.gd:506)
@@ -10994,20 +10995,20 @@ PASS: (f) offline saves still go to Profile.save_path
 PASS: an explicit-path profile saves to its own file and leaves save_path untouched
 PASS: no local profile file exists before the networked scenarios
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_profile_profiles_94332".
+ERROR: Couldn't open directory at path "user://test_net_profile_profiles_37872".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] _start_harness (res://tests/test_net_profile.gd:202)
        [3] _initialize (res://tests/test_net_profile.gd:44)
-NET: server listening on 127.0.0.1:35991 seed 4242
+NET: server listening on 127.0.0.1:24350 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: clients start
-NET: login accepted for peer 1514831045 (debug)
-NET: joined as peer 1514831045 seed 4242
-NET: login accepted for peer 1498161756 (debug)
-NET: joined as peer 1498161756 seed 4242
+NET: login accepted for peer 1442075110 (debug)
+NET: joined as peer 1442075110 seed 4242
+NET: login accepted for peer 505210411 (debug)
+NET: joined as peer 505210411 seed 4242
 -- mid-raid intents are rejected; a raid result ends the raid
 PASS: a peer is in the raid from the moment it is accepted
 PASS: mid-raid move (loadout to stash and stash to loadout), sell and buy are all rejected and counted
@@ -11061,41 +11062,41 @@ PASS: only processed intents were pushed back (10 pushes for 10 processed)
 PASS: the profile is consistent after the burst
 -- disconnect while in the raid
 PASS: the third client starts
-NET: login accepted for peer 1474220871 (debug)
-NET: joined as peer 1474220871 seed 4242
+NET: login accepted for peer 1084723751 (debug)
+NET: joined as peer 1084723751 seed 4242
 PASS: fixture: the loot is saved in the loadout and the peer is in the raid
-NET: peer 1474220871 left mid-raid; its avatar stays in the raid
+NET: peer 1084723751 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: a mid-raid disconnect applies no result (#268, Q23): the avatar stays in the raid, the saved loadout untouched
 PASS: the same id tries to reconnect
-NET: peer 1405944816 reattached to its avatar
-NET: joined as peer 1474220871 seed 4242
+NET: peer 655526694 reattached to its avatar
+NET: joined as peer 1084723751 seed 4242
 PASS: #363: the same id within the window reattaches to its avatar, no abandoned-raid wipe (the loadout keeps the rifle)
-NET: peer 1405944816 left mid-raid; its avatar stays in the raid
+NET: peer 655526694 left mid-raid; its avatar stays in the raid
 NET: disconnected
 NET: raid result KILLED IN ACTION, extract -, 4 item lines (390 cr), 0 XP, 0 kills
 PASS: killed after its disconnect, it is KIA: the loadout is lost and the file is saved
 PASS: the same id tries to join the same raid again after its result
-NET: refused peer 1740223353 (player already had a run in this raid)
+NET: refused peer 1371161082 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: one run per player per raid: the rejoin is refused (played), with no avatar, no kit and no profile
 PASS: the refused rejoin changed nothing in the saved profile
 PASS: a new raid process starts with no player marked as played
 -- (e) bad player ids
 PASS: the client with an id that has a space and ! starts
-NET: refused peer 563349005 (dev login refused (bad_name))
+NET: refused peer 204697921 (dev login refused (bad_name))
 NET: login failed: That debug login name is not allowed.
 PASS: the id that has a space and ! is refused: no avatar, no raid_info, no profile
 PASS: the client with an id that is a path traversal starts
-NET: refused peer 2119668458 (dev login refused (bad_name))
+NET: refused peer 769040436 (dev login refused (bad_name))
 NET: login failed: That debug login name is not allowed.
 PASS: the id that is a path traversal is refused: no avatar, no raid_info, no profile
 PASS: the client with an id that is 29 characters starts
-NET: refused peer 1062478340 (dev login refused (bad_name))
+NET: refused peer 1099784466 (dev login refused (bad_name))
 NET: login failed: That debug login name is not allowed.
 PASS: the id that is 29 characters is refused: no avatar, no raid_info, no profile
 PASS: the client with an id that is already in use starts
-NET: refused peer 356938194 (player id in use)
+NET: refused peer 494473957 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: the id that is already in use is refused: no avatar, no raid_info, no profile
 PASS: no file escaped the profile directory
@@ -11111,26 +11112,26 @@ PASS: a raid state event is a valid event
 PASS: malformed raid state events (short, negative, NaN, int for float, number for text, long text) are refused
 PASS: a raid_info needs the clock: a finite non-negative float as its seventh field
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_94361".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_38003".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_raid_client.gd:35)
-NET: server listening on 127.0.0.1:25608 seed 4242
+NET: server listening on 127.0.0.1:41213 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 2063752659 (debug)
-NET: joined as peer 2063752659 seed 4242
-NET: login accepted for peer 471199965 (debug)
-NET: joined as peer 471199965 seed 4242
+NET: login accepted for peer 801667218 (debug)
+NET: joined as peer 801667218 seed 4242
+NET: login accepted for peer 894025495 (debug)
+NET: joined as peer 894025495 seed 4242
 -- clock
 PASS: A's client holds the server's remaining time (37.7 s; the server says 37.7 s)
 PASS: A's client counts the clock down between updates (37.7 -> 36.7 s; the server says 36.7 s)
-NET: login accepted for peer 2132317859 (debug)
-NET: joined as peer 2132317859 seed 4242
+NET: login accepted for peer 1037919427 (debug)
+NET: joined as peer 1037919427 seed 4242
 PASS: a late joiner starts at the server's clock (36.7 s), not the full 40 s
 PASS: A's HUD shows the clock, and no extract bar outside a zone
 -- own extract progress
@@ -11186,7 +11187,7 @@ PASS: and it is deterministic from the seed and the avoid list
 PASS: a raid_info carrying a cap-sized avoid list is well-formed
 PASS: one id over the cap is not
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_94421".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_38018".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
@@ -11194,21 +11195,21 @@ ERROR: Couldn't open directory at path "user://test_net_harness_profiles_94421".
        [2] start (res://tests/net_harness.gd:158)
        [3] _start (res://tests/test_net_raid_rules.gd:261)
        [4] _initialize (res://tests/test_net_raid_rules.gd:98)
-NET: server listening on 127.0.0.1:38410 seed 4242
+NET: server listening on 127.0.0.1:24030 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 281871970 (debug)
-NET: joined as peer 281871970 seed 4242
-NET: login accepted for peer 821215387 (debug)
-NET: joined as peer 821215387 seed 4242
+NET: login accepted for peer 2041142317 (debug)
+NET: joined as peer 2041142317 seed 4242
+NET: login accepted for peer 1330328564 (debug)
+NET: joined as peer 1330328564 seed 4242
 PASS: the server runs one shared raid, its clock the test's short duration (80 s)
-NET: login accepted for peer 293781702 (debug)
-NET: joined as peer 293781702 seed 4242
-NET: login accepted for peer 1107454404 (debug)
-NET: joined as peer 1107454404 seed 4242
-NET: login accepted for peer 1413938346 (debug)
-NET: joined as peer 1413938346 seed 4242
+NET: login accepted for peer 669312623 (debug)
+NET: joined as peer 669312623 seed 4242
+NET: login accepted for peer 189640693 (debug)
+NET: joined as peer 189640693 seed 4242
+NET: login accepted for peer 101236439 (debug)
+NET: joined as peer 101236439 seed 4242
 PASS: each avatar has one RaidRun in the shared raid (5 runs)
 PASS: the server records the kit stacks it lent each empty loadout (B 3, C 3), none for A's real loadout
 PASS: the per-avatar N15 credits are gone: the smuggler is paid from the server profile
@@ -11241,14 +11242,14 @@ PASS: fixture: a captain's body holds the captain's ID
 PASS: carrying the looted captain's ID, D's DOOR intent opens the vault door
 -- S6.3 a disconnected avatar stays, is killed and looted
 PASS: fixture: C parked its kit bandage in the pouch
-NET: peer 293781702 left mid-raid; its avatar stays in the raid
-NET: peer 1413938346 left mid-raid; its avatar stays in the raid
+NET: peer 669312623 left mid-raid; its avatar stays in the raid
+NET: peer 101236439 left mid-raid; its avatar stays in the raid
 NET: disconnected
 NET: disconnected
 PASS: S6.3: C's avatar stays in the raid after its disconnect: in the world, damageable, its run open, no result
 PASS: C's server profile stays open
 PASS: C's avatar stands still with no input
-NET: refused peer 1778314353 (player already had a run in this raid)
+NET: refused peer 115738367 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: #363: past the reconnect window the same player id is refused (played) and its avatar stays held
 PASS: S6.3: A killed the disconnected C with server bullets
@@ -11256,15 +11257,15 @@ PASS: S6.3: C's result is KIA, killed by "another player" (never a peer id or na
 PASS: C's saved profile lost its loadout (the death rule) and banked nothing
 PASS: loaner: the kit stack C parked in its pouch is gone from the saved KIA profile (and not in the body)
 PASS: after its result C's peer closed, and its body still holds everything it carried ({ &"pistol": 1, &"ammo": 36 })
-NET: refused peer 920092342 (player already had a run in this raid)
+NET: refused peer 2045112352 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: T1: after its result C cannot log in to the same raid again (played): no avatar, no kit, its body untouched
 PASS: the kill is credited once to A's run ({ "Player": 1 })
 PASS: S6.3: A took C's pistol from the body after C's result was applied
 PASS: S6.3: no item uid exists twice across the server's inventories, bodies and C's saved profile ([])
 -- S6.1 + S6.5: A pays the smuggler and extracts with loot; loaner: B extracts with the kit
-PASS: peer 821215387 took a alien_alloy from a crate
-PASS: peer 281871970 took a scrap from a crate
+PASS: peer 1330328564 took a alien_alloy from a crate
+PASS: peer 2041142317 took a scrap from a crate
 PASS: fixture: B merged 5 kit rounds into a looted ammo stack and split 3 into a new stack (36 lent)
 PASS: fixture: A holds 400 credits; the smuggler zone is closed
 NET: my result EXTRACTED, extract SHUTTLE DOCK, killer -
@@ -11272,7 +11273,7 @@ PASS: S6.5: A paid the smuggler from its server profile: 400 -> 150 credits, sav
 PASS: S6.5: a second payment is rejected (the zone is open) and counted, credits unchanged
 PASS: #310: the server extracted A through the paid smuggler at once (0.2 s after paying, under the 8 s stay) while B's regular extract is still timed
 NET: my result EXTRACTED, extract SERVICE HATCH, killer -
-  both extracted; 7.9 s after the payment
+  both extracted; 7.8 s after the payment
 PASS: S6.1: A's sink result is EXTRACTED via the smuggler zone SHUTTLE DOCK
 PASS: S6.1: A's result lists the looted Alien Alloy (["Rifle  279 cr", "Alien Alloy  240 cr", "Pistol  80 cr"])
 PASS: S6.1: A's client got its result event: EXTRACTED with the Alien Alloy
@@ -11286,10 +11287,10 @@ PASS: loaner: B's profile banked the Scrap and none of the 3 kit stacks it was l
 PASS: loaner (per item): B banked only the 7 looted ammo rounds; split and merged kit ammo did not escape (7 banked)
 PASS: S6.1: D is still in the raid, stepping, with no result
 -- F2: a PvP grenade kill; the loaner drawn down by use; own pouch stacks survive extract and death
-NET: login accepted for peer 1558348772 (debug)
-NET: joined as peer 1558348772 seed 4242
-NET: login accepted for peer 681468943 (debug)
-NET: joined as peer 681468943 seed 4242
+NET: login accepted for peer 1116317684 (debug)
+NET: joined as peer 1116317684 seed 4242
+NET: login accepted for peer 1335147252 (debug)
+NET: joined as peer 1335147252 seed 4242
 PASS: fixture: F and G each carry the kit (a loan) and a bandage of their own in the pouch
 PASS: fixture: G parked its kit ammo in the pouch, beside its own bandage
 PASS: fixture: F carries a frag
@@ -11319,10 +11320,10 @@ PASS: E's KIA result was saved and its peer closed
 PASS: T3: D's MIA result closed its raid session (the pile view, the hand)
 PASS: T3: a TRANSFER D sends (or had queued) after its MIA is not applied: the rifle stays in the pile
 PASS: T3: a profile move after D's MIA banks nothing from the raid
-NET: refused peer 1899748226 (the raid is over)
+NET: refused peer 1289918540 (the raid is over)
 NET: login failed: This raid has already ended. Join the next one.
 PASS: T4: a login after the clock ran out is refused (raid_over): no avatar, no run
-NET: refused peer 723880077 (player already had a run in this raid)
+NET: refused peer 862588353 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: P5: a settled player id after the clock is refused played, not raid_over
 PASS: S6.2: every run ended exactly once (7 runs)
@@ -11331,7 +11332,7 @@ PASS: raid_finished went out once; under the harness the server neither quits no
 PASS: the server's raid rules never read or changed Profile.current
 -- N7a: results
 PASS: N7a: every result in an outbox is that peer's own and names no peer id ([])
-PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 281871970: 1, 821215387: 1, 1558348772: 1, 681468943: 1, 1107454404: 1 })
+PASS: N7a: exactly one result went to each connected peer, its own, and none to a disconnected one ({ 2041142317: 1, 1330328564: 1, 1116317684: 1, 1335147252: 1, 189640693: 1 })
 PASS: each client received exactly one result, its own
 net raid rules tests: 114 checks, 0 failed
 === tests/test_net_reconnect.gd ===
@@ -11353,27 +11354,27 @@ PASS: U4: reattach keeps another avatar's live link under a reissued transport i
 PASS: U5: the intent and raid-intent throttle windows restart on a reattach
 PASS: U5: the position history and the over/repeated tick counters restart on a reattach
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_95186".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_39195".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_reconnect.gd:31)
-NET: server listening on 127.0.0.1:23233 seed 4242
+NET: server listening on 127.0.0.1:29319 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 1616720051 (debug)
-NET: joined as peer 1616720051 seed 4242
-NET: login accepted for peer 346483367 (debug)
-NET: joined as peer 346483367 seed 4242
+NET: login accepted for peer 1965265209 (debug)
+NET: joined as peer 1965265209 seed 4242
+NET: login accepted for peer 1201245771 (debug)
+NET: joined as peer 1201245771 seed 4242
 -- R1 reattach inside the window
-NET: peer 346483367 left mid-raid; its avatar stays in the raid
+NET: peer 1965265209 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: R1: the dropped link maps to nothing at once
-NET: peer 2032532025 reattached to its avatar
-NET: joined as peer 346483367 seed 4242
+NET: peer 1627026829 reattached to its avatar
+NET: joined as peer 1965265209 seed 4242
 PASS: R1: A2 is told its entity id (the same as before)
 PASS: R1: no new peer or avatar was made
 PASS: R1: hp, bag, armor, pouch and the loan records are unchanged
@@ -11384,51 +11385,51 @@ PASS: R1: A2 got the profile push
 PASS: R1: A2's input moves the server avatar (the seq reset took)
 PASS: R1: B never got a GONE for A across the drop and reattach
 -- R2 identity comes from the login only
-NET: peer 2032532025 left mid-raid; its avatar stays in the raid
+NET: peer 1627026829 left mid-raid; its avatar stays in the raid
 NET: disconnected
-NET: login accepted for peer 1107831253 (debug)
-NET: joined as peer 1107831253 seed 4242
+NET: login accepted for peer 294925992 (debug)
+NET: joined as peer 294925992 seed 4242
 PASS: R2: another login gets a new avatar; A's held avatar is untouched
 PASS: R2: the hello has the same 4 fields (none names an avatar)
-NET: peer 1107831253 left mid-raid; its avatar stays in the raid
+NET: peer 294925992 left mid-raid; its avatar stays in the raid
 NET: disconnected
 -- R3 a second drop opens a new window
 PASS: R3: a held avatar has no transport id (#485)
-NET: peer 999894436 reattached to its avatar
-NET: joined as peer 346483367 seed 4242
+NET: peer 52208685 reattached to its avatar
+NET: joined as peer 1965265209 seed 4242
 PASS: R3: A3 reattached to the same avatar; its transport id maps to it
 -- R4 double login
-NET: refused peer 1107481975 (player id in use)
+NET: refused peer 1491175801 (player id in use)
 NET: login failed: This account is already connected to the server.
 PASS: R4: a second login while the link is live is refused in_use; A3 keeps its link
 -- R5 after the window
-NET: peer 1616720051 left mid-raid; its avatar stays in the raid
+NET: peer 1201245771 left mid-raid; its avatar stays in the raid
 NET: disconnected
-NET: refused peer 498891664 (player already had a run in this raid)
+NET: refused peer 775366528 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: R5: after the window the login is refused played, with no raid_info and no profile
 PASS: R5: the avatar stays held, in the world and damageable, its run open
 -- R6 after death
-NET: login accepted for peer 183136528 (debug)
-NET: joined as peer 183136528 seed 4242
-NET: peer 183136528 left mid-raid; its avatar stays in the raid
+NET: login accepted for peer 108267047 (debug)
+NET: joined as peer 108267047 seed 4242
+NET: peer 108267047 left mid-raid; its avatar stays in the raid
 NET: disconnected
 NET: raid result KILLED IN ACTION, extract -, 3 item lines (110 cr), 0 XP, 0 kills
-NET: refused peer 2016857845 (player already had a run in this raid)
+NET: refused peer 288282471 (player already had a run in this raid)
 NET: login failed: You already played this raid. Join the next one.
 PASS: R6: a login after the avatar died and settled is refused played
 -- R7 ENet reissues a held avatar's id
-NET: peer 999894436 left mid-raid; its avatar stays in the raid
+NET: peer 52208685 left mid-raid; its avatar stays in the raid
 NET: disconnected
 PASS: R7: a first join under a held avatar's id is refused with nothing to tell; not counted; the held Peer and its avatar are untouched
 PASS: R7: a held avatar's login on another avatar's (dropped) transport id is refused (in_use), not counted, and neither avatar is touched
 -- R8 a held avatar logging in after the clock ran out or the raid ended (#485)
 PASS: R8: A is held, inside its window, with no transport id
-NET: refused peer 882394097 (the raid is over)
+NET: refused peer 1669351637 (the raid is over)
 NET: login failed: This raid has already ended. Join the next one.
 PASS: R8: the clock has run out: the held avatar's login is refused raid_over, not played
 PASS: R8: the held avatar is untouched by the refusal
-NET: refused peer 863667315 (the raid is over)
+NET: refused peer 609112594 (the raid is over)
 NET: login failed: This raid has already ended. Join the next one.
 PASS: R8: the raid is over: the held avatar's login is refused raid_over, not played
 PASS: R8: the held avatar is still untouched
@@ -11438,26 +11439,26 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
 PASS: the route fixture loads: seed 4242, a zone name, waypoints
 NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
-ERROR: Couldn't open directory at path "user://test_net_harness_profiles_95240".
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_39253".
    at: get_files_at (core/io/dir_access.cpp:572)
    GDScript backtrace (most recent call first):
        [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
        [1] start_server (res://scripts/net/net_raid.gd:239)
        [2] start (res://tests/net_harness.gd:158)
        [3] _initialize (res://tests/test_net_route.gd:31)
-NET: server listening on 127.0.0.1:43659 seed 4242
+NET: server listening on 127.0.0.1:29057 seed 4242
 PASS: server binds 127.0.0.1 on a random port
 PASS: server_relay is off on the server
 PASS: clients start
-NET: login accepted for peer 196094668 (debug)
-NET: joined as peer 196094668 seed 4242
-NET: login accepted for peer 964159873 (debug)
-NET: joined as peer 964159873 seed 4242
+NET: login accepted for peer 446416041 (debug)
+NET: joined as peer 446416041 seed 4242
+NET: login accepted for peer 1033724043 (debug)
+NET: joined as peer 1033724043 seed 4242
 PASS: the server's level has the extract SERVICE HATCH
 PASS: the server's doors start closed (4)
 PASS: A starts the route autopilot
-PASS: the server's avatar for A stands in SERVICE HATCH after 1918 ticks (budget 4200)
-  route ticks to the zone: 1918 (32.0 s at 60 ticks/s)
+PASS: the server's avatar for A stands in SERVICE HATCH after 1917 ticks (budget 4200)
+  route ticks to the zone: 1917 (31.9 s at 60 ticks/s)
 NET: raid result EXTRACTED, extract SERVICE HATCH, 0 item lines (0 cr), 50 XP, 0 kills
 NET: my result EXTRACTED, extract SERVICE HATCH, killer -
 PASS: A extracted by the server's rule, 479 ticks after arriving (8.0 s)
@@ -13312,9 +13313,9 @@ PASS: scavengers take spots no gunner uses, and not the same spot
 PASS: the map still places 6 gunners
 PASS: the same seed places the same scavengers
 PASS: main spawns 2 scavengers (got 2)
-PASS: scavenger at (425.5003, 559.9252) stands on a floor
+PASS: scavenger at (327.1662, 383.9253) stands on a floor
 PASS: spawned scavenger hunts the player
-PASS: scavenger at (1369.501, 559.9252) stands on a floor
+PASS: scavenger at (985.4993, 415.9253) stands on a floor
 PASS: spawned scavenger hunts the player
 scav tests: 82 checks, 0 failed
 === tests/test_scav_ui.gd ===
@@ -13345,12 +13346,12 @@ PASS: cooldown hint fits 640x360
 PASS: the cooldown hint shows once
 PASS: starting with a gun: no hint
 PASS: not broke: no hint
-PASS: objective hint and scav line are both visible at raid start (EXTRACT: LOADING DOCK, SHUTTLE DOCK | No gun. Scav kit in 5:00.)
-PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (188.0, 10.0)]
-PASS: scav line does not overlap @Label@364
-PASS: scav line does not overlap @Label@365
-PASS: scav line does not overlap @Label@366
-PASS: scav line does not overlap @Label@367
+PASS: objective hint and scav line are both visible at raid start (EXTRACT: LOADING DOCK, SHUTTLE DOCK, ESCAPE POD | No gun. Scav kit in 5:00.)
+PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (252.0, 10.0)]
+PASS: scav line does not overlap @Label@382
+PASS: scav line does not overlap @Label@383
+PASS: scav line does not overlap @Label@384
+PASS: scav line does not overlap @Label@385
 PASS: scav line is clear of the health bar
 PASS: scav line is clear of the bottom bars
 PASS: a HUD built without a new begin_raid shows no scav line
@@ -13627,11 +13628,11 @@ PASS: placing an item plays the place sound
 PASS: taking an item out plays the pick-up sound
 PASS: a rejected place is silent
 PASS: the main-scene player inventory plays inventory sounds
-PASS: voices were really started on the audio driver (194)
+PASS: voices were really started on the audio driver (127)
 sfx tests: 103 checks, 0 failed
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2641)
-ERROR: 8 resources still in use at exit (run with --verbose for details).
+ERROR: 10 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:810)
 === tests/test_shadow_budget.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -13783,9 +13784,9 @@ PASS: every map has 3 spitters (20 seeds)
 PASS: no spitter spawns in the start room (20 seeds)
 PASS: gunner, crawler, scavenger, crate and door picks are the same with or without spitter markers
 PASS: main spawns 3 spitters (got 3)
-PASS: spitter at (1702.0, 127.9253) stands on a walkable floor
+PASS: spitter at (1142.0, 127.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
-PASS: spitter at (678.0002, 271.9253) stands on a walkable floor
+PASS: spitter at (117.9998, 271.924) stands on a walkable floor
 PASS: spawned spitter hunts the player
 PASS: spitter at (1446.0, 415.9253) stands on a walkable floor
 PASS: spawned spitter hunts the player
@@ -14044,7 +14045,7 @@ PASS: Debug.force_stalker forces a stalker in a debug build
 PASS: the flag is ignored when debug is off (release builds)
 PASS: no stalker is forced by default
 PASS: a forced raid has exactly one stalker (got 1)
-PASS: main's stalker starts outside the start room ((1296.867, 271.9253))
+PASS: main's stalker starts outside the start room ((528.8668, 415.9253))
 PASS: the stalker hunts the player
 PASS: the stalker knows the map's floor spots to vent to
 PASS: main adds the dread cues for its stalker
@@ -14138,7 +14139,7 @@ PASS: swarms are common enough: 26 of 40 maps have one
 PASS: every other pick is the same with or without swarm markers
 PASS: found a seed whose map has a swarm
 PASS: Level carries a feet position and a count per swarm
-PASS: main spawns every swarm crawler (0 of 0)
+PASS: main spawns every swarm crawler (13 of 13)
 swarm tests: 50 checks, 0 failed
 === tests/test_trader.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
@@ -14395,14 +14396,8 @@ PASS: the guided first raid clears every moth spawn
 PASS: found a seed whose map has a moth
 PASS: Level carries a perch position per moth
 PASS: a moth perch is not a floor spot (not in all_mob_spawns)
-PASS: main spawns one moth per Level.moth_spawns (3)
-PASS: a spawned moth hunts the player
-PASS: a spawned moth at (200.0625, 21.0) hangs under a ceiling tile
-PASS: a spawned moth hunts the player
-PASS: a spawned moth at (600.4532, 165.0) hangs under a ceiling tile
-PASS: a spawned moth hunts the player
-PASS: a spawned moth at (1336.566, 309.0) hangs under a ceiling tile
-vent moth tests: 82 checks, 0 failed
+PASS: main spawns one moth per Level.moth_spawns (0)
+vent moth tests: 76 checks, 0 failed
 === tests/test_view_hold.gd ===
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
