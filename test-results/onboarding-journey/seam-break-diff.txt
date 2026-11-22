@@ -1,0 +1,14 @@
+Seam break applied (not committed):
+diff --git a/scripts/raid/raid.gd b/scripts/raid/raid.gd
+index f3c8588..9825a1d 100644
+--- a/scripts/raid/raid.gd
++++ b/scripts/raid/raid.gd
+@@ -361,7 +361,7 @@ func to_stash() -> void:
+ 	HitchLog.note("scene change: stash")
+ 	Sfx.stop_all()
+ 	get_tree().paused = false
+-	if ShipState.raid_from_space: # started from a derelict dock (#157): back to space beside it
++	if true: # SEAM BREAK (#531 AC-2, not committed) (#157): back to space beside it
+ 		ShipState.end_dock_visit() # #458: the dock id lives until here so a debug restart still counts
+ 		get_tree().change_scene_to_file(SpaceMap.SPACE_SCENE)
+ 		return

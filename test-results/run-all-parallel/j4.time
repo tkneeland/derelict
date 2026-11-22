@@ -1,2 +1,0 @@
-bash tests/run_all.sh -j 4 > test-results/run-all-parallel/j4.txt 2>&1  347.20s user 76.75s system 184% cpu 3:49.31 total
-exit 0

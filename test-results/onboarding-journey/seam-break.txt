@@ -1,0 +1,21 @@
+HEAD 7a79036 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-22T09:55:48Z
+$ godot --headless --path . -s tests/test_onboarding_journey.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: 1: a fresh save boots straight into a raid (got res://scenes/main.tscn)
+PASS: 1: and it is the guided raid
+PASS: 1: the tutorial is pending during the guided raid
+PASS: 1: the tutorial prompts are up
+PASS: 1: the loadout holds the free kit's gun
+PASS: 2: the guided raid ended as extracted
+PASS: 2: extracting finishes the tutorial
+PASS: 2: and the finished tutorial is saved to disk
+PASS: 2: the raid summary is shown
+FAIL: 3: summary Continue after the guided raid opens the hub stash (got res://scenes/space_map.tscn)
+PASS: 6: a second fresh save boots into the guided raid (got res://scenes/main.tscn)
+PASS: 6: dying in the guided raid shows the raid summary
+PASS: 6: dying in the guided raid finishes the tutorial
+FAIL: 6: summary Continue after dying opens the hub stash (got res://scenes/space_map.tscn)
+onboarding journey: 14 checks, 2 failed
+EXIT 1 secs=7
+after revert, raid.gd diff lines: 0

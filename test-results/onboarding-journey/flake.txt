@@ -1,0 +1,4 @@
+HEAD 7a79036 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-22T09:55:55Z
+$ bash tests/flake_hunt.sh onboarding_journey 10
+onboarding_journey: 0/10 failed
+EXIT 0 secs=37
