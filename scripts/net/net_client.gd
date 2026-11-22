@@ -8,12 +8,12 @@ extends RefCounted
 ## the containers in sight (their entries: kind, position, stack count) and two read-only mirrors built from the
 ## server's events, its own bag, pouch, worn armor and hand (OWN) and the contents of the container it has open
 ## (CONTENTS), each stack carrying the server's uid so an intent can name it; the loot panel (#267 D3, below) draws
-## them. The own state's worn pieces (with
-## their perks), bag and busy bits also go onto the predicted avatar (#267 R1), so it jumps and walks as the server
-## moves it: a spring perk, the carried weight, a med's or armor swap's slowdown. Doors (#267 D2): each
-## door entry in a snapshot drives this client's own node for that door (NetDoors.apply), so the predicted avatar (and
-## every replay) collides against the last state it saw; a door out of sight keeps that state, and when it is wrong the
-## server's movement result corrects the avatar through the normal reconciliation, with nothing door-specific added.
+## them. The own state's worn pieces (with their perks), bag and busy bits also go onto the predicted avatar (#267 R1),
+## so it jumps and walks as the server moves it: a spring perk, the carried weight, a med's or armor swap's slowdown.
+## Doors (#267 D2): each door entry in a snapshot drives this client's own node for that door (NetDoors.apply), so the
+## predicted avatar (and every replay) collides against the last state it saw; a door out of sight keeps that state, and
+## when it is wrong the server's movement result corrects the avatar through the normal reconciliation, with nothing
+## door-specific added.
 ## The loot UI (#267 D3): with a loot session (`loot`, NetRaid.build_loot_ui) the client draws each container in sight as
 ## a view node (container_views: a LootContainer outside LootContainer.GROUP, named by the server's uid) and hands the
 ## session its mirrors whenever they change (sync_loot_view), so the real LootPanel shows the server's bag, pouch, hand
@@ -72,8 +72,8 @@ const MOB_HIT_RADIUS := 16.0
 ## #516 (#154 H4): an avatar, mob or body puppet whose GONE says it left sight fades out over this many seconds, frozen
 ## where it was last drawn, then goes (a tunable default).
 const GONE_FADE_SEC := 0.25
-## #516: a body first listed (a mob's body entry, an avatar's player-body container) in a snapshot at or after the GONE's
-## tick, within this many px of the fading puppet, means it died there: the puppet goes at once instead of fading.
+## #516: a body first listed (a mob's body entry, an avatar's player-body container) in a snapshot at or after the
+## GONE's tick, within this many px of the fading puppet, means it died there: the puppet goes at once, no fade.
 const DEATH_BODY_PX := 48.0
 
 var raid: NetRaid
@@ -635,9 +635,10 @@ func _on_ns_gone(ns: int, id: int, t: int) -> void:
 # --- the GONE fade (#516, #154 H4) ------------------------------------------------------------------------------------
 
 ## A puppet whose entity left sight (its GONE, stamped `t`) starts fading: frozen where it was last drawn, out of every
-## live table, at full alpha now, gone after GONE_FADE_SEC (_step_fades). It goes at once instead when this avatar's raid
-## is over (its result is in, or it is dead), when an avatar was standing in an extract zone (it extracted), or when the
-## death check finds the body it left (_check_fade, now if a snapshot at or after `t` is already in, else at the first).
+## live table, at full alpha now, gone after GONE_FADE_SEC (_step_fades). It goes at once instead when this avatar's
+## raid is over (its result is in, or it is dead), when an avatar was standing in an extract zone (taken as extracted),
+## or when the death check finds the body it left (_check_fade: now if a snapshot at or after `t` is already in, else
+## at the first). Presentation only: these choose between fading and going, never a death, loot or an extract.
 func _start_fade(ns: int, id: int, puppet: Variant, t: int) -> void:
 	var key := Vector2i(ns, id)
 	_end_fade(key)
@@ -664,6 +665,8 @@ func _check_fade(key: Vector2i) -> void:
 		_end_fade(key)
 
 
+## True when a body first listed at or after tick `t` lies within DEATH_BODY_PX of `at`: a mob's body entry for a mob
+## (`ns` NS_MOB), a player-body container for an avatar (NS_AVATAR); never for a body's own GONE.
 func _died_here(ns: int, at: Vector2, t: int) -> bool:
 	if ns == NetEvent.NS_MOB:
 		for bid: int in bodies:
@@ -709,6 +712,7 @@ func _viewer_dead() -> bool:
 
 
 ## True when `at` (an avatar's position) is inside one of the level's extract zones, as rule_intent tests the own body.
+## Presentation only: it only skips the fade; the server decides every extract.
 func _in_extract(at: Vector2) -> bool:
 	if raid == null or raid.level == null:
 		return false
@@ -744,6 +748,7 @@ func _resume_fade(ns: int, id: int) -> Node2D:
 	return node
 
 
+## End the fade of `key` now and remove its node.
 func _end_fade(key: Vector2i) -> void:
 	if not fading.has(key):
 		return
@@ -752,6 +757,7 @@ func _end_fade(key: Vector2i) -> void:
 	_drop_node(key.x, node)
 
 
+## End every fade now (this avatar's raid is over).
 func _end_all_fades() -> void:
 	for key: Vector2i in fading.keys():
 		_end_fade(key)

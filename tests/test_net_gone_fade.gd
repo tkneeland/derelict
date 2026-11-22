@@ -1,14 +1,14 @@
 extends SceneTree
-## #516 (#154 H4): a puppet whose GONE says its entity left sight fades out over NetClient.GONE_FADE_SEC, frozen where it
-## was last drawn, instead of vanishing. Units on a real NetClient (a PREDICTED local avatar, a NetRaid outside the tree
-## that only spawns puppet nodes into a unit world) fed hand-built snapshots and events, ticked once per physics frame:
-##   fade: an avatar's, a mob's and a body's alpha fall from 1 to 0 over the fade and the node then goes; its position
-##   never changes, it is in no live table and a bullet path through it strikes nothing
-##   re-sighting: a snapshot built before the GONE leaves the fade running (N11); a newer one brings the same node back at
-##   full alpha and the live position
-##   at once: a death (the mob's body entry, the avatar's player-body container, in either arrival order), this avatar's
-##   own death or result, and an extract still remove the puppet at once
+## #516 (#154 H4): a puppet whose GONE says its entity left sight fades out instead of vanishing (NetClient units).
 ## Run: godot --headless --path . -s tests/test_net_gone_fade.gd
+## A real NetClient (a PREDICTED local avatar, a NetRaid outside the tree that only spawns puppet nodes into a unit
+## world) is fed hand-built snapshots and events and ticked once per physics frame:
+##   fade: an avatar's, a mob's and a body's alpha fall from 1 to 0 over NetClient.GONE_FADE_SEC and the node then goes;
+##   its position never changes, it is in no live table and a bullet path through it strikes nothing
+##   re-sighting: a snapshot built before the GONE leaves the fade running (N11); a newer one brings the same node
+##   back at full alpha and the live position (avatar, mob, body)
+##   at once: a death (the mob's body entry, the avatar's player-body container, in either arrival order), this
+##   avatar's own death (either order) or result, and an extract still remove the puppet at once
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 ## Well-formed combat own-states (Player.combat_state): alive, and at 0 HP.
@@ -172,7 +172,8 @@ func test_avatar_fade() -> void:
 	if not check(node != null and node.modulate.a == 1.0, "fixture: A draws the peer's puppet at full alpha"):
 		return
 	var at := node.global_position
-	check(c._struck_body(at + Vector2(-40, -12), at + Vector2(40, -12)), "fixture: that bullet path strikes the live puppet")
+	check(c._struck_body(at + Vector2(-40, -12), at + Vector2(40, -12)),
+		"fixture: that bullet path strikes the live puppet")
 	_event(c, NetEvent.gone(107, PEER))
 	check(not c.puppets.has(PEER) and c.fading.has(key) and is_instance_valid(node) and node.modulate.a == 1.0
 		and node.global_position == at,
@@ -259,8 +260,8 @@ func test_resighting() -> void:
 	await _tick(c)
 	check(c.puppets.get(PEER) == node and not c.fading.has(key) and node.modulate.a == 1.0
 		and node.global_position == p1 and not node.is_queued_for_deletion(),
-		"a snapshot newer than the GONE (309) cancels the fade: the same node is live again at full alpha and the live position %s (%s)"
-			% [p1, node.global_position])
+		("a snapshot newer than the GONE (309) cancels the fade: the same node is live again at full alpha and the live"
+			+ " position %s (%s)") % [p1, node.global_position])
 	await _tick(c, _fade_ticks() + 2)
 	check(c.puppets.get(PEER) == node and is_instance_valid(node) and node.modulate.a == 1.0,
 		"the restored puppet stays (no leftover fade removes it)")
@@ -286,6 +287,23 @@ func test_mob_resighting() -> void:
 	check(c.mob_puppets.get(MOB) == mob and not c.fading.has(Vector2i(NetEvent.NS_MOB, MOB)) and mob.modulate.a == 1.0
 		and mob.global_position == p1,
 		"a newer mob entry brings the same mob node back at full alpha and the live position (%s)" % mob.global_position)
+	# A body: the same rule in the body namespace.
+	var pb := Vector2(300, 400)
+	_snap(c, 410, [], [_mob(MOB, p1)], [[8, NetMobs.Kind.CRAWLER, pb]])
+	await _tick(c, 3)
+	var body: MobPuppet = c.body_puppets.get(8)
+	if not check(body != null, "fixture: A draws body 8"):
+		return
+	_event(c, NetEvent.gone(412, 8, NetEvent.NS_BODY))
+	_snap(c, 411, [], [_mob(MOB, p1)], [[8, NetMobs.Kind.CRAWLER, pb]]) # built before the GONE: ignored
+	await _tick(c, 3)
+	var bkey := Vector2i(NetEvent.NS_BODY, 8)
+	check(not c.body_puppets.has(8) and c.fading.has(bkey) and body.modulate.a < 1.0,
+		"a body snapshot built before its GONE leaves it fading")
+	_snap(c, 414, [], [_mob(MOB, p1)], [[8, NetMobs.Kind.CRAWLER, pb]])
+	await _tick(c)
+	check(c.body_puppets.get(8) == body and not c.fading.has(bkey) and body.modulate.a == 1.0 and body.global_position == pb,
+		"a newer body entry brings the same body node back at full alpha where it lies")
 
 
 func test_deaths_at_once() -> void:
@@ -332,6 +350,15 @@ func test_deaths_at_once() -> void:
 	_snap(c, 533, [], [], [], [[77, LootContainer.Kind.PLAYER_BODY, (node.global_position if node != null else pa), 3]])
 	check(node != null and not c.fading.has(Vector2i(NetEvent.NS_AVATAR, PEER)) and _removed(node),
 		"avatar KIA (GONE, then its new player body container where it stood): the puppet goes at once, no fade")
+	# Avatar KIA, snapshot first: the GONE finds the new body already there.
+	_snap(c, 534, [_avatar(pa + Vector2(30, 0))])
+	await _tick(c, 3)
+	node = c.puppets.get(PEER)
+	var at_k := node.global_position if node != null else pa
+	_snap(c, 535, [], [], [], [[79, LootContainer.Kind.PLAYER_BODY, at_k, 3]])
+	_event(c, NetEvent.gone(535, PEER))
+	check(node != null and not c.fading.has(Vector2i(NetEvent.NS_AVATAR, PEER)) and _removed(node),
+		"avatar KIA (the snapshot with its new player body first, then the GONE): the puppet goes at once, no fade")
 	# A crate (not a body) appearing there is no death.
 	_snap(c, 536, [_avatar(pa)])
 	await _tick(c, 3)
@@ -358,6 +385,15 @@ func test_viewer_dead_and_result() -> void:
 	_snap(c, 603, [], [], [], [], DEAD)
 	check(faded and c.fading.is_empty() and _removed(node) and _removed(mob),
 		"this avatar dead (its snapshot at 0 HP): every fade ends at once")
+	# Snapshot first: a GONE after this avatar's 0 HP snapshot removes at once.
+	var c0 := _client()
+	_snap(c0, 650, [_avatar(pa)])
+	await _tick(c0, 3)
+	var n0: Player = c0.puppets.get(PEER)
+	_snap(c0, 653, [], [], [], [], DEAD)
+	_event(c0, NetEvent.gone(653, PEER))
+	check(n0 != null and c0.fading.is_empty() and _removed(n0),
+		"this avatar dead first (its 0 HP snapshot, then the GONE): the puppet goes at once")
 	var c2 := _client()
 	_snap(c2, 700, [_avatar(pa)])
 	await _tick(c2, 3)
