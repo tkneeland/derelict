@@ -35,6 +35,8 @@ const SURGE_MAX_DIST := 640.0
 const SUPPLY_MIN_DIST := 320.0
 const ANNOUNCE_TIME := 6.0
 const BEACON_COLOR := Color(0.4, 0.9, 1.0)
+## The beacon light's offset above the crate (#494: offline and the networked client share it).
+const BEACON_OFFSET := Vector2(0, -8)
 
 var kind := Kind.NONE
 var triggered := false
@@ -363,7 +365,7 @@ static func make_beacon(parent: Node2D, at: Vector2) -> PointLight2D:
 	light.color = BEACON_COLOR
 	light.energy = 1.0
 	parent.add_child(light)
-	light.global_position = at + Vector2(0, -8)
+	light.global_position = at + BEACON_OFFSET
 	return light
 
 
@@ -379,7 +381,8 @@ func _drop_supply() -> void:
 	supply_dropped.emit(at)
 	if _server:
 		_say(Line.SUPPLY)
-		return # an ordinary server container: no light or sound here, NetRaid sends the beacon (#494); the line (#493)
+		# an ordinary server container: NetRaid sends the beacon (#494); the line goes out (#493)
+		return
 	beacon = make_beacon(_level, at)
 	Sfx.play_at(&"timer_warning", at, 0.0, true)
 	_say(Line.SUPPLY)

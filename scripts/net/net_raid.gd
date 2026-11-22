@@ -324,10 +324,11 @@ func _send_beacon_state(entity_id: int) -> void:
 
 
 ## Client (#494): the server's beacon: build offline's light over the crate, or move the one already built (a second
-## event never adds a second light). Built in any client, lit level or not, as offline builds it.
+## event never adds a second light). Built in any client, lit level or not, as offline builds it. A debug forced
+## second drop moves the one light to the newest crate, where offline leaves both lights.
 func _on_beacon(at: Vector2) -> void:
 	if is_instance_valid(client_beacon):
-		client_beacon.global_position = at + Vector2(0, -8)
+		client_beacon.global_position = at + RaidEvents.BEACON_OFFSET
 	else:
 		client_beacon = RaidEvents.make_beacon(level, at)
 

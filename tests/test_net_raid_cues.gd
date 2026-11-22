@@ -1,6 +1,5 @@
 extends SceneTree
-## The surge screech and the supply-drop beacon on the wire (#494, design.md "Networking" N11 SCREECH and BEACON,
-## protocol 19).
+## The surge screech and supply-drop beacon on the wire (#494, design.md "Networking" N11, protocol 19).
 ## Run: godot --headless --path . -s tests/test_net_raid_cues.gd
 ## Units: the BEACON shape and validity, the SCREECH cue's forms, the client's cue table, the protocol number, and
 ## RaidEvents.make_beacon (offline's light, now shared with the client).
@@ -11,6 +10,7 @@ extends SceneTree
 ##   S3 late join and reattach: the beacon with no sound; a raid with no drop sends none
 ##   S4 persistence: the client's light outlives the server's crate being emptied, as offline's does
 ##   S5 a malformed BEACON and a SOUND with an unknown cue are refused
+##   S6 a second BEACON (a debug forced second drop) moves the one light and plays no sound
 
 const NetHarness := preload("res://tests/net_harness.gd")
 const Kind := RaidEvents.Kind
@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await scenario_screech()
 	await scenario_beacon()
 	await scenario_late()
+	await scenario_second_beacon()
 	await scenario_malformed()
 	print("net raid cues tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -198,7 +199,7 @@ func scenario_beacon() -> void:
 			"S2: one BEACON at the crate with the sound (%s)" % [evs])
 		check(r.client.beacon_at == at, "S2: the client keeps the beacon's position")
 		var l := r.client_beacon
-		check(l != null and l.get_parent() == r.level and l.global_position == at + Vector2(0, -8)
+		check(l != null and l.get_parent() == r.level and l.global_position == at + RaidEvents.BEACON_OFFSET
 				and l.color == RaidEvents.BEACON_COLOR, "S2: the light is in the client's level above the crate")
 		check(r.client.beacon_sound_log.size() == 1 and r.client.beacon_sound_log[0][1] == at,
 			"S2: one beacon sound is recorded, at the crate")
@@ -227,7 +228,7 @@ func scenario_late() -> void:
 	await H.wait(func() -> bool: return c.client.beacon_at != Vector2.INF, "C to learn the beacon", 5.0)
 	var evs := _beacons_in(c)
 	check(evs.size() == 1 and evs[0][2] == at and evs[0][3] == false, "S3: C got one BEACON with no sound (%s)" % [evs])
-	check(c.client_beacon != null and c.client_beacon.global_position == at + Vector2(0, -8),
+	check(c.client_beacon != null and c.client_beacon.global_position == at + RaidEvents.BEACON_OFFSET,
 		"S3: C built the light")
 	check(c.client.beacon_sound_log.is_empty(), "S3: and recorded no beacon sound")
 	var b_id := H.b_id
@@ -253,6 +254,32 @@ func scenario_late() -> void:
 	await H.ticks(30)
 	check(_beacons_in(d).is_empty() and d.client.beacon_at == Vector2.INF and d.client_beacon == null,
 		"S3: a join with no drop gets no BEACON and builds no light")
+	_end()
+
+
+func scenario_second_beacon() -> void:
+	print("-- S6 a second BEACON moves the one light")
+	if not await _start(SUPPLY_SEED):
+		_end()
+		return
+	S.events.force(Kind.SUPPLY)
+	await H.wait(func() -> bool: return S.events.supply_crate != null and A.client.beacon_at != Vector2.INF,
+		"A to get the first beacon")
+	var at: Vector2 = A.client.beacon_at
+	var light := A.client_beacon
+	var sounds: int = A.client.beacon_sound_log.size()
+	var moved := at + Vector2(16, 0)
+	S._send(H.a_id, &"event", NetEvent.beacon(S.server.tick, moved, false))
+	await H.wait(func() -> bool: return _beacons_in(A).size() >= 2, "A to receive a second BEACON")
+	check(light != null and A.client_beacon == light, "S6: the same light instance is kept")
+	check(A.client_beacon.global_position == moved + RaidEvents.BEACON_OFFSET, "S6: the light moved to the new position")
+	var lights := 0
+	for child in A.level.get_children():
+		if child is PointLight2D and (child as PointLight2D).color == RaidEvents.BEACON_COLOR:
+			lights += 1
+	check(lights == 1, "S6: exactly one beacon light is in the level (%d)" % lights)
+	check(A.client.beacon_sound_log.size() == sounds, "S6: the second carried no sound, so none was recorded")
+	check(A.client.beacon_at == moved, "S6: the client keeps the new position")
 	_end()
 
 

@@ -133,7 +133,7 @@ signal blackout_changed(on: bool)
 ## `beacon_received` fires for each one; NetRaid builds the light, this plays the sound.
 var beacon_at := Vector2.INF
 signal beacon_received(at: Vector2)
-## Debug builds only (a test record): each beacon sound played, as [client_tick, at].
+## Debug builds only (test record): each beacon sound played, [client tick, position], the last MAX_EVENTS.
 var beacon_sound_log: Array = []
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
