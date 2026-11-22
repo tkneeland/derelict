@@ -3,6 +3,9 @@
 # serial and -j 2 give the same summary, output order and exit code (timings stripped); parallel files get distinct
 # private HOMEs that are removed afterwards; a bad -j is a usage error; a failed import stops the run.
 cd "$(dirname "$0")/.." || exit 1
+# The outer run (or the shell) may export RUN_ALL_JOBS (e.g. `RUN_ALL_JOBS=4 bash tests/run_all.sh` runs this file too);
+# the baseline below must be serial, so every mode here is set explicitly.
+unset RUN_ALL_JOBS
 t=$(mktemp -d "${TMPDIR:-/tmp}/derelict-rap.XXXXXX") || exit 1
 t=${t%/}
 trap 'rm -rf "$t"' EXIT
