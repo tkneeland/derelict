@@ -35,6 +35,8 @@ func _initialize() -> void:
 	test_wear_armor_blocked_by_pocket_loot()
 	test_loadout_rows()
 	test_scav_pick_index()
+	test_hardened_load()
+	test_scav_deadline_self_heals()
 	_cleanup()
 	print("profile tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -485,3 +487,124 @@ func test_scav_pick_index() -> void:
 		in_range = in_range and a >= 0 and a <= ScavKits.KITS.size() - 1
 	check(stable, "pick_index is deterministic for a given seed")
 	check(in_range, "pick_index stays within 0..KITS.size()-1 across 100 seeds")
+
+
+# --- load hardening (#522) -----------------------------------------------------
+
+func _base_dict() -> Dictionary:
+	return {"version": 3, "stash": [], "loadout": [], "pouch": []}
+
+
+func _gun_row(extra: Dictionary) -> Dictionary:
+	var row := {"id": "pistol", "count": 1, "x": 0, "y": 0, "rot": false}
+	row.merge(extra, true)
+	return row
+
+
+func _loaded_gun(extra: Dictionary) -> ItemStack:
+	var d := _base_dict()
+	d["stash"] = [_gun_row(extra)]
+	var p := Profile.from_dict(d)
+	if p == null or p.stash.items().is_empty():
+		return null
+	return p.stash.items()[0]
+
+
+func test_hardened_load() -> void:
+	var bad_values := {"null": null, "string": "abc", "array": [1], "dict": {"a": 1}}
+	for label in bad_values:
+		for field in ["battery", "credits", "xp", "scav_ready_at"]:
+			var d := _base_dict()
+			d[field] = bad_values[label]
+			var p := Profile.from_dict(d)
+			check(p != null, "%s %s still loads" % [field, label])
+			if p == null:
+				continue
+			var ok := false
+			match field:
+				"battery": ok = p.battery_charge == 1.0
+				"credits": ok = p.credits == Profile.STARTING_CREDITS
+				"xp": ok = p.xp == 0
+				"scav_ready_at": ok = p.scav_ready_at == 0.0
+			check(ok, "%s %s falls back to its default" % [field, label])
+	var d2 := _base_dict()
+	d2["credits"] = -500
+	check(Profile.from_dict(d2).credits == 0, "credits -500 loads as 0")
+	d2["credits"] = INF
+	check(Profile.from_dict(d2).credits == Profile.STARTING_CREDITS, "infinite credits falls back to the default")
+	var d3 := _base_dict()
+	d3["scav_ready_at"] = INF
+	var p3 := Profile.from_dict(d3)
+	check(p3.scav_seconds_left(1000.0) <= Profile.SCAV_COOLDOWN, "infinite scav_ready_at is capped at one cooldown")
+	d3["scav_ready_at"] = 1e18
+	check(Profile.from_dict(d3).scav_seconds_left(1000.0) <= Profile.SCAV_COOLDOWN, "huge scav_ready_at is capped at one cooldown")
+	d3["scav_ready_at"] = 1000.0 + 300.0
+	check(is_equal_approx(Profile.from_dict(d3).scav_seconds_left(1000.0), 300.0), "a valid scav_ready_at is unchanged")
+	var d4 := _base_dict()
+	d4["battery"] = NAN
+	check(Profile.from_dict(d4).battery_charge == 1.0, "NaN battery falls back to full")
+	var gun_def := ItemRegistry.get_def(&"pistol")
+	for bad in [0, -3, null, "x", [2], INF]:
+		var s := _loaded_gun({"max_dur": bad})
+		check(s != null, "gun row with max_dur %s loads" % str(bad))
+		if s == null:
+			continue
+		check(s.max_durability == gun_def.max_durability, "gun max_dur %s becomes the def max" % str(bad))
+		check(s.durability >= 0.0 and s.durability <= s.max_durability, "durability stays within [0, max]")
+		check(is_finite(float(Profile.sell_price(s))) and Profile.sell_price(s) >= 0, "sell_price finite for max_dur %s" % str(bad))
+		check(Profile.repair_cost(s) >= 0, "repair_cost finite for max_dur %s" % str(bad))
+	var big := _loaded_gun({"max_dur": gun_def.max_durability * 10.0})
+	check(big.max_durability == gun_def.max_durability, "max_dur above the def max is clamped")
+	for bad in [null, "x", [1], -4.0]:
+		var s := _loaded_gun({"dur": bad})
+		check(s != null and s.durability >= 0.0 and s.durability <= s.max_durability, "dur %s lands in [0, max]" % str(bad))
+	var okay := _loaded_gun({"max_dur": gun_def.max_durability * 0.8, "dur": gun_def.max_durability * 0.5})
+	check(is_equal_approx(okay.max_durability, gun_def.max_durability * 0.8) and is_equal_approx(okay.durability, gun_def.max_durability * 0.5), "valid gun durability is unchanged")
+	# armor rows go through the same reader
+	var d5 := _base_dict()
+	d5["armor"] = {"chest": {"id": "vest", "max_dur": 0, "dur": null}}
+	var p5 := Profile.from_dict(d5)
+	check(p5 != null, "armor row with bad durability loads")
+	for bad in [null, "x", [1], {"a": 1}]:
+		var s2 := _loaded_gun({"count": bad, "x": bad, "y": bad})
+		check(s2 != null and s2.count == 1, "grid count/x/y %s fall back to defaults" % str(bad))
+	# lists
+	var d6 := _base_dict()
+	var seen := []
+	for i in 500:
+		seen.append("p%d" % i)
+	d6["tutorial_seen"] = seen
+	var rooms := []
+	for i in 500:
+		rooms.append("r%d" % i)
+	d6["last_rooms"] = rooms
+	var p6 := Profile.from_dict(d6)
+	check(p6.tutorial_seen.size() == Profile.MAX_TUTORIAL_SEEN, "500 tutorial_seen entries load capped")
+	check(p6.tutorial_seen[0] == "p0", "tutorial_seen cap keeps the first entries in order")
+	check(p6.last_rooms.size() == Profile.MAX_LAST_ROOMS, "500 last_rooms entries load capped")
+	d6["tutorial_seen"] = ["a", "b", "a", "c", "b"]
+	check(Array(Profile.from_dict(d6).tutorial_seen) == ["a", "b", "c"], "tutorial_seen duplicates collapse, first-seen order kept")
+
+
+func test_scav_deadline_self_heals() -> void:
+	# A deadline far past one cooldown (corrupt value, or a clock set back) must expire, not lock the kit forever (#522).
+	for bad in [1e14, 1e18, 1000.0 + 5.0 * 86400.0]:
+		_cleanup()
+		var clock := [1000.0]
+		var p := _scav_profile(clock)
+		p.scav_ready_at = bad
+		check(is_equal_approx(p.scav_seconds_left(), Profile.SCAV_COOLDOWN), "far deadline %s reads one cooldown now" % str(bad))
+		check(p.scav_ready_at == 1000.0 + Profile.SCAV_COOLDOWN, "far deadline %s is pulled in to now + cooldown" % str(bad))
+		clock[0] = 1000.0 + Profile.SCAV_COOLDOWN + 1.0
+		check(p.scav_seconds_left() == 0.0, "far deadline %s has expired one cooldown later" % str(bad))
+		check(p.can_issue_scav_kit(), "far deadline %s: a broke player can get a kit one cooldown later" % str(bad))
+	# Clock moved back by days after a kit was issued.
+	var clock2 := [1.0e6]
+	var p2 := _scav_profile(clock2)
+	check(p2.begin_raid(1), "kit issued")
+	for it in p2.loadout.items():
+		p2.loadout.remove(it) # the gun is lost: broke again
+	clock2[0] = 1.0e6 - 3.0 * 86400.0
+	check(is_equal_approx(p2.scav_seconds_left(), Profile.SCAV_COOLDOWN), "clock set back: one cooldown left, not days")
+	clock2[0] += Profile.SCAV_COOLDOWN + 1.0
+	check(p2.scav_seconds_left() == 0.0 and p2.can_issue_scav_kit(), "clock set back: kit available one cooldown later")

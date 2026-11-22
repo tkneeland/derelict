@@ -1,0 +1,54 @@
+# before the fix (new checks, caps stubbed to 64): errors and failures
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: battery null still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: credits null still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: xp null still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: scav_ready_at null still loads
+FAIL: battery string falls back to its default
+FAIL: credits string falls back to its default
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: battery array still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: credits array still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: xp array still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: scav_ready_at array still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: battery dict still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: credits dict still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: xp dict still loads
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: scav_ready_at dict still loads
+FAIL: credits -500 loads as 0
+FAIL: infinite credits falls back to the default
+FAIL: infinite scav_ready_at is capped at one cooldown
+FAIL: huge scav_ready_at is capped at one cooldown
+FAIL: NaN battery falls back to full
+FAIL: gun max_dur 0 becomes the def max
+FAIL: gun max_dur -3 becomes the def max
+FAIL: durability stays within [0, max]
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: gun max_dur x becomes the def max
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+FAIL: gun max_dur inf becomes the def max
+FAIL: max_dur above the def max is clamped
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+SCRIPT ERROR: Invalid call. Nonexistent 'float' constructor.
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: grid count/x/y <null> fall back to defaults
+FAIL: grid count/x/y x fall back to defaults
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: grid count/x/y [1] fall back to defaults
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+FAIL: grid count/x/y { "a": 1 } fall back to defaults
+FAIL: 500 tutorial_seen entries load capped
+FAIL: 500 last_rooms entries load capped
+FAIL: tutorial_seen duplicates collapse, first-seen order kept
+profile tests: 225 checks, 32 failed
