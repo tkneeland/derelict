@@ -1,59 +1,23 @@
-HEAD 9ffb8fa, 2026-11-21T21:01:26Z
-$ grep -n "PROTOCOL_VERSION := " scripts/net/net_raid.gd | cut -c1-90
-35:const PROTOCOL_VERSION := 18 # v18 (#457): the BLACKOUT event (the blackout's start and
-$ grep -rn "PROTOCOL_VERSION ==" tests/
-$ grep -n "blackout" scripts/net/net_client.gd scripts/net/net_raid.gd
-scripts/net/net_client.gd:129:## #457: whether the server's blackout is running (NetEvent.BLACKOUT, its only writer), and the signal for a change.
-scripts/net/net_client.gd:130:var blackout := false
-scripts/net/net_client.gd:131:signal blackout_changed(on: bool)
-scripts/net/net_client.gd:427:## combat state carries HP. DEATH changes nothing here (both stay in the `events` record). BLACKOUT sets `blackout`
-scripts/net/net_client.gd:466:			set_blackout(bool(ev[2]))
-scripts/net/net_client.gd:469:## #457: take the server's blackout state; the signal fires only on a change.
-scripts/net/net_client.gd:470:func set_blackout(on: bool) -> void:
-scripts/net/net_client.gd:471:	if on == blackout:
-scripts/net/net_client.gd:473:	blackout = on
-scripts/net/net_client.gd:474:	blackout_changed.emit(on)
-scripts/net/net_raid.gd:35:const PROTOCOL_VERSION := 18 # v18 (#457): the BLACKOUT event (the blackout's start and end, one bool): a new event shape a v17 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v17 (#493): the ANNOUNCE event (a raid event's line, by id): a new event shape a v16 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v16 (#380): a stack entry carries the attachments mounted on a gun (a seventh field) and OWN's busy bits gain BUSY_ATTACH (4), with the ATTACH raid intent: shapes a v15 peer would refuse as malformed, so the bump refuses it at the hello; v15 (#364): the raid_info carries the rooms the server's layout avoided (an eighth field), which the client assembles with so both maps match: a shape a v14 peer would refuse as malformed, so the bump refuses it at the hello; v14 (#326): the combat own-state carries the server's battery charge and swap progress (a seventh and eighth field) and the BATTERY raid intent: new shapes a v13 peer would refuse as malformed, so the bump refuses it at the hello; v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
-scripts/net/net_raid.gd:164:## Server (#457): whether the blackout is running, as last sent (set only by `_on_blackout_changed`).
-scripts/net/net_raid.gd:165:var blackout_on := false
-scripts/net/net_raid.gd:293:	events.blackout_changed.connect(_on_blackout_changed)
-scripts/net/net_raid.gd:296:## Server (#457): the blackout's start or end goes out once per change, to every live peer
-scripts/net/net_raid.gd:297:## (NetServer.blackout_event). A repeated value (a forced blackout during one) sends nothing.
-scripts/net/net_raid.gd:298:func _on_blackout_changed(active: bool) -> void:
-scripts/net/net_raid.gd:299:	if server == null or active == blackout_on:
-scripts/net/net_raid.gd:301:	blackout_on = active
-scripts/net/net_raid.gd:302:	server.blackout_event(active)
-scripts/net/net_raid.gd:305:## Server (#457): a peer that enters or reattaches during a blackout is told it is on, right after its raid_info
-scripts/net/net_raid.gd:307:func _send_blackout_state(entity_id: int) -> void:
-scripts/net/net_raid.gd:308:	if blackout_on and server != null:
-scripts/net/net_raid.gd:309:		_send(entity_id, &"event", NetEvent.blackout(server.tick, true))
-scripts/net/net_raid.gd:325:## Client (#457): the server's blackout is on or off: hide or show the level's emergency lights and drop or restore the
-scripts/net/net_raid.gd:326:## Ambience drone. Display only: the only writer of `client.blackout` is the BLACKOUT event.
-scripts/net/net_raid.gd:327:func _apply_blackout(on: bool) -> void:
-scripts/net/net_raid.gd:331:		ambience.blackout = on
-scripts/net/net_raid.gd:552:	_send_blackout_state(id)
-scripts/net/net_raid.gd:575:	_send_blackout_state(p.id)
-scripts/net/net_raid.gd:1108:## test calls it. The blackout follows the server's BLACKOUT event (_apply_blackout). Left out: LairLights and
-scripts/net/net_raid.gd:1131:	client.blackout_changed.connect(_apply_blackout)
-scripts/net/net_raid.gd:1132:	_apply_blackout(client.blackout) # a presentation built mid-blackout starts dark
-$ git diff --stat bf4fdb3 -- scripts/net/net_intent.gd scripts/net/net_input.gd
-$ grep -n "BLACKOUT\|blackout" docs/design.md
-235:  blackout, surge, breach, supply) at once. Tests: `tests/test_events.gd`. Networked (#457): the dedicated
-236:  server runs the blackout and sends it to every live client as a `BLACKOUT` event (see "Raid events (D3)").
-1710:  protocol-16 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 18 (#457) the `BLACKOUT`
-1727:    local avatar and the client's lights, after `Ambience.load_settings()`. On the server's `BLACKOUT` event (#457) the
-1728:    client hides its emergency lights and drops the drone (`Ambience.blackout`), and shows them again on the event's
-1729:    end; a late joiner or a reattach starts dark when a blackout is running. **Not built:** `LairLights` and
-1771:  - `BLACKOUT [kind, tick, on: bool]` (#457, protocol 18): the blackout starts (`true`) or ends (`false`), one event per
-1772:    edge, to every live peer in the raid (not KIA or extracted). A peer that joins or reattaches while a blackout runs
-1773:    is sent one `true` after its `raid_info`. The client keeps it as `NetClient.blackout` (with `blackout_changed`).
-2074:    blackout acts on the server (#457): `RaidEvents` runs it for `BLACKOUT_TIME` or until a `POWER` flip ends it early,
-2075:    and each edge goes to every live peer as `BLACKOUT [kind, tick, on]`. It changes only lights and ambience, so no
-2076:    loot, damage or extraction rule reads it. A peer that joins or reattaches mid-blackout is sent one `true` after its
-2080:    `BLACKOUT` and `POWER_RESTORED` from #457; never free text). `RaidEvents.line_text` is the one table of texts, so
-2083:    start, before any peer joins, and a blackout may already be running when one does, so a peer's first entry into
-2084:    the raid is sent the raid's standing line: the breach line when its zone is sealed, the blackout line while a
-2085:    blackout is running, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line that fires while
-2086:    peers are in the raid (the surge, the supply drop, the blackout trigger, POWER RESTORED) goes at once to every
-2222:      the server validates (a repeat is a counted STATE rejection). A `POWER` flip also ends a running blackout on the
-2223:      server, which then sends `BLACKOUT` off (#457). The server sends no rejection reason, so the client
+HEAD ceade75, 2026-11-22T00:59:02Z
+$ grep -n "PROTOCOL_VERSION := " scripts/net/net_raid.gd | cut -c1-80
+35:const PROTOCOL_VERSION := 19 # v19 (#494): the BEACON event (the supply drop'
+$ grep -n "19 (#494)\|Protocol 19\|BEACON\|SCREECH" docs/design.md scripts/net/net_event.gd
+docs/design.md:1713:  bump refuses it at the hello; 19 (#494) the `BEACON` event (`[kind, tick, at, sound]`) and the `SCREECH` map-wide
+docs/design.md:1732:    cue and the supply-drop beacon's light and sound are built from the server's `BEACON` event (#494). **Not built:**
+docs/design.md:1770:    id) carries the captain's `BOSS_ROAR` or the surge's `SCREECH` (#494).
+docs/design.md:1777:  - `BEACON [kind, tick, at: Vector2, sound: bool]` (#494, protocol 19): the supply drop's crate position, sent to every
+docs/design.md:2015:    #494's `SCREECH` (map-wide only, `[SOUND, tick, cue]`); a cue in the other form is malformed.
+docs/design.md:2080:    before the crawlers spawn) as the map-wide `SCREECH` cue, to every live peer, and a late joiner never gets it. The
+docs/design.md:2081:    beacon goes to every live peer when the crate spawns as `BEACON [kind, tick, at, sound]`: the client builds
+scripts/net/net_event.gd:59:## Protocol 19 (#494) adds the supply-drop beacon (to every live peer, the _send kind is &"event") and the surge's
+scripts/net/net_event.gd:60:## screech (a map-wide SOUND cue, SCREECH, sent at the surge trigger like the captain's roar):
+scripts/net/net_event.gd:61:##   BEACON         [kind, tick, at: Vector2, sound: bool]  (the crate's position: the client builds offline's light
+scripts/net/net_event.gd:81:const BEACON := 17
+scripts/net/net_event.gd:91:## SCREECH (#494): the infestation surge's screech at its trigger, heard map-wide offline; a map-wide cue on the wire.
+scripts/net/net_event.gd:92:const SCREECH := 5
+scripts/net/net_event.gd:93:const CUES := [GUNSHOT, ACID, BOSS_ROAR, BLAST, SCREECH]
+scripts/net/net_event.gd:96:const MAP_WIDE_CUES := [BOSS_ROAR, SCREECH]
+scripts/net/net_event.gd:186:	return [BEACON, tick, at, sound]
+scripts/net/net_event.gd:362:		BEACON:
+$ grep -n "debug_build" on the diff
+42:+	if OS.is_debug_build():

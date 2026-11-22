@@ -1,4 +1,4 @@
-HEAD 9ffb8fa on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-21T21:01:28Z
+HEAD ceade75 on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-22T00:59:03Z
 $ godot --headless --path . --import --quit
 Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 
@@ -10,12 +10,6 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
-[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (3 steps)[39m[0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | NetRaid[39m[0m
-[  25% ] [90m[1mupdate_scripts_classes[22m | NetServer[39m[0m
-[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
 [   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (50 steps)[39m[0m
 [   0% ] [90m[1m_update_scan_actions[22m | ambient_drone.wav[39m[0m
@@ -184,4 +178,4 @@ Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
 [  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
 [92m[ DONE ][39m [1mloading_editor_layout[22m
 [0m
-EXIT 0 secs=12
+EXIT 0 secs=8

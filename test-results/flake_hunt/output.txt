@@ -1,4 +1,0 @@
-HEAD 9ffb8fa on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-21T21:03:34Z
-$ bash tests/flake_hunt.sh net_blackout 10
-net_blackout: 0/10 failed
-EXIT 0 secs=81
