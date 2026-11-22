@@ -1,0 +1,7 @@
+$ grep -n "Q42" docs/design.md
+985:- **Dying in a lawless town (grill round 18, Q42):** it costs only what you carry on foot, not the hold or the stash.
+$ grep -n "Q43" docs/design.md
+987:- **Theft (grill round 18, Q43):** theft only from NPC shops and stalls; no pickpocketing players.
+$ grep -n "Q46" docs/design.md
+1131:- **Player card (grill round 18, Q46):** keep the player card uncluttered. Show at most one highlight (e.g. the best solo
+1134:**Not decided:** reward amounts and standing per contract; board refresh timing; whether Q46's solo bonus (about +25%

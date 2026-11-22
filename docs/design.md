@@ -982,6 +982,9 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Streets: bar or speakeasy (Star Wars cantina vibe), shops, contract board, dock.
 - Friendly towns add a clinic. Lawless towns add a fence, a smuggler and a fight pit.
 - **Lawless towns:** GTA-style. No guards, so fights are allowed and theft is possible. Each has a few trusted vendors.
+- **Dying in a lawless town (grill round 18, Q42):** it costs only what you carry on foot, not the hold or the stash.
+  You respawn in the ship medbay with a credit bill.
+- **Theft (grill round 18, Q43):** theft only from NPC shops and stalls; no pickpocketing players.
 
 ### Economy (credits, barter, drifting prices, sinks, durability)
 
@@ -1125,6 +1128,8 @@ Source: grill Q45, Q47, Q76, Q78, rounds 4-5.
 - **Later, not EA (Q76):** smuggling and passenger contracts come after EA.
 - **Party rewards (Q78):** every member gets full XP and standing; credits are split evenly.
 - **No dailies (Q47):** no login rewards or daily quests; the board refreshes itself.
+- **Player card (grill round 18, Q46):** keep the player card uncluttered. Show at most one highlight (e.g. the best solo
+  feat), with full records behind a click.
 
 **Not decided:** reward amounts and standing per contract; board refresh timing; whether Q46's solo bonus (about +25%
 credits and XP, round 18) still applies alongside Q78's split; whether Q45's "contraband haul pays more" survives now that
