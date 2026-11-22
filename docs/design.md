@@ -1709,7 +1709,8 @@ management** (deciding what each peer may know).
   `ANNOUNCE` event (a raid event line by fixed `RaidEvents.Line` id; see Raid events (D3)): a new event shape a
   protocol-16 peer would refuse as malformed mid-raid, so the bump refuses it at the hello; 18 (#457) the `BLACKOUT`
   event (`[kind, tick, on]`, one bool for both edges): a protocol-17 peer would refuse it as malformed mid-raid, so the
-  bump refuses it at the hello.
+  bump refuses it at the hello; 19 (#494) the `BEACON` event (`[kind, tick, at, sound]`) and the `SCREECH` map-wide
+  cue: shapes a protocol-18 peer would refuse as malformed mid-raid, so the bump refuses it at the hello.
 - **Client presentation (#269, #36 S7; protocol 13).** A networked client with a display gets the rest of the single-player
   look through one idempotent `NetRaid.build_presentation()` (called from `_on_raid_info` beside `build_hud`, `build_fog`
   and `build_loot_ui`; never on the server, not in a headless client unless a test calls it). Presentation only: nothing
@@ -1726,8 +1727,9 @@ management** (deciding what each peer may know).
   - **Ambience.** `Ambience` (drone, eerie one-shots, flickering emergency lights, ducking on the local shots) on the
     local avatar and the client's lights, after `Ambience.load_settings()`. On the server's `BLACKOUT` event (#457) the
     client hides its emergency lights and drops the drone (`Ambience.blackout`), and shows them again on the event's
-    end; a late joiner or a reattach starts dark when a blackout is running. **Not built:** `LairLights` and
-    `StalkerDread` (a client has no captain or stalker node).
+    end; a late joiner or a reattach starts dark when a blackout is running. The surge's screech arrives as a map-wide
+    cue and the supply-drop beacon's light and sound are built from the server's `BEACON` event (#494). **Not built:**
+    `LairLights` and `StalkerDread` (a client has no captain or stalker node).
   - **Minimap.** `Minimap.setup(level, local avatar, fog, null)` in the net HUD layer. With no client `Raid`, an extract
     shows open when it is not conditional, except the breached zone, which shows shut (`Minimap.set_breached`); the
     client cannot know the power switch's state or which other zones are open. The power switch shows off.
@@ -1774,7 +1776,9 @@ management** (deciding what each peer may know).
   - The client type- and shape-checks every event and disconnects on a malformed one (`NET: malformed event`), like a
     malformed snapshot; it keeps the last 600 in `NetClient.events` (test record). Container contents and the own
     state joined in #267 (`CONTENTS`, `OWN`: "Server loot"); raid results joined in #268 (`RESULT` and `RAID_STATE`:
-    "Raid rules and results"); raid event lines joined in #493 (`ANNOUNCE`: "Raid events (D3)"). **Ordering rule**
+    "Raid rules and results"); raid event lines joined in #493 (`ANNOUNCE`: "Raid events (D3)");
+    the supply-drop beacon joined in #494 (`BEACON`).
+    **Ordering rule**
     (built in #265): the client keeps, per entity, the server tick of the last `GONE` (`NetClient.gone_tick`); a
     snapshot at or below it has that entity's entry ignored (it was built before the entity left sight), a later one
     re-adds it. On a `GONE` the client drops the puppet and the entity's stored entries up to that tick at once. Events
@@ -2069,8 +2073,12 @@ management** (deciding what each peer may know).
     tick 0 (the existing extract rule keeps it shut; a client builds the same level, derives the same index and shows
     it BREACHED, no wire data), and at the trigger time the drop's vault crate spawns at a far crate spot chosen by
     offline's rule (`RaidEvents.supply_spot`, around `surge_origin`) as an ordinary server container (#267:
-    server-rolled contents, intents, N7a sight filtering). The drop's beacon light and sound and the surge's
-    screech are a new event shape that comes with the presentation slice (S7), and none of them are sent (#494). The
+    server-rolled contents, intents, N7a sight filtering). The surge's screech goes out at the
+    surge trigger (3 s before the crawlers spawn) as the map-wide `SCREECH` cue, to every live peer, and a late joiner
+    never gets it. The beacon goes to every live peer when the crate spawns as `BEACON [kind, tick, at, sound]`: the
+    client builds offline's cyan light above the crate and plays `timer_warning` (#494). A peer that joins or reattaches
+    after the drop is sent the beacon without the sound, and with no drop nothing is sent. The beacon stays for the
+    raid, as offline's does; the crate is still an ordinary container. The
     blackout acts on the server (#457): `RaidEvents` runs it for `BLACKOUT_TIME` or until a `POWER` flip ends it early,
     and each edge goes to every live peer as `BLACKOUT [kind, tick, on]`. It changes only lights and ambience, so no
     loot, damage or extraction rule reads it. A peer that joins or reattaches mid-blackout is sent one `true` after its

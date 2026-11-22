@@ -53,7 +53,7 @@ const MAX_COSMETIC_RECORDS := 200
 const MAX_SNAPSHOT_LOG := 600
 ## The sound a SOUND cue plays, by cue: one entry per NetEvent.CUES value (NetEvent.valid admits no other cue).
 const CUE_SOUNDS := {NetEvent.GUNSHOT: &"shot", NetEvent.ACID: &"boss_spit", NetEvent.BOSS_ROAR: &"boss_roar",
-	NetEvent.BLAST: &"explosion"}
+	NetEvent.BLAST: &"explosion", NetEvent.SCREECH: &"crawler_screech"}
 ## A cosmetic grenade (#267 D3) goes after this many seconds when no explosion or despawn ends it (the fuse, plus slack).
 const GRENADE_LIFE_SEC := Grenade.FUSE + 0.5
 ## Fields of a snapshot before protocol 7's mob payload, and with it ([..., mob entries, body entries], #266).
@@ -129,6 +129,12 @@ var announcement_left := 0.0
 ## #457: whether the server's blackout is running (NetEvent.BLACKOUT, its only writer), and the signal for a change.
 var blackout := false
 signal blackout_changed(on: bool)
+## #494: where the server's supply-drop beacon is (NetEvent.BEACON, its only writer; Vector2.INF until one arrives).
+## `beacon_received` fires for each one; NetRaid builds the light, this plays the sound.
+var beacon_at := Vector2.INF
+signal beacon_received(at: Vector2)
+## Debug builds only (a test record): each beacon sound played, as [client_tick, at].
+var beacon_sound_log: Array = []
 ## Live cosmetic bullets: {node, id (server bullet id, -1 until snapped), seq, predicted, snapped, age, rec}.
 var cosmetics: Array = []
 ## Debug builds only (test record): per cosmetic bullet {tick, id, seq, shooter, predicted, origin, dir, snapped, late,
@@ -464,6 +470,22 @@ func _apply_event(ev: Array) -> void:
 			_on_announce(int(ev[2]))
 		NetEvent.BLACKOUT:
 			set_blackout(bool(ev[2]))
+		NetEvent.BEACON:
+			_on_beacon(ev[2], bool(ev[3]))
+
+
+## #494: take the server's beacon: keep its position and signal (the light), then play offline's map-wide beacon sound
+## when the event carries one (a live drop; a joiner's replayed state is silent).
+func _on_beacon(at: Vector2, sound: bool) -> void:
+	beacon_at = at
+	beacon_received.emit(at)
+	if not sound:
+		return
+	if OS.is_debug_build():
+		beacon_sound_log.append([client_tick, at])
+		if beacon_sound_log.size() > MAX_EVENTS:
+			beacon_sound_log.pop_front()
+	Sfx.play_at(&"timer_warning", at, 0.0, true, false, raid)
 
 
 ## #457: take the server's blackout state; the signal fires only on a change.

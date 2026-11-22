@@ -32,7 +32,7 @@ extends Node2D
 ## Bump when the wire format or the raid rules change; a client refuses a server with another version.
 ## #268 D2: a peer's RAID_STATE goes every this many snapshots outside an extract zone (20 Hz snapshots: one a second).
 const STATE_EVERY := 20
-const PROTOCOL_VERSION := 18 # v18 (#457): the BLACKOUT event (the blackout's start and end, one bool): a new event shape a v17 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v17 (#493): the ANNOUNCE event (a raid event's line, by id): a new event shape a v16 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v16 (#380): a stack entry carries the attachments mounted on a gun (a seventh field) and OWN's busy bits gain BUSY_ATTACH (4), with the ATTACH raid intent: shapes a v15 peer would refuse as malformed, so the bump refuses it at the hello; v15 (#364): the raid_info carries the rooms the server's layout avoided (an eighth field), which the client assembles with so both maps match: a shape a v14 peer would refuse as malformed, so the bump refuses it at the hello; v14 (#326): the combat own-state carries the server's battery charge and swap progress (a seventh and eighth field) and the BATTERY raid intent: new shapes a v13 peer would refuse as malformed, so the bump refuses it at the hello; v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
+const PROTOCOL_VERSION := 19 # v19 (#494): the BEACON event (the supply drop's crate position and sound flag) and the SCREECH map-wide cue: shapes a v18 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v18 (#457): the BLACKOUT event (the blackout's start and end, one bool): a new event shape a v17 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v17 (#493): the ANNOUNCE event (a raid event's line, by id): a new event shape a v16 client would refuse as malformed mid-raid, so the bump refuses it at the hello; v16 (#380): a stack entry carries the attachments mounted on a gun (a seventh field) and OWN's busy bits gain BUSY_ATTACH (4), with the ATTACH raid intent: shapes a v15 peer would refuse as malformed, so the bump refuses it at the hello; v15 (#364): the raid_info carries the rooms the server's layout avoided (an eighth field), which the client assembles with so both maps match: a shape a v14 peer would refuse as malformed, so the bump refuses it at the hello; v14 (#326): the combat own-state carries the server's battery charge and swap progress (a seventh and eighth field) and the BATTERY raid intent: new shapes a v13 peer would refuse as malformed, so the bump refuses it at the hello; v13 (#269 D2): a puppet entry carries the avatar's flashlight state (a ninth field) and the combat own-state carries the local one (a sixth): new shapes a v12 peer would refuse as malformed, so the bump refuses it at the hello; v12 (#268 D2): the raid_info carries the server's remaining raid time (a seventh field) and the RAID_STATE event (the clock and the peer's own extract progress): new shapes a v11 peer would refuse, so the bump refuses it at the hello; v11 (#268, #36 S6): the RESULT event (a peer's own raid result) and the POWER and PAY raid intents: new shapes a v10 peer would refuse, so the bump refuses it at the hello; v10 (#267 D3): grenades and their blasts (the PROJ_GRENADE spawn and entry forms, the EXPLOSION event, the BLAST cue), the actor-only REFUSED event, and the MED and THROW raid intents: new event shapes a v9 client would refuse as malformed mid-raid, so the bump refuses it at the hello; still v10 after the #267 review (R1, unreleased): raid intents travel as JSON instead of var_to_bytes, and OWN adds the worn pieces' perks and the busy bits (10 fields); v9 (#267 D2): networked doors: door entries in the snapshot (index 8), the door namespace's GONE (a new snapshot shape, which a v8 client would refuse as malformed mid-raid: the bump refuses it cleanly at the hello); v8 (#267): networked loot: raid intent packets, container entries in the snapshot (index 7), the container namespace's GONE, the CONTENTS and OWN events; v7 (#266): server mobs: mob and body entries in the snapshot, namespaced GONE, mob shots (shooter namespace and projectile kind), the ACID cue, the map-wide SOUND form (the captain's BOSS_ROAR); v6 (#265): GONE, BULLET_ENTER and SOUND events, snapshots filtered by sight; v5 (#264): v3 input frames, N11 events, combat own-state in the snapshot; v4 (#156): the hello carries a login credential (Steam ticket or dev name), not an id; v3 (#155): profile push and intents
 ## The client's first message is a reliable custom packet (SceneMultiplayer.send_bytes, not an RPC, so the input RPC
 ## stays the only any_peer method): HELLO_MAGIC, the protocol version (u32), the credential kind (u8: NetAuth.KIND_*),
 ## the credential length (u16) and credential (a Steam auth ticket, or the dev-login name as UTF-8), then the debug token
@@ -163,6 +163,10 @@ var mobs_node: Node2D
 var events: RaidEvents
 ## Server (#457): whether the blackout is running, as last sent (set only by `_on_blackout_changed`).
 var blackout_on := false
+## Server (#494): where the supply drop's crate landed (Vector2.INF before a drop); what a joiner is told.
+var beacon_at := Vector2.INF
+## Client (#494): the one beacon light, built on the server's BEACON event and kept for the raid, as offline's is.
+var client_beacon: PointLight2D
 ## Client (#327): the level's extract zones as this client builds them (display only; _build_client_zones).
 var client_zones: Array[ExtractZone] = []
 ## Client (#327): the index into client_zones (and level.extracts) the hull breach closes, or -1.
@@ -291,6 +295,8 @@ func _spawn_events(duration: float) -> void:
 		events.surge_spawned.connect(func(at: Array) -> void: MobSpawner.spawn_surge(mobs_node, level, at, none))
 	events.announced_line.connect(_send_line)
 	events.blackout_changed.connect(_on_blackout_changed)
+	events.screeched.connect(func() -> void: server.map_wide_cue(NetEvent.SCREECH))
+	events.supply_dropped.connect(_on_supply_dropped)
 
 
 ## Server (#457): the blackout's start or end goes out once per change, to every live peer
@@ -300,6 +306,30 @@ func _on_blackout_changed(active: bool) -> void:
 		return
 	blackout_on = active
 	server.blackout_event(active)
+
+
+## Server (#494): the drop's crate was placed: record where and send the beacon, with its sound, to every live peer.
+func _on_supply_dropped(at: Vector2) -> void:
+	if server == null:
+		return
+	beacon_at = at
+	server.beacon_event(at)
+
+
+## Server (#494): a peer that enters or reattaches after the drop is told where the beacon is, with no sound, right
+## after its raid_info. Nothing is sent before a drop.
+func _send_beacon_state(entity_id: int) -> void:
+	if beacon_at != Vector2.INF and server != null:
+		_send(entity_id, &"event", NetEvent.beacon(server.tick, beacon_at, false))
+
+
+## Client (#494): the server's beacon: build offline's light over the crate, or move the one already built (a second
+## event never adds a second light). Built in any client, lit level or not, as offline builds it.
+func _on_beacon(at: Vector2) -> void:
+	if is_instance_valid(client_beacon):
+		client_beacon.global_position = at + Vector2(0, -8)
+	else:
+		client_beacon = RaidEvents.make_beacon(level, at)
 
 
 ## Server (#457): a peer that enters or reattaches during a blackout is told it is on, right after its raid_info
@@ -550,6 +580,7 @@ func _on_peer_packet(id: int, bytes: PackedByteArray) -> void:
 	if standing != 0:
 		_send(id, &"event", NetEvent.announce(server.tick, standing))
 	_send_blackout_state(id)
+	_send_beacon_state(id)
 	push_profile(id)
 
 
@@ -573,6 +604,7 @@ func _reattach(p: NetServer.Peer, net: int) -> void:
 	_send(p.id, &"raid_info", [PROTOCOL_VERSION, level.layout_seed, p.id, server.tick, level.room_ids, token,
 		rules.time_left if rules != null else 0.0, level.avoid_rooms])
 	_send_blackout_state(p.id)
+	_send_beacon_state(p.id)
 	push_profile(p.id)
 
 
@@ -1015,6 +1047,7 @@ func _on_raid_info(info: Variant) -> void:
 	client = NetClient.new(self, avatar)
 	client.time_left = float(info[6])
 	client.result_received.connect(_on_result_received)
+	client.beacon_received.connect(_on_beacon)
 	if standalone and DisplayServer.get_name() != "headless":
 		camera = GameCamera.new()
 		camera.target_path = avatar.get_path()

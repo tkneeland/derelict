@@ -11,6 +11,10 @@ signal announced_line(id: int)
 signal blackout_changed(active: bool)
 ## Surge: the positions the extra crawlers spawn at (Main, or the server's NetRaid, instantiates them).
 signal surge_spawned(positions: Array)
+## #494: the surge has triggered (its screech; the crawlers follow SURGE_WARNING later).
+signal screeched
+## #494: the supply crate was placed at `at` (a server sends the beacon).
+signal supply_dropped(at: Vector2)
 
 enum Kind { NONE, BLACKOUT, SURGE, BREACH, SUPPLY }
 ## #493: every announcement line the wire can name (NetEvent.ANNOUNCE). One table: line_text is the only place the
@@ -215,8 +219,8 @@ func setup(raid: Raid, level: Level, player: Player) -> void:
 ## `origin` returns (Callable() -> Vector2) as single player chooses them around its player; the supply drop spawns its
 ## crate (an ordinary server container) at the spot chosen the same way; the hull breach acts from begin_server. A
 ## blackout runs its timer and emits `blackout_changed` (the server has no lights of its own: #457, NetRaid sends each
-## edge), and the drop's beacon and sound are S7's (#494); the event lines go out through `announced_line` (#493). No
-## sound is played here.
+## edge). The server builds no light and plays no sound: it emits `screeched` and `supply_dropped` and NetRaid sends
+## the screech and the beacon (#494); the event lines go out through `announced_line` (#493).
 func setup_server(level: Level, raid_duration: float, origin: Callable) -> void:
 	_server = true
 	_level = level
@@ -296,6 +300,7 @@ func _trigger() -> void:
 			_surge_left = SURGE_WARNING
 			if not _server:
 				Sfx.play_at(&"crawler_screech", _player.global_position, 0.0, true)
+			screeched.emit()
 			_say(Line.SURGE)
 		Kind.BREACH:
 			_breach(_raid.zones if _raid != null else _zones) # a server has no _raid: its zones come from begin_server
@@ -350,6 +355,18 @@ func _surge_positions() -> Array:
 	return out
 
 
+## The supply drop's cyan beacon light over a crate at `at`, added to `parent`;
+## offline and a networked client both build it here so the look cannot drift (#494).
+static func make_beacon(parent: Node2D, at: Vector2) -> PointLight2D:
+	var light := PointLight2D.new()
+	light.texture = Darkness.radial_texture(Darkness.EMERGENCY_RADIUS * 3)
+	light.color = BEACON_COLOR
+	light.energy = 1.0
+	parent.add_child(light)
+	light.global_position = at + Vector2(0, -8)
+	return light
+
+
 ## A vault-tier crate in a far room, with a cyan beacon light and a map-wide beacon sound.
 func _drop_supply() -> void:
 	var from: Vector2 = _origin.call() if _server else _player.global_position
@@ -359,15 +376,11 @@ func _drop_supply() -> void:
 	supply_crate = LootContainer.vault_crate(LootTable.seed_for(_level.loot_seed, 400), false) # not the locked room: no blueprint (#397)
 	_level.add_child(supply_crate)
 	supply_crate.global_position = at
+	supply_dropped.emit(at)
 	if _server:
 		_say(Line.SUPPLY)
-		return # an ordinary server container: no beacon or sound (#494); the line goes out (#493)
-	beacon = PointLight2D.new()
-	beacon.texture = Darkness.radial_texture(Darkness.EMERGENCY_RADIUS * 3)
-	beacon.color = BEACON_COLOR
-	beacon.energy = 1.0
-	_level.add_child(beacon)
-	beacon.global_position = at + Vector2(0, -8)
+		return # an ordinary server container: no light or sound here, NetRaid sends the beacon (#494); the line (#493)
+	beacon = make_beacon(_level, at)
 	Sfx.play_at(&"timer_warning", at, 0.0, true)
 	_say(Line.SUPPLY)
 
