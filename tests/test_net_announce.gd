@@ -40,6 +40,7 @@ func _initialize() -> void:
 	await scenario_live_and_timing()
 	await scenario_standing_breach()
 	await scenario_standing_rolled()
+	await scenario_standing_after_fired()
 	await scenario_standing_none()
 	await scenario_blackout()
 	await scenario_liveness()
@@ -147,6 +148,32 @@ func test_text_table() -> void:
 	check(shown == ["EVENT: Infestation surge"] and ev.announcement == "EVENT: Infestation surge",
 		"offline force() shows the roll line text from the table")
 	ev.free()
+	# #507: standing_line() across the event table, offline.
+	var sv := RaidEvents.new()
+	sv.force(Kind.SURGE)
+	check(sv.standing_line() == Line.ROLL_SURGE, "standing: surge before it fires is the roll line")
+	sv.triggered = true
+	check(sv.standing_line() == 0, "standing: surge after it fired is nothing")
+	sv.free()
+	var sp := RaidEvents.new()
+	sp.force(Kind.SUPPLY)
+	check(sp.standing_line() == Line.ROLL_SUPPLY, "standing: supply before the drop is the roll line")
+	sp.triggered = true
+	check(sp.standing_line() == 0, "standing: supply fired with no crate is nothing")
+	sp.supply_crate = LootContainer.new()
+	check(sp.standing_line() == Line.SUPPLY, "standing: supply with its crate in the raid is Line.SUPPLY")
+	sp.supply_crate.free()
+	check(sp.standing_line() == 0, "standing: supply once the crate is gone is nothing")
+	sp.free()
+	var bl := RaidEvents.new()
+	bl.force(Kind.BLACKOUT)
+	bl.triggered = true
+	check(bl.standing_line() == 0, "standing: blackout that has ended is nothing")
+	bl.free()
+	var br := RaidEvents.new()
+	br.force(Kind.BREACH)
+	check(br.standing_line() == Line.ROLL_BREACH, "standing: breach with no sealed zone is the roll line (unchanged)")
+	br.free()
 
 
 # --- live line and timing -----------------------------------------------------
@@ -195,8 +222,8 @@ func scenario_live_and_timing() -> void:
 	var C := _join("C", "t_c")
 	await H.wait(func() -> bool: return C.client != null and C.client.snapshots_seen > 0, "C to join")
 	await H.ticks(30)
-	check(_lines(C) == [int(Line.ROLL_SURGE)] and C.client.shown_text() == "EVENT: Infestation surge",
-		"a late joiner gets only the standing line, not the surge line that fired before it joined (%s)" % [_lines(C)])
+	check(_lines(C).is_empty() and C.client.shown_text() == "",
+		"a late joiner after the surge fired gets nothing: not the surge line, and no stale roll line (#507) (%s)" % [_lines(C)])
 	_end()
 
 
@@ -229,6 +256,35 @@ func scenario_standing_rolled() -> void:
 	await H.wait(func() -> bool: return not _client_lines_empty(C), "C's standing line")
 	check(_lines(C) == [int(Line.ROLL_SUPPLY)] and C.client.shown_text() == "EVENT: Supply drop",
 		"C shows EVENT: Supply drop (%s)" % [_lines(C)])
+	_end()
+
+
+func scenario_standing_after_fired() -> void:
+	print("-- standing line: supply crate in the raid, surge over (#507)")
+	if not await _start(SUPPLY_SEED):
+		_end()
+		return
+	S.events.force(Kind.SUPPLY)
+	await H.wait(func() -> bool: return S.events.triggered and is_instance_valid(S.events.supply_crate),
+		"the supply drop to fire")
+	await H.ticks(10)
+	var C := _join("C", "t_c")
+	await H.wait(func() -> bool: return not _client_lines_empty(C), "C's standing line")
+	await H.ticks(30)
+	check(_lines(C) == [int(Line.SUPPLY)],
+		"a first entry after the drop, crate in the raid, gets exactly Line.SUPPLY (%s)" % [_lines(C)])
+	check(C.client.shown_text() == RaidEvents.line_text(Line.SUPPLY), "C shows the supply line")
+	_end()
+	if not await _start(NO_EVENT_SEED):
+		_end()
+		return
+	S.events.force(Kind.SURGE)
+	await H.wait(func() -> bool: return S.events.triggered, "the surge to fire")
+	await H.ticks(10)
+	var D := _join("D", "t_d")
+	await H.wait(func() -> bool: return D.client != null and D.client.snapshots_seen > 0, "D to be in the raid")
+	await H.ticks(40)
+	check(_lines(D).is_empty() and D.client.shown_text() == "", "a first entry after the surge fired gets no ANNOUNCE")
 	_end()
 
 

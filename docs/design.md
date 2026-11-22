@@ -2092,7 +2092,9 @@ management** (deciding what each peer may know).
     zone (derived from the seed, as above), so no name is sent. On a dedicated server the roll and the breach happen at
     start, before any peer joins, and a blackout may already be running when one does, so a peer's first entry into
     the raid is sent the raid's standing line: the breach line when its zone is sealed, the blackout line while a
-    blackout is running, else `EVENT: <name>` for a rolled event, nothing on an eventless raid. A line that fires while
+    blackout is running, the supply line while the supply crate is in the raid (#507: an emptied crate still counts),
+    else `EVENT: <name>` for a rolled event that has not fired yet. One rule for every event: once it is over (the
+    surge has fired, the blackout has ended) the standing line is nothing, as it is on an eventless raid. A line that fires while
     peers are in the raid (the surge, the supply drop, the blackout trigger, POWER RESTORED) goes at once to every
     remote peer then in it that has not extracted or finished its run. Any other line that fired before a peer joined
     is not replayed, and a reattach (#363) is sent no announcement. The client keeps the line for
