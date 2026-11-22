@@ -33,6 +33,12 @@ const POUCH_SIZE := Vector2i(2, 2)
 const GUN_IDS: Array[StringName] = [&"pistol", &"rifle", &"smg"]
 ## Seconds between scav kits, measured from the moment one is issued (#335).
 const SCAV_COOLDOWN := 900.0
+## Load-time length caps (#522). A real raid has far fewer rooms and the tutorial far fewer prompts; these only stop a
+## corrupt or hand-edited save from growing the profile without bound. (ProfileStore.MAX_AVOID_ROOMS is 64 for the union.)
+const MAX_LAST_ROOMS := 64
+const MAX_TUTORIAL_SEEN := 64
+## Scalars read from a save are clamped to this magnitude before int() so a huge float cannot overflow.
+const _SANE_LIMIT := 1.0e15
 
 ## Where the profile is saved. Tests redirect this so they never touch the real file.
 static var save_path := "user://profile.json"
@@ -164,9 +170,9 @@ static func from_dict(data: Dictionary) -> Profile:
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return null
 	# v1 files have no credits: migrate with the starting balance. v2 stores them.
-	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else int(data.get("credits", STARTING_CREDITS))
-	loaded.xp = clampi(int(data.get("xp", 0)), 0, MAX_XP) # missing in older v2 and v1 files = 0
-	loaded.battery_charge = clampf(float(data.get("battery", 1.0)), 0.0, 1.0) # missing in older files = full (#143)
+	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else maxi(_read_int(data.get("credits"), STARTING_CREDITS), 0)
+	loaded.xp = clampi(_read_int(data.get("xp"), 0), 0, MAX_XP) # missing in older v2 and v1 files = 0
+	loaded.battery_charge = clampf(_read_float(data.get("battery"), 1.0), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	var ship_data = data.get("ship", {})
 	if typeof(ship_data) == TYPE_DICTIONARY:
@@ -180,19 +186,38 @@ static func from_dict(data: Dictionary) -> Profile:
 	var rooms = data.get("last_rooms", [])
 	if typeof(rooms) == TYPE_ARRAY:
 		for id in rooms:
+			if loaded.last_rooms.size() >= MAX_LAST_ROOMS:
+				break
 			loaded.last_rooms.append(str(id))
 	loaded.tutorial_done = bool(data.get("tutorial_done", true)) # missing in saves from before #103 = done
 	var seen = data.get("tutorial_seen", [])
 	if typeof(seen) == TYPE_ARRAY:
 		for id in seen:
-			loaded.tutorial_seen.append(str(id))
-	loaded.scav_ready_at = maxf(0.0, float(data.get("scav_ready_at", 0.0))) # missing in older files = ready (#335)
+			if loaded.tutorial_seen.size() >= MAX_TUTORIAL_SEEN:
+				break
+			if not loaded.tutorial_seen.has(str(id)):
+				loaded.tutorial_seen.append(str(id))
+	loaded.scav_ready_at = maxf(0.0, _read_float(data.get("scav_ready_at"), 0.0)) # missing in older files = ready (#335)
 	var known = data.get("learned", []) # missing in older files = none; an id that is no blueprint any more is dropped
 	if typeof(known) == TYPE_ARRAY:
 		for id in known:
 			if Blueprints.is_blueprint(StringName(str(id))) and not loaded.learned.has(str(id)):
 				loaded.learned.append(str(id))
 	return loaded
+
+
+## A finite int or float from a save, else `default` (#522): null, strings, arrays, dictionaries, NaN and inf all fall back.
+static func _read_float(v, default: float) -> float:
+	if typeof(v) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v)):
+		return float(v)
+	return default
+
+
+## As _read_float, truncated to an int; a huge value is held to +-_SANE_LIMIT first so the conversion cannot overflow.
+static func _read_int(v, default: int) -> int:
+	if typeof(v) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v)):
+		return int(clampf(float(v), -_SANE_LIMIT, _SANE_LIMIT))
+	return default
 
 
 ## The saved form (what save() writes and what the server pushes to a client).
@@ -418,7 +443,7 @@ func resolve_abandoned_raid() -> bool:
 func scav_seconds_left(now := -1.0) -> float:
 	if now < 0.0:
 		now = float(now_fn.call())
-	return maxf(0.0, scav_ready_at - now)
+	return clampf(scav_ready_at - now, 0.0, SCAV_COOLDOWN) # capped: a bad value or a clock set back costs one cooldown (#522)
 
 
 ## Credits the trader charges for the cheapest gun, read from the buy table (#419).
@@ -684,13 +709,13 @@ static func _read_grid(inv: Inventory, rows) -> bool:
 		var def := ItemRegistry.get_def(StringName(str(r.get("id", ""))))
 		if def == null:
 			continue # item removed from the game: drop it
-		var s := ItemStack.new(def, int(r.get("count", 1)))
+		var s := ItemStack.new(def, _read_int(r.get("count"), 1))
 		if not s.is_valid():
 			continue
 		_read_armor_fields(s, r)
 		_read_attachments(s, r)
 		s.scav = r.get("scav", false) == true
-		var pos := Vector2i(int(r.get("x", -1)), int(r.get("y", -1)))
+		var pos := Vector2i(_read_int(r.get("x"), -1), _read_int(r.get("y"), -1))
 		if not inv.place(s, pos, bool(r.get("rot", false))):
 			inv.auto_place(s)
 	return true
@@ -824,5 +849,8 @@ static func _read_armor_fields(s: ItemStack, row: Dictionary) -> void:
 	if not s.def.has_durability():
 		return
 	s.perk = StringName(str(row.get("perk", "")))
-	s.max_durability = float(row.get("max_dur", s.def.max_durability))
-	s.durability = clampf(float(row.get("dur", s.max_durability)), 0.0, s.max_durability)
+	var max_dur := _read_float(row.get("max_dur"), s.def.max_durability)
+	if max_dur <= 0.0 or max_dur > s.def.max_durability:
+		max_dur = s.def.max_durability # invalid or above the item's own max (#522)
+	s.max_durability = max_dur
+	s.durability = clampf(_read_float(row.get("dur"), max_dur), 0.0, max_dur)

@@ -1,0 +1,46 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: 900 s reads 15:00
+PASS: 61.2 s rounds up to 1:02
+PASS: under a second still reads 0:01
+PASS: no gun, cooldown clear: ready (Scav kit ready)
+PASS: no refresh inside a second
+PASS: counting down: Scav kit in 2:05
+PASS: text follows the injected clock: Scav kit in 1:00
+PASS: label stays inside 640x360 (81 px wide at x=270)
+PASS: longest countdown fits (Scav kit in 15:00)
+PASS: ready once the deadline passes
+PASS: carrying a gun shows nothing
+PASS: a stash gun (not broke, no kit would be issued) shows nothing
+PASS: enough credits for a gun shows nothing
+PASS: a broke start issues a kit and records its name (Pistol and ammo)
+PASS: the notice names the kit
+PASS: HUD shows the kit notice at raid start
+PASS: kit notice fits 640x360
+PASS: the notice fades and does not return
+PASS: one-shot
+PASS: unarmed on cooldown: No gun. Scav kit in 12:34.
+PASS: HUD shows the cooldown hint (No gun. Scav kit in 12:34.)
+PASS: cooldown hint fits 640x360
+PASS: the cooldown hint shows once
+PASS: starting with a gun: no hint
+PASS: not broke: no hint
+PASS: objective hint and scav line are both visible at raid start (EXTRACT: SERVICE HATCH, SHUTTLE DOCK | No gun. Scav kit in 5:00.)
+PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (192.0, 10.0)]
+PASS: scav line does not overlap @Label@349
+PASS: scav line does not overlap @Label@350
+PASS: scav line does not overlap @Label@351
+PASS: scav line does not overlap @Label@352
+PASS: scav line is clear of the health bar
+PASS: scav line is clear of the bottom bars
+PASS: a HUD built without a new begin_raid shows no scav line
+PASS: empty loadout: ready
+PASS: a full loadout cannot take a kit
+PASS: full loadout, cooldown clear: not 'ready' (Loadout full: no room for a scav kit)
+PASS: full-loadout text fits 640x360
+PASS: begin_raid agrees: nothing issued, no cooldown
+PASS: room again: ready
+PASS: a gun dragged into the loadout clears the line at once, without waiting for the tick
+PASS: dragged out again: back at once
+PASS: display rule and begin_raid agree
+scav ui tests: 43 checks, 0 failed
