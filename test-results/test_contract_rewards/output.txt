@@ -1,0 +1,5 @@
+$ godot --headless --path . -s tests/test_contract_rewards.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+contract rewards tests: 74 checks, 0 failed
+exit code: 0
