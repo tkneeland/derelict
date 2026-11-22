@@ -36,6 +36,8 @@ func test_friendly_contraband_no_modules() -> void:
 func test_shielded_hold_hides() -> void:
 	_check(not DockScan.finds_contraband(true, true, [&"shielded_hold"]), "shielded hold hides contraband")
 	_check(not DockScan.finds_contraband(true, true, [&"fuel_tank", &"shielded_hold"]), "shielded hold hides among others")
+	_check(not DockScan.finds_contraband(true, true, [ShipModules.SHIELDED_HOLD]), "SHIELDED_HOLD constant hides contraband")
+	_check(DockScan.finds_contraband(true, true, [&"hold_expander"]), "contraband found without SHIELDED_HOLD")
 
 
 func test_other_modules_do_not_hide() -> void:

@@ -11,7 +11,7 @@ const PLACE_NAMES: Array[String] = ["Hub", "Friendly town", "Lawless town"]
 
 
 static func place_name(p: int) -> String:
-	return PLACE_NAMES[p]
+	return PLACE_NAMES[p] if p >= 0 and p < PLACE_NAMES.size() else ""
 
 
 ## The faction that holds the place (Factions.Faction).

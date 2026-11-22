@@ -18,7 +18,7 @@ const EVENT_NAMES: Array[String] = ["Solar storm", "Power surge", "Infestation"]
 
 
 static func kind_name(k: int) -> String:
-	return KIND_NAMES[k]
+	return KIND_NAMES[k] if k >= 0 and k < KIND_NAMES.size() else ""
 
 
 ## True for the two town kinds only.
@@ -27,7 +27,7 @@ static func is_town(k: int) -> bool:
 
 
 static func site_name(s: int) -> String:
-	return RAID_SITE_NAMES[s]
+	return RAID_SITE_NAMES[s] if s >= 0 and s < RAID_SITE_NAMES.size() else ""
 
 
 ## The faction that holds a raid site: derelicts creatures, outposts scavengers, vaults security drones.

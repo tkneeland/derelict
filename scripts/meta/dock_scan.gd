@@ -15,5 +15,4 @@ static func scans_hold(dock_is_friendly: bool) -> bool:
 static func finds_contraband(dock_is_friendly: bool, hold_has_contraband: bool, modules: Array) -> bool:
 	if not scans_hold(dock_is_friendly) or not hold_has_contraband:
 		return false
-	var shielded: StringName = ShipModules.CRAFTED[ShipModules.CRAFTED.find(&"shielded_hold")]
-	return not modules.has(shielded)
+	return not modules.has(ShipModules.SHIELDED_HOLD)
