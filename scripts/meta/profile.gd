@@ -105,8 +105,8 @@ static func load_profile(from_path := "") -> Profile:
 	p.path = from_path
 	p.tutorial_done = false # a new player: the first raid is the guided one (#103)
 	if not FileAccess.file_exists(src):
-		# Windows only: its rename removes the target before moving, so a crash between the two leaves just the
-		# complete `.tmp`. Recover that one; any other missing file is a new player.
+		# Runs on every platform, matters on Windows: its rename removes the target before moving, so a crash between
+		# the two leaves just the complete `.tmp`. Recover that one; any other missing file is a new player.
 		if not FileAccess.file_exists(src + ".tmp"):
 			return p
 		var rescued = JSON.parse_string(FileAccess.get_file_as_string(src + ".tmp"))
@@ -114,7 +114,13 @@ static func load_profile(from_path := "") -> Profile:
 			return p
 		DirAccess.rename_absolute(ProjectSettings.globalize_path(src + ".tmp"), ProjectSettings.globalize_path(src))
 		if not FileAccess.file_exists(src):
-			return p
+			# Promotion failed: keep a copy as .bak so the next save() (which rewrites .tmp) cannot destroy the only
+			# good copy, and load from the .tmp meanwhile.
+			var keep := FileAccess.open(src + ".bak", FileAccess.WRITE)
+			if keep != null:
+				keep.store_string(JSON.stringify(rescued))
+				keep.close()
+			src = src + ".tmp"
 	var data = null
 	var f := FileAccess.open(src, FileAccess.READ)
 	if f != null:
@@ -136,7 +142,11 @@ static func load_profile(from_path := "") -> Profile:
 ## Copies an unreadable or newer-version save to `<src>.bak` (replacing an older one) so the next save() cannot destroy it.
 static func _keep_unreadable(src: String) -> void:
 	push_warning("Profile: %s is unreadable or from a newer build; keeping a copy as %s.bak and starting fresh" % [src, src])
-	var bytes := FileAccess.get_file_as_bytes(src)
+	var inp := FileAccess.open(src, FileAccess.READ)
+	if inp == null:
+		return # could not read the original (transient error): never replace an earlier good .bak with nothing
+	var bytes := inp.get_buffer(inp.get_length())
+	inp.close()
 	var out := FileAccess.open(src + ".bak", FileAccess.WRITE)
 	if out != null:
 		out.store_buffer(bytes)
@@ -219,13 +229,15 @@ func save() -> bool:
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(to_dict()))
-	var wrote := f.get_error() == OK
+	var wrote := f.store_string(JSON.stringify(to_dict()))
+	f.flush()
+	wrote = wrote and f.get_error() == OK
 	f.close()
 	# Unix rename replaces the target atomically. Godot's Windows rename deletes the target first (not atomic): the
 	# old save is then gone for an instant, and load_profile() recovers the complete `.tmp` if a crash hits there.
 	if not wrote or DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(target)) != OK:
-		if FileAccess.file_exists(tmp): # file_exists is false for a directory, which is left alone
+		# keep the .tmp if the real file is gone (Windows rename deleted it): load_profile() recovers it
+		if FileAccess.file_exists(tmp) and (not wrote or FileAccess.file_exists(target)): # file_exists is false for a directory, which is left alone
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		return false
 	return true
