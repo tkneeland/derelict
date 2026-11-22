@@ -1,0 +1,114 @@
+extends SceneTree
+## Headless market board rules tests (#539). Run: godot --headless --path . -s tests/test_market_board.gd
+## Pure rules only; no clock, no save. Exits 1 on any failed check.
+
+var _failures := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	test_list_appends_and_returns()
+	test_list_cap_per_seller()
+	test_list_refusals()
+	test_ids_unique()
+	test_fee()
+	test_expiry_boundary()
+	test_take_expired()
+	test_count_for()
+	test_remove()
+	print("market board tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	_checks += 1
+	if not ok:
+		_failures += 1
+		printerr("FAIL: " + what)
+
+
+func _listing(price := 100, listed_at := 1000) -> Dictionary:
+	return {"id": 1, "seller": "s", "item_id": "scrap", "count": 1, "price": price, "listed_at": listed_at}
+
+
+func test_list_appends_and_returns() -> void:
+	var board: Array = []
+	var l := MarketBoard.list(board, "s", "scrap", 3, 200, 50)
+	_check(board.size() == 1, "list appends")
+	_check(l.get("seller") == "s" and l.get("item_id") == "scrap", "list stores seller and item_id")
+	_check(l.get("count") == 3 and l.get("price") == 200 and l.get("listed_at") == 50, "list stores count, price, listed_at")
+	_check(board[0] == l, "list returns the appended listing")
+
+
+func test_list_cap_per_seller() -> void:
+	var board: Array = []
+	for i in 9:
+		MarketBoard.list(board, "s", "scrap", 1, 10, 0)
+	_check(not MarketBoard.list(board, "s", "scrap", 1, 10, 0).is_empty(), "10th listing accepted")
+	_check(MarketBoard.list(board, "s", "scrap", 1, 10, 0).is_empty(), "11th listing refused")
+	_check(board.size() == 10, "refused listing changes nothing")
+	_check(not MarketBoard.list(board, "other", "scrap", 1, 10, 0).is_empty(), "another seller can still list")
+
+
+func test_list_refusals() -> void:
+	var board: Array = []
+	_check(MarketBoard.list(board, "s", "scrap", 0, 10, 0).is_empty(), "zero count refused")
+	_check(MarketBoard.list(board, "s", "scrap", -1, 10, 0).is_empty(), "negative count refused")
+	_check(MarketBoard.list(board, "s", "scrap", 1, 0, 0).is_empty(), "zero price refused")
+	_check(MarketBoard.list(board, "s", "scrap", 1, -5, 0).is_empty(), "negative price refused")
+	_check(board.is_empty(), "refusals leave the board unchanged")
+
+
+func test_ids_unique() -> void:
+	var board: Array = []
+	var a := MarketBoard.list(board, "s", "scrap", 1, 10, 0)
+	var b := MarketBoard.list(board, "s", "scrap", 1, 10, 0)
+	MarketBoard.remove(board, a["id"])
+	var c := MarketBoard.list(board, "s", "scrap", 1, 10, 0)
+	_check(a["id"] != b["id"] and b["id"] != c["id"] and a["id"] != c["id"], "ids are unique")
+
+
+func test_fee() -> void:
+	_check(MarketBoard.fee(_listing(1)) == 1, "1 -> 1 (ceil)")
+	_check(MarketBoard.fee(_listing(10)) == 1, "10 -> 1 (exact)")
+	_check(MarketBoard.fee(_listing(15)) == 2, "15 -> 2 (ceil)")
+	_check(MarketBoard.fee(_listing(100)) == 10, "100 -> 10")
+	_check(MarketBoard.fee(_listing(0)) == 0, "0 -> 0")
+	_check(MarketBoard.fee(_listing(-50)) == 0, "negative price never gives a negative fee")
+
+
+func test_expiry_boundary() -> void:
+	var l := _listing(100, 1000)
+	_check(not MarketBoard.expired(l, 1000), "not expired at 0 s")
+	_check(not MarketBoard.expired(l, 1000 + 172799), "not expired just before 48 h")
+	_check(MarketBoard.expired(l, 1000 + 172800), "expired at 48 h")
+	_check(MarketBoard.expired(l, 1000 + 172800 * 3), "still expired later")
+
+
+func test_take_expired() -> void:
+	var board: Array = []
+	var old := MarketBoard.list(board, "s", "scrap", 1, 10, 0)
+	var fresh := MarketBoard.list(board, "s", "scrap", 1, 10, 100000)
+	var taken := MarketBoard.take_expired(board, 172800)
+	_check(taken.size() == 1 and taken[0] == old, "returns only the expired listing")
+	_check(board.size() == 1 and board[0] == fresh, "removes only the expired listing")
+	_check(MarketBoard.take_expired(board, 172800).is_empty(), "nothing more to take")
+
+
+func test_count_for() -> void:
+	var board: Array = []
+	MarketBoard.list(board, "a", "scrap", 1, 10, 0)
+	MarketBoard.list(board, "a", "scrap", 1, 10, 0)
+	MarketBoard.list(board, "b", "scrap", 1, 10, 0)
+	_check(MarketBoard.count_for(board, "a") == 2, "counts seller a")
+	_check(MarketBoard.count_for(board, "b") == 1, "counts seller b")
+	_check(MarketBoard.count_for(board, "zzz") == 0, "unknown seller is 0")
+
+
+func test_remove() -> void:
+	var board: Array = []
+	var a := MarketBoard.list(board, "a", "scrap", 1, 10, 0)
+	_check(not MarketBoard.remove(board, 9999), "unknown id returns false")
+	_check(board.size() == 1, "unknown id removes nothing")
+	_check(MarketBoard.remove(board, a["id"]), "known id returns true")
+	_check(board.is_empty(), "known id removed")
