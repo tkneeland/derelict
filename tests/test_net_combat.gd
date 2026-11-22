@@ -527,6 +527,9 @@ func scenario_b_dies() -> void:
 					listed += 1
 	check(after > 0 and listed == 0, "none of A's %d snapshots since the death lists B" % after)
 	await H.wait(func() -> bool: return not A.client.puppets.has(b_id), "A's puppet of the dead B to go")
+	await H.ticks(3) # well inside a GONE fade (#516), had the death not ended it
+	check(not A.client.fading.has(Vector2i(NetEvent.NS_AVATAR, b_id)),
+		"#516: a death is no fade: A's puppet of the dead B went at once (its player body came where it fell)")
 	check(S.server.peers.has(b_id) and B.client != null and B.client.newest_tick > b_tick
 		and B.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 		and B.client.own_combat.size() == Player.COMBAT_STATE_FIELDS and float(B.client.own_combat[0]) == 0.0,
