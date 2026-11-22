@@ -25,12 +25,12 @@ PASS: cooldown hint fits 640x360
 PASS: the cooldown hint shows once
 PASS: starting with a gun: no hint
 PASS: not broke: no hint
-PASS: objective hint and scav line are both visible at raid start (EXTRACT: SERVICE HATCH, SHUTTLE DOCK | No gun. Scav kit in 5:00.)
-PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (192.0, 10.0)]
-PASS: scav line does not overlap @Label@349
-PASS: scav line does not overlap @Label@350
-PASS: scav line does not overlap @Label@351
-PASS: scav line does not overlap @Label@352
+PASS: objective hint and scav line are both visible at raid start (EXTRACT: CARGO HATCH, LOADING DOCK | No gun. Scav kit in 5:00.)
+PASS: scav line [P: (6.0, 104.0), S: (128.0, 10.0)] does not overlap the objective hint [P: (6.0, 20.0), S: (185.0, 10.0)]
+PASS: scav line does not overlap @Label@342
+PASS: scav line does not overlap @Label@343
+PASS: scav line does not overlap @Label@344
+PASS: scav line does not overlap @Label@345
 PASS: scav line is clear of the health bar
 PASS: scav line is clear of the bottom bars
 PASS: a HUD built without a new begin_raid shows no scav line

@@ -112,14 +112,14 @@ ERROR: Parse JSON failed. Error at line 0: Expected key
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
        [0] load_profile (res://scripts/meta/profile.gd:133)
-       [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:188)
+       [1] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:189)
        [2] _initialize (res://tests/test_profile.gd:29)
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
      at: push_warning (core/variant/variant_utility.cpp:1034)
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:188)
+         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:189)
          [3] _initialize (res://tests/test_profile.gd:29)
 PASS: corrupt file gives a fresh profile
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
@@ -127,7 +127,7 @@ WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer bui
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:190)
+         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:191)
          [3] _initialize (res://tests/test_profile.gd:29)
 PASS: non-object file gives a fresh profile
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
@@ -135,7 +135,7 @@ WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer bui
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:192)
+         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:193)
          [3] _initialize (res://tests/test_profile.gd:29)
 PASS: version mismatch gives a fresh profile
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
@@ -143,7 +143,7 @@ WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer bui
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:194)
+         [2] test_bad_files_give_fresh_profile (res://tests/test_profile.gd:195)
          [3] _initialize (res://tests/test_profile.gd:29)
 PASS: malformed grid gives a fresh profile
 PASS: save succeeds
@@ -156,7 +156,7 @@ WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer bui
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:213)
+         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:214)
          [3] _initialize (res://tests/test_profile.gd:30)
 PASS: bad save {"version": 99} loads fresh
 PASS: original bytes of {"version": 99} kept in .bak
@@ -164,14 +164,14 @@ ERROR: Parse JSON failed. Error at line 0: Expected 'true', 'false', or 'null', 
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
        [0] load_profile (res://scripts/meta/profile.gd:133)
-       [1] test_atomic_save_and_bak (res://tests/test_profile.gd:213)
+       [1] test_atomic_save_and_bak (res://tests/test_profile.gd:214)
        [2] _initialize (res://tests/test_profile.gd:30)
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
      at: push_warning (core/variant/variant_utility.cpp:1034)
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:213)
+         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:214)
          [3] _initialize (res://tests/test_profile.gd:30)
 PASS: bad save not json loads fresh
 PASS: original bytes of not json kept in .bak
@@ -179,14 +179,14 @@ ERROR: Parse JSON failed. Error at line 0: Unknown error getting token
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
        [0] load_profile (res://scripts/meta/profile.gd:133)
-       [1] test_atomic_save_and_bak (res://tests/test_profile.gd:213)
+       [1] test_atomic_save_and_bak (res://tests/test_profile.gd:214)
        [2] _initialize (res://tests/test_profile.gd:30)
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
      at: push_warning (core/variant/variant_utility.cpp:1034)
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:213)
+         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:214)
          [3] _initialize (res://tests/test_profile.gd:30)
 PASS: bad save  loads fresh
 PASS: original bytes of  kept in .bak
@@ -194,21 +194,21 @@ ERROR: Parse JSON failed. Error at line 0: Expected 'true', 'false', or 'null', 
    at: parse_string (core/io/json.cpp:624)
    GDScript backtrace (most recent call first):
        [0] load_profile (res://scripts/meta/profile.gd:133)
-       [1] test_atomic_save_and_bak (res://tests/test_profile.gd:218)
+       [1] test_atomic_save_and_bak (res://tests/test_profile.gd:219)
        [2] _initialize (res://tests/test_profile.gd:30)
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
      at: push_warning (core/variant/variant_utility.cpp:1034)
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:218)
+         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:219)
          [3] _initialize (res://tests/test_profile.gd:30)
 WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer build; keeping a copy as user://test_profile_tmp.json.bak and starting fresh
      at: push_warning (core/variant/variant_utility.cpp:1034)
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
          [1] load_profile (res://scripts/meta/profile.gd:137)
-         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:220)
+         [2] test_atomic_save_and_bak (res://tests/test_profile.gd:221)
          [3] _initialize (res://tests/test_profile.gd:30)
 PASS: a newer .bak replaces the older one
 PASS: missing file loads fresh and makes no .bak
@@ -216,7 +216,7 @@ WARNING: Profile: user://test_profile_tmp.json is unreadable or from a newer bui
      at: push_warning (core/variant/variant_utility.cpp:1034)
      GDScript backtrace (most recent call first):
          [0] _keep_unreadable (res://scripts/meta/profile.gd:150)
-         [1] test_atomic_save_and_bak (res://tests/test_profile.gd:229)
+         [1] test_atomic_save_and_bak (res://tests/test_profile.gd:230)
          [2] _initialize (res://tests/test_profile.gd:30)
 PASS: an unopenable save leaves an earlier .bak alone
 PASS: a complete .tmp is recovered when the save is missing
@@ -330,4 +330,19 @@ PASS: 500 tutorial_seen entries load capped
 PASS: tutorial_seen cap keeps the first entries in order
 PASS: 500 last_rooms entries load capped
 PASS: tutorial_seen duplicates collapse, first-seen order kept
-profile tests: 237 checks, 0 failed
+PASS: far deadline 100000000000000.0 reads one cooldown now
+PASS: far deadline 100000000000000.0 is pulled in to now + cooldown
+PASS: far deadline 100000000000000.0 has expired one cooldown later
+PASS: far deadline 100000000000000.0: a broke player can get a kit one cooldown later
+PASS: far deadline 1000000000000000000.0 reads one cooldown now
+PASS: far deadline 1000000000000000000.0 is pulled in to now + cooldown
+PASS: far deadline 1000000000000000000.0 has expired one cooldown later
+PASS: far deadline 1000000000000000000.0: a broke player can get a kit one cooldown later
+PASS: far deadline 433000.0 reads one cooldown now
+PASS: far deadline 433000.0 is pulled in to now + cooldown
+PASS: far deadline 433000.0 has expired one cooldown later
+PASS: far deadline 433000.0: a broke player can get a kit one cooldown later
+PASS: kit issued
+PASS: clock set back: one cooldown left, not days
+PASS: clock set back: kit available one cooldown later
+profile tests: 252 checks, 0 failed

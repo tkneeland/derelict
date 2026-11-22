@@ -36,6 +36,7 @@ func _initialize() -> void:
 	test_loadout_rows()
 	test_scav_pick_index()
 	test_hardened_load()
+	test_scav_deadline_self_heals()
 	_cleanup()
 	print("profile tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -583,3 +584,27 @@ func test_hardened_load() -> void:
 	check(p6.last_rooms.size() == Profile.MAX_LAST_ROOMS, "500 last_rooms entries load capped")
 	d6["tutorial_seen"] = ["a", "b", "a", "c", "b"]
 	check(Array(Profile.from_dict(d6).tutorial_seen) == ["a", "b", "c"], "tutorial_seen duplicates collapse, first-seen order kept")
+
+
+func test_scav_deadline_self_heals() -> void:
+	# A deadline far past one cooldown (corrupt value, or a clock set back) must expire, not lock the kit forever (#522).
+	for bad in [1e14, 1e18, 1000.0 + 5.0 * 86400.0]:
+		_cleanup()
+		var clock := [1000.0]
+		var p := _scav_profile(clock)
+		p.scav_ready_at = bad
+		check(is_equal_approx(p.scav_seconds_left(), Profile.SCAV_COOLDOWN), "far deadline %s reads one cooldown now" % str(bad))
+		check(p.scav_ready_at == 1000.0 + Profile.SCAV_COOLDOWN, "far deadline %s is pulled in to now + cooldown" % str(bad))
+		clock[0] = 1000.0 + Profile.SCAV_COOLDOWN + 1.0
+		check(p.scav_seconds_left() == 0.0, "far deadline %s has expired one cooldown later" % str(bad))
+		check(p.can_issue_scav_kit(), "far deadline %s: a broke player can get a kit one cooldown later" % str(bad))
+	# Clock moved back by days after a kit was issued.
+	var clock2 := [1.0e6]
+	var p2 := _scav_profile(clock2)
+	check(p2.begin_raid(1), "kit issued")
+	for it in p2.loadout.items():
+		p2.loadout.remove(it) # the gun is lost: broke again
+	clock2[0] = 1.0e6 - 3.0 * 86400.0
+	check(is_equal_approx(p2.scav_seconds_left(), Profile.SCAV_COOLDOWN), "clock set back: one cooldown left, not days")
+	clock2[0] += Profile.SCAV_COOLDOWN + 1.0
+	check(p2.scav_seconds_left() == 0.0 and p2.can_issue_scav_kit(), "clock set back: kit available one cooldown later")

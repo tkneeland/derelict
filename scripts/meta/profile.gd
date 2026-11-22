@@ -443,7 +443,12 @@ func resolve_abandoned_raid() -> bool:
 func scav_seconds_left(now := -1.0) -> float:
 	if now < 0.0:
 		now = float(now_fn.call())
-	return clampf(scav_ready_at - now, 0.0, SCAV_COOLDOWN) # capped: a bad value or a clock set back costs one cooldown (#522)
+	# Self-heal (#522): a stored deadline further out than one cooldown (a bad value, or a clock set back) is pulled in to
+	# now + SCAV_COOLDOWN, so it costs at most one cooldown from now and then expires. Clamping only the result would
+	# return the cap forever.
+	if scav_ready_at > now + SCAV_COOLDOWN:
+		scav_ready_at = now + SCAV_COOLDOWN
+	return maxf(0.0, scav_ready_at - now)
 
 
 ## Credits the trader charges for the cheapest gun, read from the buy table (#419).
