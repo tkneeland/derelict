@@ -1107,6 +1107,7 @@ Source: grill Q14, Q44, Q57, Q63.
 - **Lifetime (Q63):** a bounty stays up until it is collected, or until the target pays it off at an Authority station
   for the bounty amount plus 25% (a credit sink).
 - **Authority (Q58):** refuses docking to Wanted players.
+- **Built so far (#534):** only the pure rules (10-minute payout delay, party exclusion, payoff cost) exist, in `scripts/meta/bounties.gd`. The Wanted flag, board, payouts and persistence are not built.
 
 **Not decided:** what sets or ends the Wanted flag in the new model beyond "attacking a player in a town or safe zone"
 (older grill text, round 1, says attacking a player flags you Wanted; Q14 narrows where); the minimum or maximum bounty
