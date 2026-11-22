@@ -1069,6 +1069,8 @@ Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints be
 
 Source: grill Q58, Q59, Q67, Q70, Q75. Nothing here is built.
 
+The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping remain undecided (#1).
+
 - **Three factions (Q58):** the Authority (polices safe sectors, refuses docking to Wanted players), Free Traders (hubs,
   contracts) and Pirate clans (lawless sectors, fences).
 - **No morality meter (Q58):** standing comes from business and contracts, never a good/evil meter. It is also separate
