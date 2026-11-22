@@ -748,6 +748,13 @@ func blackout_event(on: bool) -> void:
 			_emit(p.id, NetEvent.blackout(tick, on))
 
 
+## #494: the supply drop's beacon at `at`, with its sound: one BEACON event to every live peer (the blackout's rule).
+func beacon_event(at: Vector2) -> void:
+	for p: Peer in peers.values():
+		if not p.kia:
+			_emit(p.id, NetEvent.beacon(tick, at, true))
+
+
 ## Send one N11 event to `viewer` through NetRaid._send (no-op without a raid: unit tests).
 func _emit(viewer: int, ev: Array) -> void:
 	if raid != null:
