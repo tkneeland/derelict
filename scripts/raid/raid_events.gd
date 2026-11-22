@@ -251,13 +251,19 @@ func force(k: Kind) -> void:
 
 
 ## #493: the raid's standing line as a Line id, or 0 for none: the breach line once its zone is sealed, the blackout
-## trigger line while a blackout is running (#457), else the roll line of a rolled
-## event. What a peer entering the raid for the first time is told.
+## trigger line while a blackout is running (#457), the supply line while its crate is in the raid (#507), else the
+## roll line of an event that has not fired yet. Once an event is over (blackout ended, surge fired, crate gone) it
+## is nothing: one rule for every event (#507). What a peer entering the raid for the first time is told.
+## The crate counts while the node is valid, emptied or not: it is still in the raid and the beacon still marks it.
 func standing_line() -> int:
 	if kind == Kind.BREACH and breached_zone != null:
 		return Line.BREACH
 	if kind == Kind.BLACKOUT and blackout_left > 0.0:
 		return Line.BLACKOUT
+	if kind == Kind.SUPPLY and triggered:
+		return Line.SUPPLY if is_instance_valid(supply_crate) else 0
+	if kind in [Kind.BLACKOUT, Kind.SURGE] and triggered:
+		return 0
 	return roll_line(kind)
 
 

@@ -166,7 +166,7 @@ func test_units() -> void:
 	check(ev.blackout_left > 0.0 and ev.standing_line() == Line.BLACKOUT,
 		"U5: during the blackout the standing line is the blackout trigger line")
 	ev.restore_power()
-	check(ev.standing_line() == Line.ROLL_BLACKOUT, "U5: after the power comes back it is the roll line again")
+	check(ev.standing_line() == 0, "U5: after the power comes back the event is over: no standing line (#507)")
 	ev.free()
 
 
