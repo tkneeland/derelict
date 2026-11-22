@@ -105,16 +105,24 @@ static func load_profile(from_path := "") -> Profile:
 	p.path = from_path
 	p.tutorial_done = false # a new player: the first raid is the guided one (#103)
 	if not FileAccess.file_exists(src):
-		return p
+		# Windows only: its rename removes the target before moving, so a crash between the two leaves just the
+		# complete `.tmp`. Recover that one; any other missing file is a new player.
+		if not FileAccess.file_exists(src + ".tmp"):
+			return p
+		var rescued = JSON.parse_string(FileAccess.get_file_as_string(src + ".tmp"))
+		if typeof(rescued) != TYPE_DICTIONARY or from_dict(rescued) == null:
+			return p
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(src + ".tmp"), ProjectSettings.globalize_path(src))
+		if not FileAccess.file_exists(src):
+			return p
+	var data = null
 	var f := FileAccess.open(src, FileAccess.READ)
-	if f == null:
-		return p
-	var data = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(data) != TYPE_DICTIONARY:
-		return p
-	var loaded := from_dict(data)
+	if f != null:
+		data = JSON.parse_string(f.get_as_text())
+		f.close()
+	var loaded: Profile = from_dict(data) if typeof(data) == TYPE_DICTIONARY else null
 	if loaded == null:
+		_keep_unreadable(src)
 		return p
 	loaded.path = from_path
 	if int(data["version"]) < VERSION:
@@ -123,6 +131,16 @@ static func load_profile(from_path := "") -> Profile:
 		loaded.xp = clampi(maxi(loaded.xp, bag_value(loaded.stash) * MIGRATION_XP_PERCENT / 100), 0, MAX_XP)
 		loaded.save()
 	return loaded
+
+
+## Copies an unreadable or newer-version save to `<src>.bak` (replacing an older one) so the next save() cannot destroy it.
+static func _keep_unreadable(src: String) -> void:
+	push_warning("Profile: %s is unreadable or from a newer build; keeping a copy as %s.bak and starting fresh" % [src, src])
+	var bytes := FileAccess.get_file_as_bytes(src)
+	var out := FileAccess.open(src + ".bak", FileAccess.WRITE)
+	if out != null:
+		out.store_buffer(bytes)
+		out.close()
 
 
 ## A profile from its saved dictionary (a file's contents, or what the server pushes), or null when it is not a valid one.
@@ -196,11 +214,20 @@ func save() -> bool:
 	if volatile:
 		return true
 	HitchLog.note("profile save")
-	var f := FileAccess.open(path if not path.is_empty() else save_path, FileAccess.WRITE)
+	var target := path if not path.is_empty() else save_path
+	var tmp := target + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(to_dict()))
+	var wrote := f.get_error() == OK
 	f.close()
+	# Unix rename replaces the target atomically. Godot's Windows rename deletes the target first (not atomic): the
+	# old save is then gone for an instant, and load_profile() recovers the complete `.tmp` if a crash hits there.
+	if not wrote or DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(target)) != OK:
+		if FileAccess.file_exists(tmp): # file_exists is false for a directory, which is left alone
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		return false
 	return true
 
 

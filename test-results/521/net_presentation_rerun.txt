@@ -1,0 +1,76 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+-- units
+PASS: protocol 13 or later (the flashlight bit; 18)
+PASS: a puppet entry has 9 fields and the combat own-state 8
+PASS: the puppet entry ends in the avatar's flashlight state, the own-state carries it sixth (off)
+PASS: and carry it when on
+PASS: a snapshot with the 9- and 6-field forms is valid
+PASS: the protocol-12 forms and a flashlight field that is not a bool are malformed
+NET: steam login is not configured (set DERELICT_STEAM_APP_ID and DERELICT_STEAM_WEB_KEY); every Steam ticket is refused
+ERROR: Couldn't open directory at path "user://test_net_harness_profiles_93520".
+   at: get_files_at (core/io/dir_access.cpp:572)
+   GDScript backtrace (most recent call first):
+       [0] known_last_rooms (res://scripts/net/profile_store.gd:65)
+       [1] start_server (res://scripts/net/net_raid.gd:239)
+       [2] start (res://tests/net_harness.gd:158)
+       [3] _initialize (res://tests/test_net_presentation.gd:38)
+NET: server listening on 127.0.0.1:41607 seed 4242
+PASS: server binds 127.0.0.1 on a random port
+PASS: server_relay is off on the server
+PASS: clients start
+NET: login accepted for peer 102676755 (debug)
+NET: joined as peer 102676755 seed 4242
+NET: login accepted for peer 1304994518 (debug)
+NET: joined as peer 1304994518 seed 4242
+-- build
+PASS: fixture: seed 4242 is a dark level with 49 emergency lights
+PASS: before: the headless client has no presentation
+PASS: A: the darkness tint, one light per emergency light (49) and the shadow budget
+PASS: A: the local avatar has a Flashlight
+PASS: A: the client and the HUD present combat feedback
+PASS: build_presentation is idempotent: no second tint and no second set of widgets
+PASS: the server has no tint, lights' budget, ambience, minimap or pause menu, and build_presentation does nothing there
+PASS: no server avatar has a Flashlight node
+PASS: B's bare headless client has none either
+PASS: fixture: B stands 80 px from A and A has a puppet of B
+-- flashlights
+PASS: A's puppet of B has a Flashlight
+PASS: B's light starts on, on the server, in the puppet's entry and in its cone
+PASS: B's V press turned its server light off and A's puppet cone out within 40 frames (9)
+PASS: the puppet's battery never drained on the client
+PASS: a second press brought it back within 40 frames (9)
+PASS: A's own avatar has a Flashlight
+PASS: A's own avatar's light followed the server's state off
+PASS: and back on
+-- ambience_minimap
+PASS: A has an Ambience listening at its avatar
+PASS: the blackout stays off (seed 4242 rolls no event)
+PASS: A has a Minimap in the net HUD layer
+PASS: an extract in the minimap shows open exactly when it is not conditional (0 markers)
+-- feedback
+PASS: A's predicted shot ejected a casing
+PASS: A's own bullet ending in B gave A a hit marker (bullet 1 ended with kind 2)
+PASS: fixture: the server did hurt B (hp 82)
+PASS: A's bullet ending in the floor (BULLET_HIT kind 2) gave no hit marker
+PASS: a body hit applied 4 ticks late, the cosmetic 60 px past B, still gave a marker
+PASS: a wall hit applied 4 ticks late gave no marker
+PASS: fixture: no vignette before B shoots
+PASS: B's bullet hurting A raised A's hurt vignette (alpha 0.35, A hp 82 of 100)
+PASS: A received the DAMAGE event (amount and direction, no attacker)
+-- pause_menu
+PASS: A has a PauseMenu in networked mode
+PASS: its status says the raid continues ("Game is not paused: raid continues")
+PASS: it offers no true pause
+PASS: asking for one freezes nothing
+PASS: the networked controls page drops the Restart row; the offline page keeps it
+PASS: Esc opens it while the raid is on
+PASS: and closes it
+PASS: Esc does nothing while the result screen is up
+-- refused
+PASS: the protocol-12 client starts
+NET: refused peer 6848063 (protocol mismatch (client 12, server 18))
+NET: login failed: This game version does not match the server's.
+PASS: the server refused the protocol-12 hello: no peer, no avatar, no raid_info
+PASS: the matching clients are unaffected
+net presentation tests: 51 checks, 0 failed
