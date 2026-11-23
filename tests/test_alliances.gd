@@ -4,9 +4,30 @@ extends SceneTree
 
 var _failures := 0
 var _checks := 0
+var _errors: ErrorCount
+
+
+## Counts engine errors (SCRIPT ERROR included), so a crash inside a rule fails a check, not only run_all's grep.
+class ErrorCount extends Logger:
+	var count := 0
+	var _lock := Mutex.new()
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		count += 1
+		_lock.unlock()
+
+	func read() -> int:
+		_lock.lock()
+		var n := count
+		_lock.unlock()
+		return n
 
 
 func _initialize() -> void:
+	_errors = ErrorCount.new()
+	OS.add_logger(_errors)
 	test_offer()
 	test_offer_refusal()
 	test_only_b_accepts()
@@ -17,6 +38,7 @@ func _initialize() -> void:
 	test_breaking_timer()
 	test_settle()
 	test_offered_and_ended_never_block()
+	test_empty_link_refused()
 	print("alliances tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -118,3 +140,16 @@ func test_offered_and_ended_never_block() -> void:
 	Alliances.settle(ended, 5)
 	_check(not Alliances.friendly_fire_blocked(ended, 5), "ENDED never blocks")
 	_check(not Alliances.friendly_fire_blocked(ended, 0), "ENDED never blocks at any time")
+
+
+func test_empty_link_refused() -> void:
+	var link := Alliances.offer("x", "x")
+	_check(link.is_empty(), "self-offer link is empty")
+	# A rule that errors still returns false (typed -> bool), so the error count is what proves no crash.
+	var before := _errors.read()
+	_check(not Alliances.accept(link, "x"), "empty link cannot be accepted")
+	_check(not Alliances.leave(link, "x", 0), "empty link cannot be left")
+	_check(not Alliances.friendly_fire_blocked(link, 0), "empty link never blocks")
+	Alliances.settle(link, 10)
+	_check(link.is_empty(), "settle leaves an empty link empty")
+	_check(_errors.read() == before, "empty link raises no engine error in any rule")

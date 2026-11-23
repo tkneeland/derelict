@@ -1,0 +1,23 @@
+HEAD 89610ef on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-23T03:38:53Z
+$ bash C:/Users/samschantz/Documents/GitHub/derelict/.claude/atlas-state/569-redgreen.sh
+== green
+alliances tests: 37 checks, 0 failed
+exit=0
+== regress line 26: if int(link["state"]) != State.OFFERED or by != link["b"]:
+FAIL: empty link raises no engine error in any rule
+alliances tests: 37 checks, 1 failed
+exit=1
+== regress line 34: if int(link["state"]) != State.ALLIED or (by != link["a"] and by != link["b"]):
+FAIL: empty link raises no engine error in any rule
+alliances tests: 37 checks, 1 failed
+exit=1
+== regress line 43: match int(link["state"]):
+FAIL: empty link raises no engine error in any rule
+alliances tests: 37 checks, 1 failed
+exit=1
+== regress line 53: if int(link["state"]) == State.BREAKING and now - int(link["left_at"]) >= BREAK_SEC:
+FAIL: empty link raises no engine error in any rule
+alliances tests: 37 checks, 1 failed
+exit=1
+== restored: 0 changed lines in scripts
+EXIT 0 secs=9
