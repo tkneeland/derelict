@@ -38,7 +38,7 @@ static func leave(link: Dictionary, by: String, now: int) -> bool:
 	return true
 
 
-## True while ALLIED, and while BREAKING until now - left_at >= BREAK_SEC. Never for OFFERED or ENDED.
+## True while ALLIED, and while BREAKING until now - left_at >= BREAK_SEC. Never for OFFERED, ENDED or an empty link.
 static func friendly_fire_blocked(link: Dictionary, now: int) -> bool:
 	match int(link.get("state", -1)):
 		State.ALLIED:
@@ -48,7 +48,7 @@ static func friendly_fire_blocked(link: Dictionary, now: int) -> bool:
 	return false
 
 
-## Moves an elapsed BREAKING link to ENDED.
+## Moves an elapsed BREAKING link to ENDED. No-op for any other state or an empty link.
 static func settle(link: Dictionary, now: int) -> void:
 	if int(link.get("state", -1)) == State.BREAKING and now - int(link["left_at"]) >= BREAK_SEC:
 		link["state"] = State.ENDED
