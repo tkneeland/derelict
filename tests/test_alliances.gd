@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_breaking_timer()
 	test_settle()
 	test_offered_and_ended_never_block()
+	test_empty_link_refused()
 	print("alliances tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -118,3 +119,13 @@ func test_offered_and_ended_never_block() -> void:
 	Alliances.settle(ended, 5)
 	_check(not Alliances.friendly_fire_blocked(ended, 5), "ENDED never blocks")
 	_check(not Alliances.friendly_fire_blocked(ended, 0), "ENDED never blocks at any time")
+
+
+func test_empty_link_refused() -> void:
+	var link := Alliances.offer("x", "x")
+	_check(link.is_empty(), "self-offer link is empty")
+	_check(not Alliances.accept(link, "x"), "empty link cannot be accepted")
+	_check(not Alliances.leave(link, "x", 0), "empty link cannot be left")
+	_check(not Alliances.friendly_fire_blocked(link, 0), "empty link never blocks")
+	Alliances.settle(link, 10)
+	_check(link.is_empty(), "settle leaves an empty link empty")
