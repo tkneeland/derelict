@@ -1,0 +1,6 @@
+HEAD 89610ef on MINGW64_NT-10.0-26300 3.6.5-22c95533.x86_64, 2026-11-23T03:19:18Z
+$ godot --headless --path . -s tests/test_alliances.gd
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+alliances tests: 37 checks, 0 failed
+EXIT 0 secs=1
