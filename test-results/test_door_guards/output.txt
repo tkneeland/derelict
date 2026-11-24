@@ -1,0 +1,50 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: fixture: a fresh door is intact and closed
+PASS: closed: asking to open is accepted
+PASS: closed: asking to close is a repeat, refused
+PASS: sliding open: asking to close is accepted
+PASS: sliding open: asking to open is a repeat, refused
+PASS: broken (target open): refuses both intents
+PASS: broken (even with target closed): refuses open
+PASS: broken (even with target closed): refuses close
+PASS: fixture: not net driven before a state arrives
+PASS: open state: net_driven, is_open and target_open set
+PASS: open: collision layer is 0
+PASS: open without smashed: not broken
+PASS: closed state clears is_open and target_open
+PASS: closed: collision layer is Layers.WORLD
+PASS: sliding open: still collides until open=true
+PASS: smashed marks the door broken
+PASS: smashed + open: no collision
+PASS: smashed applied again is idempotent
+PASS: a smashed door then refuses intents
+PASS: fixture: locked
+PASS: locked: open is accepted
+PASS: locked: close is refused
+PASS: unlocked: open is refused
+PASS: unlocked: close is refused
+PASS: fixture: the locked label is shown
+PASS: closed state leaves it locked and the label shown
+PASS: closed state still applies the base Door state
+PASS: target-open state unlocks it
+PASS: target-open hides the locked label
+PASS: an open state alone unlocks it and hides the label
+PASS: and applies the open collision
+PASS: a later closed state does not re-lock it
+PASS: fixture: captain_id placed in the inventory
+PASS: fixture: battery placed in the inventory
+PASS: an inventory holding the card carries the key
+PASS: the card in a later inventory (pouch) counts
+PASS: null entries are skipped
+PASS: an empty array carries no key
+PASS: only a null entry carries no key
+PASS: an empty inventory carries no key
+PASS: another item is not the key
+PASS: nulls, other items and empty inventories together: no key
+PASS: break_open returns false
+PASS: and leaves it unbroken, closed and locked
+PASS: and still solid
+PASS: break_open by a brute returns false
+PASS: and the vault door is untouched
+door guard tests: 47 checks, 0 failed
