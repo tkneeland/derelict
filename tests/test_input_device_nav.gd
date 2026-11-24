@@ -11,6 +11,7 @@ func _initialize() -> void:
 	await process_frame
 	test_is_pad_event()
 	test_nav_step()
+	test_nav_step_stick()
 	test_can_fire()
 	MouseCapture.reset()
 	Input.action_release("fire")
@@ -92,6 +93,38 @@ func test_nav_step() -> void:
 	check(not a_btn.is_action_pressed(&"ui_left") and not a_btn.is_action_pressed(&"ui_up"), "pad A is not a nav direction")
 	check(InputDevice.nav_step(a_btn) == Vector2i.ZERO, "nav_step: unrelated pad button press is ZERO")
 	check(InputDevice.nav_step(_mouse()) == Vector2i.ZERO, "nav_step: mouse click is ZERO")
+
+
+func _stick(axis: int, value: float) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	return e
+
+
+func test_nav_step_stick() -> void:
+	var cases := [
+		[&"ui_left", JOY_AXIS_LEFT_X, -1.0, Vector2i.LEFT],
+		[&"ui_right", JOY_AXIS_LEFT_X, 1.0, Vector2i.RIGHT],
+		[&"ui_up", JOY_AXIS_LEFT_Y, -1.0, Vector2i.UP],
+		[&"ui_down", JOY_AXIS_LEFT_Y, 1.0, Vector2i.DOWN],
+	]
+	for c in cases:
+		var action: StringName = c[0]
+		var e := _stick(c[1], c[2])
+		check(e.is_action_pressed(action), "stick axis %d at %.1f matches %s" % [c[1], c[2], action])
+		check(InputDevice.nav_step(e) == c[3], "nav_step: left stick for %s -> %s" % [action, c[3]])
+		# Probe either side of the action's real deadzone (read from the InputMap).
+		var dz := InputMap.action_get_deadzone(action)
+		check(dz > 0.02 and dz < 0.98, "%s deadzone %.2f is probeable" % [action, dz])
+		var sign_v: float = signf(c[2])
+		var inside := _stick(c[1], sign_v * (dz - 0.01))
+		var outside := _stick(c[1], sign_v * (dz + 0.01))
+		check(not inside.is_action_pressed(action), "stick %.2f is just inside the %s deadzone" % [sign_v * (dz - 0.01), action])
+		check(InputDevice.nav_step(inside) == Vector2i.ZERO, "nav_step: stick just inside the %s deadzone is ZERO" % action)
+		check(outside.is_action_pressed(action), "stick %.2f is just outside the %s deadzone" % [sign_v * (dz + 0.01), action])
+		check(InputDevice.nav_step(outside) == c[3], "nav_step: stick just outside the %s deadzone -> %s" % [action, c[3]])
+	check(InputDevice.nav_step(_stick(JOY_AXIS_LEFT_X, 0.0)) == Vector2i.ZERO, "nav_step: centred stick is ZERO")
 
 
 func test_can_fire() -> void:
