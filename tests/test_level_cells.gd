@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await process_frame
 	test_fixed_map()
 	test_offset_level()
+	test_out_of_map()
 	test_assembled_sweep()
 	print("level cells tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -125,4 +126,32 @@ func test_assembled_sweep() -> void:
 				mismatches += 1
 	check(plats > 0 and ladders > 0, "assembled map has platforms (%d) and ladders (%d) to sweep" % [plats, ladders])
 	check(mismatches == 0, "assembled map: is_platform_at / is_ladder_at / column_center_x agree with the tiles in every cell (%d mismatches)" % mismatches)
+	level.queue_free()
+
+
+func test_out_of_map() -> void:
+	var level := make_fixed()
+	var far_x := float((Level.W + 50) * T)
+	var far_y := float((Level.H + 50) * T)
+	var pts := {
+		"negative x": Vector2(-1, 10 * T),
+		"negative y": Vector2(12 * T + 8, -1),
+		"both negative": Vector2(-40, -40),
+		"far right": Vector2(far_x, 19 * T),
+		"far below": Vector2(12 * T + 8, far_y),
+		"far right and below": Vector2(far_x, far_y),
+	}
+	for name_ in pts:
+		var pt: Vector2 = pts[name_]
+		var cell := level.local_to_map(level.to_local(pt))
+		check(level.get_cell_atlas_coords(cell) == Vector2i(-1, -1), "fixture: %s cell is empty (-1,-1)" % name_)
+		check(not level.is_platform_at(pt), "is_platform_at false %s" % name_)
+		check(not level.is_ladder_at(pt), "is_ladder_at false %s" % name_)
+	# column_center_x floors: x in [-T, 0) is column -1 (centre -T/2), not column 0.
+	check(is_equal_approx(level.column_center_x(Vector2(-1, 0)), -T / 2.0), "column_center_x(-1) is the centre of column -1")
+	check(is_equal_approx(level.column_center_x(Vector2(0, 0)), T / 2.0), "column_center_x(0) is the centre of column 0")
+	check(is_equal_approx(level.column_center_x(Vector2(-T, 0)), -T / 2.0), "column_center_x(-T) is the centre of column -1")
+	check(is_equal_approx(level.column_center_x(Vector2(-T - 1, 0)), -1.5 * T), "column_center_x(-T-1) is the centre of column -2")
+	check(is_equal_approx(level.column_center_x(Vector2(-3 * T + 5, -2 * T)), -2.5 * T), "column_center_x negative x and y")
+	check(is_equal_approx(level.column_center_x(Vector2(far_x + 3, far_y)), far_x + T / 2.0), "column_center_x far right and below is still the tile centre")
 	level.queue_free()

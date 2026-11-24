@@ -1,0 +1,68 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: is_pad_event: joypad button
+PASS: is_pad_event: joypad button release
+PASS: is_pad_event: joypad motion
+PASS: is_pad_event: key is not a pad event
+PASS: is_pad_event: mouse button is not a pad event
+PASS: is_pad_event: mouse motion is not a pad event
+PASS: is_pad_event: action event is not a pad event
+PASS: is_pad_event: null is not a pad event
+PASS: ui_left is bound to the pad d-pad button
+PASS: nav_step: d-pad press for ui_left -> (-1, 0)
+PASS: nav_step: d-pad release for ui_left is ZERO
+PASS: nav_step: non-pad ui_left action event is ZERO
+PASS: ui_right is bound to the pad d-pad button
+PASS: nav_step: d-pad press for ui_right -> (1, 0)
+PASS: nav_step: d-pad release for ui_right is ZERO
+PASS: nav_step: non-pad ui_right action event is ZERO
+PASS: ui_up is bound to the pad d-pad button
+PASS: nav_step: d-pad press for ui_up -> (0, -1)
+PASS: nav_step: d-pad release for ui_up is ZERO
+PASS: nav_step: non-pad ui_up action event is ZERO
+PASS: ui_down is bound to the pad d-pad button
+PASS: nav_step: d-pad press for ui_down -> (0, 1)
+PASS: nav_step: d-pad release for ui_down is ZERO
+PASS: nav_step: non-pad ui_down action event is ZERO
+PASS: ui_left is bound to its arrow key
+PASS: nav_step: keyboard ui_left is ZERO (pad only)
+PASS: ui_right is bound to its arrow key
+PASS: nav_step: keyboard ui_right is ZERO (pad only)
+PASS: ui_up is bound to its arrow key
+PASS: nav_step: keyboard ui_up is ZERO (pad only)
+PASS: ui_down is bound to its arrow key
+PASS: nav_step: keyboard ui_down is ZERO (pad only)
+PASS: pad A is not a nav direction
+PASS: nav_step: unrelated pad button press is ZERO
+PASS: nav_step: mouse click is ZERO
+PASS: stick axis 0 at -1.0 matches ui_left
+PASS: nav_step: left stick for ui_left -> (-1, 0)
+PASS: stick -0.05 is inside the ui deadzone
+PASS: nav_step: left stick inside the deadzone for ui_left is ZERO
+PASS: stick axis 0 at 1.0 matches ui_right
+PASS: nav_step: left stick for ui_right -> (1, 0)
+PASS: stick 0.05 is inside the ui deadzone
+PASS: nav_step: left stick inside the deadzone for ui_right is ZERO
+PASS: stick axis 1 at -1.0 matches ui_up
+PASS: nav_step: left stick for ui_up -> (0, -1)
+PASS: stick -0.05 is inside the ui deadzone
+PASS: nav_step: left stick inside the deadzone for ui_up is ZERO
+PASS: stick axis 1 at 1.0 matches ui_down
+PASS: nav_step: left stick for ui_down -> (0, 1)
+PASS: stick 0.05 is inside the ui deadzone
+PASS: nav_step: left stick inside the deadzone for ui_down is ZERO
+PASS: nav_step: centred stick is ZERO
+PASS: reset leaves the mouse captured
+PASS: can_fire: true when captured with no swallow
+PASS: can_fire: false when not captured
+PASS: recapture captures
+PASS: fire is held
+PASS: can_fire: false while the swallow is set and fire is held
+PASS: can_fire: still false on a repeat call (swallow not cleared while held)
+PASS: trigger_live: false while swallowed
+PASS: fire released
+PASS: can_fire: true after release
+PASS: swallow is cleared after release (trigger_live true)
+PASS: can_fire: a later held fire is no longer swallowed
+PASS: static state reset at the end
+input device nav tests: 65 checks, 0 failed

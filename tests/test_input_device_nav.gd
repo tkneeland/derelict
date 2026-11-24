@@ -11,6 +11,7 @@ func _initialize() -> void:
 	await process_frame
 	test_is_pad_event()
 	test_nav_step()
+	test_nav_step_stick()
 	test_can_fire()
 	MouseCapture.reset()
 	Input.action_release("fire")
@@ -92,6 +93,33 @@ func test_nav_step() -> void:
 	check(not a_btn.is_action_pressed(&"ui_left") and not a_btn.is_action_pressed(&"ui_up"), "pad A is not a nav direction")
 	check(InputDevice.nav_step(a_btn) == Vector2i.ZERO, "nav_step: unrelated pad button press is ZERO")
 	check(InputDevice.nav_step(_mouse()) == Vector2i.ZERO, "nav_step: mouse click is ZERO")
+
+
+func _stick(axis: int, value: float) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	return e
+
+
+func test_nav_step_stick() -> void:
+	var cases := [
+		[&"ui_left", JOY_AXIS_LEFT_X, -1.0, Vector2i.LEFT],
+		[&"ui_right", JOY_AXIS_LEFT_X, 1.0, Vector2i.RIGHT],
+		[&"ui_up", JOY_AXIS_LEFT_Y, -1.0, Vector2i.UP],
+		[&"ui_down", JOY_AXIS_LEFT_Y, 1.0, Vector2i.DOWN],
+	]
+	for c in cases:
+		var action: StringName = c[0]
+		var e := _stick(c[1], c[2])
+		check(e.is_action_pressed(action), "stick axis %d at %.1f matches %s" % [c[1], c[2], action])
+		check(InputDevice.nav_step(e) == c[3], "nav_step: left stick for %s -> %s" % [action, c[3]])
+		# Inside the deadzone: not a press of any ui direction, so ZERO.
+		var small := _stick(c[1], c[2] * 0.05)
+		check(not (small.is_action_pressed(&"ui_left") or small.is_action_pressed(&"ui_right") \
+				or small.is_action_pressed(&"ui_up") or small.is_action_pressed(&"ui_down")), "stick %.2f is inside the ui deadzone" % (c[2] * 0.05))
+		check(InputDevice.nav_step(small) == Vector2i.ZERO, "nav_step: left stick inside the deadzone for %s is ZERO" % action)
+	check(InputDevice.nav_step(_stick(JOY_AXIS_LEFT_X, 0.0)) == Vector2i.ZERO, "nav_step: centred stick is ZERO")
 
 
 func test_can_fire() -> void:
