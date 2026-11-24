@@ -228,7 +228,13 @@ func test_handle_event_direct() -> void:
 	check(MouseCapture.captured and MouseCapture.trigger_live(), "left release while not swallowing changes nothing (captured)")
 	MouseCapture.release()
 	MouseCapture.handle_event(_mouse_btn(MOUSE_BUTTON_LEFT, false))
-	check(not MouseCapture.captured and not MouseCapture.trigger_live(), "left release while released changes nothing")
+	check(not MouseCapture.captured and not MouseCapture._swallow_fire, "left release while released and not swallowing changes nothing")
+	# Swallow set and observable while released (release() keeps the flag); the left release clears it.
+	MouseCapture.recapture()
+	MouseCapture.release()
+	check(not MouseCapture.captured and MouseCapture._swallow_fire, "setup: released with the swallow flag still set")
+	MouseCapture.handle_event(_mouse_btn(MOUSE_BUTTON_LEFT, false))
+	check(not MouseCapture.captured and not MouseCapture._swallow_fire, "left release while released clears a set swallow flag")
 
 	# Non-left release does not clear the swallow.
 	MouseCapture.reset()
@@ -253,9 +259,12 @@ func test_handle_event_direct() -> void:
 
 	# Pad button press while released recaptures and sets the swallow flag; a pad release does not.
 	MouseCapture.reset()
+	MouseCapture.recapture()
 	MouseCapture.release()
+	check(not MouseCapture.captured and MouseCapture._swallow_fire, "setup: released with the swallow flag set")
 	MouseCapture.handle_event(_pad_btn(JOY_BUTTON_A, false))
 	check(not MouseCapture.captured, "pad button release while released does not recapture")
+	check(MouseCapture._swallow_fire, "pad button release leaves the swallow flag set")
 	MouseCapture.handle_event(_pad_btn(JOY_BUTTON_A, true))
 	check(MouseCapture.captured, "pad button press while released recaptures")
 	check(not MouseCapture.trigger_live(), "pad recapture sets the swallow flag")
