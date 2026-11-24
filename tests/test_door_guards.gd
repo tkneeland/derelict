@@ -191,3 +191,7 @@ func test_vault_net_state_never_broken() -> void:
 	check(v.unlocked, "and it is still unlocked")
 	check(v.is_open and v.collision_layer == 0, "and still applies the open state")
 	v.free()
+	var c := make_door(true) as VaultDoor
+	c.apply_net_state(false, false, true)
+	check(not c.broken and not c.is_open and c.is_locked(), "a smashed flag on a closed vault door leaves it intact and locked")
+	c.free()
