@@ -14,7 +14,9 @@ PASS: setup: recaptured and swallowing
 PASS: left release while swallowing clears the swallow
 PASS: left release leaves the cursor captured
 PASS: left release while not swallowing changes nothing (captured)
-PASS: left release while released changes nothing
+PASS: left release while released and not swallowing changes nothing
+PASS: setup: released with the swallow flag still set
+PASS: left release while released clears a set swallow flag
 PASS: right release does not clear the swallow
 PASS: left press does not clear the swallow
 PASS: the left release then clears it
@@ -22,7 +24,9 @@ PASS: fixture: pad B is ui_cancel
 PASS: ui_cancel from a pad event does not release
 PASS: fixture: Esc key is ui_cancel
 PASS: ui_cancel from a key releases
+PASS: setup: released with the swallow flag set
 PASS: pad button release while released does not recapture
+PASS: pad button release leaves the swallow flag set
 PASS: pad button press while released recaptures
 PASS: pad recapture sets the swallow flag
 PASS: extract: cursor captured during the raid
@@ -32,4 +36,4 @@ PASS: death: OS cursor visible on the result screen
 PASS: MIA: cursor captured during the raid
 PASS: MIA: OS cursor visible on the result screen
 PASS: OS cursor visible on the stash screen
-mouse capture tests: 32 checks, 0 failed
+mouse capture tests: 36 checks, 0 failed

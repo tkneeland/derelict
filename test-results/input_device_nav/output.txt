@@ -37,20 +37,32 @@ PASS: nav_step: unrelated pad button press is ZERO
 PASS: nav_step: mouse click is ZERO
 PASS: stick axis 0 at -1.0 matches ui_left
 PASS: nav_step: left stick for ui_left -> (-1, 0)
-PASS: stick -0.05 is inside the ui deadzone
-PASS: nav_step: left stick inside the deadzone for ui_left is ZERO
+PASS: ui_left deadzone 0.50 is probeable
+PASS: stick -0.49 is just inside the ui_left deadzone
+PASS: nav_step: stick just inside the ui_left deadzone is ZERO
+PASS: stick -0.51 is just outside the ui_left deadzone
+PASS: nav_step: stick just outside the ui_left deadzone -> (-1, 0)
 PASS: stick axis 0 at 1.0 matches ui_right
 PASS: nav_step: left stick for ui_right -> (1, 0)
-PASS: stick 0.05 is inside the ui deadzone
-PASS: nav_step: left stick inside the deadzone for ui_right is ZERO
+PASS: ui_right deadzone 0.50 is probeable
+PASS: stick 0.49 is just inside the ui_right deadzone
+PASS: nav_step: stick just inside the ui_right deadzone is ZERO
+PASS: stick 0.51 is just outside the ui_right deadzone
+PASS: nav_step: stick just outside the ui_right deadzone -> (1, 0)
 PASS: stick axis 1 at -1.0 matches ui_up
 PASS: nav_step: left stick for ui_up -> (0, -1)
-PASS: stick -0.05 is inside the ui deadzone
-PASS: nav_step: left stick inside the deadzone for ui_up is ZERO
+PASS: ui_up deadzone 0.50 is probeable
+PASS: stick -0.49 is just inside the ui_up deadzone
+PASS: nav_step: stick just inside the ui_up deadzone is ZERO
+PASS: stick -0.51 is just outside the ui_up deadzone
+PASS: nav_step: stick just outside the ui_up deadzone -> (0, -1)
 PASS: stick axis 1 at 1.0 matches ui_down
 PASS: nav_step: left stick for ui_down -> (0, 1)
-PASS: stick 0.05 is inside the ui deadzone
-PASS: nav_step: left stick inside the deadzone for ui_down is ZERO
+PASS: ui_down deadzone 0.50 is probeable
+PASS: stick 0.49 is just inside the ui_down deadzone
+PASS: nav_step: stick just inside the ui_down deadzone is ZERO
+PASS: stick 0.51 is just outside the ui_down deadzone
+PASS: nav_step: stick just outside the ui_down deadzone -> (0, 1)
 PASS: nav_step: centred stick is ZERO
 PASS: reset leaves the mouse captured
 PASS: can_fire: true when captured with no swallow
@@ -65,4 +77,4 @@ PASS: can_fire: true after release
 PASS: swallow is cleared after release (trigger_live true)
 PASS: can_fire: a later held fire is no longer swallowed
 PASS: static state reset at the end
-input device nav tests: 65 checks, 0 failed
+input device nav tests: 77 checks, 0 failed

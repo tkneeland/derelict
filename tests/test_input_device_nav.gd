@@ -114,11 +114,16 @@ func test_nav_step_stick() -> void:
 		var e := _stick(c[1], c[2])
 		check(e.is_action_pressed(action), "stick axis %d at %.1f matches %s" % [c[1], c[2], action])
 		check(InputDevice.nav_step(e) == c[3], "nav_step: left stick for %s -> %s" % [action, c[3]])
-		# Inside the deadzone: not a press of any ui direction, so ZERO.
-		var small := _stick(c[1], c[2] * 0.05)
-		check(not (small.is_action_pressed(&"ui_left") or small.is_action_pressed(&"ui_right") \
-				or small.is_action_pressed(&"ui_up") or small.is_action_pressed(&"ui_down")), "stick %.2f is inside the ui deadzone" % (c[2] * 0.05))
-		check(InputDevice.nav_step(small) == Vector2i.ZERO, "nav_step: left stick inside the deadzone for %s is ZERO" % action)
+		# Probe either side of the action's real deadzone (read from the InputMap).
+		var dz := InputMap.action_get_deadzone(action)
+		check(dz > 0.02 and dz < 0.98, "%s deadzone %.2f is probeable" % [action, dz])
+		var sign_v: float = signf(c[2])
+		var inside := _stick(c[1], sign_v * (dz - 0.01))
+		var outside := _stick(c[1], sign_v * (dz + 0.01))
+		check(not inside.is_action_pressed(action), "stick %.2f is just inside the %s deadzone" % [sign_v * (dz - 0.01), action])
+		check(InputDevice.nav_step(inside) == Vector2i.ZERO, "nav_step: stick just inside the %s deadzone is ZERO" % action)
+		check(outside.is_action_pressed(action), "stick %.2f is just outside the %s deadzone" % [sign_v * (dz + 0.01), action])
+		check(InputDevice.nav_step(outside) == c[3], "nav_step: stick just outside the %s deadzone -> %s" % [action, c[3]])
 	check(InputDevice.nav_step(_stick(JOY_AXIS_LEFT_X, 0.0)) == Vector2i.ZERO, "nav_step: centred stick is ZERO")
 
 
