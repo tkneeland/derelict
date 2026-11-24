@@ -40,6 +40,11 @@ func test_display_names() -> void:
 	var expected := ["Unknown", "Known", "Trusted", "Respected", "Honored"]
 	for i in expected.size():
 		check(Factions.tier_name(i) == expected[i], "tier name " + expected[i])
+	check(Factions.faction_name(-1) == "", "faction_name(-1) is empty")
+	check(Factions.faction_name(3) == "", "faction_name(3) is empty")
+	check(Factions.tier_name(-1) == "", "tier_name(-1) is empty")
+	check(Factions.tier_name(5) == "", "tier_name(5) is empty")
+	check(Factions.faction_name(Factions.rival_of(Factions.Faction.FREE_TRADERS)) == "", "neutral rival has no name")
 
 
 func test_rivals() -> void:
