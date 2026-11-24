@@ -1,0 +1,58 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+PASS: fixture: platform tile is T_PLATFORM
+PASS: fixture: ladder top tile is T_LADDER_TOP
+PASS: fixture: ladder body tile is T_LADDER
+PASS: fixture: wall tile is T_SOLID
+PASS: fixture: air tile is empty
+PASS: is_platform_at true on a one-way platform tile
+PASS: is_platform_at true on a ladder-top tile
+PASS: is_platform_at false on a solid wall tile
+PASS: is_platform_at false on an empty air tile
+PASS: is_platform_at false on a plain ladder body tile
+PASS: is_ladder_at true on a ladder body tile
+PASS: is_ladder_at true on a ladder top tile
+PASS: is_ladder_at false on a platform tile
+PASS: is_ladder_at false on a solid wall tile
+PASS: is_ladder_at false on an empty air tile
+PASS: column_center_x at the left edge is the tile centre
+PASS: column_center_x at the middle is the tile centre
+PASS: column_center_x at the right edge minus 1 is the tile centre
+PASS: column_center_x at the tile centre is itself
+PASS: column_center_x one column right shifts by one tile width
+PASS: column_center_x one column left shifts by minus one tile width
+PASS: offset level: is_platform_at true on its platform at the shifted position
+PASS: offset level: the unshifted position is not the platform
+PASS: offset level: is_ladder_at true on its ladder at the shifted position
+PASS: offset level: wall tile is not a platform
+PASS: offset level: column_center_x is a global x including the offset
+PASS: offset level: left edge maps to the same centre
+PASS: offset level: right edge minus 1 maps to the same centre
+PASS: offset level: next column shifts by one tile width
+PASS: fixture: negative x cell is empty (-1,-1)
+PASS: is_platform_at false negative x
+PASS: is_ladder_at false negative x
+PASS: fixture: negative y cell is empty (-1,-1)
+PASS: is_platform_at false negative y
+PASS: is_ladder_at false negative y
+PASS: fixture: both negative cell is empty (-1,-1)
+PASS: is_platform_at false both negative
+PASS: is_ladder_at false both negative
+PASS: fixture: far right cell is empty (-1,-1)
+PASS: is_platform_at false far right
+PASS: is_ladder_at false far right
+PASS: fixture: far below cell is empty (-1,-1)
+PASS: is_platform_at false far below
+PASS: is_ladder_at false far below
+PASS: fixture: far right and below cell is empty (-1,-1)
+PASS: is_platform_at false far right and below
+PASS: is_ladder_at false far right and below
+PASS: column_center_x(-1) is the centre of column -1
+PASS: column_center_x(0) is the centre of column 0
+PASS: column_center_x(-T) is the centre of column -1
+PASS: column_center_x(-T-1) is the centre of column -2
+PASS: column_center_x negative x and y
+PASS: column_center_x far right and below is still the tile centre
+PASS: assembled map has platforms (267) and ladders (99) to sweep
+PASS: assembled map: is_platform_at / is_ladder_at / column_center_x agree with the tiles in every cell (0 mismatches)
+level cells tests: 55 checks, 0 failed
