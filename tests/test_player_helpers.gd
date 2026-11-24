@@ -67,6 +67,21 @@ func test_carry_capacity() -> void:
 	check(is_equal_approx(p.carry_capacity(), 40.0 * ArmorSet.CARRY_MULT), "carry perk: capacity times CARRY_MULT")
 	check(p.carry_capacity() > 40.0, "the perk raises capacity")
 	p.free()
+	# Without the perk the capacity is exactly max_carry_kg, whatever armor is around.
+	p = make_player()
+	p.max_carry_kg = 40.0
+	check(p.armor.pieces().is_empty(), "a fresh player wears no armor")
+	check(p.carry_capacity() == 40.0, "no armor at all: capacity is exactly max_carry_kg")
+	var helmet := stack(&"helmet")
+	check(p.armor.wear(helmet), "a plain helmet is worn")
+	check(not p.has_perk(&"carry"), "a perk-less helmet gives no carry perk")
+	check(p.carry_capacity() == 40.0, "armor worn without the carry perk: capacity is exactly max_carry_kg")
+	var perk_vest := stack(&"vest")
+	perk_vest.perk = &"carry"
+	check(p.inventory.auto_place(perk_vest), "the carry-perk vest goes in the bag")
+	check(not p.has_perk(&"carry"), "a carry-perk piece held in the bag is not worn, so no perk")
+	check(p.carry_capacity() == 40.0, "carry-perk armor held but not worn: capacity is exactly max_carry_kg")
+	p.free()
 
 
 func test_same_move_state() -> void:
@@ -96,6 +111,23 @@ func test_same_move_state() -> void:
 	check(Player.same_move_state(a, b, eps), "weight within 1e-6 matches")
 	b[12] = 0.5 + 1e-5
 	check(not Player.same_move_state(a, b, eps), "weight over 1e-6 apart differs")
+	# Fields the comparison deliberately ignores: harmless timer drift must not force a reconciliation.
+	var ignored := {4: 5.0, 6: 0.25, 7: 0.25, 8: 0.25, 10: 0.25}
+	for i in ignored:
+		b = a.duplicate()
+		b[i] = ignored[i]
+		check(b[i] != a[i], "ignored field %d really differs in the fixture" % i)
+		check(Player.same_move_state(a, b, eps), "ignored field %d differing still matches" % i)
+		check(Player.same_move_state(b, a, eps), "ignored field %d differing still matches (swapped)" % i)
+	# Tie the layout to the real state, not a hand-built fixture.
+	var p := make_player()
+	var s1 := p.get_move_state()
+	check(s1.size() == Player.MOVE_STATE_FIELDS, "get_move_state has MOVE_STATE_FIELDS entries")
+	check(Player.same_move_state(s1, p.get_move_state(), eps), "a fresh player's state matches itself")
+	var s2 := p.get_move_state()
+	s2[12] = float(s1[12]) + 0.5
+	check(not Player.same_move_state(s1, s2, eps), "a weight differing by 0.5 breaks the match")
+	p.free()
 
 
 func test_can_attach() -> void:
@@ -126,10 +158,11 @@ func test_can_attach() -> void:
 	p.inventory = null
 	check(not p.can_attach(smg, null, Attachments.MAG), "no inventory: refused")
 	p.inventory = Inventory.new(10, 6)
+	smg = stack(&"smg")
+	ext = stack(&"ext_mag")
 	p.inventory.auto_place(smg)
 	p.inventory.auto_place(ext)
-	smg.attachments.clear()
-	check(p.can_attach(smg, ext, Attachments.MAG), "restored: allowed again")
+	check(p.can_attach(smg, ext, Attachments.MAG), "restored with fresh stacks: allowed again")
 	p.hp = 0.0
 	check(not p.can_attach(smg, ext, Attachments.MAG), "dead: refused")
 	p.free()
