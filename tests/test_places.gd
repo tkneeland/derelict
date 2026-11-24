@@ -46,6 +46,8 @@ func test_factions() -> void:
 	check(Places.faction_of(Places.Place.FRIENDLY_TOWN) == Factions.Faction.AUTHORITY, "friendly town is the Authority")
 	check(Places.faction_of(Places.Place.LAWLESS_TOWN) == Factions.Faction.PIRATES, "lawless town is the Pirates")
 	check(Places.faction_of(Places.Place.LAWLESS_TOWN) == Factions.rival_of(Places.faction_of(Places.Place.FRIENDLY_TOWN)), "towns are rival factions")
+	check(Places.faction_of(-1) == -1, "faction_of(-1) is -1")
+	check(Places.faction_of(3) == -1, "faction_of(3) is -1")
 
 
 func test_lawless() -> void:

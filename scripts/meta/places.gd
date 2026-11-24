@@ -14,15 +14,17 @@ static func place_name(p: int) -> String:
 	return PLACE_NAMES[p] if p >= 0 and p < PLACE_NAMES.size() else ""
 
 
-## The faction that holds the place (Factions.Faction).
+## The faction that holds the place (Factions.Faction), or -1 for an unknown place.
 static func faction_of(p: int) -> int:
 	match p:
 		Place.HUB:
 			return Factions.Faction.FREE_TRADERS
 		Place.FRIENDLY_TOWN:
 			return Factions.Faction.AUTHORITY
-		_:
+		Place.LAWLESS_TOWN:
 			return Factions.Faction.PIRATES
+		_:
+			return -1
 
 
 static func is_lawless(p: int) -> bool:

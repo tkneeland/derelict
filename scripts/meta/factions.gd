@@ -16,11 +16,11 @@ const UNLOCK_TIERS: Array[int] = [Tier.TRUSTED, Tier.RESPECTED, Tier.HONORED]
 
 
 static func faction_name(f: int) -> String:
-	return FACTION_NAMES[f]
+	return FACTION_NAMES[f] if f >= 0 and f < FACTION_NAMES.size() else ""
 
 
 static func tier_name(t: int) -> String:
-	return TIER_NAMES[t]
+	return TIER_NAMES[t] if t >= 0 and t < TIER_NAMES.size() else ""
 
 
 ## The rival faction, or -1 when the faction has none (Free Traders are neutral, Q70).
