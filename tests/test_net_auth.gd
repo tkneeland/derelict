@@ -134,6 +134,49 @@ func test_units() -> void:
 	var url := web.build_url(_bytes(TICKET_A1))
 	check(url.begins_with(SteamWebValidator.ENDPOINT) and "appid=480" in url and "ticket=0102030405" in url,
 		"the request names the app and the hex ticket")
+	# (#583) Configuration is strict: a positive integer app id and a non-blank key. Fields are set directly, never from the environment.
+	for bad_id in ["0", "-5", "abc", ""]:
+		web.app_id = bad_id
+		web.web_key = "KEY-SECRET"
+		check(not web.is_configured(), "app id '%s' is not configured" % bad_id)
+	for bad_key in ["", " \n", "   ", "\t"]:
+		web.app_id = "480"
+		web.web_key = bad_key
+		check(not web.is_configured(), "a blank key (%d chars) is not configured" % bad_key.length())
+	web.app_id = "480"
+	web.web_key = "KEY-SECRET"
+	check(web.is_configured(), "app id 480 with a real-looking key is configured")
+	# validate() guard paths return before any HTTPRequest is created: no network, no child added to the host.
+	var host := Node.new()
+	root.add_child(host)
+	var unconf := SteamWebValidator.new()
+	unconf._host = host
+	res = await unconf.validate(_bytes(TICKET_A1))
+	check(not res.ok and res.error == "unavailable" and host.get_child_count() == 0, "unconfigured with a host: unavailable, no request")
+	var nohost := SteamWebValidator.new()
+	nohost.app_id = "480"
+	nohost.web_key = "KEY-SECRET"
+	res = await nohost.validate(_bytes(TICKET_A1))
+	check(not res.ok and res.error == "unavailable", "configured but no host: unavailable")
+	var orphan := Node.new() # not in the tree
+	var offtree := SteamWebValidator.new()
+	offtree.app_id = "480"
+	offtree.web_key = "KEY-SECRET"
+	offtree._host = orphan
+	res = await offtree.validate(_bytes(TICKET_A1))
+	check(not res.ok and res.error == "unavailable" and orphan.get_child_count() == 0, "configured, host outside the tree: unavailable")
+	orphan.free()
+	var live := SteamWebValidator.new()
+	live.app_id = "480"
+	live.web_key = "KEY-SECRET"
+	live._host = host
+	res = await live.validate(PackedByteArray())
+	check(not res.ok and res.error == "invalid_ticket" and host.get_child_count() == 0, "an empty ticket is invalid_ticket, no request")
+	var huge := PackedByteArray()
+	huge.resize(NetAuth.MAX_TICKET_BYTES + 1)
+	res = await live.validate(huge)
+	check(not res.ok and res.error == "invalid_ticket" and host.get_child_count() == 0, "an oversize ticket is invalid_ticket, no request")
+	host.free()
 
 
 # --- harness --------------------------------------------------------------------

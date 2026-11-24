@@ -2415,7 +2415,7 @@ server derives the player id; a client never names one.
   finishes, and a peer that leaves meanwhile is dropped without one.
 - **Steam configuration (owner step).** The server needs the Steam app id and a publisher Web API key, read from the
   environment (`DERELICT_STEAM_APP_ID`, `DERELICT_STEAM_WEB_KEY`) and never from the command line, a file in the repo, or a
-  log line (the key travels only in the HTTPS request URL, which is never printed). Until both are set the server logs
+  log line (the key travels only in the HTTPS request URL, which is never printed). Until both are set (a positive integer app id and a non-blank key) the server logs
   `NET: steam login is not configured` and refuses every ticket as `unavailable`, so it fails closed. The client also
   needs the GodotSteam extension and `steam_appid.txt` for local runs. **Neither the Steam path nor GodotSteam is verified
   against real Steam yet**: the server logic is tested with a stubbed validator and canned Web API replies, and the real
