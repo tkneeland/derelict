@@ -5,6 +5,10 @@ extends RefCounted
 ## credits.
 ##
 ## A bounty is a Dictionary: id (int), target and placer (account id strings), amount (int credits), placed_at (int sec).
+##
+## Bad rows refuse instead of crashing (#580, same class as #569): `collectable`, `payoff_cost` and the list readers
+## tolerate the `{}` that a refused `place` returns and any row missing a key. `collectable({})` is false and
+## `payoff_cost({})` is 0; `total_on` and `remove` skip rows that are not Dictionaries or lack the key they read.
 
 ## A bounty pays out only after it has been up this long (grill Q57).
 const PAYOUT_DELAY_SEC := 600
@@ -12,13 +16,15 @@ const PAYOUT_DELAY_SEC := 600
 const PAYOFF_PERCENT := 125
 
 
-## Appends a bounty to `list` and returns it. Refuses (returns {} and changes nothing) for amount <= 0 or target == placer.
+## Appends a bounty to `list` and returns it. Refuses (returns {} and changes nothing) for amount <= 0, target == placer,
+## or an empty target or placer.
 static func place(list: Array, target: String, placer: String, amount: int, now: int) -> Dictionary:
-	if amount <= 0 or target == placer:
+	if amount <= 0 or target == placer or target.is_empty() or placer.is_empty():
 		return {}
 	var next_id := 1
 	for b in list:
-		next_id = maxi(next_id, int(b["id"]) + 1)
+		if b is Dictionary and b.has("id"):
+			next_id = maxi(next_id, int(b["id"]) + 1)
 	var bounty := {"id": next_id, "target": target, "placer": placer, "amount": amount, "placed_at": now}
 	list.append(bounty)
 	return bounty
@@ -27,6 +33,8 @@ static func place(list: Array, target: String, placer: String, amount: int, now:
 ## True once the bounty has been up PAYOUT_DELAY_SEC and the collector is neither the target nor in the target's party.
 ## No expiry.
 static func collectable(b: Dictionary, collector: String, now: int, party_of_target := PackedStringArray()) -> bool:
+	if not b.has("placed_at") or not b.has("target"):
+		return false
 	if now - int(b["placed_at"]) < PAYOUT_DELAY_SEC:
 		return false
 	if collector == b["target"] or party_of_target.has(collector):
@@ -36,14 +44,14 @@ static func collectable(b: Dictionary, collector: String, now: int, party_of_tar
 
 ## Credits the target pays to clear the bounty: ceil(amount * 1.25), in integers.
 static func payoff_cost(b: Dictionary) -> int:
-	return (int(b["amount"]) * PAYOFF_PERCENT + 99) / 100
+	return (int(b.get("amount", 0)) * PAYOFF_PERCENT + 99) / 100
 
 
 ## Sum of open bounties on `target`.
 static func total_on(list: Array, target: String) -> int:
 	var total := 0
 	for b in list:
-		if b["target"] == target:
+		if b is Dictionary and b.has("amount") and b.get("target") == target:
 			total += int(b["amount"])
 	return total
 
@@ -51,7 +59,7 @@ static func total_on(list: Array, target: String) -> int:
 ## Removes the bounty with `id` (collected or paid off). False when no such id.
 static func remove(list: Array, id: int) -> bool:
 	for i in list.size():
-		if int(list[i]["id"]) == id:
+		if list[i] is Dictionary and list[i].has("id") and int(list[i]["id"]) == id:
 			list.remove_at(i)
 			return true
 	return false

@@ -6,6 +6,10 @@ extends RefCounted
 ##
 ## A listing is a Dictionary: id (int), seller (String), item_id (String), count (int), price (int credits),
 ## listed_at (int sec).
+##
+## Bad rows refuse instead of crashing (#580, same class as #569): `fee` and `expired` tolerate the `{}` that a refused
+## `list` returns and any row missing a key (`fee({})` is 0, `expired({}, now)` is false); `take_expired`, `count_for`
+## and `remove` skip rows that are not Dictionaries or lack the key they read.
 
 ## The seller pays this percent of the price as a fee (grill R12; credit sink).
 const FEE_PERCENT := 10
@@ -15,14 +19,15 @@ const MAX_LISTINGS := 10
 const EXPIRY_SEC := 48 * 3600
 
 
-## Appends a listing to `board` and returns it. Refuses (returns {} and changes nothing) for count <= 0, price <= 0, or
-## when `seller` already has MAX_LISTINGS up.
+## Appends a listing to `board` and returns it. Refuses (returns {} and changes nothing) for count <= 0, price <= 0, an
+## empty `seller` or `item_id`, or when `seller` already has MAX_LISTINGS up.
 static func list(board: Array, seller: String, item_id: String, count: int, price: int, now: int) -> Dictionary:
-	if count <= 0 or price <= 0 or count_for(board, seller) >= MAX_LISTINGS:
+	if count <= 0 or price <= 0 or seller.is_empty() or item_id.is_empty() or count_for(board, seller) >= MAX_LISTINGS:
 		return {}
 	var next_id := 1
 	for l in board:
-		next_id = maxi(next_id, int(l["id"]) + 1)
+		if l is Dictionary and l.has("id"):
+			next_id = maxi(next_id, int(l["id"]) + 1)
 	var listing := {
 		"id": next_id, "seller": seller, "item_id": item_id, "count": count, "price": price, "listed_at": now
 	}
@@ -32,11 +37,13 @@ static func list(board: Array, seller: String, item_id: String, count: int, pric
 
 ## Seller's fee: ceil(price * 10%), in integers; never negative.
 static func fee(listing: Dictionary) -> int:
-	return maxi(0, (int(listing["price"]) * FEE_PERCENT + 99) / 100)
+	return maxi(0, (int(listing.get("price", 0)) * FEE_PERCENT + 99) / 100)
 
 
 ## True once the listing has been up EXPIRY_SEC.
 static func expired(listing: Dictionary, now: int) -> bool:
+	if not listing.has("listed_at"):
+		return false
 	return now - int(listing["listed_at"]) >= EXPIRY_SEC
 
 
@@ -45,7 +52,7 @@ static func take_expired(board: Array, now: int) -> Array:
 	var taken: Array = []
 	var i := 0
 	while i < board.size():
-		if expired(board[i], now):
+		if board[i] is Dictionary and expired(board[i], now):
 			taken.append(board[i])
 			board.remove_at(i)
 		else:
@@ -57,7 +64,7 @@ static func take_expired(board: Array, now: int) -> Array:
 static func count_for(board: Array, seller: String) -> int:
 	var n := 0
 	for l in board:
-		if l["seller"] == seller:
+		if l is Dictionary and l.get("seller") == seller:
 			n += 1
 	return n
 
@@ -65,7 +72,7 @@ static func count_for(board: Array, seller: String) -> int:
 ## Removes the listing with `id` (sold or cancelled). False when no such id.
 static func remove(board: Array, id: int) -> bool:
 	for i in board.size():
-		if int(board[i]["id"]) == id:
+		if board[i] is Dictionary and board[i].has("id") and int(board[i]["id"]) == id:
 			board.remove_at(i)
 			return true
 	return false

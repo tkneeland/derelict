@@ -1,0 +1,206 @@
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+SCRIPT ERROR: Invalid access to property or key 'placed_at' on a base object of type 'Dictionary'.
+          at: collectable (res://scripts/meta/bounties.gd:30)
+          GDScript backtrace (most recent call first):
+              [0] collectable (res://scripts/meta/bounties.gd:30)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:106)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'placed_at' on a base object of type 'Dictionary'.
+          at: collectable (res://scripts/meta/bounties.gd:30)
+          GDScript backtrace (most recent call first):
+              [0] collectable (res://scripts/meta/bounties.gd:30)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:107)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'target' on a base object of type 'Dictionary'.
+          at: collectable (res://scripts/meta/bounties.gd:32)
+          GDScript backtrace (most recent call first):
+              [0] collectable (res://scripts/meta/bounties.gd:32)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:108)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'amount' on a base object of type 'Dictionary'.
+          at: payoff_cost (res://scripts/meta/bounties.gd:39)
+          GDScript backtrace (most recent call first):
+              [0] payoff_cost (res://scripts/meta/bounties.gd:39)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:109)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'amount' on a base object of type 'Dictionary'.
+          at: payoff_cost (res://scripts/meta/bounties.gd:39)
+          GDScript backtrace (most recent call first):
+              [0] payoff_cost (res://scripts/meta/bounties.gd:39)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:110)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'target' on a base object of type 'Dictionary'.
+          at: total_on (res://scripts/meta/bounties.gd:46)
+          GDScript backtrace (most recent call first):
+              [0] total_on (res://scripts/meta/bounties.gd:46)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:112)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+FAIL: total_on skips malformed rows
+SCRIPT ERROR: Invalid access to property or key 'target' on a base object of type 'Dictionary'.
+          at: total_on (res://scripts/meta/bounties.gd:46)
+          GDScript backtrace (most recent call first):
+              [0] total_on (res://scripts/meta/bounties.gd:46)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:113)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: remove (res://scripts/meta/bounties.gd:54)
+          GDScript backtrace (most recent call first):
+              [0] remove (res://scripts/meta/bounties.gd:54)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:114)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: remove (res://scripts/meta/bounties.gd:54)
+          GDScript backtrace (most recent call first):
+              [0] remove (res://scripts/meta/bounties.gd:54)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:115)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+FAIL: remove still finds a valid id past malformed rows
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: place (res://scripts/meta/bounties.gd:21)
+          GDScript backtrace (most recent call first):
+              [0] place (res://scripts/meta/bounties.gd:21)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:116)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+FAIL: place assigns an id past malformed rows
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: place (res://scripts/meta/bounties.gd:21)
+          GDScript backtrace (most recent call first):
+              [0] place (res://scripts/meta/bounties.gd:21)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:119)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: place (res://scripts/meta/bounties.gd:21)
+          GDScript backtrace (most recent call first):
+              [0] place (res://scripts/meta/bounties.gd:21)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:120)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'placed_at' on a base object of type 'Dictionary'.
+          at: collectable (res://scripts/meta/bounties.gd:30)
+          GDScript backtrace (most recent call first):
+              [0] collectable (res://scripts/meta/bounties.gd:30)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:123)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+SCRIPT ERROR: Invalid access to property or key 'amount' on a base object of type 'Dictionary'.
+          at: payoff_cost (res://scripts/meta/bounties.gd:39)
+          GDScript backtrace (most recent call first):
+              [0] payoff_cost (res://scripts/meta/bounties.gd:39)
+              [1] test_empty_and_malformed (res://tests/test_bounties.gd:123)
+              [2] _initialize (res://tests/test_bounties.gd:18)
+bounties tests: 43 checks, 3 failed
+exit 1
+Godot Engine v4.6.2.stable.official.71f334935 - https://godotengine.org
+
+SCRIPT ERROR: Invalid access to property or key 'price' on a base object of type 'Dictionary'.
+          at: fee (res://scripts/meta/market_board.gd:35)
+          GDScript backtrace (most recent call first):
+              [0] fee (res://scripts/meta/market_board.gd:35)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:120)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'price' on a base object of type 'Dictionary'.
+          at: fee (res://scripts/meta/market_board.gd:35)
+          GDScript backtrace (most recent call first):
+              [0] fee (res://scripts/meta/market_board.gd:35)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:121)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'listed_at' on a base object of type 'Dictionary'.
+          at: expired (res://scripts/meta/market_board.gd:40)
+          GDScript backtrace (most recent call first):
+              [0] expired (res://scripts/meta/market_board.gd:40)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:122)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'listed_at' on a base object of type 'Dictionary'.
+          at: expired (res://scripts/meta/market_board.gd:40)
+          GDScript backtrace (most recent call first):
+              [0] expired (res://scripts/meta/market_board.gd:40)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:123)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'seller' on a base object of type 'Dictionary'.
+          at: count_for (res://scripts/meta/market_board.gd:60)
+          GDScript backtrace (most recent call first):
+              [0] count_for (res://scripts/meta/market_board.gd:60)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:125)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+FAIL: count_for skips malformed rows
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: remove (res://scripts/meta/market_board.gd:68)
+          GDScript backtrace (most recent call first):
+              [0] remove (res://scripts/meta/market_board.gd:68)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:126)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'listed_at' on a base object of type 'Dictionary'.
+          at: expired (res://scripts/meta/market_board.gd:40)
+          GDScript backtrace (most recent call first):
+              [0] expired (res://scripts/meta/market_board.gd:40)
+              [1] take_expired (res://scripts/meta/market_board.gd:48)
+              [2] test_empty_and_malformed (res://tests/test_market_board.gd:127)
+              [3] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid type in function 'expired' in base 'GDScript'. Cannot convert argument 1 from int to Dictionary.
+          at: take_expired (res://scripts/meta/market_board.gd:48)
+          GDScript backtrace (most recent call first):
+              [0] take_expired (res://scripts/meta/market_board.gd:48)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:127)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+FAIL: take_expired takes only the valid expired row
+FAIL: take_expired leaves malformed rows alone
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: remove (res://scripts/meta/market_board.gd:68)
+          GDScript backtrace (most recent call first):
+              [0] remove (res://scripts/meta/market_board.gd:68)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:130)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+FAIL: remove finds a valid id past malformed rows
+SCRIPT ERROR: Invalid access to property or key 'seller' on a base object of type 'Dictionary'.
+          at: count_for (res://scripts/meta/market_board.gd:60)
+          GDScript backtrace (most recent call first):
+              [0] count_for (res://scripts/meta/market_board.gd:60)
+              [1] list (res://scripts/meta/market_board.gd:21)
+              [2] test_empty_and_malformed (res://tests/test_market_board.gd:131)
+              [3] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: list (res://scripts/meta/market_board.gd:25)
+          GDScript backtrace (most recent call first):
+              [0] list (res://scripts/meta/market_board.gd:25)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:131)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+FAIL: list assigns an id past malformed rows
+SCRIPT ERROR: Invalid access to property or key 'seller' on a base object of type 'Dictionary'.
+          at: count_for (res://scripts/meta/market_board.gd:60)
+          GDScript backtrace (most recent call first):
+              [0] count_for (res://scripts/meta/market_board.gd:60)
+              [1] list (res://scripts/meta/market_board.gd:21)
+              [2] test_empty_and_malformed (res://tests/test_market_board.gd:134)
+              [3] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: list (res://scripts/meta/market_board.gd:25)
+          GDScript backtrace (most recent call first):
+              [0] list (res://scripts/meta/market_board.gd:25)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:134)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'seller' on a base object of type 'Dictionary'.
+          at: count_for (res://scripts/meta/market_board.gd:60)
+          GDScript backtrace (most recent call first):
+              [0] count_for (res://scripts/meta/market_board.gd:60)
+              [1] list (res://scripts/meta/market_board.gd:21)
+              [2] test_empty_and_malformed (res://tests/test_market_board.gd:135)
+              [3] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+          at: list (res://scripts/meta/market_board.gd:25)
+          GDScript backtrace (most recent call first):
+              [0] list (res://scripts/meta/market_board.gd:25)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:135)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'price' on a base object of type 'Dictionary'.
+          at: fee (res://scripts/meta/market_board.gd:35)
+          GDScript backtrace (most recent call first):
+              [0] fee (res://scripts/meta/market_board.gd:35)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:138)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+SCRIPT ERROR: Invalid access to property or key 'listed_at' on a base object of type 'Dictionary'.
+          at: expired (res://scripts/meta/market_board.gd:40)
+          GDScript backtrace (most recent call first):
+              [0] expired (res://scripts/meta/market_board.gd:40)
+              [1] test_empty_and_malformed (res://tests/test_market_board.gd:138)
+              [2] _initialize (res://tests/test_market_board.gd:19)
+market board tests: 48 checks, 5 failed
+exit 1

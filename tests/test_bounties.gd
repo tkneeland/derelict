@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_payoff_cost()
 	test_total_on()
 	test_remove()
+	test_empty_and_malformed()
 	print("bounties tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -98,3 +99,25 @@ func test_remove() -> void:
 	_check(list.size() == 1, "unknown id removes nothing")
 	_check(Bounties.remove(list, a["id"]), "known id returns true")
 	_check(list.is_empty(), "known id removed")
+
+
+func test_empty_and_malformed() -> void:
+	var bad := {}
+	_check(not Bounties.collectable(bad, "c", 99999), "collectable({}) is false")
+	_check(not Bounties.collectable({"target": "t"}, "c", 99999), "collectable without placed_at is false")
+	_check(not Bounties.collectable({"placed_at": 0}, "c", 99999), "collectable without target is false")
+	_check(Bounties.payoff_cost(bad) == 0, "payoff_cost({}) is 0")
+	_check(Bounties.payoff_cost({"id": 1}) == 0, "payoff_cost without amount is 0")
+	var list: Array = [bad, 5, null, {"id": 3}, {"target": "a"}, {"amount": 9}, _bounty(40)]
+	_check(Bounties.total_on(list, "t") == 40, "total_on skips malformed rows")
+	_check(Bounties.total_on(list, "a") == 0, "total_on skips a row without amount")
+	_check(not Bounties.remove(list, 99), "remove skips malformed rows")
+	_check(Bounties.remove(list, 3), "remove still finds a valid id past malformed rows")
+	var p := Bounties.place(list, "x", "y", 5, 0)
+	_check(not p.is_empty() and int(p["id"]) == 2, "place assigns an id past malformed rows")
+	var n := list.size()
+	_check(Bounties.place(list, "", "p", 10, 0).is_empty(), "empty target refused")
+	_check(Bounties.place(list, "t", "", 10, 0).is_empty(), "empty placer refused")
+	_check(list.size() == n, "empty-id refusals change nothing")
+	var refused := Bounties.place([], "a", "a", 10, 0)
+	_check(not Bounties.collectable(refused, "c", 99999) and Bounties.payoff_cost(refused) == 0, "refused {} is safe")

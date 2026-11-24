@@ -16,6 +16,7 @@ func _initialize() -> void:
 	test_take_expired()
 	test_count_for()
 	test_remove()
+	test_empty_and_malformed()
 	print("market board tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -112,3 +113,26 @@ func test_remove() -> void:
 	_check(board.size() == 1, "unknown id removes nothing")
 	_check(MarketBoard.remove(board, a["id"]), "known id returns true")
 	_check(board.is_empty(), "known id removed")
+
+
+func test_empty_and_malformed() -> void:
+	var bad := {}
+	_check(MarketBoard.fee(bad) == 0, "fee({}) is 0")
+	_check(MarketBoard.fee({"id": 1}) == 0, "fee without price is 0")
+	_check(not MarketBoard.expired(bad, 99999999), "expired({}) is false")
+	_check(not MarketBoard.expired({"id": 1}, 99999999), "expired without listed_at is false")
+	var board: Array = [bad, 7, null, {"id": 4}, {"seller": "a"}, _listing(10, 0)]
+	_check(MarketBoard.count_for(board, "a") == 1, "count_for skips malformed rows")
+	_check(not MarketBoard.remove(board, 99), "remove skips malformed rows")
+	var taken := MarketBoard.take_expired(board, 99999999)
+	_check(taken.size() == 1, "take_expired takes only the valid expired row")
+	_check(board.size() == 5, "take_expired leaves malformed rows alone")
+	_check(MarketBoard.remove(board, 4), "remove finds a valid id past malformed rows")
+	var l := MarketBoard.list(board, "z", "scrap", 1, 10, 0)
+	_check(not l.is_empty() and int(l["id"]) >= 1, "list assigns an id past malformed rows")
+	var n := board.size()
+	_check(MarketBoard.list(board, "", "scrap", 1, 10, 0).is_empty(), "empty seller refused")
+	_check(MarketBoard.list(board, "s", "", 1, 10, 0).is_empty(), "empty item_id refused")
+	_check(board.size() == n, "empty-id refusals change nothing")
+	var refused := MarketBoard.list([], "s", "scrap", 0, 10, 0)
+	_check(MarketBoard.fee(refused) == 0 and not MarketBoard.expired(refused, 99999999), "refused {} is safe")
