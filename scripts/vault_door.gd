@@ -89,7 +89,7 @@ func apply_net_state(open: bool, target: bool, smashed: bool) -> void:
 		if is_instance_valid(_label):
 			_label.shown = false
 		_msg_left = 0.0
-	super(open, target, smashed)
+	super(open, target, false) # never broken, not even by a smashed flag (#189, #582)
 
 
 ## The vault door is never broken, not even by a brute (#189): only the captain's card opens it.

@@ -4,6 +4,7 @@ extends SceneTree
 ## Exits 1 on any failed check.
 
 const BRUTE_SCENE := preload("res://scenes/brute.tscn")
+const MOB_SCENE := preload("res://scenes/mob.tscn")
 
 var _failures := 0
 var _checks := 0
@@ -17,6 +18,8 @@ func _initialize() -> void:
 	test_vault_apply_net_state()
 	test_carries_key()
 	test_vault_break_open()
+	test_door_break_open()
+	test_vault_net_state_never_broken()
 	print("door guard tests: %d checks, %d failed" % [_checks, _failures])
 	Sfx.sink = null
 	quit(1 if _failures > 0 else 0)
@@ -136,4 +139,55 @@ func test_vault_break_open() -> void:
 	check(v.break_open(b) == false, "break_open by a brute returns false")
 	check(not v.broken and not v.is_open and v.is_locked() and v.collision_layer == Layers.WORLD, "and the vault door is untouched")
 	b.free()
+	v.free()
+
+
+func spawn_mob(at: Vector2) -> Mob:
+	var m: Mob = MOB_SCENE.instantiate()
+	root.add_child(m)
+	m.global_position = at
+	return m
+
+
+func test_door_break_open() -> void:
+	var d := make_door()
+	d.global_position = Vector2(0, 0)
+	var at := d.centre_global()
+	var by := spawn_mob(at + Vector2(10, 0))
+	var near := spawn_mob(at + Vector2(Door.HEAR_RADIUS - 10.0, 0))
+	var far := spawn_mob(at + Vector2(Door.HEAR_RADIUS + 40.0, 0))
+	var sink: Array = []
+	Sfx.sink = sink
+	check(d.break_open(by), "break_open returns true")
+	check(d.broken and d.target_open and d.is_open, "sets broken, target_open and is_open")
+	check(d.collision_layer == 0, "collision layer is 0")
+	check(not d._occluder.visible, "the occluder is hidden")
+	check(sink.size() == 2, "plays two sounds (impact_wall, door_open)")
+	check(near.state == Mob.State.ALERT, "a mob within HEAR_RADIUS hears it")
+	check(by.state == Mob.State.PATROL, "the breaker does not hear its own smash")
+	check(far.state == Mob.State.PATROL, "a mob beyond HEAR_RADIUS does not hear it")
+	near.state = Mob.State.PATROL # re-arm to catch a second alert
+	sink.clear()
+	check(d.break_open(by), "a second break_open returns true")
+	check(sink.is_empty() and near.state == Mob.State.PATROL, "and plays no second sound or alert")
+	d.toggle()
+	check(d.target_open and d.is_open and sink.is_empty(), "toggle does nothing afterwards")
+	d.target_open = false
+	d.open()
+	check(not d.target_open, "open does nothing afterwards")
+	check(sink.is_empty(), "toggle and open play nothing")
+	check(not d.accepts_intent(true) and not d.accepts_intent(false), "accepts_intent is false for both")
+	Sfx.sink = null
+	by.free()
+	near.free()
+	far.free()
+	d.free()
+
+
+func test_vault_net_state_never_broken() -> void:
+	var v := make_door(true) as VaultDoor
+	v.apply_net_state(true, true, true)
+	check(not v.broken, "a smashed net state never breaks the vault door")
+	check(v.unlocked, "and it is still unlocked")
+	check(v.is_open and v.collision_layer == 0, "and still applies the open state")
 	v.free()
