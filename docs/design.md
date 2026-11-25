@@ -1409,7 +1409,7 @@ salvaged (`Workbench.salvage`), up to 8 rows at once. Salvaging turns an unwante
 Online-only at launch (#1, rounds 11-12): a headless dedicated server runs each raid and is the source of truth. Slice 1
 moves players; shooting and PvP run on the server since #264 (#36 S2), mobs since #266 (#36 S4), and loot and doors
 since #267 (#36 S5); raid rules join in a later slice. Items marked *(default)* are the plan's defaults for the owner's
-open questions on #1 that are still open (H1, H6; H4 is handled by #516, H2, H3 and H5 are decided); change them here when the owner decides, marked *(decided, ...)*.
+open questions on #1 that are still open (H1; H4 is handled by #516, H2, H3, H5 and H6 are decided); change them here when the owner decides, marked *(decided, ...)*.
 
 Terms: **dedicated server** (a headless process that runs one raid and owns every gameplay node), **avatar** (a
 player's body in a networked raid), **input frame** (one tick of a player's controls), **snapshot** (the server's
@@ -1446,7 +1446,7 @@ management** (deciding what each peer may know).
     it decays them to neutral (axes and buttons off, aim kept), so a stalled client stops instead of running on until
     ENet times out. When the buffer stays above 6 frames for 10
     ticks it drops the oldest down to 2 and folds their "pressed" edges forward, so a jump press is never lost
-    *(default, H6: tune in the first remote playtest)*.
+    *(decided, H6 2026-11-25: keep it; tune in the first remote playtest)*.
 - **N3a Intents (#36 plan; the offline seam is #259; networked in #267, see "As built" below).** Discrete
   actions that are not per-tick controls go as intents: a Dictionary naming an action and ids only (item instance ids,
   a container or door id, a grid of the actor's own, a cell), never a position, a count result, HP or an outcome.
