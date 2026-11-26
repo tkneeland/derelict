@@ -185,3 +185,15 @@ func test_quit_mid_boarding() -> void:
 	check(relaunched.abandoned_loss.size() >= 1, "abandoned_loss is filled for the summary")
 	var stash_after := relaunched.stash.items().size()
 	check(not relaunched.resolve_abandoned_raid() and relaunched.stash.items().size() == stash_after, "a second call changes nothing")
+	check(ShipState.last_notice.begins_with("Pirates took from your hold: "), "an abandoned boarding that lost hold stacks sets the pirates notice (#631)")
+	ShipState.last_notice = ""
+
+
+func test_quit_mid_boarding_empty_hold_no_notice() -> void:
+	ShipState.last_notice = ""
+	var p := Profile.new()
+	p.mark_boarding_started(_ship_dict())
+	var relaunched := Profile.load_profile()
+	check(relaunched.resolve_abandoned_raid(), "an empty-hold boarding is still resolved")
+	check(ShipState.last_notice == "", "no hold stacks lost leaves the notice untouched (#631)")
+	ShipState.last_notice = ""
