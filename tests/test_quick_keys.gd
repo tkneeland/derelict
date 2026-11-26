@@ -36,6 +36,7 @@ func _initialize() -> void:
 	test_entry_pos()
 	test_point_stick()
 	test_sample_keys()
+	await test_quick_wheel_visibility_centre_and_filter()
 	print("quick keys tests: %d checks, %d failed" % [_checks, _failures])
 	Input.flush_buffered_events()
 	quit(1 if _failures > 0 else 0)
@@ -654,3 +655,33 @@ func test_sample_keys() -> void:
 	check(all_present and keys.down.size() == 3 and keys.pressed.size() == 3, "sample_keys: the three quick-key actions are present")
 	check(none_held, "sample_keys: nothing down or pressed when no input is held")
 	check(keys.stick is Vector2 and (keys.stick as Vector2) == Vector2.ZERO, "sample_keys: the stick is a zero Vector2 at rest")
+
+
+# --- direct QuickWheel coverage (#639) -------------------------------------------------
+
+func test_quick_wheel_visibility_centre_and_filter() -> void:
+	var lone := QuickWheel.new()
+	root.add_child(lone)
+	await process_frame
+	await process_frame
+	check(lone.mouse_filter == Control.MOUSE_FILTER_IGNORE, "QuickWheel: _ready sets MOUSE_FILTER_IGNORE")
+	check(not lone.visible, "QuickWheel: with player == null the wheel is hidden after _process")
+	lone.queue_free()
+	var w := make_world([&"bandage", &"medkit"], 50.0)
+	var p: Player = w.player
+	await frames(2)
+	var wheel := QuickWheel.new()
+	wheel.player = p
+	p.get_parent().add_child(wheel)
+	await process_frame
+	await process_frame
+	check(not wheel.visible, "QuickWheel: with a player and a closed quick state it stays hidden")
+	check(p.quick.open(HEAL, w.inv), "QuickWheel: the quick state opens for the visibility check")
+	await process_frame
+	check(wheel.visible, "QuickWheel: opening the quick state makes _process show the wheel")
+	p.quick.close()
+	await process_frame
+	check(not wheel.visible, "QuickWheel: closing the quick state hides the wheel again")
+	await teardown(w)
+	check(QuickWheel.centre(Vector2(641, 361)) == Vector2(320, 180), "QuickWheel.centre floors an odd viewport")
+	check(QuickWheel.centre(Vector2(640, 360)) == Vector2(320, 180), "QuickWheel.centre of 640x360 is (320, 180)")
