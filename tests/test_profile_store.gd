@@ -17,6 +17,7 @@ func _initialize() -> void:
 	test_open_cache(store)
 	test_close_reopen(store)
 	test_missing_and_corrupt(store)
+	test_bak_not_clobbered(store)
 	test_volatile(store)
 	test_bak_survives_save(store)
 	_wipe()
@@ -105,13 +106,40 @@ func test_missing_and_corrupt(store: ProfileStore) -> void:
 		check(c.path == store.path_for(case[0]), "the fresh profile from a corrupt file (%s) carries its own path" % case[0])
 		var bak := store.path_for(case[0]) + ".bak"
 		if case[1].is_empty():
-			# An empty source still opens, so _keep_unreadable writes a zero-length .bak; there are no bytes to compare.
-			check(FileAccess.file_exists(bak) and FileAccess.get_file_as_bytes(bak).is_empty(),
-				"an empty file (%s) leaves an empty .bak" % case[0])
+			check(not FileAccess.file_exists(bak), "an empty file (%s) creates no .bak" % case[0])
 		else:
 			check(FileAccess.file_exists(bak) and FileAccess.get_file_as_bytes(bak) == case[1].to_utf8_buffer(),
 				"a corrupt file (%s) is kept as .bak with its original bytes" % case[0])
 		check(store.open(case[0]) == c, "the fresh profile for %s is cached" % case[0])
+		store.close(case[0])
+
+
+## An empty save never replaces an existing .bak (#654); a non-empty corrupt one still refreshes it.
+func test_bak_not_clobbered(store: ProfileStore) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	var cases := [["dev_bak_empty", "", "kept newer-build save", "kept newer-build save"],
+		["dev_bak_junk", "{not json", "old bak bytes", "{not json"]]
+	for case in cases:
+		var src: String = store.path_for(case[0])
+		var bak := src + ".bak"
+		var f := FileAccess.open(bak, FileAccess.WRITE)
+		check(f != null, "can seed %s" % bak)
+		if f == null:
+			continue
+		f.store_string(case[2])
+		f.close()
+		var g := FileAccess.open(src, FileAccess.WRITE)
+		check(g != null, "can write %s" % src)
+		if g == null:
+			continue
+		g.store_string(case[1])
+		g.close()
+		var c := store.open(case[0])
+		check(c != null, "%s opens" % case[0])
+		if c == null:
+			continue
+		check(FileAccess.get_file_as_bytes(bak) == String(case[3]).to_utf8_buffer(),
+			"%s: .bak holds the expected bytes after open" % case[0])
 		store.close(case[0])
 
 

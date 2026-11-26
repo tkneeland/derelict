@@ -212,8 +212,11 @@ func test_atomic_save_and_bak() -> void:
 	for raw in ['{"version": 99}', "not json", ""]:
 		write_raw(raw)
 		check(Profile.load_profile().stash.items().is_empty(), "bad save %s loads fresh" % raw)
-		check(FileAccess.file_exists(TMP + ".bak") and FileAccess.get_file_as_string(TMP + ".bak") == raw,
-				"original bytes of %s kept in .bak" % raw)
+		if raw.is_empty():
+			check(not FileAccess.file_exists(TMP + ".bak"), "an empty save makes no .bak")
+		else:
+			check(FileAccess.file_exists(TMP + ".bak") and FileAccess.get_file_as_string(TMP + ".bak") == raw,
+					"original bytes of %s kept in .bak" % raw)
 		_cleanup()
 	write_raw("old bak source")
 	Profile.load_profile()
