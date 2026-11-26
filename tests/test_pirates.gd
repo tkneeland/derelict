@@ -26,6 +26,10 @@ func _initialize() -> void:
 	test_board_trigger_once()
 	test_ship_lost_beats_boarded()
 	test_hold_fire_while_disabled()
+	test_step_paused_is_noop()
+	test_step_latched_is_noop()
+	test_shot_expiry_and_hit()
+	test_null_ship_helpers()
 	test_hold_loss_fraction()
 	test_boarders_for()
 	print("pirates tests: %d checks, %d failed" % [_checks, _failures])
@@ -360,3 +364,77 @@ func test_boarders_for() -> void:
 		var n := Boarding.boarders_for(s)
 		ok = ok and n >= 2 and n <= 4
 	check(ok, "boarders_for is always 2..4")
+
+
+func test_step_paused_is_noop() -> void:
+	var c := _combat(21, Vector2(2500, 2000))
+	var p := PirateShip.new(Vector2(2300, 2000), Vector2(2300, 2000)) # in chase and fire range of the ship
+	c.pirates.append(p)
+	c.shots.append({"pos": Vector2(2000, 2000), "vel": Vector2(100, 0), "damage": 8.0, "life": 1.0})
+	c.paused = true
+	var start := p.position
+	for i in 120:
+		c.step(DT)
+	check(c.shots.size() == 1 and c.shots[0].pos == Vector2(2000, 2000) and is_equal_approx(c.shots[0].life, 1.0), "a paused step moves no shot and spawns none")
+	check(p.position == start and p.state == PirateShip.State.ROAM, "a paused pirate does not think (position and state unchanged)")
+	c.paused = false
+	for i in 30:
+		c.step(DT)
+	check(not c.shots.is_empty() and c.shots[0].pos != Vector2(2000, 2000) and c.shots[0].damage == 8.0 and p.position != start, "unpausing resumes the shot and the pirate")
+	_free(c)
+
+
+func test_step_latched_is_noop() -> void:
+	for kind in [SpaceCombat.Outcome.SHIP_LOST, SpaceCombat.Outcome.BOARDED]:
+		var c := _combat(23, Vector2(2500, 2000))
+		var lost := [0]
+		var boarded := [0]
+		c.ship_lost.connect(func() -> void: lost[0] += 1)
+		c.boarded.connect(func(_n: int, _s: int) -> void: boarded[0] += 1)
+		c.ship.hull_state.take_hit(c.ship.hull_state.shield)
+		c.pirates.append(PirateShip.new(Vector2(2510, 2000), Vector2(2510, 2000)))
+		if kind == SpaceCombat.Outcome.SHIP_LOST:
+			c.ship.hull_state.hull = 5.0
+			c.shots.append({"pos": c.ship.position, "vel": Vector2.ZERO, "damage": 20.0, "life": 1.0})
+		c.step(DT)
+		var label := "SHIP_LOST" if kind == SpaceCombat.Outcome.SHIP_LOST else "BOARDED"
+		check(c.outcome == kind, "%s latches on the first step" % label)
+		check(lost[0] + boarded[0] == 1, "%s emits its signal once" % label)
+		c.shots.append({"pos": Vector2(2000, 2000), "vel": Vector2(100, 0), "damage": 8.0, "life": 1.0})
+		var pirate_pos := c.pirates[0].position if not c.pirates.is_empty() else Vector2.ZERO
+		for i in 60:
+			c.step(DT)
+		check(c.shots[c.shots.size() - 1].pos == Vector2(2000, 2000), "a step after %s moves no shot" % label)
+		check(lost[0] + boarded[0] == 1 and c.outcome == kind, "a step after %s emits nothing more (lost %d, boarded %d)" % [label, lost[0], boarded[0]])
+		check(c.pirates.is_empty() or c.pirates[0].position == pirate_pos, "a pirate does not think after %s" % label)
+		_free(c)
+
+
+func test_shot_expiry_and_hit() -> void:
+	var c := _combat(25, Vector2(2500, 2000))
+	var shield := c.ship.hull_state.shield
+	var hull := c.ship.hull_state.hull
+	c.shots.append({"pos": Vector2(2000, 2000), "vel": Vector2.ZERO, "damage": 20.0, "life": DT * 0.5})
+	c.shots.append({"pos": Vector2(2000, 2100), "vel": Vector2.ZERO, "damage": 20.0, "life": 1.0})
+	c.step(DT)
+	check(c.shots.size() == 1 and is_equal_approx(c.shots[0].life, 1.0 - DT), "a far shot whose life is shorter than one step is removed; a long-lived one stays")
+	check(c.ship.hull_state.shield == shield and c.ship.hull_state.hull == hull, "an expired far shot does not damage the ship")
+	c.shots.clear()
+	c.shots.append({"pos": c.ship.position + Vector2(SpaceCombat.SHIP_RADIUS * 0.5, 0), "vel": Vector2.ZERO, "damage": 12.0, "life": 1.0})
+	c.step(DT)
+	check(c.shots.is_empty(), "a shot inside SHIP_RADIUS is consumed")
+	check(is_equal_approx(c.ship.hull_state.shield, shield - 12.0) and c.ship.hull_state.hull == hull, "the hit takes its damage off the shield")
+	c.shots.append({"pos": c.ship.position, "vel": Vector2.ZERO, "damage": 100.0, "life": 1.0})
+	c.step(DT)
+	check(c.shots.is_empty() and c.ship.hull_state.shield == 0.0 and c.ship.hull_state.hull < hull, "damage past the shield spills into the hull")
+	_free(c)
+
+
+func test_null_ship_helpers() -> void:
+	var c := SpaceCombat.new()
+	check(not c.engines_out(), "engines_out is false with no ship")
+	check(c.stall_time() == 0.0, "stall_time is 0.0 with no ship")
+	c.shots.append({"pos": Vector2.ZERO, "vel": Vector2(10, 0), "damage": 8.0, "life": 1.0})
+	c.step(DT)
+	check(c.outcome == SpaceCombat.Outcome.NONE and c.shots[0].pos == Vector2.ZERO, "step with no ship is a no-op and does not error")
+	c.free()
