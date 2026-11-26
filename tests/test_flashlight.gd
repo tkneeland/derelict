@@ -75,7 +75,7 @@ func test_cone_texture_shape() -> void:
 	var outside := Vector2.from_angle(deg_to_rad(half + Flashlight.SOFT_DEG + 6.0)) * r * 0.5
 	check(alpha_at(img, outside) == 0.0, "clear past the soft edge")
 	check(alpha_at(img, outside * Vector2(1, -1)) == 0.0, "clear past the soft edge, other side")
-	# Beyond the radius is clear even on the axis (corner of the square image).
+	# The far end of the axis has faded out. (The corners lie outside the cone angle, so they say nothing about the radius cutoff.)
 	check(img.get_pixel(Flashlight.CONE_PX - 1, Flashlight.CONE_PX / 2).a < 0.1, "nearly faded out at the far end of the axis")
 	# Premultiplied-style greyscale: colour equals alpha.
 	var px := img.get_pixel(int(r + r * 0.5), int(r))
