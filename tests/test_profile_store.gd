@@ -18,6 +18,7 @@ func _initialize() -> void:
 	test_close_reopen(store)
 	test_missing_and_corrupt(store)
 	test_volatile(store)
+	test_bak_survives_save(store)
 	_wipe()
 	print("profile store tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -99,10 +100,17 @@ func test_missing_and_corrupt(store: ProfileStore) -> void:
 		var c := store.open(case[0])
 		check(c != null and c.credits == Profile.STARTING_CREDITS and not c.tutorial_done,
 			"a corrupt file (%s) gives a fresh profile" % case[0])
+		if c == null:
+			continue
 		check(c.path == store.path_for(case[0]), "the fresh profile from a corrupt file (%s) carries its own path" % case[0])
 		var bak := store.path_for(case[0]) + ".bak"
-		check(FileAccess.file_exists(bak) and FileAccess.get_file_as_bytes(bak) == case[1].to_utf8_buffer(),
-			"a corrupt file (%s) is kept as .bak with its original bytes" % case[0])
+		if case[1].is_empty():
+			# An empty source still opens, so _keep_unreadable writes a zero-length .bak; there are no bytes to compare.
+			check(FileAccess.file_exists(bak) and FileAccess.get_file_as_bytes(bak).is_empty(),
+				"an empty file (%s) leaves an empty .bak" % case[0])
+		else:
+			check(FileAccess.file_exists(bak) and FileAccess.get_file_as_bytes(bak) == case[1].to_utf8_buffer(),
+				"a corrupt file (%s) is kept as .bak with its original bytes" % case[0])
 		check(store.open(case[0]) == c, "the fresh profile for %s is cached" % case[0])
 		store.close(case[0])
 
@@ -120,3 +128,39 @@ func test_volatile(store: ProfileStore) -> void:
 	var w := store.open("dev_vol", false)
 	check(w != v and w.credits == Profile.STARTING_CREDITS, "after close a new volatile profile is made")
 	store.close("dev_vol")
+
+
+## A later save() must write the real file and leave the kept .bak untouched (#650), then round-trip through close/open.
+func test_bak_survives_save(store: ProfileStore) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir)) # standalone-safe: do not rely on an earlier test creating it
+	var cases := [
+		["dev_bak_junk", "{not json"],
+		["dev_bak_newer", JSON.stringify({"version": 999, "credits": 5})],
+	]
+	for case in cases:
+		var id: String = case[0]
+		var original: String = case[1]
+		var f := FileAccess.open(store.path_for(id), FileAccess.WRITE)
+		check(f != null, "%s: test can write the source file" % id)
+		if f == null:
+			continue
+		f.store_string(original)
+		f.close()
+		var bak := store.path_for(id) + ".bak"
+		var p := store.open(id)
+		check(p != null, "%s: open returns a profile" % id)
+		if p == null:
+			continue
+		check(p.credits == Profile.STARTING_CREDITS, "%s: open gives a fresh profile" % id)
+		check(FileAccess.get_file_as_bytes(bak) == original.to_utf8_buffer(), "%s: .bak holds the original bytes after open" % id)
+		p.credits = 4321
+		check(p.save(), "%s: save succeeds" % id)
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(store.path_for(id)))
+		check(typeof(parsed) == TYPE_DICTIONARY and int(parsed.get("credits", -1)) == 4321,
+			"%s: the real file now parses and holds the new value" % id)
+		check(FileAccess.get_file_as_bytes(bak) == original.to_utf8_buffer(), "%s: .bak still holds the original bytes after save" % id)
+		store.close(id)
+		var q := store.open(id)
+		check(q != null and q.credits == 4321, "%s: close then open reads the saved value back" % id)
+		check(FileAccess.get_file_as_bytes(bak) == original.to_utf8_buffer(), "%s: .bak unchanged after the reopen" % id)
+		store.close(id)
