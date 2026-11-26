@@ -203,7 +203,8 @@ func test_bar_maxima_follow_the_hull_state() -> void:
 	await process_frame
 	check(m._shield_bar.max_value == 60.0 and m._hull_bar.max_value == 100.0, "default hull_state: bars keep the 60/100 maxima")
 	m.ship.hull_state = ShipHull.new(90.0, 150.0)
-	m._build_hud() # a ship type with other maxima: the HUD is built from the ship's hull_state
+	await physics_frame
+	await physics_frame # the per-frame HUD refresh follows the replaced hull_state
 	check(m._shield_bar.max_value == 90.0 and m._hull_bar.max_value == 150.0, "bar maxima follow a modified hull_state")
 
 

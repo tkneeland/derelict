@@ -367,7 +367,9 @@ func _refresh_hud() -> void:
 	_fuel_fill.bg_color = LOW_FUEL_COLOR if ship.is_low() else FUEL_COLOR
 	var profile := Profile.get_current()
 	_credits.text = "CREDITS %d  HOLD %d" % [profile.credits, profile.hold.items().size()]
+	_shield_bar.max_value = ship.hull_state.shield_max
 	_shield_bar.value = ship.hull_state.shield
+	_hull_bar.max_value = ship.hull_state.hull_max
 	_hull_bar.value = ship.hull_state.hull
 	_engines_label.text = "ENGINES STALLED %.1f s" % combat.stall_time()
 	_engines_label.visible = combat.engines_out() and not _undock_hint.visible and not _tow_panel.visible
