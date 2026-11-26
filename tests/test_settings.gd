@@ -25,6 +25,7 @@ func _initialize() -> void:
 	test_integer_scale_lock()
 	test_save_keeps_other_sections()
 	test_sfx_mute_and_clamp()
+	test_malformed_settings_recover()
 	test_controls_list_reads_input_map()
 	await test_controls_pad_settings_rows()
 	await test_esc_opens_and_closes_in_a_raid()
@@ -439,9 +440,122 @@ func test_sfx_mute_and_clamp() -> void:
 	s.apply()
 	check(not Sfx.is_muted(), "apply() with sfx 1.0 unmutes the SFX bus")
 	s.free()
-	# restore global audio state
+	_restore_sfx(was_muted, was_db)
+
+
+func _restore_sfx(was_muted: bool, was_db: float) -> void:
 	var i := AudioServer.get_bus_index(Sfx.BUS)
 	if i != -1:
 		AudioServer.set_bus_mute(i, was_muted)
 		if not was_muted:
 			AudioServer.set_bus_volume_db(i, was_db)
+
+
+# --- malformed settings.cfg (#603) ---------------------------------------------------
+
+## Writes TEST_PATH with an unrelated section and key plus `values` ("section/key" -> value).
+func _write_cfg(values: Dictionary) -> void:
+	_clean()
+	var cfg := ConfigFile.new()
+	cfg.set_value("other", "keep", 7)
+	cfg.set_value("audio", "unrelated_key", "x")
+	for k in values:
+		var parts := String(k).split("/")
+		cfg.set_value(parts[0], parts[1], values[k])
+	cfg.save(TEST_PATH)
+
+
+func _settings_from(values: Dictionary) -> Node:
+	_write_cfg(values)
+	var s: Node = SettingsScript.new()
+	s.path = TEST_PATH
+	s.load_file()
+	return s
+
+
+func test_malformed_settings_recover() -> void:
+	var was_muted := Sfx.is_muted()
+	var was_db := Sfx.volume_db()
+	var bad_numbers: Array = ["loud", [1, 2], {"a": 1}, NAN, INF, -INF, true, null]
+	for bad in bad_numbers:
+		var label := var_to_str(bad).replace("\n", " ")
+		var s := _settings_from({"audio/master_volume": bad, "audio/ambience_volume": bad, "audio/sfx_volume_db": bad,
+				"video/shake_intensity": bad})
+		check(is_equal_approx(s.master, 1.0) and is_equal_approx(s.ambience, 1.0) and is_equal_approx(s.shake_intensity, 1.0),
+				"Settings: %s volume and shake values keep their defaults" % label)
+		check(is_equal_approx(s.sfx, s.sfx_from_bus()), "Settings: %s sfx_volume_db keeps the current sfx" % label)
+		s.free()
+		_write_cfg({"audio/ambience_volume": bad, "audio/ambience": bad})
+		Ambience.volume = 1.0
+		Ambience.enabled = true
+		Ambience.load_settings()
+		check(is_equal_approx(Ambience.volume, 1.0) and Ambience.enabled, "Ambience: %s keeps its defaults" % label)
+		_write_cfg({"audio/sfx_volume_db": bad})
+		Sfx.set_volume_db(-12.0)
+		Sfx.load_settings()
+		var v := Sfx.volume_db()
+		check(is_finite(v) and v >= Sfx.MIN_VOLUME_DB and v <= 0.0 and not Sfx.is_muted(),
+				"Sfx: %s stays in range and audible (got %.1f)" % [label, v])
+	var bad_bools: Array = ["yes", 1, 0.0, [true], {"a": true}, null]
+	for bad in bad_bools:
+		var label := var_to_str(bad).replace("\n", " ")
+		var s := _settings_from({"video/fullscreen": bad, "video/integer_scale": bad, "video/damage_numbers": bad})
+		check(not s.fullscreen and s.integer_scale and s.damage_numbers, "Settings: %s booleans keep their defaults" % label)
+		s.free()
+		_write_cfg({"video/screen_shake": bad, "audio/ambience": bad})
+		CombatFeedback.shake_enabled = true
+		CombatFeedback.load_settings()
+		check(CombatFeedback.shake_enabled, "CombatFeedback: %s screen_shake keeps the default" % label)
+		Ambience.enabled = true
+		Ambience.load_settings()
+		check(Ambience.enabled, "Ambience: %s ambience toggle keeps the default" % label)
+	var mixed := _settings_from({"audio/master_volume": "loud", "audio/ambience_volume": 0.5, "video/fullscreen": 1,
+			"video/shake_intensity": 0.25})
+	check(is_equal_approx(mixed.master, 1.0) and is_equal_approx(mixed.ambience, 0.5) and is_equal_approx(mixed.shake_intensity, 0.25),
+			"valid keys still load when a sibling key is malformed")
+	mixed.free()
+	var hi := _settings_from({"audio/master_volume": 7.0, "audio/ambience_volume": -3, "video/shake_intensity": 99})
+	check(is_equal_approx(hi.master, 1.0) and hi.ambience == 0.0 and is_equal_approx(hi.shake_intensity, 1.0),
+			"Settings: out-of-range values clamp to 0..1")
+	hi.free()
+	_write_cfg({"audio/sfx_volume_db": 999})
+	Sfx.load_settings()
+	check(Sfx.volume_db() == 0.0, "Sfx: +999 dB clamps to 0 dB")
+	_write_cfg({"audio/sfx_volume_db": -50})
+	Sfx.load_settings()
+	check(Sfx.volume_db() == Sfx.MIN_VOLUME_DB and not Sfx.is_muted(), "Sfx: -50 dB clamps to MIN_VOLUME_DB")
+	_write_cfg({"audio/sfx_volume_db": Sfx.MUTE_DB})
+	Sfx.load_settings()
+	check(Sfx.is_muted(), "Sfx: MUTE_DB still mutes")
+	_write_cfg({"audio/sfx_volume_db": -1000.0})
+	Sfx.load_settings()
+	check(Sfx.is_muted(), "Sfx: below MUTE_DB still mutes")
+	# A file with none of our sections keeps every default.
+	_clean()
+	var only_other := ConfigFile.new()
+	only_other.set_value("other", "keep", 7)
+	only_other.save(TEST_PATH)
+	var m: Node = SettingsScript.new()
+	m.path = TEST_PATH
+	m.load_file()
+	check(is_equal_approx(m.master, 1.0) and m.integer_scale and not m.fullscreen and m.damage_numbers, "missing sections keep the Settings defaults")
+	Ambience.volume = 1.0
+	Ambience.enabled = true
+	Ambience.load_settings()
+	CombatFeedback.shake_enabled = true
+	CombatFeedback.load_settings()
+	check(is_equal_approx(Ambience.volume, 1.0) and Ambience.enabled and CombatFeedback.shake_enabled, "missing sections keep the per-feature defaults")
+	m.free()
+	# Unrelated sections and keys survive a save after a malformed load.
+	var s2 := _settings_from({"audio/master_volume": NAN, "video/fullscreen": "yes"})
+	s2.save()
+	var back := ConfigFile.new()
+	back.load(TEST_PATH)
+	check(back.get_value("other", "keep", 0) == 7 and back.get_value("audio", "unrelated_key", "") == "x",
+			"save() after a malformed load keeps unrelated sections and keys")
+	check(is_finite(float(back.get_value("audio", "master_volume", NAN))), "save() rewrites master_volume as a finite number")
+	s2.free()
+	Ambience.volume = 1.0
+	Ambience.enabled = true
+	CombatFeedback.shake_enabled = true
+	_restore_sfx(was_muted, was_db)
