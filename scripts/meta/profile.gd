@@ -30,6 +30,9 @@ const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"battery": 1, &
 const STASH_SIZE := Vector2i(10, 8)
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
+## The ship's hold (#161): the starter shuttle's hold grid (ShipData). Loot extracted from a derelict rides here, at risk
+## from pirate boarders, until the ship docks at the hub. A test asserts it matches the starter's ShipData hold.
+const HOLD_SIZE := Vector2i(6, 4)
 const GUN_IDS: Array[StringName] = [&"pistol", &"rifle", &"smg"]
 ## Seconds between scav kits, measured from the moment one is issued (#335).
 const SCAV_COOLDOWN := 900.0
@@ -65,6 +68,11 @@ var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
+var hold := Inventory.new(HOLD_SIZE.x, HOLD_SIZE.y)
+## True while a pirate boarding fight is running: quitting mid-boarding resolves as a lost boarding (#161).
+var boarding_in_progress := false
+## Test-only counter of save() calls ("one save" assertions); game code never reads it.
+var save_count := 0
 ## Room ids of the last raid's map (#35), avoided by the next assembly. Missing in older v1 files = none.
 var last_rooms := PackedStringArray()
 ## Guided first raid (#103). A profile made in code counts as done; a brand-new one from load_profile (no save yet)
@@ -174,6 +182,11 @@ static func from_dict(data: Dictionary) -> Profile:
 	loaded.xp = clampi(_read_int(data.get("xp"), 0), 0, MAX_XP) # missing in older v2 and v1 files = 0
 	loaded.battery_charge = clampf(_read_float(data.get("battery"), 1.0), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
+	# hold and boarding flag are missing in older files and pushes (#161): empty and false. data.get("hold", []) never
+	# data.get("hold"): _read_grid rejects a non-array and the whole profile would be discarded.
+	if not _read_grid(loaded.hold, data.get("hold", [])):
+		return null
+	loaded.boarding_in_progress = data.get("boarding_in_progress", false) == true
 	var ship_data = data.get("ship", {})
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
@@ -240,10 +253,13 @@ func to_dict() -> Dictionary:
 		"extracts": extracts,
 		"learned": Array(learned),
 		"scav_ready_at": scav_ready_at,
+		"hold": _write_grid(hold),
+		"boarding_in_progress": boarding_in_progress,
 	}
 
 
 func save() -> bool:
+	save_count += 1
 	if read_only:
 		return false # a client mirror never writes (#155)
 	if volatile:
@@ -421,6 +437,92 @@ func apply_death(raid_inventory: Inventory = null) -> void:
 	save()
 
 
+## D1: an extract from a raid started at a derelict. The bag goes into the ship's hold (leftovers stay in the bag), the
+## pouch goes to the stash as usual. `dock_id` counts the extract like apply_extract.
+func apply_extract_to_hold(raid_inventory: Inventory = null, dock_id: StringName = &"") -> void:
+	_adopt(raid_inventory)
+	if dock_id != &"":
+		extracts[str(dock_id)] = extract_count(dock_id) + 1
+	raid_in_progress = false
+	_move_all(loadout, hold)
+	_move_all(pouch, stash)
+	save()
+
+
+## Docking at the hub: the hold unloads into the stash (leftovers stay in the hold). Does not save.
+func unload_hold() -> void:
+	_move_all(hold, stash)
+
+
+## A won boarding (D1): the bag, with anything looted from the boarders, joins the hold; the pouch goes to the stash.
+func apply_boarding_win(raid_inventory: Inventory = null) -> void:
+	_adopt(raid_inventory)
+	_move_all(loadout, hold)
+	_move_all(pouch, stash)
+	raid_in_progress = false
+	boarding_in_progress = false
+	save()
+
+
+## A lost boarding: the on-foot kit is lost like a death (D2, the pouch is kept), half the hold is taken (D7), the rest
+## unloads into the stash, and the ship is back at the hub with a full hull. One save. Returns the hold stacks lost.
+func apply_boarding_loss(raid_inventory: Inventory = null, rng: RandomNumberGenerator = null) -> Array[ItemStack]:
+	_adopt(raid_inventory)
+	for s in loadout.items():
+		loadout.remove(s)
+	armor.clear()
+	_sync_loadout_rows()
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var lost := Boarding.hold_loss(hold, Boarding.HOLD_LOSS_FRACTION, rng)
+	unload_hold()
+	write_ship(hub_ship_dict())
+	raid_in_progress = false
+	boarding_in_progress = false
+	save()
+	return lost
+
+
+## D4: the ship was destroyed. The hold is emptied (its cargo is gone), the loadout is kept, and `ship_dict` (the
+## respawn at the hub) is written. One save.
+func lose_ship(ship_dict: Dictionary) -> void:
+	for s in hold.items():
+		hold.remove(s)
+	write_ship(ship_dict)
+	save()
+
+
+## A boarding starts: the ship at the boarding spot plus both in-progress flags in one save, so a crash in between
+## resolves as a lost boarding.
+func mark_boarding_started(ship_dict: Dictionary) -> void:
+	write_ship(ship_dict)
+	raid_in_progress = true
+	boarding_in_progress = true
+	save()
+
+
+## Writes the saved ship and the overworld's in-memory snapshot together (SpaceMap reads the snapshot first).
+func write_ship(ship_dict: Dictionary) -> void:
+	ship = ship_dict
+	ShipState.snapshot = ship_dict.duplicate()
+
+
+## The ship parked at the hub undock point with a full shield and hull; fuel and waypoint are kept.
+func hub_ship_dict() -> Dictionary:
+	var at := Sector.dock_by_id(Sector.HUB).position + Sector.UNDOCK_OFFSET
+	var d := ship.duplicate()
+	d["x"] = at.x
+	d["y"] = at.y
+	d["heading"] = 0.0
+	d["last_dock"] = String(Sector.HUB)
+	d["shield"] = float(ShipData.starter()["shield"])
+	d["hull"] = float(ShipData.starter()["hull"])
+	if not d.has("fuel"):
+		d["fuel"] = ShipState.MAX_FUEL
+	return d
+
+
 ## Marks a raid as started and saves, so quitting mid-raid can be resolved as a death on the next launch.
 func mark_raid_started() -> void:
 	raid_in_progress = true
@@ -431,6 +533,12 @@ func mark_raid_started() -> void:
 ## pouch kept). Returns true if one was resolved.
 func resolve_abandoned_raid() -> bool:
 	abandoned_loss = []
+	if boarding_in_progress: # quitting mid-boarding is a lost boarding, never a dodge (#161)
+		var kit := loadout.items()
+		kit.append_array(armor.pieces())
+		abandoned_loss = kit
+		abandoned_loss.append_array(apply_boarding_loss(null, null))
+		return true
 	if not raid_in_progress:
 		return false
 	abandoned_loss = loadout.items()
