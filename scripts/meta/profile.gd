@@ -103,6 +103,9 @@ var volatile := false
 ## Set by resolve_abandoned_raid for the boot summary (#139): what the quit raid's death cost (the loadout and worn
 ## armor, captured before the wipe). Empty when nothing was resolved. Boot turns it into a RaidStats.
 var abandoned_loss: Array[ItemStack] = []
+## Set by resolve_abandoned_raid: the hold stacks an abandoned boarding lost (a subset of abandoned_loss). Boot turns
+## them into the stash notice; the profile never touches the static ShipState, since the dedicated server calls it too (#631).
+var abandoned_hold_loss: Array[ItemStack] = []
 
 
 static func get_current() -> Profile:
@@ -529,15 +532,26 @@ func mark_raid_started() -> void:
 	save()
 
 
+## The stash-screen notice for hold stacks pirates took in a lost boarding; Main and resolve_abandoned_raid share it (#631).
+static func hold_loss_notice(lost: Array) -> String:
+	var names: Array[String] = []
+	for s in lost:
+		names.append(s.def.name)
+	return "Pirates took from your hold: %s" % ", ".join(names)
+
+
 ## Next-launch check: a raid still marked in progress was quit, so it counts as a death (loadout lost,
 ## pouch kept). Returns true if one was resolved.
 func resolve_abandoned_raid() -> bool:
 	abandoned_loss = []
+	abandoned_hold_loss = []
 	if boarding_in_progress: # quitting mid-boarding is a lost boarding, never a dodge (#161)
 		var kit := loadout.items()
 		kit.append_array(armor.pieces())
 		abandoned_loss = kit
-		abandoned_loss.append_array(apply_boarding_loss(null, null))
+		var lost := apply_boarding_loss(null, null)
+		abandoned_loss.append_array(lost)
+		abandoned_hold_loss = lost
 		return true
 	if not raid_in_progress:
 		return false

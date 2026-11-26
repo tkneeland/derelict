@@ -209,8 +209,5 @@ func _apply_boarding(profile: Profile, result: RaidStats) -> void:
 	else:
 		var lost := profile.apply_boarding_loss(result.inventory)
 		if not lost.is_empty():
-			var names: Array[String] = []
-			for s in lost:
-				names.append(s.def.name)
-			ShipState.last_notice = "Pirates took from your hold: %s" % ", ".join(names) # the stash screen shows it once
+			ShipState.last_notice = Profile.hold_loss_notice(lost) # the stash screen shows it once
 	Boarding.finish()
