@@ -46,6 +46,8 @@ func test_path(store: ProfileStore) -> void:
 
 
 func test_invalid_ids(store: ProfileStore) -> void:
+	check(not ProfileStore.valid_id("a\n"), "valid_id rejects a trailing newline (the \\z anchor)")
+	check(ProfileStore.valid_id("a"), "valid_id accepts the same id without the newline")
 	for bad in ["", "x".repeat(33), "../x", "a/b", "a\n"]:
 		check(store.open(bad) == null, "open(%s) is null" % JSON.stringify(bad))
 		check(store.open(bad, false) == null, "open(%s, false) is null" % JSON.stringify(bad))
@@ -88,6 +90,7 @@ func test_close_reopen(store: ProfileStore) -> void:
 func test_missing_and_corrupt(store: ProfileStore) -> void:
 	var m := store.open("dev_missing")
 	check(m != null and m.credits == Profile.STARTING_CREDITS and not m.tutorial_done, "a missing file gives a fresh profile")
+	check(m.path == store.path_for("dev_missing"), "a fresh profile from a missing file carries its own path")
 	store.close("dev_missing")
 	for case in [["dev_junk", "{not json"], ["dev_empty", ""], ["dev_array", "[1,2]"]]:
 		var f := FileAccess.open(store.path_for(case[0]), FileAccess.WRITE)
@@ -96,6 +99,10 @@ func test_missing_and_corrupt(store: ProfileStore) -> void:
 		var c := store.open(case[0])
 		check(c != null and c.credits == Profile.STARTING_CREDITS and not c.tutorial_done,
 			"a corrupt file (%s) gives a fresh profile" % case[0])
+		check(c.path == store.path_for(case[0]), "the fresh profile from a corrupt file (%s) carries its own path" % case[0])
+		var bak := store.path_for(case[0]) + ".bak"
+		check(FileAccess.file_exists(bak) and FileAccess.get_file_as_bytes(bak) == case[1].to_utf8_buffer(),
+			"a corrupt file (%s) is kept as .bak with its original bytes" % case[0])
 		check(store.open(case[0]) == c, "the fresh profile for %s is cached" % case[0])
 		store.close(case[0])
 
