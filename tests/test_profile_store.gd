@@ -1,0 +1,115 @@
+extends SceneTree
+## ProfileStore (#155, #623): path_for, open (cache, persist true/false, invalid id) and close, checked directly.
+## Run: godot --headless --path . -s tests/test_profile_store.gd
+## Uses its own throwaway dir user://test_profile_store_<pid>/ (never ProfileStore.DIR), removed at the end.
+
+var _checks := 0
+var _failures := 0
+var _dir := "user://test_profile_store_%d" % OS.get_process_id()
+
+
+func _initialize() -> void:
+	_wipe()
+	var store := ProfileStore.new()
+	store.dir = _dir
+	test_path(store)
+	test_invalid_ids(store)
+	test_open_cache(store)
+	test_close_reopen(store)
+	test_missing_and_corrupt(store)
+	test_volatile(store)
+	_wipe()
+	print("profile store tests: %d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	_checks += 1
+	if ok:
+		print("PASS: %s" % what)
+	else:
+		_failures += 1
+		print("FAIL: %s" % what)
+
+
+func _wipe() -> void:
+	var abs_dir := ProjectSettings.globalize_path(_dir)
+	if DirAccess.dir_exists_absolute(abs_dir):
+		for f in DirAccess.get_files_at(abs_dir):
+			DirAccess.remove_absolute(abs_dir.path_join(f))
+		DirAccess.remove_absolute(abs_dir)
+
+
+func test_path(store: ProfileStore) -> void:
+	check(store.path_for("dev_a") == _dir + "/dev_a.json", "path_for gives <dir>/<id>.json")
+	check(ProfileStore.new().path_for("dev_a") == ProfileStore.DIR + "/dev_a.json", "path_for uses DIR by default")
+
+
+func test_invalid_ids(store: ProfileStore) -> void:
+	for bad in ["", "x".repeat(33), "../x", "a/b", "a\n"]:
+		check(store.open(bad) == null, "open(%s) is null" % JSON.stringify(bad))
+		check(store.open(bad, false) == null, "open(%s, false) is null" % JSON.stringify(bad))
+	check(not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_dir)), "invalid ids create no directory or file")
+	check(store._loaded.is_empty(), "invalid ids leave no cache entry")
+	check(store.open("x".repeat(32)) != null, "a 32-char id is valid")
+	store.close("x".repeat(32))
+	_wipe()
+
+
+func test_open_cache(store: ProfileStore) -> void:
+	var p := store.open("dev_a")
+	check(p != null and p is Profile, "open returns a Profile")
+	check(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_dir)), "open creates the directory")
+	check(not p.volatile and p.path == store.path_for("dev_a"), "a persisted profile is not volatile and saves to its own path")
+	check(store.open("dev_a") == p, "a second open returns the same instance")
+	check(store.open("dev_b") != p, "a different id gets a different profile")
+	store.close("dev_a")
+	store.close("dev_b")
+
+
+func test_close_reopen(store: ProfileStore) -> void:
+	var p := store.open("dev_c")
+	p.credits = 1234
+	p.xp = 77
+	p.finish_tutorial()
+	check(p.save(), "save succeeds")
+	check(FileAccess.file_exists(store.path_for("dev_c")), "save wrote <dir>/dev_c.json")
+	store.close("dev_c")
+	check(FileAccess.file_exists(store.path_for("dev_c")), "the file stays after close")
+	var q := store.open("dev_c")
+	check(q != p, "open after close is a new instance")
+	check(q.credits == 1234 and q.xp == 77, "the reopened profile carries the saved values")
+	check(q.tutorial_done, "the reopened profile carries the saved tutorial_done")
+	store.close("dev_c")
+	store.close("never_opened") # closing an unknown id is harmless
+	check(true, "close of an unknown id does not crash")
+
+
+func test_missing_and_corrupt(store: ProfileStore) -> void:
+	var m := store.open("dev_missing")
+	check(m != null and m.credits == Profile.STARTING_CREDITS and not m.tutorial_done, "a missing file gives a fresh profile")
+	store.close("dev_missing")
+	for case in [["dev_junk", "{not json"], ["dev_empty", ""], ["dev_array", "[1,2]"]]:
+		var f := FileAccess.open(store.path_for(case[0]), FileAccess.WRITE)
+		f.store_string(case[1])
+		f.close()
+		var c := store.open(case[0])
+		check(c != null and c.credits == Profile.STARTING_CREDITS and not c.tutorial_done,
+			"a corrupt file (%s) gives a fresh profile" % case[0])
+		check(store.open(case[0]) == c, "the fresh profile for %s is cached" % case[0])
+		store.close(case[0])
+
+
+func test_volatile(store: ProfileStore) -> void:
+	var v := store.open("dev_vol", false)
+	check(v != null and v.volatile, "open(id, false) returns a volatile profile")
+	check(not v.tutorial_done, "a volatile profile has the tutorial pending")
+	check(not FileAccess.file_exists(store.path_for("dev_vol")), "no file is written on open")
+	v.credits = 999
+	check(v.save(), "saving a volatile profile reports success")
+	check(not FileAccess.file_exists(store.path_for("dev_vol")), "saving a volatile profile writes no file")
+	check(store.open("dev_vol", false) == v and store.open("dev_vol") == v, "it is cached until close")
+	store.close("dev_vol")
+	var w := store.open("dev_vol", false)
+	check(w != v and w.credits == Profile.STARTING_CREDITS, "after close a new volatile profile is made")
+	store.close("dev_vol")
