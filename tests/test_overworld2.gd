@@ -324,7 +324,7 @@ func test_gauge_and_hint() -> void:
 	m._refresh_hud()
 	check(m._hint.text.contains("Distress beacon: B"), "the beacon hint shows when dry")
 	check(m._fuel_fill.bg_color == SpaceMap.LOW_FUEL_COLOR, "the gauge stays red when dry")
-	check(m._credits.text == "CREDITS 500", "the credits show on the HUD")
+	check(m._credits.text == "CREDITS 500  HOLD 0", "the credits show on the HUD, with the hold's stack count (#161)")
 	await finish(m)
 
 

@@ -2514,12 +2514,18 @@ server derives the player id; a client never names one.
   The overworld and the raid are different scenes, so F (raid: use medkit) and the mouse button do not clash.
 - Every new label is 8 px and measured against 640x360 in `tests/test_flight.gd`.
 
-## Overworld slice 3 (#161): pirates, ship combat, boarding (in progress)
+## Overworld slice 3 (#161): pirates, ship combat, boarding
 
 Built from `docs/plans/161-overworld-pirates.md` (rev 4.2) with the plan's stated defaults for owner decisions D1-D12
-(unanswered by the owner, so the defaults are built; the owner changes them at playtest). Built and tested so far: the
-simulation and the Profile rules (`tests/test_pirates.gd`, `tests/test_pirates_profile.gd`). The SpaceMap wiring and the
-boarding scene are the remaining slices (see the PR body).
+(unanswered by the owner, so the defaults are built; the owner changes them at playtest). Tests: the simulation
+(`tests/test_pirates.gd`), the Profile rules (`tests/test_pirates_profile.gd`), the boarding scene
+(`tests/test_boarding.gd`) and the SpaceMap wiring (`tests/test_pirates_space.gd`).
+
+- **On the map:** `SpaceMap` draws the pirates (only those on screen, no edge markers) and their shots, and shows SHIELD
+  and HULL bars on the fuel row, `HOLD n` (stacks) on the credits row, and a red `ENGINES STALLED n.n s` at y 140
+  while stalled (hidden under the first-undock hint and the tow panel). The sector map and the tow panel pause combat.
+  `dock()` refuses while `SpaceCombat.can_dock()` is false. On `boarded` the ship parks with a full shield and one save
+  writes the ship and both in-progress flags before the boarding scene loads.
 
 - **Shield and hull** (`ShipHull`): the starter shuttle has shield 60 and hull 100, a pirate 30 and 40. A hit drains the
   shield first and spills into the hull. The shield regenerates 8 per second after 3 s without a hit.
