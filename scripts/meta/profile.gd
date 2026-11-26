@@ -157,6 +157,7 @@ static func load_profile(from_path := "") -> Profile:
 
 
 ## Copies an unreadable or newer-version save to `<src>.bak` (replacing an older one) so the next save() cannot destroy it.
+## An empty (0-byte) source holds nothing to recover, so it writes no .bak and an existing one survives byte-identical (#654).
 static func _keep_unreadable(src: String) -> void:
 	push_warning("Profile: %s is unreadable or from a newer build; keeping a copy as %s.bak and starting fresh" % [src, src])
 	var inp := FileAccess.open(src, FileAccess.READ)
@@ -164,6 +165,8 @@ static func _keep_unreadable(src: String) -> void:
 		return # could not read the original (transient error): never replace an earlier good .bak with nothing
 	var bytes := inp.get_buffer(inp.get_length())
 	inp.close()
+	if bytes.is_empty():
+		return # nothing to keep: never replace an earlier .bak (maybe a newer build's save) with a 0-byte copy
 	var out := FileAccess.open(src + ".bak", FileAccess.WRITE)
 	if out != null:
 		out.store_buffer(bytes)
