@@ -2489,8 +2489,7 @@ server derives the player id; a client never names one.
   analog (a half-pushed stick is a half-power jet).
 - **Keys and mouse are separate.** The hull keeps a fixed orientation (heading 0) and never turns. Only the **turret**
   follows the mouse (pad: the right stick, which holds its last aim) and fires on the left mouse button (pad: right
-  trigger). The turret's tracer bolts are cosmetic (no damage, 0.25 s cooldown): shooting at ships and pirates is the
-  pirates ticket (#161).
+  trigger). The turret fires a bolt every 0.25 s; since #161 a bolt deals 10 damage to a pirate (see Overworld slice 3).
 - **Inertia:** the four-jet ship has no drag and keeps its momentum, as in space.
 - **Flight assist** (toggle, **F**, pad A, which does nothing else in space; on by default; the HUD, top right, shows ON or OFF): with no key
   held on an axis, the jet that pushes against the motion fires by itself (visibly and audibly) just hard enough to stop
@@ -2514,3 +2513,41 @@ server derives the player id; a client never names one.
 - Actions (project.godot): `jet_up/down/left/right` (WASD, left stick), `ship_boost`, `flight_assist`, `ship_fire`.
   The overworld and the raid are different scenes, so F (raid: use medkit) and the mouse button do not clash.
 - Every new label is 8 px and measured against 640x360 in `tests/test_flight.gd`.
+
+## Overworld slice 3 (#161): pirates, ship combat, boarding
+
+Built from `docs/plans/161-overworld-pirates.md` (rev 4.2) with the plan's stated defaults for owner decisions D1-D12
+(unanswered by the owner, so the defaults are built; the owner changes them at playtest). Tests: the simulation
+(`tests/test_pirates.gd`), the Profile rules (`tests/test_pirates_profile.gd`), the boarding scene
+(`tests/test_boarding.gd`) and the SpaceMap wiring (`tests/test_pirates_space.gd`).
+
+- **On the map:** `SpaceMap` draws the pirates (only those on screen, no edge markers) and their shots, and shows SHIELD
+  and HULL bars on the fuel row, `HOLD n` (stacks) on the credits row, and a red `ENGINES STALLED n.n s` at y 140
+  while stalled (hidden under the first-undock hint and the tow panel). The sector map and the tow panel pause combat.
+  `dock()` refuses while `SpaceCombat.can_dock()` is false. On `boarded` the ship parks with a full shield and one save
+  writes the ship and both in-progress flags before the boarding scene loads.
+
+- **Shield and hull** (`ShipHull`): the starter shuttle has shield 60 and hull 100, a pirate 30 and 40. A hit drains the
+  shield first and spills into the hull. The shield regenerates 8 per second after 3 s without a hit.
+- **The stall:** the shield reaching 0 stalls the engines for 6 s (edge-triggered: it re-arms once the shield is above 0
+  again). No jet fires, flight assist included, no fuel burns and the ship coasts; the turret still fires. A stalled
+  ship cannot dock. The stall is not saved.
+- **Turret damage:** the #201 bolts deal 10 damage (they were cosmetic).
+- **Pirates** (`PirateShip`, `SpaceCombat`): 1-3 per sector visit at three anchors at least 900 px from every dock, never
+  within 300 px of the hub (D5). They roam 400 px around their anchor, chase a player within 500 px, give up past 750 px
+  and fire within 260 px (8 damage, 0.8 s cooldown). Speed 110 px/s against the player's 130, so flying away works.
+  **They aim to disable, not destroy (D12):** a target whose shield is 0 is not shot; the pirate closes in at 240 px/s
+  and boards when within 20 px of a stalled player. Pirates use the same shield and stall rule (D11): a stalled pirate
+  neither thrusts nor fires and cannot board. Pirates respawn every time the space map opens (D10).
+- **Outcomes** are decided in `SpaceCombat` (no input, no drawing), one latch per combat: hull 0 emits `ship_lost`, a
+  pirate docking emits `boarded` (2-4 boarders); `ship_lost` wins when both happen in one tick.
+- **The hold** (`Profile.hold`, saved as `hold`, empty when missing; the grid is the starter ship's hold) is at risk until
+  the ship docks at the hub (D1): an extract from a raid started at a derelict moves the bag into the hold (leftovers
+  stay in the bag), the pouch goes to the stash, and docking at the hub unloads the hold into the stash.
+- **A lost boarding** (D2, D7): the on-foot kit is lost like a death (the pouch is kept), then half the hold is lost at
+  random (a stack is one item, `ceil(stacks x 0.5)` stacks), the rest unloads into the stash, and the ship is back at the
+  hub with a full shield and hull. Quitting mid-boarding resolves the same way on the next launch. A won boarding keeps
+  the hold and adds the bag. The boarding timer is 5:00; time out means you win (D3).
+- **Hull 0** (D4, a stub: there is one ship type): the hold is emptied, the loadout is kept, and you respawn at the hub
+  in the same starter shuttle with a full hull, shield and fuel.
+- **Repairs** (D6): docking at the hub restores shield and hull free for now (paid repairs later, Q33).

@@ -165,6 +165,8 @@ func _process(delta: float) -> void:
 func _objective_hint() -> String:
 	if _raid == null or _raid.is_over() or _raid.current_zone != null:
 		return ""
+	if _raid.boarding and _raid.boarders_left > 0:
+		return "Repel the boarders (%d left)" % _raid.boarders_left
 	var names := _raid.revealed_extracts()
 	return "EXTRACT: " + ", ".join(names) if not names.is_empty() else "FIND AN EXTRACT"
 
