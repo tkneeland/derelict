@@ -335,6 +335,7 @@ func test_poll_does_nothing_when_dead_or_the_raid_is_over() -> void:
 	player.hp = 0.0
 	tp.poll()
 	check(tp.current == &"" and tp.pending.is_empty(), "a dead player (hp <= 0) triggers nothing on poll")
+	tp.profile.tutorial_seen.erase(&"low_hp") # independent of the dead case: low_hp is unseen here either way
 	player.hp = player.max_hp * 0.3
 	raid.outcome = Raid.Outcome.MIA
 	check(raid.is_over(), "the raid is over")
