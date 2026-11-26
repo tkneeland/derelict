@@ -36,6 +36,7 @@ func _initialize() -> void:
 	await test_hud_wiring()
 	await test_hint_and_map_labels_fit()
 	await test_markers_never_cover_the_undock_hint()
+	await test_nav_markers_refresh()
 	if FileAccess.file_exists(TMP):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("navmap tests: %d checks, %d failed" % [_checks, _failures])
@@ -435,3 +436,54 @@ func test_markers_do_not_overlap_each_other() -> void:
 					if ms[i].text_rect.intersects(ms[j].text_rect):
 						bad.append(Vector2(x, y))
 	check(pairs > 0 and bad.is_empty(), "no two marker texts overlap anywhere in the sector (%d pairs, %d overlapping, first at %s)" % [pairs, bad.size(), bad[0] if not bad.is_empty() else "-"])
+
+
+func test_nav_markers_refresh() -> void:
+	var ship := Vector2(0, 3000)
+	var fuel := ShipState.MAX_FUEL
+	var nm := NavMarkers.new()
+	check(nm.size == Vector2.ZERO and nm.markers.is_empty(), "fixture: a fresh NavMarkers has zero size and no markers")
+	nm.refresh(ship, fuel)
+	var want := NavMarkers.layout(ship, fuel, NavInfo.VIEW, &"")
+	check(not want.is_empty() and nm.markers == want, "refresh at zero size stores the NavInfo.VIEW layout (%d markers)" % nm.markers.size())
+	# A non-default size drives the layout.
+	var big := Vector2(960, 540)
+	nm.set_anchors_preset(Control.PRESET_TOP_LEFT) # full-rect anchors would override a set size and warn
+	nm.size = big
+	nm.refresh(ship, fuel)
+	check(nm.markers == NavMarkers.layout(ship, fuel, big, &""), "refresh uses the node's size when it is set")
+	check(nm.markers != want, "the 960x540 layout differs from the VIEW-sized one")
+	# The waypoint id is passed through: exactly that dock is marked.
+	nm.refresh(ship, fuel, &"derelict_a")
+	var wp_ids := []
+	for k in nm.markers:
+		if k.waypoint:
+			wp_ids.append(k.id)
+	check(wp_ids == [&"derelict_a"], "refresh with a waypoint marks exactly that dock (%s)" % [wp_ids])
+	var wp := marker_for(nm.markers, &"derelict_a")
+	check(wp.lines[0].begins_with("WP "), "the waypoint marker's name line starts with 'WP ' ('%s')" % wp.lines[0])
+	var others_plain := true
+	for k in nm.markers:
+		if k.id != &"derelict_a":
+			others_plain = others_plain and not k.waypoint and not k.lines[0].begins_with("WP ")
+	check(others_plain, "no other marker carries the waypoint tag")
+	# A second refresh replaces the markers.
+	nm.refresh(ship, fuel)
+	check(nm.markers.size() == want.size() and nm.markers == NavMarkers.layout(ship, fuel, big, &""), "a second refresh replaces the markers, no accumulation (%d)" % nm.markers.size())
+	nm.free()
+	# Drawing a non-empty list with an unreachable and a waypoint marker does not error.
+	var drawn := NavMarkers.new()
+	root.add_child(drawn)
+	drawn.refresh(ship, 1.0, &"derelict_a")
+	var has_low := false
+	var has_wp := false
+	for k in drawn.markers:
+		has_low = has_low or not k.reachable
+		has_wp = has_wp or k.waypoint
+	check(has_low and has_wp, "fixture: the drawn markers include an unreachable and a waypoint one")
+	drawn.queue_redraw()
+	await process_frame
+	await process_frame
+	check(is_instance_valid(drawn) and drawn.is_inside_tree(), "a rendered frame with those markers does not error")
+	drawn.queue_free()
+	await process_frame
