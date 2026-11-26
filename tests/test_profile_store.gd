@@ -132,6 +132,7 @@ func test_volatile(store: ProfileStore) -> void:
 
 ## A later save() must write the real file and leave the kept .bak untouched (#650), then round-trip through close/open.
 func test_bak_survives_save(store: ProfileStore) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir)) # standalone-safe: do not rely on an earlier test creating it
 	var cases := [
 		["dev_bak_junk", "{not json"],
 		["dev_bak_newer", JSON.stringify({"version": 999, "credits": 5})],
@@ -140,6 +141,9 @@ func test_bak_survives_save(store: ProfileStore) -> void:
 		var id: String = case[0]
 		var original: String = case[1]
 		var f := FileAccess.open(store.path_for(id), FileAccess.WRITE)
+		check(f != null, "%s: test can write the source file" % id)
+		if f == null:
+			continue
 		f.store_string(original)
 		f.close()
 		var bak := store.path_for(id) + ".bak"
