@@ -375,13 +375,12 @@ func test_step_paused_is_noop() -> void:
 	var start := p.position
 	for i in 120:
 		c.step(DT)
-	check(c.shots.size() == 1 and c.shots[0].pos == Vector2(2000, 2000) and is_equal_approx(c.shots[0].life, 1.0), "a paused step moves no shot")
+	check(c.shots.size() == 1 and c.shots[0].pos == Vector2(2000, 2000) and is_equal_approx(c.shots[0].life, 1.0), "a paused step moves no shot and spawns none")
 	check(p.position == start and p.state == PirateShip.State.ROAM, "a paused pirate does not think (position and state unchanged)")
-	check(c.shots.size() == 1, "a paused step spawns no shot even with a pirate in fire range")
 	c.paused = false
-	for i in 60:
+	for i in 30:
 		c.step(DT)
-	check(c.shots[0].pos != Vector2(2000, 2000) and p.position != start, "unpausing resumes the shot and the pirate")
+	check(not c.shots.is_empty() and c.shots[0].pos != Vector2(2000, 2000) and c.shots[0].damage == 8.0 and p.position != start, "unpausing resumes the shot and the pirate")
 	_free(c)
 
 
