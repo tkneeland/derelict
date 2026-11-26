@@ -178,8 +178,8 @@ func _build_hud() -> void:
 	_fuel_bar.add_theme_stylebox_override("background", back)
 	layer.add_child(_fuel_bar)
 	_fuel_bar.size = Vector2(100, 8) # after the overrides: the default theme's minimum is taller
-	_shield_bar = _make_bar(layer, "SHIELD", 140.0, Color(0.4, 0.6, 1.0), ShipHull.new().shield_max)
-	_hull_bar = _make_bar(layer, "HULL", 246.0, Color(0.85, 0.4, 0.3), ShipHull.new().hull_max)
+	_shield_bar = _make_bar(layer, "SHIELD", 140.0, Color(0.4, 0.6, 1.0), ship.hull_state.shield_max)
+	_hull_bar = _make_bar(layer, "HULL", 246.0, Color(0.85, 0.4, 0.3), ship.hull_state.hull_max)
 	_credits = Label.new()
 	_credits.position = Vector2(8, 20)
 	_credits.add_theme_font_size_override("font_size", 8)
@@ -367,7 +367,9 @@ func _refresh_hud() -> void:
 	_fuel_fill.bg_color = LOW_FUEL_COLOR if ship.is_low() else FUEL_COLOR
 	var profile := Profile.get_current()
 	_credits.text = "CREDITS %d  HOLD %d" % [profile.credits, profile.hold.items().size()]
+	_shield_bar.max_value = ship.hull_state.shield_max
 	_shield_bar.value = ship.hull_state.shield
+	_hull_bar.max_value = ship.hull_state.hull_max
 	_hull_bar.value = ship.hull_state.hull
 	_engines_label.text = "ENGINES STALLED %.1f s" % combat.stall_time()
 	_engines_label.visible = combat.engines_out() and not _undock_hint.visible and not _tow_panel.visible
