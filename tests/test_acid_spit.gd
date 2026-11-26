@@ -1,7 +1,9 @@
 extends SceneTree
 ## Direct headless AcidSpit tests (#621): constructor defaults, the pure launch_velocity arc maths and the gravity step.
 ## Run: godot --headless --path . -s tests/test_acid_spit.gd
-## AcidSpit is exercised on a bare instance outside the tree (no physics frames needed). Exits 1 on any failure.
+## Pure maths and constructor defaults use bare instances. The gravity-step and real-tick cases add a real AcidSpit to the
+## root (Projectile's super() ray-casts via get_world_2d()) and call _physics_process by hand, so no engine physics frames
+## run. Exits 1 on any failure.
 
 const G := 400.0
 const SPEED := 200.0
@@ -139,8 +141,11 @@ func test_gravity_step() -> void:
 
 
 ## Drive a real AcidSpit through `_physics_process(1/60)` ticks (the game's own semi-implicit Euler step) from `from`
-## towards `to` for `ticks` ticks. Returns {end, best_tick, best_dist}: where it ended and the tick of closest approach.
-func _drive(from: Vector2, to: Vector2, ticks: int) -> Dictionary:
+## towards `to` for `ticks` ticks, in a single run. Returns {end, best_tick, best_dist}: the position after `record_tick`
+## ticks (default: the last tick) and the tick of closest approach over the whole run.
+func _drive(from: Vector2, to: Vector2, ticks: int, record_tick: int = -1) -> Dictionary:
+	if record_tick < 0:
+		record_tick = ticks
 	var s := AcidSpit.new()
 	root.add_child(s)
 	s.gravity = G
@@ -148,21 +153,26 @@ func _drive(from: Vector2, to: Vector2, ticks: int) -> Dictionary:
 	s.global_position = from
 	var best_tick := 0
 	var best_dist := from.distance_to(to)
+	var end := from
 	for i in range(1, ticks + 1):
 		s._physics_process(1.0 / 60.0)
 		var d := s.global_position.distance_to(to)
 		if d < best_dist:
 			best_dist = d
 			best_tick = i
-	var end := s.global_position
-	s.free()
+		if i == record_tick:
+			end = s.global_position
+	if is_instance_valid(s):
+		s.free()
 	return {"end": end, "best_tick": best_tick, "best_dist": best_dist}
 
 
 ## Semi-implicit Euler at 60 Hz sags below the continuous parabola by about 0.5 * g * dt * t, so the glob lands a few
-## px low. Measured misses (G=400, SPEED=200): level 5.00px, uphill 5.00px, downhill 4.17px, dx=0 1.17px. TOLERANCE sits
-## just above the worst of them, while a wrong gravity term (e.g. dropping the 0.5) misses by tens of px.
-const TOLERANCE := 5.5
+## px low. Measured misses (G=400, SPEED=200): level 5.00px, uphill 5.00px, downhill 4.17px, dx=0 1.17px. Each case's
+## tolerance sits just above its own measured miss (arcs 5.5, dx=0 1.5), while a wrong gravity term (e.g. dropping the
+## 0.5) misses by tens of px.
+const ARC_TOLERANCE := 5.5
+const DX0_TOLERANCE := 1.5
 
 
 func test_real_tick_lands_near_target() -> void:
@@ -174,14 +184,13 @@ func test_real_tick_lands_near_target() -> void:
 		var to: Vector2 = targets[name]
 		var t := _flight_time(from, to, SPEED)
 		var n := int(round(t * 60.0))
-		var r := _drive(from, to, n)
+		# One longer run (30 extra ticks so the glob can pass the target); the landing is the position at tick n.
+		var r := _drive(from, to, n + 30, n)
 		var miss: float = (r.end as Vector2).distance_to(to)
 		print("measured miss %s: %.3f px" % [name, miss])
-		check(miss < TOLERANCE, "real ticks land within %.1fpx of %s target (miss %.2f)" % [TOLERANCE, name, miss])
-		# Closest approach (run a second of extra ticks so the glob can pass the target) is within one tick of t.
-		var extra := _drive(from, to, n + 30)
-		check(absf(float(extra.best_tick) - t * 60.0) <= 1.0,
-			"%s closest approach at tick %d, predicted %.1f" % [name, extra.best_tick, t * 60.0])
+		check(miss < ARC_TOLERANCE, "real ticks land within %.1fpx of %s target (miss %.2f)" % [ARC_TOLERANCE, name, miss])
+		check(absf(float(r.best_tick) - t * 60.0) <= 1.0,
+			"%s closest approach at tick %d, predicted %.1f" % [name, r.best_tick, t * 60.0])
 
 
 func test_real_tick_dx_zero() -> void:
@@ -190,8 +199,13 @@ func test_real_tick_dx_zero() -> void:
 		var v := AcidSpit.launch_velocity(from, to, SPEED, G)
 		check(v.x == 0.0, "dx=0 launch vx is exactly 0 (%s)" % to)
 		check(is_equal_approx(_flight_time(from, to, SPEED), AcidSpit.MIN_FLIGHT), "dx=0 flight time is MIN_FLIGHT")
-		var end: Vector2 = _drive(from, to, int(round(AcidSpit.MIN_FLIGHT * 60.0))).end
+		var t := _flight_time(from, to, SPEED)
+		var n := int(round(t * 60.0))
+		var r := _drive(from, to, n + 30, n)
+		var end: Vector2 = r.end
 		var miss := absf(end.y - to.y)
 		print("measured dx=0 miss %s: %.3f px" % [to, miss])
-		check(miss < TOLERANCE, "dx=0 reaches target height within %.1fpx (miss %.2f)" % [TOLERANCE, miss])
+		check(miss < DX0_TOLERANCE, "dx=0 reaches target height within %.1fpx (miss %.2f)" % [DX0_TOLERANCE, miss])
 		check(absf(end.x - from.x) < EPS, "dx=0 glob stays on the vertical line")
+		check(absf(float(r.best_tick) - t * 60.0) <= 1.0,
+			"dx=0 closest approach at tick %d, predicted %.1f" % [r.best_tick, t * 60.0])
