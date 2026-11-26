@@ -77,8 +77,7 @@ func unknown_def() -> ItemDef:
 func test_draw_null_and_unknown() -> void:
 	var ci := Control.new()
 	root.add_child(ci)
-	ItemIcons.draw(ci, null, Rect2(0, 0, 16, 16))
-	check(true, "draw with a null def is a no-op without error")
+	ItemIcons.draw(ci, null, Rect2(0, 0, 16, 16)) # returns before any draw call (a draw outside _draw would error); a SCRIPT ERROR here fails the run. The unknown-def crate is drawn for real in test_render.
 	check(ItemIcons.has_icon(&"mystery_crate") == false, "the unknown def has no dedicated icon")
 	ci.queue_free()
 
