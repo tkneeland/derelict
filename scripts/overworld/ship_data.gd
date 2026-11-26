@@ -30,7 +30,7 @@ static func get_ship(id: StringName) -> Dictionary:
 		GUNSHIP:
 			return {"id": GUNSHIP, "title": "Gunship", "scheme": SCHEME_FOUR_JET, "weight": 1.4, "module_slots": 3, "turret_seats": 3, "hold": Vector2i(8, 5)}
 		_:
-			return {"id": STARTER, "title": "Starter Shuttle", "scheme": SCHEME_FOUR_JET, "weight": 1.0, "module_slots": 2, "turret_seats": 1, "hold": Vector2i(6, 4)}
+			return {"id": STARTER, "title": "Starter Shuttle", "scheme": SCHEME_FOUR_JET, "weight": 1.0, "module_slots": 2, "turret_seats": 1, "hold": Vector2i(6, 4), "shield": 60, "hull": 100}
 
 
 static func starter() -> Dictionary:
