@@ -173,6 +173,7 @@ func test_mark_boarding_started_is_one_save() -> void:
 
 
 func test_quit_mid_boarding() -> void:
+	ShipState.last_notice = ""
 	var p := Profile.new()
 	for id in [&"ammo", &"bandage", &"medkit", &"frag", &"scrap", &"battery"]:
 		p.hold.auto_place(_stack(id))
@@ -183,10 +184,17 @@ func test_quit_mid_boarding() -> void:
 	check(relaunched.hold.items().is_empty() and relaunched.stash.items().size() == 3 and relaunched.loadout.items().is_empty(), "same end state as a lost boarding")
 	check(relaunched.ship["last_dock"] == "hub" and not relaunched.boarding_in_progress, "the ship is at the hub and the flag is cleared")
 	check(relaunched.abandoned_loss.size() >= 1, "abandoned_loss is filled for the summary")
+	check(ShipState.last_notice == "", "the profile itself never writes the static notice (the server resolves it too) (#631)")
+	check(relaunched.abandoned_hold_loss.size() == 3, "the lost hold stacks are recorded for Boot")
+	ShipState.last_notice = ""
+	Boot.apply_abandoned_notice(relaunched)
+	var names: Array[String] = []
+	for st in relaunched.abandoned_hold_loss:
+		names.append(st.def.name)
+	check(names.size() == 3 and ShipState.last_notice == "Pirates took from your hold: " + ", ".join(names), "Boot sets the full notice with the lost item names (#631): " + ShipState.last_notice)
+	ShipState.last_notice = ""
 	var stash_after := relaunched.stash.items().size()
 	check(not relaunched.resolve_abandoned_raid() and relaunched.stash.items().size() == stash_after, "a second call changes nothing")
-	check(ShipState.last_notice.begins_with("Pirates took from your hold: "), "an abandoned boarding that lost hold stacks sets the pirates notice (#631)")
-	ShipState.last_notice = ""
 
 
 func test_quit_mid_boarding_empty_hold_no_notice() -> void:
@@ -195,5 +203,6 @@ func test_quit_mid_boarding_empty_hold_no_notice() -> void:
 	p.mark_boarding_started(_ship_dict())
 	var relaunched := Profile.load_profile()
 	check(relaunched.resolve_abandoned_raid(), "an empty-hold boarding is still resolved")
+	Boot.apply_abandoned_notice(relaunched)
 	check(ShipState.last_notice == "", "no hold stacks lost leaves the notice untouched (#631)")
 	ShipState.last_notice = ""
