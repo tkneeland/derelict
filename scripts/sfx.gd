@@ -185,17 +185,20 @@ static func bool_or(v: Variant, default: bool) -> bool:
 	return v if v is bool else default
 
 
-## Applies the saved SFX volume, if any (called at start by main.gd).
+## Applies the saved SFX volume, if any (called at start by main.gd). A missing, wrong-typed or non-finite
+## sfx_volume_db leaves the current volume and mute state unchanged, like Settings.load_file (#605).
 static func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) != OK:
 		return
-	var db := finite_or(cfg.get_value("audio", "sfx_volume_db", 0.0), 0.0)
+	var db := finite_or(cfg.get_value("audio", "sfx_volume_db", NAN), NAN)
+	if is_nan(db):
+		return
 	if db <= MUTE_DB:
 		set_volume_db(MIN_VOLUME_DB)
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), true)
 	else:
-		set_volume_db(clampf(db, MIN_VOLUME_DB, 0.0))
+		set_volume_db(db)
 
 
 ## Starts a looping sound on `bus` (#330). One voice per sound: starting a sound that already loops does nothing, so

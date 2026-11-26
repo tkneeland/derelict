@@ -473,6 +473,36 @@ func _settings_from(values: Dictionary) -> Node:
 	return s
 
 
+## ConfigFile.set_value(key, null) erases the key, so null must be written as raw cfg text (#605).
+func _test_raw_null_values() -> void:
+	_clean()
+	var f := FileAccess.open(TEST_PATH, FileAccess.WRITE)
+	f.store_string("[audio]\nmaster_volume=null\nambience_volume=null\nambience=null\nsfx_volume_db=null\n[video]\nshake_intensity=null\nfullscreen=null\ninteger_scale=null\ndamage_numbers=null\nscreen_shake=null\n")
+	f.close()
+	var s: Node = SettingsScript.new()
+	s.path = TEST_PATH
+	s.master = 0.4
+	s.ambience = 0.3
+	s.shake_intensity = 0.2
+	s.fullscreen = true
+	s.integer_scale = false
+	s.damage_numbers = false
+	Sfx.set_volume_db(-12.0)
+	s.load_file()
+	check(is_equal_approx(s.master, 0.4) and is_equal_approx(s.ambience, 0.3) and is_equal_approx(s.shake_intensity, 0.2),
+			"raw null: Settings numbers keep their current values")
+	check(s.fullscreen and not s.integer_scale and not s.damage_numbers, "raw null: Settings booleans keep their current values")
+	check(is_equal_approx(s.sfx, s.sfx_from_bus()), "raw null: Settings sfx keeps the current volume")
+	s.free()
+	Ambience.volume = 0.5
+	Ambience.enabled = false
+	Ambience.load_settings()
+	check(is_equal_approx(Ambience.volume, 0.5) and not Ambience.enabled, "raw null: Ambience keeps the current values")
+	Sfx.set_volume_db(-12.0)
+	Sfx.load_settings()
+	check(Sfx.volume_db() == -12.0 and not Sfx.is_muted(), "raw null: Sfx keeps -12 dB")
+
+
 func test_malformed_settings_recover() -> void:
 	var was_muted := Sfx.is_muted()
 	var was_db := Sfx.volume_db()
@@ -486,16 +516,19 @@ func test_malformed_settings_recover() -> void:
 		check(is_equal_approx(s.sfx, s.sfx_from_bus()), "Settings: %s sfx_volume_db keeps the current sfx" % label)
 		s.free()
 		_write_cfg({"audio/ambience_volume": bad, "audio/ambience": bad})
-		Ambience.volume = 1.0
-		Ambience.enabled = true
+		Ambience.volume = 0.5
+		Ambience.enabled = false
 		Ambience.load_settings()
-		check(is_equal_approx(Ambience.volume, 1.0) and Ambience.enabled, "Ambience: %s keeps its defaults" % label)
+		# `true` is a valid bool for the ambience toggle, so it legitimately enables it.
+		check(is_equal_approx(Ambience.volume, 0.5) and Ambience.enabled == (bad is bool and bad), "Ambience: %s keeps the current values" % label)
 		_write_cfg({"audio/sfx_volume_db": bad})
 		Sfx.set_volume_db(-12.0)
 		Sfx.load_settings()
-		var v := Sfx.volume_db()
-		check(is_finite(v) and v >= Sfx.MIN_VOLUME_DB and v <= 0.0 and not Sfx.is_muted(),
-				"Sfx: %s stays in range and audible (got %.1f)" % [label, v])
+		check(Sfx.volume_db() == -12.0 and not Sfx.is_muted(), "Sfx: %s keeps -12 dB (got %.1f)" % [label, Sfx.volume_db()])
+		Sfx.set_volume_db(-12.0)
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(Sfx.BUS), true)
+		Sfx.load_settings()
+		check(Sfx.is_muted(), "Sfx: %s keeps a muted bus muted" % label)
 	var bad_bools: Array = ["yes", 1, 0.0, [true], {"a": true}, null]
 	for bad in bad_bools:
 		var label := var_to_str(bad).replace("\n", " ")
@@ -530,6 +563,7 @@ func test_malformed_settings_recover() -> void:
 	_write_cfg({"audio/sfx_volume_db": -1000.0})
 	Sfx.load_settings()
 	check(Sfx.is_muted(), "Sfx: below MUTE_DB still mutes")
+	_test_raw_null_values()
 	# A file with none of our sections keeps every default.
 	_clean()
 	var only_other := ConfigFile.new()
