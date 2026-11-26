@@ -8,17 +8,15 @@ var _failures := 0
 var _checks := 0
 
 
-## Mirrors the gauge's draw gate with a flag: the gauge only reaches its draw calls when this subclass's super._draw()
-## is allowed through, so the subclass records whether the real gauge would have drawn (the gate is player != null and
-## battery.fitted). The real _draw still runs underneath, so a draw that errors headless fails the test.
-class ProbeGauge:
-	extends BatteryGauge
-	var draws := 0
+## Counts is_low() calls: the real BatteryGauge._draw reaches it (via bar_color, not swapping) only after its
+## player/fitted gate, so the counter observes the real draw path.
+class ProbeBattery:
+	extends FlashlightBattery
+	var low_calls := 0
 
-	func _draw() -> void:
-		if player != null and player.battery.fitted:
-			draws += 1
-		super._draw()
+	func is_low() -> bool:
+		low_calls += 1
+		return super.is_low()
 
 
 func _initialize() -> void:
@@ -60,8 +58,9 @@ func test_bar_color() -> void:
 	p.battery.charge = 1.0
 	check(BatteryGauge.bar_color(p) == Color(0.3, 1.0, 0.5), "bar: 1.0 is green")
 	p.battery.charge = 0.05
-	p.battery.swapping = true
 	check(p.battery.is_low(), "0.05 charge is low")
+	check(BatteryGauge.bar_color(p) == Color(1, 0.35, 0.3), "bar: low charge, not swapping, is red")
+	p.battery.swapping = true
 	check(BatteryGauge.bar_color(p) == Color(1, 0.8, 0.3), "bar: mid-swap colour wins even at low charge")
 	p.free()
 
@@ -104,23 +103,26 @@ func test_cell_rect() -> void:
 
 func test_unfitted_draws_nothing() -> void:
 	var p := make_player(0.5)
-	var g := ProbeGauge.new()
+	var b := ProbeBattery.new()
+	b.charge = 0.5
+	p.battery = b
+	var g := BatteryGauge.new()
 	g.player = p
 	root.add_child(p)
 	root.add_child(g)
-	p.battery.fitted = false
+	b.fitted = false
 	await process_frame
 	await process_frame
-	check(g.draws == 0, "gauge: an unfitted battery does not draw")
-	p.battery.fitted = true
+	check(b.low_calls == 0, "gauge: an unfitted battery does not draw")
+	b.fitted = true
 	await process_frame
 	await process_frame
-	check(g.draws > 0, "gauge: a fitted battery draws")
+	check(b.low_calls > 0, "gauge: a fitted battery draws")
 	g.player = null
-	var before := g.draws
+	var before := b.low_calls
 	await process_frame
 	await process_frame
-	check(g.draws == before, "gauge: no player does not draw")
+	check(b.low_calls == before, "gauge: no player does not draw")
 	g.queue_free()
 	p.queue_free()
 	await process_frame
