@@ -32,6 +32,12 @@ func _initialize() -> void:
 	await test_prompts_show_one_at_a_time_and_once()
 	test_explainers_chain_behind_their_prompt_one_at_a_time()
 	test_follow_ups_lost_to_an_early_raid_end_show_later()
+	test_a_prompt_auto_dismisses_after_show_time()
+	test_low_hp_jumps_the_queue_and_others_append()
+	test_trigger_rejects_unknown_showing_and_pending_ids()
+	test_poll_does_nothing_when_dead_or_the_raid_is_over()
+	test_extract_is_not_dismissed_by_an_action_and_idle_ignores_events()
+	test_a_device_change_rewords_the_prompt()
 	await test_situations_trigger_their_prompts_once()
 	await test_the_guided_raid_ends_into_normal_flow()
 	await test_debug_skip_is_gated()
@@ -264,6 +270,118 @@ func test_follow_ups_lost_to_an_early_raid_end_show_later() -> void:
 	_dismiss_all(next)
 	check(p.has_seen_prompt(&"loot_risk") and not next.trigger(&"crate"), "all explainers get delivered, then it stops")
 	next.free()
+
+
+## A fresh profile and a prompts node in the tree with the opening "move" prompt (and its follow-up) cleared.
+func _idle_prompts() -> TutorialPrompts:
+	var tp := TutorialPrompts.new()
+	tp.setup(new_player_profile())
+	root.add_child(tp)
+	_dismiss_all(tp)
+	return tp
+
+
+func test_a_prompt_auto_dismisses_after_show_time() -> void:
+	var tp := _idle_prompts()
+	tp.trigger(&"ladder")
+	tp.trigger(&"extract")
+	check(tp.current == &"ladder" and tp.pending == [&"extract"] and tp._left == TutorialPrompts.SHOW_TIME,
+		"a shown prompt starts with SHOW_TIME left and the next waits")
+	tp._physics_process(TutorialPrompts.SHOW_TIME - 0.5)
+	check(tp.current == &"ladder" and tp._left == 0.5, "just before SHOW_TIME the prompt is still showing")
+	tp._physics_process(0.5)
+	check(tp.current == &"extract" and tp.pending.is_empty(), "at SHOW_TIME it goes away and the next pending prompt shows")
+	check(tp._left == TutorialPrompts.SHOW_TIME, "the timer resets to SHOW_TIME for the next prompt")
+	tp._physics_process(TutorialPrompts.SHOW_TIME - 0.5)
+	check(tp.current == &"extract", "the next prompt gets its own full SHOW_TIME")
+	tp._physics_process(0.5)
+	check(tp.current == &"", "and auto-dismisses with nothing waiting")
+	tp.free()
+
+
+func test_low_hp_jumps_the_queue_and_others_append() -> void:
+	var tp := _idle_prompts()
+	tp.trigger(&"ladder")
+	tp.trigger(&"extract")
+	tp.trigger(&"enemy")
+	check(tp.pending == [&"extract", &"enemy", &"enemy_armor", &"durability"], "other prompts are appended in order (%s)" % [tp.pending])
+	check(tp.trigger(&"low_hp") and tp.current == &"ladder" and tp.pending[0] == &"low_hp", "low HP goes to the front of pending")
+	check(tp.pending.slice(1) == [&"extract", &"enemy", &"enemy_armor", &"durability"], "and the rest keep their order behind it")
+	tp.dismiss()
+	check(tp.current == &"low_hp", "so it shows next")
+	tp.free()
+
+
+func test_trigger_rejects_unknown_showing_and_pending_ids() -> void:
+	var tp := _idle_prompts()
+	check(not tp.trigger(&"no_such_prompt") and tp.current == &"" and tp.pending.is_empty(), "an unknown id is rejected with no change")
+	tp.trigger(&"ladder")
+	tp.trigger(&"extract")
+	check(not tp.trigger(&"ladder") and tp.current == &"ladder" and tp.pending == [&"extract"], "the id currently showing is rejected")
+	check(not tp.trigger(&"extract") and tp.pending == [&"extract"], "an id already pending is rejected without queueing it twice")
+	tp.free()
+
+
+func test_poll_does_nothing_when_dead_or_the_raid_is_over() -> void:
+	var tp := _idle_prompts()
+	var player: Player = load("res://scenes/player.tscn").instantiate()
+	var raid := Raid.new() # not in the tree: only its run state is read
+	tp.setup(tp.profile, player, null, raid)
+	player.hp = player.max_hp * 0.3
+	tp.poll()
+	check(tp.current == &"low_hp", "a living player at low HP triggers the meds prompt on poll")
+	_dismiss_all(tp)
+	tp.profile.tutorial_seen.erase(&"low_hp")
+	player.hp = 0.0
+	tp.poll()
+	check(tp.current == &"" and tp.pending.is_empty(), "a dead player (hp <= 0) triggers nothing on poll")
+	tp.profile.tutorial_seen.erase(&"low_hp") # independent of the dead case: low_hp is unseen here either way
+	player.hp = player.max_hp * 0.3
+	raid.outcome = Raid.Outcome.MIA
+	check(raid.is_over(), "the raid is over")
+	tp.poll()
+	check(tp.current == &"" and tp.pending.is_empty(), "poll triggers nothing once the raid is over, even at low HP")
+	tp.free()
+	raid.free()
+	player.free()
+
+
+func test_extract_is_not_dismissed_by_an_action_and_idle_ignores_events() -> void:
+	var tp := _idle_prompts()
+	check(not tp.handle_event(action(&"jump")), "with no current prompt handle_event returns false")
+	tp.trigger(&"extract")
+	check(tp.current == &"extract", "the extract prompt shows")
+	var any := false
+	for a in [&"jump", &"interact", &"fire", &"move_left", &"use_med", &"inventory"]:
+		any = any or tp.handle_event(action(a))
+	check(not any and tp.current == &"extract", "no action press dismisses the extract prompt (it has no dismissing actions)")
+	tp.free()
+
+
+func test_a_device_change_rewords_the_prompt() -> void:
+	var was := InputDevice.current
+	InputDevice.current = InputDevice.KBM
+	var tp := TutorialPrompts.new()
+	tp.setup(new_player_profile())
+	root.add_child(tp)
+	_dismiss_all(tp)
+	tp.trigger(&"crate")
+	var label: Label = tp._label
+	var kbm := TutorialPrompts.text_for(&"crate", false)
+	var pad := TutorialPrompts.text_for(&"crate", true)
+	check(kbm != pad, "the crate prompt reads differently on keyboard and on pad")
+	check(label.text.begins_with(kbm), "the label shows the keyboard wording")
+	var shown_count := [0]
+	tp.shown.connect(func(_id: StringName) -> void: shown_count[0] += 1)
+	InputDevice.current = InputDevice.PAD
+	InputDevice.hub.device_changed.emit(InputDevice.PAD)
+	check(label.text.begins_with(pad) and not label.text.begins_with(kbm), "a device change re-words the label for the pad")
+	check(tp.current == &"crate" and shown_count[0] == 0, "with no re-trigger: the same prompt is still showing")
+	InputDevice.current = InputDevice.KBM
+	InputDevice.hub.device_changed.emit(InputDevice.KBM)
+	check(label.text.begins_with(kbm), "and back to the keyboard wording")
+	tp.free()
+	InputDevice.current = was
 
 
 func _dismiss_all(tp: TutorialPrompts) -> void:
