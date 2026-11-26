@@ -14,6 +14,7 @@ func _initialize() -> void:
 	test_prepare_and_repair()
 	test_from_dict_clamp()
 	test_from_dict_fallback()
+	test_from_dict_regen_wait()
 	test_from_dict_stall_arm()
 	print("ship hull tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -114,18 +115,28 @@ func test_prepare_and_repair() -> void:
 	check(h.shield == 60.0, "prepare_for_boarding refills the shield")
 	check(h.stall_left == 0.0 and not h.is_stalled(), "prepare_for_boarding clears the stall")
 	check(is_equal_approx(h.hull, 70.0), "prepare_for_boarding keeps the hull")
-	h.take_hit(5.0)
-	h.prepare_for_boarding()
-	h.step(0.5)
-	check(h.shield == 60.0, "prepare_for_boarding clears the regen wait (no pending delay)")
+	# Stalled (stall armed=false) before prepare: prepare must re-arm so the next break stalls again.
 	h.take_hit(60.0)
-	check(is_equal_approx(h.stall_left, ShipHull.STALL_TIME), "prepare_for_boarding re-arms the stall")
+	check(is_equal_approx(h.stall_left, ShipHull.STALL_TIME), "prepare_for_boarding re-arms the stall (next break stalls)")
+	var w := ShipHull.new(60.0, 100.0)
+	w.take_hit(5.0)
+	check(is_equal_approx(w._regen_wait, ShipHull.REGEN_DELAY), "setup: a hit starts the regen wait")
+	w.prepare_for_boarding()
+	check(w._regen_wait == 0.0, "prepare_for_boarding clears the regen wait")
+	w.take_hit(1.0)
+	w.prepare_for_boarding()
+	w.take_hit(0.0)
+	check(w.shield == 60.0 and w._regen_wait == 0.0, "no pending delay after prepare, even after a zero hit")
 	h.repair()
 	check(h.shield == 60.0 and h.hull == 100.0 and h.stall_left == 0.0, "repair refills shield and hull and clears the stall")
+	h.take_hit(60.0)
+	check(is_equal_approx(h.stall_left, ShipHull.STALL_TIME) and is_equal_approx(h.hull, 100.0), "a repaired ship stalls again when its shield breaks")
 	h.take_hit(160.0)
 	check(h.is_destroyed(), "setup: destroyed")
 	h.restore()
 	check(h.shield == 60.0 and h.hull == 100.0 and h.stall_left == 0.0 and not h.is_destroyed(), "restore revives a destroyed ship at full")
+	h.take_hit(60.0)
+	check(is_equal_approx(h.stall_left, ShipHull.STALL_TIME), "a restored ship stalls again when its shield breaks")
 
 
 func test_from_dict_clamp() -> void:
@@ -157,6 +168,20 @@ func test_from_dict_fallback() -> void:
 	check(h.shield == 20.0 and h.hull == 100.0, "each field falls back on its own")
 	h.from_dict({"shield": "x", "hull": 30.0})
 	check(h.shield == 60.0 and h.hull == 30.0, "a bad shield does not affect a good hull")
+
+
+func test_from_dict_regen_wait() -> void:
+	var h := ShipHull.new(60.0, 100.0)
+	h.take_hit(10.0)
+	h.from_dict({"shield": 10, "hull": 50})
+	h.step(0.1)
+	check(is_equal_approx(h.shield, 10.0 + ShipHull.REGEN_RATE * 0.1), "from_dict clears the regen wait: shield regens on the next step")
+	h.step(0.25)
+	check(is_equal_approx(h.shield, 10.0 + ShipHull.REGEN_RATE * 0.35), "a sub-second step regens proportionally")
+	var q := ShipHull.new(60.0, 100.0)
+	q.from_dict({"shield": 30.0, "hull": 100.0})
+	q.step(0.25)
+	check(is_equal_approx(q.shield, 30.0 + ShipHull.REGEN_RATE * 0.25), "step(0.25) adds 2 shield")
 
 
 func test_from_dict_stall_arm() -> void:
