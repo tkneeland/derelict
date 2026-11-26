@@ -14,6 +14,7 @@ var _checks := 0
 func _initialize() -> void:
 	await process_frame
 	test_defaults()
+	test_arc_simulation_hits_target()
 	test_lands_on_target()
 	test_close_target_uses_min_flight()
 	test_faster_speed_shortens_flight_to_floor()
@@ -39,11 +40,47 @@ func _land(from: Vector2, v: Vector2, t: float, g: float) -> Vector2:
 	return from + v * t + Vector2(0.0, 0.5 * g * t * t)
 
 
+## Independent arc: step the ballistic motion (velocity Verlet, exact for constant gravity) for up to `max_t` seconds and
+## return the closest the glob ever gets to `to`. Shares no flight-time formula with launch_velocity.
+func _closest_approach(from: Vector2, v0: Vector2, to: Vector2, g: float, max_t: float) -> float:
+	var dt := 1.0 / 240.0
+	var p := from
+	var v := v0
+	var best := p.distance_to(to)
+	for i in int(max_t / dt):
+		p += v * dt + Vector2(0.0, 0.5 * g * dt * dt)
+		v.y += g * dt
+		best = minf(best, p.distance_to(to))
+	return best
+
+
+func test_arc_simulation_hits_target() -> void:
+	var from := Vector2(100, 100)
+	var targets := {
+		"right": Vector2(400, 100), "left": Vector2(-200, 120),
+		"above": Vector2(300, -80), "below": Vector2(250, 300), "close": Vector2(110, 140),
+	}
+	for name in targets:
+		var to: Vector2 = targets[name]
+		var v := AcidSpit.launch_velocity(from, to, SPEED, G)
+		var miss := _closest_approach(from, v, to, G, 3.0)
+		check(miss < 2.0, "simulated arc passes within 2px of target %s (closest %.2f)" % [name, miss])
+	# A different gravity must give a different arc: the sim at the wrong g misses.
+	var to2 := Vector2(400, 100)
+	var v2 := AcidSpit.launch_velocity(from, to2, SPEED, G)
+	check(_closest_approach(from, v2, to2, G * 2.0, 3.0) > 5.0, "arc solved for g does not hit under 2g")
+
+
 func test_defaults() -> void:
 	var s := AcidSpit.new()
 	check(is_equal_approx(s.max_life, 3.0), "default max_life is 3.0")
 	check(s.color == AcidSpit.COLOR, "default color is AcidSpit.COLOR")
 	check(is_equal_approx(s.gravity, 400.0), "default gravity is 400.0")
+	# hit_mask: AcidSpit inherits Projectile's world+enemy default (mob shooters retarget it to world+player on spawn).
+	check(s.hit_mask == Projectile.HIT_MASK, "default hit_mask is Projectile.HIT_MASK")
+	check(s.hit_mask & Layers.WORLD != 0, "default hit_mask includes WORLD")
+	check(s.hit_mask & Layers.ENEMY != 0, "default hit_mask includes ENEMY")
+	check(s.hit_mask & Layers.PLAYER == 0, "default hit_mask excludes PLAYER")
 	s.free()
 
 
@@ -89,9 +126,11 @@ func test_gravity_step() -> void:
 	# Projectile's super() ray-casts via get_world_2d(), so a bare instance needs the (empty) root world: add it to the tree.
 	var s := AcidSpit.new()
 	root.add_child(s)
-	s.global_position = Vector2(5000, 5000) # far from any map geometry
-	s.velocity = Vector2(50, -100)
+	var spawn := Vector2(5000, 5000) # far from any map geometry
+	s.setup(spawn, spawn, Vector2(50, -100), 0.0, [])
+	s.global_position = spawn
 	s._physics_process(0.1)
 	check(is_equal_approx(s.velocity.y, -100.0 + s.gravity * 0.1), "_physics_process adds gravity * delta to velocity.y")
 	check(is_equal_approx(s.velocity.x, 50.0), "_physics_process leaves velocity.x alone")
+	check(s.global_position.distance_to(spawn + s.velocity * 0.1) < 0.01, "step moves from the spawn point by the post-gravity velocity")
 	s.free()
