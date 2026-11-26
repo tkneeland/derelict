@@ -19,6 +19,7 @@ func _initialize() -> void:
 	test_missing_and_corrupt(store)
 	test_volatile(store)
 	test_bak_survives_save(store)
+	test_tmp_rescue(store)
 	_wipe()
 	print("profile store tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -164,3 +165,68 @@ func test_bak_survives_save(store: ProfileStore) -> void:
 		check(q != null and q.credits == 4321, "%s: close then open reads the saved value back" % id)
 		check(FileAccess.get_file_as_bytes(bak) == original.to_utf8_buffer(), "%s: .bak unchanged after the reopen" % id)
 		store.close(id)
+
+
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(text)
+		f.close()
+
+
+func _profile_json(credits: int) -> String:
+	var p := Profile.new()
+	p.credits = credits
+	return JSON.stringify(p.to_dict())
+
+
+## Profile.load_profile's .tmp rescue (#655): a missing main file with a leftover .tmp.
+func test_tmp_rescue(store: ProfileStore) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	# 1. valid .tmp, no main: loaded and promoted.
+	var main := store.path_for("dev_rescue")
+	_write(main + ".tmp", _profile_json(4242))
+	var p := Profile.load_profile(main)
+	check(p.credits == 4242, "rescue: a valid .tmp with no main file loads its data")
+	check(FileAccess.file_exists(main), "rescue: the .tmp is promoted to the main file")
+	check(not FileAccess.file_exists(main + ".tmp"), "rescue: the .tmp is gone after promotion")
+	check(not FileAccess.file_exists(main + ".bak"), "rescue: a clean promotion writes no .bak")
+	check(Profile.load_profile(main).credits == 4242, "rescue: a second load reads the promoted file")
+
+	# 2. invalid JSON in .tmp: fresh profile, main not created.
+	var bad := store.path_for("dev_rescue_junk")
+	_write(bad + ".tmp", "{not json")
+	var f1 := Profile.load_profile(bad)
+	check(f1.credits == Profile.STARTING_CREDITS and not f1.tutorial_done, "rescue: junk .tmp gives a fresh profile")
+	check(not FileAccess.file_exists(bad), "rescue: junk .tmp is not promoted")
+	check(FileAccess.file_exists(bad + ".tmp"), "rescue: junk .tmp is left in place")
+
+	# 3. valid JSON but not a valid profile (bad version, and a non-dict).
+	for case in [["dev_rescue_ver", JSON.stringify({"version": 999, "credits": 5})], ["dev_rescue_arr", "[1,2]"]]:
+		var id: String = case[0]
+		var pth := store.path_for(id)
+		_write(pth + ".tmp", case[1])
+		var f2 := Profile.load_profile(pth)
+		check(f2.credits == Profile.STARTING_CREDITS, "rescue: %s .tmp gives a fresh profile" % id)
+		check(not FileAccess.file_exists(pth), "rescue: %s .tmp is not promoted" % id)
+		check(FileAccess.file_exists(pth + ".tmp"), "rescue: %s .tmp is left in place" % id)
+
+	# 4. leftover .tmp beside a valid main: main wins, .tmp untouched.
+	var both := store.path_for("dev_rescue_both")
+	_write(both, _profile_json(111))
+	_write(both + ".tmp", _profile_json(999))
+	check(Profile.load_profile(both).credits == 111, "rescue: a leftover .tmp beside a valid main is ignored")
+	check(FileAccess.file_exists(both + ".tmp"), "rescue: the ignored .tmp is left alone")
+
+	# 5. failed promotion, forced by a directory at the main path (file_exists is false for it, rename onto it fails).
+	var blocked := store.path_for("dev_rescue_blocked")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(blocked))
+	_write(blocked + ".tmp", _profile_json(3030))
+	var p5 := Profile.load_profile(blocked)
+	check(not FileAccess.file_exists(blocked), "rescue: promotion onto a blocked path fails (no file at main)")
+	check(p5.credits == 3030, "rescue: failed promotion still loads from the .tmp")
+	check(FileAccess.file_exists(blocked + ".bak"), "rescue: failed promotion keeps a .bak copy")
+	var bak = JSON.parse_string(FileAccess.get_file_as_string(blocked + ".bak"))
+	check(typeof(bak) == TYPE_DICTIONARY and int(bak.get("credits", -1)) == 3030, "rescue: the .bak holds the rescued profile")
+	check(FileAccess.file_exists(blocked + ".tmp"), "rescue: the .tmp is still there after a failed promotion")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocked))
