@@ -12,6 +12,7 @@ func _initialize() -> void:
 	Profile.save_path = TMP
 	_cleanup()
 	test_boot_routing()
+	test_boot_net_decision()
 	test_flag_round_trips_and_defaults_false()
 	test_abandoned_raid_is_a_death()
 	test_flag_cleared_on_extract()
@@ -58,6 +59,26 @@ func test_boot_routing() -> void:
 	check(Boot.route(false) == "res://scenes/main.tscn", "first launch goes straight into a raid")
 	check(Boot.profile_path_for("headless") == "user://profile_headless.json", "headless runs use their own profile, never the player's")
 	check(Boot.profile_path_for("macOS") == Profile.save_path, "windowed runs keep the normal profile path")
+
+
+## #636 (#197): bad launch flags never take single-player down, but a dedicated --server with bad flags exits loud.
+## Inputs come from NetLaunch.parse so they track its dictionary shape.
+func test_boot_net_decision() -> void:
+	var bad_server := NetLaunch.parse(PackedStringArray(["--server", "--port", "0"]), false)
+	check(bad_server.mode == NetLaunch.Mode.SERVER and bad_server.error != "", "setup: bad server flags parse as SERVER with an error")
+	check(Boot.net_decision(bad_server) == "exit", "a dedicated server with bad flags exits")
+	var bad_client := NetLaunch.parse(PackedStringArray(["--connect", "host", "--port", "0"]), false)
+	check(bad_client.mode == NetLaunch.Mode.CLIENT and bad_client.error != "", "setup: bad client flags parse as CLIENT with an error")
+	check(Boot.net_decision(bad_client) == "offline", "a client with bad flags falls back to offline")
+	var bad_offline := NetLaunch.parse(PackedStringArray(["--port", "0"]), false)
+	check(bad_offline.mode == NetLaunch.Mode.OFFLINE and bad_offline.error != "", "setup: bad flags without a mode parse as OFFLINE with an error")
+	check(Boot.net_decision(bad_offline) == "offline", "offline with bad flags stays offline")
+	var offline := NetLaunch.parse(PackedStringArray([]), false)
+	check(offline.error == "" and Boot.net_decision(offline) == "offline", "no flags start single-player")
+	var server := NetLaunch.parse(PackedStringArray(["--server"]), false)
+	check(server.error == "" and Boot.net_decision(server) == "net", "a good --server starts the net raid")
+	var client := NetLaunch.parse(PackedStringArray(["--connect", "host"]), false)
+	check(client.error == "" and Boot.net_decision(client) == "net", "a good --connect starts the net raid")
 
 
 func test_flag_round_trips_and_defaults_false() -> void:
