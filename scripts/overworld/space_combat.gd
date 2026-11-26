@@ -68,6 +68,16 @@ func can_dock() -> bool:
 	return outcome == Outcome.NONE and not ship.hull_state.is_stalled()
 
 
+## The player's engines are out (the HUD and the dock rule read this, never the hull's own fields).
+func engines_out() -> bool:
+	return ship != null and ship.hull_state.is_stalled()
+
+
+## Seconds of stall left (0 when the engines work).
+func stall_time() -> float:
+	return 0.0 if ship == null else ship.hull_state.stall_left
+
+
 func step(delta: float) -> void:
 	if paused or outcome != Outcome.NONE or ship == null:
 		return

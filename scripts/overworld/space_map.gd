@@ -12,6 +12,10 @@ const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
 ## How long the first-undock hint stays up (#203).
 const UNDOCK_HINT_SECONDS := 12.0
 const UNDOCK_HINT_Y := 120.0
+## Pirates (#161): the ENGINES STALLED text sits below the undock hint; the shield and hull bars share the fuel row.
+const STALL_TEXT_Y := 140.0
+const BAR_WIDTH := 50.0
+const PIRATE_COLOR := Color(0.85, 0.25, 0.25)
 
 ## Four-jet flight (#201): flame look, jet loop volume, and the aim reticle.
 const JET_SILENT_DB := -80.0
@@ -36,6 +40,13 @@ var scene_changer := Callable()
 ## add_child to pin the release branch. It can only turn the feature off.
 var debug_build := OS.is_debug_build()
 var rng := RandomNumberGenerator.new()
+## Pirates and ship combat (#161): the sim lives in SpaceCombat; this scene draws it and reacts to its signals.
+var combat: SpaceCombat
+## Where the ship was when a boarding began (tests read it; the win puts you back here).
+var boarded_at := Vector2.ZERO
+var _shield_bar: ProgressBar
+var _hull_bar: ProgressBar
+var _engines_label: Label
 var _fuel_bar: ProgressBar
 var _fuel_fill := StyleBoxFlat.new()
 var _hint: Label
@@ -89,10 +100,18 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	add_child(camera)
 	camera.position = ship.position
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 157
+	var star_rng := RandomNumberGenerator.new()
+	star_rng.seed = 157
 	for i in 260:
-		_stars.append(Vector2(rng.randf() * Sector.SIZE.x, rng.randf() * Sector.SIZE.y))
+		_stars.append(Vector2(star_rng.randf() * Sector.SIZE.x, star_rng.randf() * Sector.SIZE.y))
+	rng.randomize()
+	combat = SpaceCombat.new()
+	combat.name = "SpaceCombat"
+	combat.setup(ship, rng)
+	add_child(combat)
+	combat.boarded.connect(_on_boarded)
+	combat.ship_lost.connect(_on_ship_lost)
+	combat.spawn_pirates(ship.position) # pirates respawn on every map open (D10)
 	_build_hud()
 	_build_jet_sound()
 	Sfx.loop_start(PAD, PAD_DB, Ambience.BUS) # the space synth pad (#330): this scene only
@@ -159,6 +178,8 @@ func _build_hud() -> void:
 	_fuel_bar.add_theme_stylebox_override("background", back)
 	layer.add_child(_fuel_bar)
 	_fuel_bar.size = Vector2(100, 8) # after the overrides: the default theme's minimum is taller
+	_shield_bar = _make_bar(layer, "SHIELD", 140.0, Color(0.4, 0.6, 1.0), ShipHull.new().shield_max)
+	_hull_bar = _make_bar(layer, "HULL", 246.0, Color(0.85, 0.4, 0.3), ShipHull.new().hull_max)
 	_credits = Label.new()
 	_credits.position = Vector2(8, 20)
 	_credits.add_theme_font_size_override("font_size", 8)
@@ -197,6 +218,14 @@ func _build_hud() -> void:
 	_undock_hint_text = Label.new()
 	_undock_hint_text.add_theme_font_size_override("font_size", 8)
 	_undock_hint.add_child(_undock_hint_text)
+	_engines_label = Label.new() # centred below the undock hint, out of the edge-marker band; before the sector map
+	_engines_label.add_theme_font_size_override("font_size", 8)
+	_engines_label.add_theme_color_override("font_color", LOW_FUEL_COLOR)
+	_engines_label.position = Vector2(0, STALL_TEXT_Y)
+	_engines_label.size = Vector2(640, 12)
+	_engines_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_engines_label.visible = false
+	layer.add_child(_engines_label)
 	_flight_label = Label.new() # top right, above the edge markers: flight assist state and the jet keys
 	_flight_label.position = Vector2(352, 6)
 	_flight_label.size = Vector2(280, 20)
@@ -216,6 +245,28 @@ func _build_hud() -> void:
 	_nav_map = NavMap.new() # last: it covers the HUD
 	layer.add_child(_nav_map)
 	_nav_map.waypoint_toggled.connect(_on_waypoint_toggled)
+
+
+## A labelled 8 px bar on the fuel row (shield and hull).
+func _make_bar(layer: CanvasLayer, text: String, x: float, color: Color, max_value: float) -> ProgressBar:
+	var label := Label.new()
+	label.text = text
+	label.position = Vector2(x, 6)
+	label.add_theme_font_size_override("font_size", 8)
+	layer.add_child(label)
+	var bar := ProgressBar.new()
+	bar.position = Vector2(x + 34.0, 8)
+	bar.show_percentage = false
+	bar.max_value = max_value
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	bar.add_theme_stylebox_override("fill", fill)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.1, 0.1, 0.15)
+	bar.add_theme_stylebox_override("background", back)
+	layer.add_child(bar)
+	bar.size = Vector2(BAR_WIDTH, 8)
+	return bar
 
 
 ## The jet loop, on its own player like the stalker's breath (none headless, so tests stay silent).
@@ -247,6 +298,8 @@ func _physics_process(delta: float) -> void:
 		ship.clear_jets()
 	else:
 		_fly(delta)
+	combat.paused = _tow_panel.visible or _nav_map.visible
+	combat.step(delta)
 	_update_jet_sound()
 	_tick_undock_hint(delta)
 	camera.position = ship.position
@@ -312,7 +365,12 @@ func _on_waypoint_toggled(id: StringName) -> void:
 func _refresh_hud() -> void:
 	_fuel_bar.value = ship.fuel
 	_fuel_fill.bg_color = LOW_FUEL_COLOR if ship.is_low() else FUEL_COLOR
-	_credits.text = "CREDITS %d" % Profile.get_current().credits
+	var profile := Profile.get_current()
+	_credits.text = "CREDITS %d  HOLD %d" % [profile.credits, profile.hold.items().size()]
+	_shield_bar.value = ship.hull_state.shield
+	_hull_bar.value = ship.hull_state.hull
+	_engines_label.text = "ENGINES STALLED %.1f s" % combat.stall_time()
+	_engines_label.visible = combat.engines_out() and not _undock_hint.visible and not _tow_panel.visible
 	_nav_markers.refresh(ship.position, ship.fuel, ship.waypoint)
 	_refresh_flight_label()
 	var d := Sector.nearest_dock(ship.position)
@@ -417,7 +475,7 @@ func beacon(roll := -1.0) -> bool:
 ## Docks at the dock point in reach; false when none is. Hub: refuel and open the stash. Derelict: start a raid.
 func dock() -> bool:
 	var d := Sector.nearest_dock(ship.position)
-	if d == null:
+	if d == null or not combat.can_dock():
 		return false
 	docked.emit(d.id)
 	ship.last_dock = d.id
@@ -425,6 +483,8 @@ func dock() -> bool:
 		ship.waypoint = &""
 	if d.kind == Sector.HUB:
 		buy_fuel()
+		Profile.get_current().unload_hold() # the hold's cargo goes to the stash (D1)
+		ship.hull_state.repair() # free repairs at the hub (D6)
 		ship.place(d.position + Sector.UNDOCK_OFFSET, 0.0)
 		persist()
 		_go(STASH_SCENE)
@@ -436,6 +496,34 @@ func dock() -> bool:
 		Profile.get_current().begin_raid()
 		_go(RAID_SCENE)
 	return true
+
+
+## The sim says a pirate boarded the stalled ship: park it here with a full shield, save the ship and both flags in one
+## write (a crash resolves as a lost boarding), then the boarding scene.
+func _on_boarded(boarders: int, seed_value: int) -> void:
+	boarded_at = ship.position
+	ship.hull_state.prepare_for_boarding()
+	ship.place(ship.position, 0.0)
+	var profile := Profile.get_current()
+	profile.mark_boarding_started(ship.to_dict())
+	Boarding.begin(boarders, seed_value)
+	profile.begin_raid()
+	ShipState.raid_from_space = true
+	ShipState.raid_dock = &""
+	_go(RAID_SCENE)
+
+
+## Hull 0 (D4 stub, one ship type): the same starter shuttle at the hub, hold gone, one save.
+func _on_ship_lost() -> void:
+	var hub := Sector.dock_by_id(&"hub")
+	ship.place(hub.position + Sector.UNDOCK_OFFSET, 0.0)
+	ship.hull_state.repair()
+	ship.refuel()
+	ship.last_dock = hub.id
+	ship.waypoint = &""
+	Profile.get_current().lose_ship(ship.to_dict())
+	ShipState.last_notice = "Your ship was destroyed: the hold is lost. A new shuttle waits at the hub."
+	_go(STASH_SCENE)
 
 
 ## Buys fuel at the hub, FUEL_PRICE credits per unit, as many units as the credits cover (a partial refuel). False
@@ -491,6 +579,7 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, wl.position + Vector2(0, ThemeDB.fallback_font.get_ascent(NavInfo.FONT_SIZE)), wl_text, HORIZONTAL_ALIGNMENT_LEFT, -1, NavInfo.FONT_SIZE, NavMap.WAYPOINT_COLOR if is_wp else col)
 		if is_wp:
 			draw_arc(d.position, Sector.DOCK_RADIUS + 6.0, 0.0, TAU, 40, NavMap.WAYPOINT_COLOR, 1.0)
+	_draw_pirates()
 	var p := ship.position
 	if ship.scheme == ShipData.SCHEME_FOUR_JET:
 		_draw_four_jet_ship(p)
@@ -498,6 +587,21 @@ func _draw() -> void:
 	var fwd := Vector2.UP.rotated(ship.heading)
 	var side := fwd.orthogonal()
 	draw_colored_polygon(PackedVector2Array([p + fwd * 10, p - fwd * 7 + side * 6, p - fwd * 4, p - fwd * 7 - side * 6]), Color(0.9, 0.9, 0.95))
+
+
+## Pirates and their shots, only those near the screen (no edge markers for them).
+func _draw_pirates() -> void:
+	var view := Rect2(camera.position - Vector2(340, 200), Vector2(680, 400))
+	for pirate in combat.pirates:
+		if not view.has_point(pirate.position):
+			continue
+		var pp: Vector2 = pirate.position
+		draw_colored_polygon(PackedVector2Array([pp + Vector2(0, -9), pp + Vector2(8, 7), pp + Vector2(0, 3), pp + Vector2(-8, 7)]), PIRATE_COLOR)
+		if pirate.hull_state.shield > 0.0:
+			draw_arc(pp, 12.0, 0.0, TAU, 20, Color(0.4, 0.6, 1.0, 0.7), 1.0)
+	for s in combat.shots:
+		if view.has_point(s.pos):
+			draw_circle(s.pos, 2.0, Color(1.0, 0.3, 0.2))
 
 
 ## The four-jet ship (#201): a hull that keeps its orientation, a nozzle on each side with a flame while its jet fires
