@@ -24,6 +24,7 @@ func _initialize() -> void:
 	await test_ship_lost_resets_to_the_hub()
 	await test_hub_dock_unloads_and_repairs()
 	await test_hud_rows_fit_and_stall_text()
+	await test_bar_maxima_follow_the_hull_state()
 	await test_sector_map_pauses_combat()
 	test_space_map_only_reacts_to_the_sim()
 	_cleanup()
@@ -193,6 +194,17 @@ func test_hub_dock_unloads_and_repairs() -> void:
 	check(profile.hold.items().is_empty() and profile.stash.items().size() == 1, "the hold unloads into the stash")
 	check(is_equal_approx(m.ship.hull_state.hull, 100.0) and is_equal_approx(m.ship.hull_state.shield, 60.0), "the hub repairs shield and hull")
 	await _finish(m)
+
+
+## #630: the SHIELD/HULL bar maxima come from the ship's hull_state, not the ShipHull defaults.
+func test_bar_maxima_follow_the_hull_state() -> void:
+	_reset()
+	var m := _space()
+	await process_frame
+	check(m._shield_bar.max_value == 60.0 and m._hull_bar.max_value == 100.0, "default hull_state: bars keep the 60/100 maxima")
+	m.ship.hull_state = ShipHull.new(90.0, 150.0)
+	m._build_hud() # a ship type with other maxima: the HUD is built from the ship's hull_state
+	check(m._shield_bar.max_value == 90.0 and m._hull_bar.max_value == 150.0, "bar maxima follow a modified hull_state")
 
 
 func test_hud_rows_fit_and_stall_text() -> void:
