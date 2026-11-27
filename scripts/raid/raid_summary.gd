@@ -18,6 +18,15 @@ var box: VBoxContainer
 ## The key/pad hint under Continue; re-worded when the active device changes (#344).
 var hint: Label
 var _done := false
+## The reconcile step (#689), present only while an extract's overflow is unresolved. The owner sets the three callables:
+## offline they act on the local Profile (reconcile_local), online they send the server an intent (NetRaid).
+var reconcile: ReconcileView
+var reconcile_head: Label
+var leave_button: Button
+var on_keep := Callable() # (inv: String, cell: Vector2i)
+var on_discard := Callable() # (inv: String, cell: Vector2i)
+var on_leave_all := Callable()
+var _keep_total := -1 # overflow count total when a keep was asked: unchanged on the next sync means it did not fit
 
 
 func _init() -> void:
@@ -65,7 +74,112 @@ func setup(stats: RaidStats) -> void:
 
 ## The hint follows the active device (#152, #344).
 func _apply_device(_device: int) -> void:
-	hint.text = InputGlyphs.fill("{continue}")
+	hint.text = _hint_text()
+
+
+func _hint_text() -> String:
+	if reconcile == null:
+		return InputGlyphs.fill("{continue}")
+	if InputDevice.is_pad():
+		return "D-pad: move   A: keep   Y: discard   X: leave all behind   Menu: continue when done"
+	return "Click / Enter: keep   Right-click / X: discard   L: leave all behind   Enter: continue when done"
+
+
+## True while overflow from the extract is unresolved: the player cannot leave the screen (#689).
+func reconciling() -> bool:
+	return reconcile != null
+
+
+## Offline: reconcile on `p` directly (Profile does every rule), then show its state.
+func reconcile_local(p: Profile) -> void:
+	on_keep = func(inv: String, cell: Vector2i) -> void:
+		p.keep_overflow(NetIntent._stack(p, inv, cell))
+		sync_reconcile(p)
+	on_discard = func(inv: String, cell: Vector2i) -> void:
+		p.discard_item(NetIntent._stack(p, inv, cell))
+		sync_reconcile(p)
+	on_leave_all = func() -> void:
+		p.settle_overflow()
+		sync_reconcile(p)
+	sync_reconcile(p)
+
+
+## Show `p`'s state: the reconcile step while its overflow is pending, the plain result once it is resolved. Online this runs
+## on every profile the server pushes.
+func sync_reconcile(p: Profile) -> void:
+	if p == null or box == null:
+		return
+	if not p.overflow_pending:
+		if reconcile != null:
+			reconcile.queue_free()
+			reconcile_head.queue_free()
+			leave_button.queue_free()
+			reconcile = null
+			box.visible = true
+			continue_button.disabled = false
+			hint.position = Vector2(160, 336)
+			hint.custom_minimum_size = Vector2(320, 0)
+			hint.size = hint.custom_minimum_size
+			hint.text = _hint_text()
+		return
+	if reconcile == null:
+		box.visible = false
+		reconcile_head = _label("", 16, AMBER, HORIZONTAL_ALIGNMENT_CENTER)
+		reconcile_head.position = Vector2(MARGIN, 16)
+		reconcile_head.custom_minimum_size = Vector2(640 - 2 * MARGIN, 0)
+		add_child(reconcile_head)
+		reconcile = ReconcileView.new()
+		reconcile.position = Vector2(MARGIN, 52)
+		reconcile.keep_requested.connect(_view_keep)
+		reconcile.discard_requested.connect(_view_discard)
+		reconcile.leave_all_requested.connect(_view_leave_all)
+		add_child(reconcile)
+		leave_button = Button.new()
+		leave_button.text = "Leave all behind"
+		leave_button.add_theme_font_size_override("font_size", FONT)
+		leave_button.focus_mode = Control.FOCUS_NONE
+		leave_button.position = Vector2(MARGIN + 232, 252)
+		leave_button.size = Vector2(110, 18)
+		leave_button.pressed.connect(_view_leave_all)
+		add_child(leave_button)
+		continue_button.disabled = true
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # the longer reconcile prompt wraps inside the screen
+		hint.position = Vector2(20, 336)
+		hint.custom_minimum_size = Vector2(600, 0)
+		hint.size = hint.custom_minimum_size
+		hint.text = _hint_text()
+	if _keep_total >= 0 and _overflow_total(p) == _keep_total:
+		reconcile.note = "No room for that: discard something from the stash first."
+	elif _keep_total >= 0:
+		reconcile.note = ""
+	_keep_total = -1
+	reconcile.bind(p)
+	var n := p.overflow_items().size()
+	reconcile_head.text = "STASH FULL: %d item%s did not fit" % [n, "" if n == 1 else "s"]
+	reconcile.size.y = 190
+
+
+static func _overflow_total(p: Profile) -> int:
+	var t := 0
+	for s in p.overflow_items():
+		t += s.count
+	return t
+
+
+func _view_keep(inv: String, cell: Vector2i) -> void:
+	_keep_total = _overflow_total(reconcile.profile)
+	if on_keep.is_valid():
+		on_keep.call(inv, cell)
+
+
+func _view_discard(inv: String, cell: Vector2i) -> void:
+	if on_discard.is_valid():
+		on_discard.call(inv, cell)
+
+
+func _view_leave_all() -> void:
+	if on_leave_all.is_valid():
+		on_leave_all.call()
 
 
 func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -80,6 +194,10 @@ func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_L
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if reconcile != null: # the reconcile step owns the keys; none of them leaves the screen
+		if reconcile.handle_event(event) and is_inside_tree():
+			get_viewport().set_input_as_handled()
+		return
 	var pad := event as InputEventJoypadButton
 	if pad != null: # Start (restart), A (ui_accept) and B (ui_cancel) on a pad (#344)
 		var go := (event.is_action_pressed("restart") or event.is_action_pressed("ui_accept")
@@ -101,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The one way out of the summary (button, Enter, Space, Esc, R, pad Start/A/B): fires `continued` once.
 func continue_now() -> void:
-	if _done:
+	if _done or reconcile != null: # unresolved overflow: no way out (#689)
 		return
 	_done = true
 	continued.emit()

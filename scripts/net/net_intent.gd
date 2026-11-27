@@ -18,6 +18,7 @@ const INTENT_MAGIC := 0x49
 const MAX_BYTES := 256
 const INVENTORIES := ["stash", "loadout", "pouch"]
 const SELL_FROM := ["stash", "pouch"]
+const RECONCILE := ["keep", "discard", "leave_overflow"]
 const RAID_MAGIC := 0x4C
 const MAX_RAID_BYTES := 8192
 ## The largest magnitude a JSON number may have to stand for an int id or cell: past 2^53 a double is no longer exact.
@@ -42,6 +43,20 @@ static func buy(item_id: String) -> PackedByteArray:
 ## Ask for the next stash upgrade (#688). No tier or price on the wire: the server's own tier says which one, and it charges.
 static func upgrade_stash() -> PackedByteArray:
 	return _encode({"t": "upgrade_stash"})
+
+
+## Reconcile an extract that overflowed the stash (#689): keep one overflow stack (inv "loadout" or "pouch"), drop one stack
+## from any inventory, or leave all the remaining overflow behind. The server decides whether anything is pending and fits.
+static func keep(inv: String, cell: Vector2i) -> PackedByteArray:
+	return _encode({"t": "keep", "inv": inv, "x": cell.x, "y": cell.y})
+
+
+static func discard(inv: String, cell: Vector2i) -> PackedByteArray:
+	return _encode({"t": "discard", "inv": inv, "x": cell.x, "y": cell.y})
+
+
+static func leave_overflow() -> PackedByteArray:
+	return _encode({"t": "leave_overflow"})
 
 
 ## Test and tooling seam: any dictionary, framed as an intent packet.
@@ -186,6 +201,15 @@ static func decode(b: PackedByteArray, stash_size := Profile.STASH_BASE_SIZE) ->
 		"upgrade_stash":
 			if d.size() == 1:
 				return {"t": "upgrade_stash"}
+		"keep":
+			if d.size() == 4 and d.get("inv") in ["loadout", "pouch"] and _cell_ok(d, d.get("inv"), stash_size):
+				return {"t": "keep", "inv": d["inv"], "cell": Vector2i(int(d["x"]), int(d["y"]))}
+		"discard":
+			if d.size() == 4 and d.get("inv") in INVENTORIES and _cell_ok(d, d.get("inv"), stash_size):
+				return {"t": "discard", "inv": d["inv"], "cell": Vector2i(int(d["x"]), int(d["y"]))}
+		"leave_overflow":
+			if d.size() == 1:
+				return {"t": "leave_overflow"}
 	return {}
 
 
@@ -202,7 +226,16 @@ static func _cell_ok(d: Dictionary, inv: String, stash_size: Vector2i) -> bool:
 ## Apply a decoded intent to `profile`. True when it changed something (the Profile method succeeded).
 ## The loadout may have grown rows (pockets armor), so a cell is looked up in the live inventory.
 static func apply(profile: Profile, intent: Dictionary) -> bool:
-	match intent.get("t"):
+	var t: Variant = intent.get("t")
+	if profile.overflow_pending != (t in RECONCILE):
+		return false # while an extract's overflow is unresolved only the reconcile intents apply, and they apply only then (#689)
+	match t:
+		"keep":
+			return profile.keep_overflow(_stack(profile, intent["inv"], intent["cell"]))
+		"discard":
+			return profile.discard_item(_stack(profile, intent["inv"], intent["cell"]))
+		"leave_overflow":
+			return profile.settle_overflow() > 0
 		"sell":
 			var s := _stack(profile, intent["inv"], intent["cell"])
 			if s == null:
