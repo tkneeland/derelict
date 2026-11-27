@@ -1260,6 +1260,10 @@ whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal g
   after 8 s, and is saved in the profile (`tutorial_seen`) the moment it shows, so it never shows twice. Extracting
   or dying ends the tutorial (normal raids from then on). The stash screen's "Replay tutorial" button resets it and
   starts the guided raid again. Debug builds can skip it with F8 (the raid restarts as a normal one).
+- **Tutorial over line (#692, H3 of #84):** the guided raid's result screen (extract or death) adds one line under the
+  stats: the tutorial is over, next you sell your loot and gear up in the hub, then Undock to find a derelict. It shows once
+  (`Profile.tutorial_over_seen`, saved with the profile; Replay tutorial does not bring it back) and old saves already past
+  the tutorial load with it seen, so they never get it. It names no key or button, so it needs no glyphs; it wraps inside the summary's text column.
 
 ### Wipes
 

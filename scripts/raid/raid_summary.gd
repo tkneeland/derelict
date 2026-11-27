@@ -10,6 +10,7 @@ const FONT := 8
 const MARGIN := 40 # px each side of the text column on the 640 px screen (#185)
 const GREEN := Color(0.3, 1.0, 0.5)
 const AMBER := Color(1.0, 0.7, 0.25)
+const TUTORIAL_OVER := "Tutorial over. Next: sell your loot and gear up in the hub, then Undock to find a derelict."
 const RED := Color(1.0, 0.3, 0.25)
 
 var continue_button: Button
@@ -17,6 +18,8 @@ var continue_button: Button
 var box: VBoxContainer
 ## The key/pad hint under Continue; re-worded when the active device changes (#344).
 var hint: Label
+## The "tutorial is over" line, null unless add_tutorial_over_line ran (#692).
+var tutorial_over_label: Label
 var _done := false
 
 
@@ -61,6 +64,15 @@ func setup(stats: RaidStats) -> void:
 	hint.custom_minimum_size = Vector2(320, 0)
 	add_child(hint)
 	InputDevice.hub.device_changed.connect(_apply_device)
+
+
+## The guided raid's closing line (#692): the tutorial is over and what comes next. Main adds it once, after the guided raid.
+func add_tutorial_over_line() -> void:
+	box.add_child(_label("", FONT, GREEN))
+	var l := _label(TUTORIAL_OVER, FONT, GREEN)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(l)
+	tutorial_over_label = l
 
 
 ## The hint follows the active device (#152, #344).

@@ -197,6 +197,10 @@ func _on_raid_ended(_outcome: Raid.Outcome) -> void:
 		profile.apply_death(result.inventory)
 	if guided:
 		profile.finish_tutorial() # extract or death: back to normal raids
+		var summary := ($Raid as Raid).summary
+		if summary != null and not profile.tutorial_over_seen: # #692: once, on the result screen
+			summary.add_tutorial_over_line()
+			profile.mark_tutorial_over_seen()
 	profile.award_xp(result.xp_gained) # decided by the run; the profile only banks it (#53)
 
 
