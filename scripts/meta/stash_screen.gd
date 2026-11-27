@@ -9,9 +9,9 @@ extends Control
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+## One-time hint on the first hub visit after the guided raid (#691). Short enough to end well left of the tab at x 470.
+const HUB_HINT := "Sell loot at the Trader.  Your loadout is your raid kit.  Undock to find raids."
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
-## One-time hint on the first hub visit after the guided raid (#691).
-const HUB_HINT := "Sell loot at the Trader.  Your loadout is what you take on a raid.  Undock to find raids."
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 const KBM_HELP := "Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  {ui_accept}: raid" # #179, #380
 const PAD_HELP := "{ui_accept}: move, wear, attach   {ui_select}: pouch   {dpad}: move   {ui_accept} on Start Raid: start"

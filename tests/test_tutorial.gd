@@ -543,7 +543,13 @@ func test_hub_hint_shows_once_after_the_guided_raid() -> void:
 	if hints.size() == 1:
 		var l: Label = hints[0]
 		var w := l.get_combined_minimum_size().x
-		check(l.position.x + w <= 640.0, "the hint fits the 640 px viewport (%d px wide)" % int(w))
+		var r := Rect2(l.position, l.get_combined_minimum_size())
+		check(r.end.x <= 640.0, "the hint fits the 640 px viewport (%d px wide)" % int(w))
+		var hit := ""
+		for b in screen.get_children().filter(func(n: Node) -> bool: return n is Button and n.visible):
+			if r.intersects(Rect2(b.position, b.size)):
+				hit += " " + (b as Button).text
+		check(hit == "", "the hint rect %s clears every visible button (hits:%s)" % [r, hit])
 	check(not Profile.load_profile().hub_hint_pending, "showing it clears the flag in the save")
 	screen.queue_free()
 	await process_frame
