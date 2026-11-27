@@ -196,7 +196,7 @@ func _on_raid_ended(_outcome: Raid.Outcome) -> void:
 	else:
 		profile.apply_death(result.inventory)
 	if guided:
-		profile.finish_tutorial() # extract or death: back to normal raids
+		profile.finish_tutorial(true) # extract or death: back to normal raids
 	profile.award_xp(result.xp_gained) # decided by the run; the profile only banks it (#53)
 
 
