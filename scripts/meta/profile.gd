@@ -27,7 +27,16 @@ const EXTRACT_XP := 50
 const EXTRACT_LOOT_PERCENT := 10
 ## Level at which each trader item unlocks (missing = level 1).
 const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"battery": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
-const STASH_SIZE := Vector2i(10, 8)
+## The stash at tier 0 (the size of every new and old save). The live size is stash_size(): never read this for a grid size.
+const STASH_BASE_SIZE := Vector2i(10, 8)
+## Stash upgrade tiers (#688), bought in order at the stash screen: each adds `rows`, costs credits and alien alloy
+## (taken from the stash). Tier N is bought from tier N - 1; 10x8 -> 10x10 -> 10x12 -> 10x14.
+const STASH_UPGRADES: Array[Dictionary] = [
+	{"rows": 2, "credits": 1000, "alloy": 5},
+	{"rows": 2, "credits": 2500, "alloy": 10},
+	{"rows": 2, "credits": 5000, "alloy": 20},
+]
+const STASH_UPGRADE_ITEM := &"alien_alloy"
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
 ## The ship's hold (#161): the starter shuttle's hold grid (ShipData). Loot extracted from a derelict rides here, at risk
@@ -48,7 +57,9 @@ static var save_path := "user://profile.json"
 ## Profile in use this session (set when the stash screen or a raid end loads it).
 static var current: Profile
 
-var stash := Inventory.new(STASH_SIZE.x, STASH_SIZE.y)
+var stash := Inventory.new(STASH_BASE_SIZE.x, STASH_BASE_SIZE.y)
+## Stash upgrades bought, 0..STASH_UPGRADES.size() (#688). Saved; a missing key (old save) is tier 0. Resizes `stash`.
+var stash_tier := 0
 var loadout := Inventory.new(LOADOUT_SIZE.x, LOADOUT_SIZE.y)
 var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
 ## Worn armor (#14): head, chest, legs, boots. Worn into the raid, kept on extract, lost on death.
@@ -185,6 +196,10 @@ static func from_dict(data: Dictionary) -> Profile:
 	var loaded := Profile.new()
 	if not _read_armor(loaded, data.get("armor", {})): # missing in older files = nothing worn
 		return null
+	var tier := clampi(_read_int(data.get("stash_tier"), 0), 0, STASH_UPGRADES.size()) # missing in older files = tier 0 (#688)
+	loaded.stash_tier = tier
+	var size := stash_size_for(tier)
+	loaded.stash.resize(size.x, size.y) # before _read_grid, so rows past 8 are not dropped
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return null
@@ -253,6 +268,7 @@ func to_dict() -> Dictionary:
 		"loadout": _write_grid(loadout),
 		"pouch": _write_grid(pouch),
 		"credits": credits,
+		"stash_tier": stash_tier,
 		"xp": xp,
 		"raid_in_progress": raid_in_progress,
 		"armor": _write_armor(armor),
@@ -294,6 +310,70 @@ func save() -> bool:
 		if FileAccess.file_exists(tmp) and (not wrote or FileAccess.file_exists(target)): # file_exists is false for a directory, which is left alone
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		return false
+	return true
+
+
+# --- stash upgrades (#688) ---------------------------------------------------------
+
+## The stash grid size at `tier` (clamped to the tiers that exist).
+static func stash_size_for(tier: int) -> Vector2i:
+	var rows := STASH_BASE_SIZE.y
+	for i in clampi(tier, 0, STASH_UPGRADES.size()):
+		rows += int(STASH_UPGRADES[i]["rows"])
+	return Vector2i(STASH_BASE_SIZE.x, rows)
+
+
+## This profile's stash grid size. The one place a stash size is read from: the stash screen and the server's intent
+## bounds check both use it, so a client never decides its own size.
+func stash_size() -> Vector2i:
+	return stash_size_for(stash_tier)
+
+
+## The next upgrade ({"rows", "credits", "alloy"}), or {} when the stash is fully upgraded.
+func next_stash_upgrade() -> Dictionary:
+	return STASH_UPGRADES[stash_tier] if stash_tier < STASH_UPGRADES.size() else {}
+
+
+## Why the next upgrade cannot be bought, "" when it can: the one rule upgrade_stash and the stash screen share.
+func stash_upgrade_block() -> String:
+	var up := next_stash_upgrade()
+	if read_only:
+		return "Not available"
+	if up.is_empty():
+		return "Stash fully upgraded"
+	var lacks := []
+	if credits < int(up["credits"]):
+		lacks.append("%d more cr" % (int(up["credits"]) - credits))
+	var have := stash.count_of(STASH_UPGRADE_ITEM)
+	if have < int(up["alloy"]):
+		lacks.append("%d more alloy" % (int(up["alloy"]) - have))
+	return "" if lacks.is_empty() else "Need " + " and ".join(lacks)
+
+
+## Buys the next stash tier: charges its credits and takes its alien alloy from the stash, then grows the grid by its rows.
+## Tiers go in order, so there is nothing to name. False, with no change, when unaffordable, fully upgraded or a client
+## mirror. Saves.
+func upgrade_stash() -> bool:
+	if not stash_upgrade_block().is_empty():
+		return false
+	var up := next_stash_upgrade()
+	var need := int(up["alloy"])
+	for s in stash.items():
+		if need <= 0:
+			break
+		if s.def.id != STASH_UPGRADE_ITEM:
+			continue
+		var k := mini(s.count, need)
+		need -= k
+		if k == s.count:
+			stash.remove(s)
+		else:
+			s.count -= k
+	credits -= int(up["credits"])
+	stash_tier += 1
+	var size := stash_size()
+	stash.resize(size.x, size.y) # growing never evicts; emits changed, which redraws a mirrored stash screen too
+	save()
 	return true
 
 

@@ -39,6 +39,11 @@ static func buy(item_id: String) -> PackedByteArray:
 	return _encode({"t": "buy", "id": item_id})
 
 
+## Ask for the next stash upgrade (#688). No tier or price on the wire: the server's own tier says which one, and it charges.
+static func upgrade_stash() -> PackedByteArray:
+	return _encode({"t": "upgrade_stash"})
+
+
 ## Test and tooling seam: any dictionary, framed as an intent packet.
 static func raw(d: Dictionary) -> PackedByteArray:
 	return _encode(d)
@@ -157,7 +162,9 @@ static func _cell(v: Variant) -> Variant:
 
 
 ## The validated intent as a Dictionary with exactly its type's fields (cells as Vector2i), or {} when malformed.
-static func decode(b: PackedByteArray) -> Dictionary:
+## `stash_size` is the sending player's own server-side stash size (Profile.stash_size(), #688), never anything the client
+## said; the default is the smallest (tier 0) grid, so a caller that forgets it is stricter, not looser.
+static func decode(b: PackedByteArray, stash_size := Profile.STASH_BASE_SIZE) -> Dictionary:
 	if b.size() < 3 or b.size() > MAX_BYTES or b[0] != INTENT_MAGIC:
 		return {}
 	var json := JSON.new() # not JSON.parse_string: that logs an engine error for every malformed packet a client sends
@@ -166,22 +173,25 @@ static func decode(b: PackedByteArray) -> Dictionary:
 	var d: Dictionary = json.data
 	match d.get("t"):
 		"sell":
-			if d.size() == 4 and d.get("inv") in SELL_FROM and _cell_ok(d, d.get("inv")):
+			if d.size() == 4 and d.get("inv") in SELL_FROM and _cell_ok(d, d.get("inv"), stash_size):
 				return {"t": "sell", "inv": d["inv"], "cell": Vector2i(int(d["x"]), int(d["y"]))}
 		"move":
-			if d.size() == 5 and d.get("inv") in INVENTORIES and _cell_ok(d, d.get("inv")) \
+			if d.size() == 5 and d.get("inv") in INVENTORIES and _cell_ok(d, d.get("inv"), stash_size) \
 					and typeof(d.get("pouch")) == TYPE_BOOL:
 				return {"t": "move", "inv": d["inv"], "cell": Vector2i(int(d["x"]), int(d["y"])), "pouch": d["pouch"]}
 		"buy":
 			var id: Variant = d.get("id")
 			if d.size() == 2 and typeof(id) == TYPE_STRING and Profile.TRADER_STOCK.has(StringName(id)):
 				return {"t": "buy", "id": StringName(id)}
+		"upgrade_stash":
+			if d.size() == 1:
+				return {"t": "upgrade_stash"}
 	return {}
 
 
 ## x and y are whole numbers inside the named inventory's grid.
-static func _cell_ok(d: Dictionary, inv: String) -> bool:
-	var size: Vector2i = {"stash": Profile.STASH_SIZE, "loadout": Profile.LOADOUT_SIZE, "pouch": Profile.POUCH_SIZE}[inv]
+static func _cell_ok(d: Dictionary, inv: String, stash_size: Vector2i) -> bool:
+	var size: Vector2i = {"stash": stash_size, "loadout": Profile.LOADOUT_SIZE, "pouch": Profile.POUCH_SIZE}[inv]
 	for k in ["x", "y"]:
 		var v: Variant = d.get(k)
 		if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v)) or float(v) != floorf(float(v)):
@@ -204,6 +214,8 @@ static func apply(profile: Profile, intent: Dictionary) -> bool:
 			return s != null and profile.quick_move(s, intent["pouch"])
 		"buy":
 			return profile.buy(intent["id"])
+		"upgrade_stash":
+			return profile.upgrade_stash() # the server's own tier, credits and alloy decide (#688)
 	return false
 
 
