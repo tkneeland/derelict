@@ -685,8 +685,12 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   `Profile.detach(gun, slot)`) on any profile grid, and saves. A removed attachment goes to the gun's own grid, else the
   stash. Like crafting, these are not networked; a client mirror never calls them.
 - **No durability** (Q74): attachments never wear; only guns and armor do.
-- **Sell and salvage.** The trader and the workbench refuse a gun with anything mounted ("remove attachments first",
-  `Workbench.HAS_ATTACHMENTS`). Attachments themselves sell at 40% and salvage through their recipe (3, 4 and 6 scrap).
+- **Sell and salvage.** A gun is sold or salvaged **with its attachments** (#687, the owner overriding #380 O4: no
+  "remove attachments first" step). The trader pays the gun plus each mounted attachment at the attachment's own 40%
+  (`Profile.sell_price`, rounded down per attachment), in one sale. The workbench returns the gun's salvage plus each
+  attachment's own salvage recipe (3, 4 and 6 scrap), merged per material, so salvage never gives more than the parts are
+  worth (`Workbench.salvage_yield`). The stash price label and the salvage row preview show the combined value. Online
+  the server prices and applies it (the sell intent), the client never decides the value.
 - **Sources** (Q65): raid loot (each crate rolls a 4% chance, each vault crate and the captain's body 20%, from
   `LootTable.ATTACHMENTS` weighted extended mag 3, scope 2, suppressor 1, the fill's last roll (after a vault crate's blueprint
   roll) so every earlier seeded roll is unchanged; mob and scavenger guns never carry any), the three rare blueprints (Blueprints below) and
@@ -714,19 +718,31 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   armor box, left of the pouch, Down to the exit). A on a filled box removes instantly; A on an attachment in a grid
   mounts it on the gun in focus, as shift-click does (one that fits no gun in focus moves as before). The bag hints
   gain "attach" ("drop on gun: attach", pad "pouch/attach"); the stash hints gain "On gun: attach" (keyboard) and
-  "move, wear, attach" (pad). **A fitted gun can't be sold or salvaged:** the trader
-  sell path toasts "Remove attachments first" and the grid cell shows ATT instead of a price; the Workbench salvage row is
-  disabled and reads "Remove attachments first" (`Workbench.HAS_ATTACHMENTS`). The trader's 11 stock rows use a 19 px
+  "move, wear, attach" (pad). **A fitted gun sells and salvages with its attachments (#687):**
+  the grid cell shows the combined price and the Workbench salvage row lists the combined yield. The trader's 11 stock rows use a 19 px
   pitch and the repair section lists 3 rows, so everything stays on the 640x360 screen.
 
 ## Risk and progression
 
-- **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8), **loadout** (10x6, the
+- **Stash upgrades (#688, grill Q25/Q29):** the stash starts at 10x8 and has three paid tiers of +2 rows, bought in
+  order: tier 1 to 10x10 for 1000 cr + 5 alien alloy, tier 2 to 10x12 for 2500 cr + 10, tier 3 to 10x14 for 5000 cr + 20.
+  The alloy is taken from the stash itself (not the loadout or pouch). The button sits under the stash grid on the
+  stash screen (the home station's screen), shows the next tier's size and cost, and is disabled with a reason line
+  ("Need 400 more cr and 3 more alloy") while credits or alloy are short; a pad reaches it from the stash grid's
+  bottom edge. The tier is saved on the profile (`stash_tier`, no version bump; a save without it is tier 0) and
+  `Profile.stash_size()` is the only place a stash size is read. Online it is a server intent (`upgrade_stash`,
+  no fields): the server validates, charges and resizes, and the stash-cell bounds check in `NetIntent.decode` uses the
+  player's server-side tier, never a size the client names. The stash screen shows at most 8 rows of the stash and
+  scrolls (mouse wheel, pad cursor) beyond that, so the screen layout stays inside 640x360 at 10x14. Alien alloy
+  does not stack and takes a 2x2 cell block, so the 20 alloy of tier 3 fill 80 of the 120 cells a 10x12 stash has.
+
+- **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8 at tier 0, up to 10x14 with paid upgrades, see Stash upgrades below), **loadout** (10x6, the
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
-  **Extract** moves the loadout and pouch into the stash (anything that doesn't fit stays put); **death or MIA** clears
+  **Extract** moves the loadout and pouch into the stash. Anything that doesn't fit is **reconciled on the raid result screen** (#689, below), never carried silently into the next raid; **death or MIA** clears
   the loadout and keeps the pouch. A new profile has an empty stash. After a raid result, R opens the stash screen
   (click holds a stack, shift-click quick-moves stash/loadout, ctrl-click the pouch, see Stack splitting under Inventory; while the guided first raid is pending, or in debug builds, Enter or Start Raid begins the next raid). A **scav kit** (#335, see Scav run under Risk and progression) is issued only to a broke player (#419: no gun (pistol, rifle, smg) in the loadout or stash, and credits under the cheapest gun's buy price) once the scav cooldown has run out. The stash
   screen reads "Guns in your loadout are the guns you raid with." beside Start Raid (#59).
+  **Stash full on extract (#689)**: when an extract cannot fit everything, `Profile.apply_extract` leaves the overflow in the loadout/pouch and sets the saved `overflow_pending` flag. The result screen then shows a **reconcile** step (`ReconcileView`, inside `RaidSummary`): the stash grid (scrolls past 8 rows) beside the list of items that did not fit. The player keeps an overflow stack (it goes into the stash if it fits whole, else "No room"), drops a stash or overflow stack for good to make room, or leaves everything remaining behind (gone, like an item dropped in the raid). Continue is off, and no key or button leaves, until nothing is left in the loadout/pouch. Keep and drop are one rule each in `Profile` (`keep_overflow`, `discard_item`, `settle_overflow`); nothing sells during reconcile. Mouse: left-click an overflow row keeps, right-click drops. Keyboard: arrows, Enter keeps, X drops, L leaves all behind. Pad: D-pad, A keeps, Y drops, X leaves all behind. With no overflow the result screen is unchanged. Quitting or disconnecting mid-reconcile leaves the rest behind on the next load (`resolve_abandoned_raid`), so overflow never rides into a raid. Online the server computes the overflow and the client sends `keep`, `discard` and `leave_overflow` intents; while overflow is pending the server accepts only those (no sell, move or buy) and the client shows only the profile the server pushes back. A raid from space that unloads into the hold (D1) is unchanged: its leftovers stay in the bag.
   **Hub no-raid (#199)**: once the guided first raid is done, the hub stash has no Start Raid button and Enter does
   nothing; raids start only by docking at a derelict, and Undock is the way out. The direct start stays for the guided
   first raid (tutorial pending, including Replay tutorial) and in debug builds (DebugGate.on()).
@@ -922,6 +938,13 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   seats including the pilot's). Hold size runs hauler > gunship > starter > interceptor; weight is above 1.0 for hauler
   and gunship and below 1.0 for the interceptor. The numbers in `ShipData` (hold sizes, weights) are placeholders until
   the owner sets them (#1); tests assert only the ordering and the slot counts.
+- **Ship prices and buying, first pass (TM draft, 2026-11-27):** the starter shuttle is free (Q67). The others are
+  bought with credits: interceptor 3500, hauler 5000, gunship 7500. These sit between the stash upgrades (1000 to
+  5000) and the rest of the economy (rifle 700, alien alloy 600), so a first ship is a few good raids' savings.
+  A ship is only sold once its faction's standing reaches Respected (Factions and standing), and the faction's
+  standing discount applies (3% to 15%). It is bought at the home hangar and moves into it, owned by that player. One ship
+  is active at a time. Trading a ship in pays 40% of its price (Q27). Losing the ship gives the free shuttle (Ships above).
+  The server validates standing and credits and charges; no client decides the purchase.
 - Module ideas: crafting, passenger cabin, solar, fuel efficiency, shielded hold (hides contraband).
 
 ### Fuel
@@ -992,9 +1015,15 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Prices drift by planet and by supply.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
 - **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
-- **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades. No insurance in EA (grill Q22);
-  insurance and bribes come later. **Open:** docking fees. The EA sink list (grill Q25) leaves them out, but Free
-  Traders get cheaper docking (grill Q67).
+- **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades (1000, 2500 and 5000 cr, plus alien
+  alloy; see Stash upgrades under Risk and progression). No insurance in EA (grill Q22);
+  insurance and bribes come later. **Docking fees** are a small extra sink, first pass (TM draft, 2026-11-27): the
+  friendly town charges 20 cr per dock, the lawless town 30 cr, and the hub and home docks are free. Free Traders get
+  cheaper docking (grill Q67); the discount by tier is under Factions and standing. Because Q25 leaves docking out of
+  the EA sink list, the owner may zero these fees without touching anything else.
+- **Economy scale (reference for the first-pass numbers below):** a full tank of fuel is 100 cr (`ShipState.FUEL_PRICE`
+  is 1 cr per unit); the pistol costs 200 cr, the SMG 450 and the rifle 700; alien alloy is worth 600; the trader buys
+  at 40% of value; the stash upgrade tiers cost 1000, 2500 and 5000 cr plus 5, 10 and 20 alien alloy (#688).
 - Market board, regional goods, the EA place list and crafted parts: see the sections below (grill Q77-Q84).
 
 ### Market board (Planned, not built; epic #74, boards live at hubs and towns, #72/#73)
@@ -1008,8 +1037,15 @@ Source: grill round 12 (R12), Q25, Q77, Q79.
 - **Free Trader standing (Q77):** lowers the fee by up to 5%. (How that scales by tier is below.)
 - **One board per hub (Q79):** each hub has its own market board, with regional prices (hauler trade routes).
 
-**Not decided:** how the fee reduction scales with Free Trader tier; whether the 5% is percentage points off the 10% fee
-or 5% of it (Q77 says "by up to 5%"); how a buyer is charged; whether a listed item is held out of the stash while up.
+**First pass (TM draft, 2026-11-27)**, for the owner to tune after playtesting:
+
+- **Fee by Free Trader tier:** the 5% in Q77 is read as percentage points off the 10% fee, at Honored. The seller's fee
+  is: Unknown 10%, Known 9%, Trusted 8%, Respected 7%, Honored 5%. The fee is rounded up to a whole credit, at least
+  1 cr, and is charged when the listing sells (an expired listing costs nothing).
+- **Buyer:** the buyer pays the listed price and no fee, so the fee is the only sink on a sale.
+- **Listed items:** a listed item leaves the stash while it is up (held by the board) and returns to the stash on
+  expiry or cancel. The server holds it and settles the sale; no client decides the price or the transfer.
+- **Standing from trade:** see Factions and standing (Free Traders).
 
 ### Regional goods and NPC prices (Planned, not built, except the NPC prices; epic #74)
 
@@ -1021,8 +1057,26 @@ Source: grill Q27, Q80, Q81.
   artifacts. Each is cheap where it is produced and dear elsewhere.
 - **Price dips (Q81):** heavy selling dips a good's local price; it recovers over a few hours.
 
-**Not decided:** which place produces which good; the price numbers and the size of a dip; whether the regional goods
-are carried in the ship hold (Q79 mentions hauler trade routes only).
+**First pass (TM draft, 2026-11-27)**, for the owner to tune after playtesting:
+
+- **Base price and producer:** each good has a base price. Where it is produced it sells for 70% of base; everywhere
+  else it costs 130% of base.
+
+  | Good | Base | Produced at |
+  | --- | --- | --- |
+  | Fuel cells | 25 cr | Central hub |
+  | Ore | 40 cr | Lawless town (and a mining colony, if Q84 adds one) |
+  | Medical supplies | 60 cr | Friendly town |
+  | Alien artifacts | 400 cr | Lawless town |
+
+- **Buying and selling:** an NPC sells a regional good at the local price and buys it at 90% of the local price. This is
+  an exception to Q27's 40%: the 40% floor applies to loot items, and a trade good bought at 70% and sold elsewhere at
+  130% x 90% = 117% of base gives a hauler about a 67% margin on a full route. The 10% spread plus dips keep it from
+  being free money.
+- **Dips (Q81):** each unit sold drops that good's local price by 2% of base, to a floor of 50% of base; it recovers
+  at 10% of base per hour, so a full dip heals in about 5 hours ("a few hours").
+- **Carried in the ship hold:** yes. Regional goods are ordinary stackable hold items (ore and fuel cells 1x1, medical
+  supplies 1x1, an alien artifact 2x2), so the hold size is the hauler's cargo limit and losing the ship loses them.
 
 ### EA place list (Planned, not built; epics #72 hub, #73 towns)
 
@@ -1048,7 +1102,12 @@ Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints be
 - **Rare blueprints (#397):** they come only from the locked loot room (Blueprints below; this replaces Q62's rare
   sources, grill round 28).
 
-**Not decided:** what a ship crafting module can make (already Open under Crafting); module recipes and costs.
+**Ship crafting module, first pass (TM draft, 2026-11-27):** it makes only the five consumable recipes of the hub
+workbench (see Crafting): ammo, bandage, medkit, frag and the alloy medkits. It cannot make weapon attachments or ship
+modules; those stay at the hub workbench, so blueprints keep their reason to go home. It uses the same recipes and costs as
+the workbench, and takes its scrap and alloy from the ship's hold.
+
+**Not decided:** recipes and costs for the parts themselves (hold expander, fuel tank, shielded hold, bounty tracker).
 
 ### Reputation (witness-based, no morality meter)
 
@@ -1072,7 +1131,7 @@ Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints be
 
 Source: grill Q58, Q59, Q67, Q70, Q75. Nothing here is built.
 
-The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping remain undecided (#1).
+The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping have first-pass values below (TM draft, 2026-11-27), not yet in code.
 
 - **Three factions (Q58):** the Authority (polices safe sectors, refuses docking to Wanted players), Free Traders (hubs,
   contracts) and Pirate clans (lawless sectors, fences).
@@ -1095,9 +1154,24 @@ The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/
 
   The starter shuttle is free for everyone (Q67).
 
-**Not decided** (do not guess; these stay with issue #1): which unlock sits at which tier (Q70 names only the three
-unlocking tiers); the standing points a contract or trade earns, and the tier thresholds; how much a rival loses
-("slightly", Q70); the size of the cheaper-docking discount (Q67); how the 15% discount scales by tier (Q59).
+**First pass (TM draft, 2026-11-27)**, for the owner to tune after playtesting. These fill the numbers that used to
+stay with #1:
+
+- **Tier thresholds (Q70):** standing points per faction: Unknown 0, Known 100, Trusted 500, Respected 1500, Honored
+  4000. At the contract rewards (Contracts section, +40 to +100 each) Known takes about 2-3 contracts and Honored
+  about 60-80.
+- **Standing per action:** a contract gives the standing in the Contracts table. An NPC pirate kill in a raid or
+  in space gives the Authority +5 (clans get nothing from it). For Free Traders, each sale on the market board gives +1
+  per 100 cr of sale price, at most +10 per sale. Standing stays business-only (Q58).
+- **Rival loss (Q70, "slightly"):** the rival of the faction you gain with loses 10% of the points you gained, rounded
+  down, never below 0. Free Traders have no rival.
+- **Unlock tier (Q70, Q67):** Trusted: the blueprint (armor for the Authority, hold expander for Free Traders,
+  suppressor for the Pirate clans). Respected: the ship (gunship, hauler, interceptor). Honored: the module or perk
+  (bounty tracker, free docking, shielded hold).
+- **Price discount (Q59, up to 15%):** Unknown 0%, Known 3%, Trusted 6%, Respected 10%, Honored 15%, on that
+  faction's trader and ship prices.
+- **Cheaper docking (Q67):** Free Trader tier takes this off the docking fee at any dock: Unknown 0%, Known 10%,
+  Trusted 25%, Respected 50%, Honored 100% (free).
 
 ### Player bounties and Wanted (Planned, not built; epic #75, with #70)
 
@@ -1131,7 +1205,19 @@ Source: grill Q45, Q47, Q76, Q78, rounds 4-5.
 - **Player card (grill round 18, Q46):** keep the player card uncluttered. Show at most one highlight (e.g. the best solo
   feat), with full records behind a click.
 
-**Not decided:** reward amounts and standing per contract; board refresh timing; whether Q46's solo bonus (about +25%
+**Rewards, first pass (TM draft, 2026-11-27):** credits per contract; standing is in the Factions section.
+
+| Kind | Credits | Standing |
+| --- | --- | --- |
+| Fetch | 150 | +40 |
+| Kill, NPC pirate | 250 | +50 |
+| Kill, boss | 600 | +100 |
+| Timed delivery (hauler) | 300 | +60 |
+| Bounty | the bounty amount | +40 |
+
+Standing goes to the faction that posted the contract. A party splits credits and gets full standing (Q78).
+
+**Not decided:** board refresh timing; whether Q46's solo bonus (about +25%
 credits and XP, round 18) still applies alongside Q78's split; whether Q45's "contraband haul pays more" survives now that
 smuggling is post-EA.
 
@@ -1146,8 +1232,15 @@ Source: grill Q68, Q69, Q73.
 - **Hold ownership (Q69):** the hold belongs to the ship owner. Each crew member gets a locked hold tab that the owner
   cannot take from.
 
-**Not decided:** how large a crew member's hold tab is; what "skippable" looks like in play (Q73 gives only the word);
-whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal gear").
+**First pass (TM draft, 2026-11-27):**
+
+- **Crew hold tab:** a fixed 4x3 grid (12 cells) per crew member, in addition to the ship's hold, so it never shrinks the
+  owner's hold. It stays locked to its crew member (Q69).
+- **Shot-down pod:** the victim's personal gear drops as lootable loot at the pod's wreck, so the hunter can take it; it
+  is not destroyed. Attachments stay on a dropped gun (Q71). This matches Q68's "costs personal gear" and keeps hunting
+  worth something. The server spawns the drop and decides who loots it.
+
+**Not decided:** what "skippable" looks like in play (Q73 gives only the word).
 
 ### Crew
 
@@ -1162,7 +1255,8 @@ whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal g
 - **Decided (slice 1, #126):** five recipes, below.
   - 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
   - **Decided (grill Q61):** parts are weapon attachments (done, #380) and ship modules, both made from blueprints.
-  - **Open:** what a ship crafting module can make.
+  - **First pass (TM draft, 2026-11-27):** the ship crafting module makes only these five consumable recipes (see
+    Crafted parts); attachments and ship modules need the hub workbench.
 
 ### Progression
 
@@ -1264,6 +1358,17 @@ whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal g
   stats: the tutorial is over, next you sell your loot and gear up in the hub, then Undock to find a derelict. It shows once
   (`Profile.tutorial_over_seen`, saved with the profile; Replay tutorial does not bring it back) and old saves already past
   the tutorial load with it seen, so they never get it. It names no key or button, so it needs no glyphs; it wraps inside the summary's text column.
+- **Hub hint after the guided raid (#691, H2 of #84):** the first stash screen after the guided raid ends (extract or
+  death) shows one gold line under the help line: sell loot at the Trader, the loadout is what you take on a raid,
+  Undock to find raids. `Profile.hub_hint_pending` is set when the guided raid ends and cleared (and saved) the moment
+  the line shows, so it is one time only. Saves from before it, and the debug F8 skip, never set it.
+- **Flight prompts on the first undock (#693, H6 of #84; folds in the #203 undock hint):** the first time in space after
+  the guided raid shows three prompts, one at a time in `SpaceMap`, in the same hint panel: thrust and steer (by hull
+  scheme), the sector map with the derelicts to fly to (the old #203 hint, no longer shown on its own), then fly close to
+  a derelict and dock. Each goes when you do it (thrust, open the map, dock) or after 8 s (its clock stops while the
+  map or tow screen covers the HUD). Buttons follow the active device (`InputGlyphs`). `Profile.flight_prompts_pending`
+  is set when the guided raid ends (with the hub hint) and cleared, and saved, when the sequence ends, so it is one
+  time only. Saves from before it, and the debug F8 skip, never set it: old saves past the tutorial do not see it.
 
 ### Wipes
 
@@ -1281,7 +1386,7 @@ whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal g
 
 ### Open
 
-- Crafting needs fleshing out (above).
+- Crafting beyond the first-pass ship module rule needs fleshing out (above).
 - Player bounties are in EA (grill Q57, Q63; see Player bounties and Wanted); the player-pirate career is only
   named, not designed.
 - Everything not written here is undecided; ask the owner before filling gaps.

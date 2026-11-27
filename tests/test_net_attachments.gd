@@ -8,7 +8,7 @@ extends SceneTree
 ## switch timer running: it never ticks gun timers).
 ##   units: protocol 16; a stack entry's seventh field (the mounted attachment ids, in slot order) and its shape checks;
 ##     the mirror keeps only real attachments that fit the gun, one per slot; BUSY_ATTACH in the own state; the ATTACH
-##     packet round trip; a sell intent for a gun with attachments is refused and changes nothing
+##     packet round trip; a sell intent for a fitted gun sells it with its attachments
 ##   AC8 swap: A's ATTACH reaches the server and is applied there; A's client learns of the swap from OWN (BUSY_ATTACH),
 ##     and its own-bag mirror shows the scope mounted only after the server applied it, ATTACH_TIME after the start
 ##   N13 (O8): the scope on A's gun in hand grows A's server sight rect by the scope's look-ahead; B's (a pistol) does not
@@ -144,14 +144,16 @@ func test_units() -> void:
 		and NetIntent.decode_raid(_raw('{"action":"attach","gun":12,"item":0,"slot":"mag","count":1}')) == null
 		and NetIntent.decode_raid(_raw('{"action":"attach","gun":12,"slot":"mag"}')) == null,
 		"an ATTACH with a slot that is not a String, an extra field or a missing field decodes to nothing")
-	# selling a gun with attachments mounted (Profile.sell refuses it): the intent is refused, nothing changes
+	# selling a gun with attachments mounted (#687): the server-side intent sells it with its attachments
 	var prof := Profile.new()
 	prof.read_only = true
 	var gun := _gun(&"rifle", [&"scope"])
 	prof.stash.auto_place(gun)
 	var credits := prof.credits
-	check(not NetIntent.apply(prof, {"t": "sell", "inv": "stash", "cell": gun.pos}) and gun.owner_inventory == prof.stash
-		and prof.credits == credits, "a sell intent for a gun with attachments is refused and changes nothing")
+	var price := Profile.sell_price(gun)
+	check(price == Profile.sell_price(ItemStack.new(ItemRegistry.get_def(&"rifle"))) + 100, "the combined price counts the scope at 40%")
+	check(NetIntent.apply(prof, {"t": "sell", "inv": "stash", "cell": gun.pos}) and gun.owner_inventory == null
+		and prof.credits == credits + price, "a sell intent for a fitted gun sells it with its attachments, priced server-side")
 
 
 ## A fresh stack of gun `id` with `atts` (attachment ids) mounted.

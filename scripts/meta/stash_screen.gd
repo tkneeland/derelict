@@ -7,8 +7,13 @@ extends Control
 ## is active.
 
 const CELL := 20
+## The stash grid shows at most this many rows; a taller one (upgraded, #688) scrolls (mouse wheel, pad cursor), so the
+## armor, buttons and level line below it keep their places inside 640x360 at the 10x14 top tier.
+const STASH_VIEW_ROWS := 8
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+## One-time hint on the first hub visit after the guided raid (#691). Short enough to end well left of the tab at x 470.
+const HUB_HINT := "Sell loot at the Trader.  Your loadout is your raid kit.  Undock to find raids."
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 const KBM_HELP := "Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  {ui_accept}: raid" # #179, #380
@@ -28,6 +33,8 @@ var _notice: Label
 var _scav_label: Label
 var _scav_accum := 0.0
 var _hint: Label
+var _upgrade_btn: Button # stash upgrade (#688)
+var _upgrade_why: Label # why the upgrade cannot be bought; empty when it can
 var _esc_hint: Label
 var _credits_label: Label
 var _trader_panel: Control
@@ -48,6 +55,7 @@ var _xp_bar: ProgressBar
 ## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
 var _tip: ItemTooltip
 var _help: Label
+var _hub_hint: Label
 var quit_btn: Button
 ## The Esc menu (#108); the Quit button (#186) goes through its quit_to_desktop, and tests swap in a spy.
 var pause_menu: PauseMenu
@@ -71,13 +79,18 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	var stash_grid := _add_grid("STASH", profile.stash, Vector2(16, 40))
+	var stash_grid := _add_grid("STASH", profile.stash, Vector2(16, 40), STASH_VIEW_ROWS)
 	var loadout_grid := _add_grid("LOADOUT", profile.loadout, Vector2(250, 40))
 	var pouch_grid := _add_grid("POUCH (kept on death)", profile.pouch, Vector2(250, 190))
+	_build_upgrade_button()
 	_add_armor_slots(Vector2(16, 228))
 	_add_attachment_boxes()
 	_help = _label(help_text(true, InputDevice.is_pad()), Vector2(12, 8))
 	_help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	if profile.hub_hint_pending:
+		_hub_hint = _label(HUB_HINT, Vector2(12, 20))
+		_hub_hint.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+		profile.mark_hub_hint_shown()
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	if not ShipState.last_notice.is_empty(): # the hub dock's refuel result (#160)
@@ -107,6 +120,7 @@ func _ready() -> void:
 	refresh_scav_label()
 	profile.loadout.changed.connect(refresh_scav_label) # a gun dragged in or out updates the line at once
 	profile.stash.changed.connect(refresh_scav_label)
+	profile.stash.changed.connect(refresh_stash_upgrade) # alloy in the stash gates the upgrade
 	_hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	btn.focus_mode = Control.FOCUS_NONE # Tab never lands on a button; Enter is handled by the screen (#100)
 	var replay := Button.new()
@@ -199,11 +213,12 @@ func _ready() -> void:
 func _link_pad_focus(stash_grid: Control, loadout_grid: Control, pouch_grid: Control, start: Control, trader_tab: Control) -> void:
 	var armor := _pad_nav.filter(func(c: Control) -> bool: return c is ArmorSlotView)
 	_link(stash_grid, SIDE_RIGHT, loadout_grid)
-	_link(stash_grid, SIDE_BOTTOM, armor[0])
+	_link(stash_grid, SIDE_BOTTOM, _upgrade_btn)
+	_link(_upgrade_btn, SIDE_BOTTOM, armor[0])
 	_link(loadout_grid, SIDE_BOTTOM, pouch_grid)
 	_link(loadout_grid, SIDE_RIGHT, trader_tab)
 	for i in armor.size():
-		armor[i].set_focus_neighbor(SIDE_TOP, armor[i].get_path_to(stash_grid))
+		armor[i].set_focus_neighbor(SIDE_TOP, armor[i].get_path_to(_upgrade_btn))
 		armor[i].set_focus_neighbor(SIDE_BOTTOM, armor[i].get_path_to(start))
 		if i > 0:
 			_link(armor[i - 1], SIDE_RIGHT, armor[i])
@@ -419,13 +434,15 @@ func _label(text: String, pos: Vector2) -> Label:
 	return l
 
 
-func _add_grid(title: String, inv: Inventory, pos: Vector2) -> GridView:
+func _add_grid(title: String, inv: Inventory, pos: Vector2, max_rows := 0) -> GridView:
 	_label(title, pos - Vector2(0, 12))
 	var g := GridView.new()
 	g.inv = inv
+	g.max_rows = max_rows
+	g.clip_contents = true
 	g.screen = self
 	g.position = pos
-	g.size = Vector2(inv.width, inv.height) * CELL
+	g.fit()
 	g.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(g)
 	inv.changed.connect(g.queue_redraw)
@@ -447,8 +464,6 @@ func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 		if paid > 0:
 			_toast("Sold %s for %d" % [stack.def.name, paid])
 			_update_credits()
-		elif not stack.attachments.is_empty(): # #380: Profile.sell refuses a fitted gun; say why
-			_toast("Remove attachments first")
 		return
 	profile.quick_move(stack, shift)
 
@@ -646,7 +661,7 @@ func on_drag_motion(at: Vector2) -> void:
 		return
 	for g in _pad_nav:
 		if g is GridView and Rect2(g.position, g.size).has_point(at):
-			var cell := Vector2i((at - g.position) / CELL)
+			var cell: Vector2i = g.cell_at(at - g.position)
 			var hit: bool = _drag.targets.any(func(t: Dictionary) -> bool: return t.inv == g.inv and t.cell == cell)
 			if not hit:
 				_drag.targets.append({"inv": g.inv, "cell": cell})
@@ -716,10 +731,8 @@ func set_trader_open(on: bool) -> void:
 			g.queue_redraw() # sell prices show only while the trader is open
 
 
-## The total credits the trader pays for `stack`, as shown on its grid cell while selling.
+## The total credits the trader pays for `stack` (its mounted attachments included, #687), as shown on its grid cell while selling.
 func sell_label(stack: ItemStack) -> String:
-	if not stack.attachments.is_empty():
-		return "ATT" # #380: a fitted gun can't be sold until its attachments are off
 	return str(Profile.sell_price(stack))
 
 
@@ -747,6 +760,8 @@ func _update_credits() -> void:
 	_credits_label.text = "Credits: %d" % profile.credits
 	refresh_scav_label() # credits decide whether the player is still broke (#336)
 	refresh_repairs()
+	if _upgrade_btn != null:
+		refresh_stash_upgrade()
 
 
 func _build_trader_panel() -> void:
@@ -896,11 +911,35 @@ class GridView extends Control:
 	var screen: StashScreen
 	## Pad cell cursor (#102), drawn while focused.
 	var cursor := Vector2i.ZERO
+	## Rows shown at once (0 = all of them); a taller grid scrolls by `scroll` rows (#688).
+	var max_rows := 0
+	var scroll := 0
+
+	func visible_rows() -> int:
+		return inv.height if max_rows <= 0 else mini(inv.height, max_rows)
 
 	func fit() -> void:
-		size = Vector2(inv.width, inv.height) * CELL
+		size = Vector2(inv.width, visible_rows()) * CELL
+		scroll = clampi(scroll, 0, inv.height - visible_rows())
+		queue_redraw()
+
+	## The grid cell under a point local to this control, allowing for the scroll.
+	func cell_at(local: Vector2) -> Vector2i:
+		return Vector2i(local / CELL) + Vector2i(0, scroll)
+
+	func scroll_by(rows: int) -> void:
+		var to := clampi(scroll + rows, 0, inv.height - visible_rows())
+		if to != scroll:
+			scroll = to
+			queue_redraw()
+
+	## Scrolls just enough that grid row `row` is visible (the pad cursor walking off the shown rows).
+	func show_row(row: int) -> void:
+		var last := scroll + visible_rows() - 1
+		scroll_by(row - scroll if row < scroll else maxi(row - last, 0))
 
 	func _draw() -> void:
+		draw_set_transform(Vector2(0, -scroll * CELL)) # clip_contents cuts the rows outside the view
 		for y in inv.height:
 			for x in inv.width:
 				draw_rect(Rect2(x * CELL, y * CELL, CELL - 1, CELL - 1), Color(0.14, 0.16, 0.2))
@@ -919,6 +958,12 @@ class GridView extends Control:
 				draw_string(font, r.position + Vector2(2, 9), screen.sell_label(s), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 2, 8, Color(0.5, 1.0, 0.6))
 		if has_focus(): # pad cell cursor (#102)
 			draw_rect(Rect2(Vector2(cursor) * CELL, Vector2(CELL, CELL) - Vector2.ONE), Color(1, 0.85, 0.3), false, 1.0)
+		draw_set_transform(Vector2.ZERO)
+		if inv.height > visible_rows(): # scroll bar, along the right edge
+			var track := float(visible_rows() * CELL)
+			var bar := track * visible_rows() / inv.height
+			var top := (track - bar) * scroll / (inv.height - visible_rows())
+			draw_rect(Rect2(size.x - 3, top, 3, bar), Color(0.7, 0.75, 0.8, 0.8))
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_MOUSE_EXIT:
@@ -926,12 +971,16 @@ class GridView extends Control:
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
-			screen.show_tip(inv.item_at(Vector2i(event.position / CELL)), position + event.position)
-			screen.note_focus(inv.item_at(Vector2i(event.position / CELL))) # #380: the gun the boxes show
+			screen.show_tip(inv.item_at(cell_at(event.position)), position + event.position)
+			screen.note_focus(inv.item_at(cell_at(event.position))) # #380: the gun the boxes show
 			screen.on_drag_motion(position + event.position) # #179
-		if event is InputEventMouseButton and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
+		if event is InputEventMouseButton and event.pressed \
+				and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			scroll_by(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+			accept_event()
+		elif event is InputEventMouseButton and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT):
 			if event.pressed:
-				screen.on_cell_pressed(inv, Vector2i(event.position / CELL), event.button_index, event.shift_pressed, event.ctrl_pressed)
+				screen.on_cell_pressed(inv, cell_at(event.position), event.button_index, event.shift_pressed, event.ctrl_pressed)
 			else:
 				screen.on_cell_released()
 		elif has_focus() and event is InputEventJoypadButton:
@@ -946,6 +995,7 @@ class GridView extends Control:
 			var c := cursor + step
 			if c.x >= 0 and c.y >= 0 and c.x < inv.width and c.y < inv.height:
 				cursor = c
+				show_row(c.y)
 				accept_event()
 				queue_redraw()
 				screen.note_focus(inv.item_at(cursor))
@@ -980,6 +1030,49 @@ class HeldView extends Control:
 		draw_rect(r, Color(0.22, 0.3, 0.26, 0.95))
 		draw_rect(r, Color(1, 0.85, 0.3), false, 1.0)
 		ItemIcons.draw_stack(self, s, r, 8)
+
+
+# --- stash upgrade (#688) ---------------------------------------------------
+
+## The button under the stash and the line saying why it is off. The rules live in Profile (stash_upgrade_block).
+func _build_upgrade_button() -> void:
+	_upgrade_why = _label("", Vector2(60, 28))
+	_upgrade_why.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+	_upgrade_btn = Button.new()
+	_upgrade_btn.add_theme_font_size_override("font_size", 8)
+	_upgrade_btn.position = Vector2(16, 202)
+	_upgrade_btn.pressed.connect(buy_stash_upgrade)
+	_upgrade_btn.focus_mode = Control.FOCUS_NONE
+	add_child(_upgrade_btn)
+	_upgrade_btn.size = Vector2(190, 13) # after add_child: the 8 px font override sets the minimum size
+	_pad_nav.append(_upgrade_btn)
+	refresh_stash_upgrade()
+
+
+## Button text (next tier's size and cost), enabled state and the reason line, from the profile.
+func refresh_stash_upgrade() -> void:
+	var up := profile.next_stash_upgrade()
+	if up.is_empty():
+		_upgrade_btn.text = "Stash fully upgraded (%dx%d)" % [profile.stash_size().x, profile.stash_size().y]
+	else:
+		var to := Profile.stash_size_for(profile.stash_tier + 1)
+		_upgrade_btn.text = "Upgrade to %dx%d: %d cr + %d alloy" % [to.x, to.y, up["credits"], up["alloy"]]
+	var why := profile.stash_upgrade_block()
+	_upgrade_btn.disabled = not why.is_empty()
+	_upgrade_why.text = "" if up.is_empty() else why
+
+
+## Buy the next stash tier. Profile decides and charges; this reports.
+func buy_stash_upgrade() -> void:
+	if not release_held():
+		return
+	var why := profile.stash_upgrade_block()
+	if not why.is_empty():
+		_toast(why)
+	elif profile.upgrade_stash():
+		var size := profile.stash_size()
+		_toast("Stash is now %dx%d" % [size.x, size.y])
+	_update_credits()
 
 
 # --- armor (#14) ----------------------------------------------------------

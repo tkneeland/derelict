@@ -967,6 +967,17 @@ func _on_result_received(stats: RaidStats) -> void:
 	add_child(summary)
 	summary.setup(stats)
 	summary.continued.connect(leave_to_menu)
+	_wire_reconcile() # #689: the server's overflow, if any, opens the reconcile step; the choices go back as intents
+
+
+## Client (#689): the result screen asks the SERVER to keep, drop or leave behind overflow; it changes nothing locally and
+## shows only the profile the server pushes back.
+func _wire_reconcile() -> void:
+	summary.on_keep = func(inv: String, cell: Vector2i) -> void: send_intent(NetIntent.keep(inv, cell))
+	summary.on_discard = func(inv: String, cell: Vector2i) -> void: send_intent(NetIntent.discard(inv, cell))
+	summary.on_leave_all = func() -> void: send_intent(NetIntent.leave_overflow())
+	if profile != null:
+		summary.sync_reconcile(profile)
 
 
 ## Client (#268 D2): the result screen's Continue. Disconnects cleanly (no local profile write: the server saved) and goes
@@ -994,6 +1005,8 @@ func _on_profile(data: Variant) -> void:
 	p.read_only = true
 	profile = p
 	profiles_received += 1
+	if summary != null and summary.on_keep.is_valid():
+		summary.sync_reconcile(p) # the server's answer to a keep / discard / leave (#689)
 
 
 ## True when `info` is a well-formed raid_info: [version: int, seed: int, peer id: int, tick: int, room ids, token: String, time left: float, avoided room ids].

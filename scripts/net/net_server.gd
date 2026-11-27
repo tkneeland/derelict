@@ -1136,7 +1136,7 @@ func receive_intent(sender: int, bytes: PackedByteArray) -> bool:
 	if p.in_raid:
 		intents_rejected += 1 # trading is a between-raids action: the raid inventory is the profile's loadout
 		return false
-	var intent := NetIntent.decode(bytes)
+	var intent := NetIntent.decode(bytes, p.profile.stash_size())
 	if intent.is_empty() or not NetIntent.apply(p.profile, intent):
 		intents_rejected += 1
 		return false

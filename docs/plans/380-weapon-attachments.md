@@ -126,7 +126,7 @@ The fixed contract is issue #380 (not restated here). Its criteria are reference
   on any profile grid (stash, loadout, pouch) and save. A client mirror never calls them, and there is no NetIntent
   profile intent for them: like craft, salvage and repair today, they are not networked.
 - **Sell and salvage.** A gun with anything mounted is refused by `Profile.sell` and `Workbench.salvage`. The tooltip
-  and button say "Remove attachments first" (O4). Attachments themselves sell at 40% and salvage like any crafted item.
+  and button say "Remove attachments first" (O4, overridden by #687: a fitted gun now sells and salvages with its attachments). Attachments themselves sell at 40% and salvage like any crafted item.
   Repair is unchanged.
 - **Network (D3).**
   - The stack entry gains a seventh field: an Array of up to 3 attachment id strings. `STACK_FIELDS` becomes 7.

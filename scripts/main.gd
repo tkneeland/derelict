@@ -196,7 +196,7 @@ func _on_raid_ended(_outcome: Raid.Outcome) -> void:
 	else:
 		profile.apply_death(result.inventory)
 	if guided:
-		profile.finish_tutorial() # extract or death: back to normal raids
+		profile.finish_tutorial(true) # extract or death: back to normal raids
 		var summary := ($Raid as Raid).summary
 		if summary != null and not profile.tutorial_over_seen: # #692: once, on the result screen
 			summary.add_tutorial_over_line()

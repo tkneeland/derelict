@@ -27,7 +27,16 @@ const EXTRACT_XP := 50
 const EXTRACT_LOOT_PERCENT := 10
 ## Level at which each trader item unlocks (missing = level 1).
 const UNLOCK_LEVEL := {&"pistol": 1, &"ammo": 1, &"bandage": 1, &"battery": 1, &"smg": 2, &"frag": 2, &"medkit": 3, &"rifle": 4}
-const STASH_SIZE := Vector2i(10, 8)
+## The stash at tier 0 (the size of every new and old save). The live size is stash_size(): never read this for a grid size.
+const STASH_BASE_SIZE := Vector2i(10, 8)
+## Stash upgrade tiers (#688), bought in order at the stash screen: each adds `rows`, costs credits and alien alloy
+## (taken from the stash). Tier N is bought from tier N - 1; 10x8 -> 10x10 -> 10x12 -> 10x14.
+const STASH_UPGRADES: Array[Dictionary] = [
+	{"rows": 2, "credits": 1000, "alloy": 5},
+	{"rows": 2, "credits": 2500, "alloy": 10},
+	{"rows": 2, "credits": 5000, "alloy": 20},
+]
+const STASH_UPGRADE_ITEM := &"alien_alloy"
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player
 const POUCH_SIZE := Vector2i(2, 2)
 ## The ship's hold (#161): the starter shuttle's hold grid (ShipData). Loot extracted from a derelict rides here, at risk
@@ -48,7 +57,9 @@ static var save_path := "user://profile.json"
 ## Profile in use this session (set when the stash screen or a raid end loads it).
 static var current: Profile
 
-var stash := Inventory.new(STASH_SIZE.x, STASH_SIZE.y)
+var stash := Inventory.new(STASH_BASE_SIZE.x, STASH_BASE_SIZE.y)
+## Stash upgrades bought, 0..STASH_UPGRADES.size() (#688). Saved; a missing key (old save) is tier 0. Resizes `stash`.
+var stash_tier := 0
 var loadout := Inventory.new(LOADOUT_SIZE.x, LOADOUT_SIZE.y)
 var pouch := Inventory.secure_pouch(POUCH_SIZE.x, POUCH_SIZE.y)
 ## Worn armor (#14): head, chest, legs, boots. Worn into the raid, kept on extract, lost on death.
@@ -68,6 +79,9 @@ var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
+## An extract left items that did not fit the stash in the loadout/pouch (#689). Saved, so a quit or disconnect mid-reconcile
+## cannot carry them into a raid: resolve_abandoned_raid leaves them behind. Cleared once the last overflow item is kept or dropped.
+var overflow_pending := false
 var hold := Inventory.new(HOLD_SIZE.x, HOLD_SIZE.y)
 ## True while a pirate boarding fight is running: quitting mid-boarding resolves as a lost boarding (#161).
 var boarding_in_progress := false
@@ -90,6 +104,12 @@ var undock_hint_seen := false
 ## "The tutorial is over" line on the guided raid's result screen (#692): true once shown. Saves from before it load as
 ## tutorial_done (never shown to a player already past the tutorial); a brand-new profile has it pending. Replay does not reset it.
 var tutorial_over_seen := true
+## The one-time flight prompts on the first undock (#693) are waiting. Set when the guided raid ends (not on a debug
+## skip), cleared when they have run. Missing in older saves = false, so they never see them.
+var flight_prompts_pending := false
+## The one-time hub hint after the guided raid (#691) is waiting to show. Set when the guided raid ends (not on a debug
+## skip), cleared the moment the stash screen shows it. Missing in older saves = false, so they never see it.
+var hub_hint_pending := false
 ## Successful extracts per derelict dock id (#414, planet card slice); death and MIA never count. Missing in older saves = {}.
 var extracts := {}
 ## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
@@ -186,6 +206,10 @@ static func from_dict(data: Dictionary) -> Profile:
 	var loaded := Profile.new()
 	if not _read_armor(loaded, data.get("armor", {})): # missing in older files = nothing worn
 		return null
+	var tier := clampi(_read_int(data.get("stash_tier"), 0), 0, STASH_UPGRADES.size()) # missing in older files = tier 0 (#688)
+	loaded.stash_tier = tier
+	var size := stash_size_for(tier)
+	loaded.stash.resize(size.x, size.y) # before _read_grid, so rows past 8 are not dropped
 	if not (_read_grid(loaded.stash, data.get("stash")) and _read_grid(loaded.loadout, data.get("loadout")) \
 			and _read_grid(loaded.pouch, data.get("pouch"))):
 		return null
@@ -194,6 +218,7 @@ static func from_dict(data: Dictionary) -> Profile:
 	loaded.xp = clampi(_read_int(data.get("xp"), 0), 0, MAX_XP) # missing in older v2 and v1 files = 0
 	loaded.battery_charge = clampf(_read_float(data.get("battery"), 1.0), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
+	loaded.overflow_pending = data.get("overflow_pending", false) == true # missing in older files = false (#689)
 	# hold and boarding flag are missing in older files and pushes (#161): empty and false. data.get("hold", []) never
 	# data.get("hold"): _read_grid rejects a non-array and the whole profile would be discarded.
 	if not _read_grid(loaded.hold, data.get("hold", [])):
@@ -203,6 +228,8 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
 	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
+	loaded.flight_prompts_pending = bool(data.get("flight_prompts_pending", false))
+	loaded.hub_hint_pending = bool(data.get("hub_hint_pending", false))
 	var counts = data.get("extracts", {})
 	if typeof(counts) == TYPE_DICTIONARY:
 		for id in counts:
@@ -255,8 +282,10 @@ func to_dict() -> Dictionary:
 		"loadout": _write_grid(loadout),
 		"pouch": _write_grid(pouch),
 		"credits": credits,
+		"stash_tier": stash_tier,
 		"xp": xp,
 		"raid_in_progress": raid_in_progress,
+		"overflow_pending": overflow_pending,
 		"armor": _write_armor(armor),
 		"last_rooms": Array(last_rooms),
 		"tutorial_done": tutorial_done,
@@ -265,6 +294,8 @@ func to_dict() -> Dictionary:
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
 		"tutorial_over_seen": tutorial_over_seen,
+		"flight_prompts_pending": flight_prompts_pending,
+		"hub_hint_pending": hub_hint_pending,
 		"extracts": extracts,
 		"learned": Array(learned),
 		"scav_ready_at": scav_ready_at,
@@ -296,6 +327,70 @@ func save() -> bool:
 		if FileAccess.file_exists(tmp) and (not wrote or FileAccess.file_exists(target)): # file_exists is false for a directory, which is left alone
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		return false
+	return true
+
+
+# --- stash upgrades (#688) ---------------------------------------------------------
+
+## The stash grid size at `tier` (clamped to the tiers that exist).
+static func stash_size_for(tier: int) -> Vector2i:
+	var rows := STASH_BASE_SIZE.y
+	for i in clampi(tier, 0, STASH_UPGRADES.size()):
+		rows += int(STASH_UPGRADES[i]["rows"])
+	return Vector2i(STASH_BASE_SIZE.x, rows)
+
+
+## This profile's stash grid size. The one place a stash size is read from: the stash screen and the server's intent
+## bounds check both use it, so a client never decides its own size.
+func stash_size() -> Vector2i:
+	return stash_size_for(stash_tier)
+
+
+## The next upgrade ({"rows", "credits", "alloy"}), or {} when the stash is fully upgraded.
+func next_stash_upgrade() -> Dictionary:
+	return STASH_UPGRADES[stash_tier] if stash_tier < STASH_UPGRADES.size() else {}
+
+
+## Why the next upgrade cannot be bought, "" when it can: the one rule upgrade_stash and the stash screen share.
+func stash_upgrade_block() -> String:
+	var up := next_stash_upgrade()
+	if read_only:
+		return "Not available"
+	if up.is_empty():
+		return "Stash fully upgraded"
+	var lacks := []
+	if credits < int(up["credits"]):
+		lacks.append("%d more cr" % (int(up["credits"]) - credits))
+	var have := stash.count_of(STASH_UPGRADE_ITEM)
+	if have < int(up["alloy"]):
+		lacks.append("%d more alloy" % (int(up["alloy"]) - have))
+	return "" if lacks.is_empty() else "Need " + " and ".join(lacks)
+
+
+## Buys the next stash tier: charges its credits and takes its alien alloy from the stash, then grows the grid by its rows.
+## Tiers go in order, so there is nothing to name. False, with no change, when unaffordable, fully upgraded or a client
+## mirror. Saves.
+func upgrade_stash() -> bool:
+	if not stash_upgrade_block().is_empty():
+		return false
+	var up := next_stash_upgrade()
+	var need := int(up["alloy"])
+	for s in stash.items():
+		if need <= 0:
+			break
+		if s.def.id != STASH_UPGRADE_ITEM:
+			continue
+		var k := mini(s.count, need)
+		need -= k
+		if k == s.count:
+			stash.remove(s)
+		else:
+			s.count -= k
+	credits -= int(up["credits"])
+	stash_tier += 1
+	var size := stash_size()
+	stash.resize(size.x, size.y) # growing never evicts; emits changed, which redraws a mirrored stash screen too
+	save()
 	return true
 
 
@@ -331,15 +426,26 @@ func mark_prompt_seen(id: StringName) -> void:
 	save()
 
 
-## The guided raid is over (extract, death or a debug skip): normal raids from now on.
-func finish_tutorial() -> void:
+## The guided raid is over (extract, death or a debug skip): normal raids from now on. `hub_hint` queues the one-time
+## stash hint (#691); only a played guided raid asks for it.
+func finish_tutorial(hub_hint := false) -> void:
+	if hub_hint and not tutorial_done:
+		hub_hint_pending = true
+		flight_prompts_pending = true
 	tutorial_done = true
+	save()
+
+
+## The hub hint was shown: never again. Saves at once.
+func mark_hub_hint_shown() -> void:
+	hub_hint_pending = false
 	save()
 
 
 ## The first-undock hint (#203) has been shown: never again. Saves at once.
 func mark_undock_hint_seen() -> void:
 	undock_hint_seen = true
+	flight_prompts_pending = false
 	save()
 
 
@@ -435,8 +541,10 @@ func extract_count(id: StringName) -> int:
 	return int(extracts.get(str(id), 0))
 
 
-## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put. `dock_id` is the
-## derelict the raid was started from (#414): its extract count goes up by 1; empty (guided or debug start) counts nowhere.
+## Extract: everything in the raid inventory and the pouch goes to the stash. What does not fit stays in the loadout/pouch
+## and sets `overflow_pending` (#689): the raid result screen reconciles it (keep_overflow / discard_item / settle_overflow)
+## before the player can go on. `dock_id` is the derelict the raid was started from (#414): its extract count goes up by 1;
+## empty (guided or debug start) counts nowhere.
 func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") -> void:
 	_adopt(raid_inventory)
 	if dock_id != &"":
@@ -444,6 +552,59 @@ func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") 
 	raid_in_progress = false
 	_move_all(loadout, stash)
 	_move_all(pouch, stash)
+	overflow_pending = not overflow_items().is_empty()
+	save()
+
+
+## The stacks an extract could not fit into the stash (loadout, then pouch); empty when nothing is pending (#689).
+func overflow_items() -> Array[ItemStack]:
+	var out := loadout.items()
+	out.append_array(pouch.items())
+	return out
+
+
+## Reconcile step: take one overflow stack into the stash (it fits as a whole, or nothing changes). Saves. False when no
+## overflow is pending, the stack is not an overflow stack, or the stash has no room for it.
+func keep_overflow(stack: ItemStack) -> bool:
+	if not overflow_pending or stack == null or (stack.owner_inventory != loadout and stack.owner_inventory != pouch):
+		return false
+	var before := stack.count
+	var placed := stash.auto_place(stack)
+	if not placed and stack.count == before:
+		return false # nothing moved
+	_finish_overflow_step()
+	return placed
+
+
+## Reconcile step: leave one stack behind for good, from the stash (to make room) or the overflow. Saves. False when no
+## overflow is pending or the stack is in neither.
+func discard_item(stack: ItemStack) -> bool:
+	if not overflow_pending or stack == null:
+		return false
+	var src := stack.owner_inventory
+	if src != stash and src != loadout and src != pouch:
+		return false
+	src.remove(stack)
+	_finish_overflow_step()
+	return true
+
+
+## Reconcile step: leave every remaining overflow stack behind. Returns how many were dropped. Saves.
+func settle_overflow() -> int:
+	if not overflow_pending:
+		return 0 # the loadout and pouch are the player's own kit unless an extract overflowed
+	var n := 0
+	for s in overflow_items():
+		s.owner_inventory.remove(s)
+		n += 1
+	overflow_pending = false
+	save()
+	return n
+
+
+func _finish_overflow_step() -> void:
+	if overflow_items().is_empty():
+		overflow_pending = false
 	save()
 
 
@@ -561,6 +722,7 @@ static func hold_loss_notice(lost: Array) -> String:
 ## Next-launch check: a raid still marked in progress was quit, so it counts as a death (loadout lost,
 ## pouch kept). Returns true if one was resolved.
 func resolve_abandoned_raid() -> bool:
+	settle_overflow() # an extract's reconcile never finished (quit, disconnect): what did not fit is left behind (#689)
 	abandoned_loss = []
 	abandoned_hold_loss = []
 	if boarding_in_progress: # quitting mid-boarding is a lost boarding, never a dodge (#161)
@@ -697,13 +859,16 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 
 
 ## Credits the trader pays for a stack: 40% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
-## in proportion to its durability over the item's original max.
+## in proportion to its durability over the item's original max. A fitted gun (#687) also pays each mounted attachment at
+## its own 40% (rounded down per attachment); attachments never wear.
 static func sell_price(stack: ItemStack) -> int:
 	if stack.scav: # #420: scav issue sells for nothing
 		return 0
 	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)
 	if stack.def.has_durability(): # worn items sell for less (#99)
 		total = floori(total * float(stack.durability) / stack.def.max_durability)
+	for d: ItemDef in stack.attachments.values():
+		total += d.value * SELL_PERCENT / 100
 	return total
 
 
@@ -750,10 +915,10 @@ static func buy_price(item_id: StringName) -> int:
 
 
 ## Sells a whole stack from the stash or the pouch. Returns the credits paid, 0 (and no change) if the stack is
-## not in either, or is a gun with anything mounted (#380: remove the attachments first).
+## not in either. A gun's mounted attachments are sold with it (#687).
 func sell(stack: ItemStack) -> int:
 	var src := stack.owner_inventory
-	if src == null or (src != stash and src != pouch) or not stack.attachments.is_empty():
+	if src == null or (src != stash and src != pouch):
 		return 0
 	var price := sell_price(stack)
 	src.remove(stack)

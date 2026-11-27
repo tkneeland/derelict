@@ -177,8 +177,6 @@ func salvage_text(s: ItemStack) -> String:
 	var item := s.def.name if s.count == 1 else "%s x%d" % [s.def.name, s.count]
 	if s.scav: # #420: say why the row is disabled
 		return "%s\nScav issue: can't be salvaged" % item
-	if Workbench.salvage_status(profile, s) == Workbench.HAS_ATTACHMENTS: # #380: say why the row is disabled
-		return "%s\nRemove attachments first" % item
 	var head := ("Sure? %s" % item) if s == _armed else ("Salvage %s" % item)
 	return "%s\n-> %s" % [head, ", ".join(parts)]
 

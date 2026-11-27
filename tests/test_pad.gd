@@ -333,7 +333,7 @@ func test_stash_pad_focus_only_while_pad_active() -> void:
 	pad_button(JOY_BUTTON_A)
 	pad_button(JOY_BUTTON_A, false)
 	check(scrap.owner_inventory == profile.loadout, "A on the focused stash cell moves the item to the loadout")
-	for i in Profile.STASH_SIZE.x:
+	for i in profile.stash_size().x:
 		pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	f = vp.gui_get_focus_owner()
 	check(f is StashScreen.GridView and (f as StashScreen.GridView).inv == profile.loadout,
