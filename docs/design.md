@@ -922,6 +922,13 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   seats including the pilot's). Hold size runs hauler > gunship > starter > interceptor; weight is above 1.0 for hauler
   and gunship and below 1.0 for the interceptor. The numbers in `ShipData` (hold sizes, weights) are placeholders until
   the owner sets them (#1); tests assert only the ordering and the slot counts.
+- **Ship prices and buying, first pass (TM draft, 2026-11-27):** the starter shuttle is free (Q67). The others are
+  bought with credits: interceptor 3500, hauler 5000, gunship 7500. These sit between the stash upgrades (1000 to
+  5000) and the rest of the economy (rifle 700, alien alloy 600), so a first ship is a few good raids' savings.
+  A ship is only sold once its faction's standing reaches Respected (Factions and standing), and the faction's
+  standing discount applies (3% to 15%). It is bought at the home hangar and moves into it, owned by that player. One ship
+  is active at a time. Trading a ship in pays 40% of its price (Q27). Losing the ship gives the free shuttle (Ships above).
+  The server validates standing and credits and charges; no client decides the purchase.
 - Module ideas: crafting, passenger cabin, solar, fuel efficiency, shielded hold (hides contraband).
 
 ### Fuel
@@ -993,8 +1000,13 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
 - **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
 - **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades. No insurance in EA (grill Q22);
-  insurance and bribes come later. **Open:** docking fees. The EA sink list (grill Q25) leaves them out, but Free
-  Traders get cheaper docking (grill Q67).
+  insurance and bribes come later. **Docking fees** are a small extra sink, first pass (TM draft, 2026-11-27): the
+  friendly town charges 20 cr per dock, the lawless town 30 cr, and the hub and home docks are free. Free Traders get
+  cheaper docking (grill Q67); the discount by tier is under Factions and standing. Because Q25 leaves docking out of
+  the EA sink list, the owner may zero these fees without touching anything else.
+- **Economy scale (reference for the first-pass numbers below):** a full tank of fuel is 100 cr (`ShipState.FUEL_PRICE`
+  is 1 cr per unit); the pistol costs 200 cr, the SMG 450 and the rifle 700; alien alloy is worth 600; the trader buys
+  at 40% of value; the stash upgrade tiers cost 1000, 2500 and 5000 cr plus 5, 10 and 20 alien alloy (#688).
 - Market board, regional goods, the EA place list and crafted parts: see the sections below (grill Q77-Q84).
 
 ### Market board (Planned, not built; epic #74, boards live at hubs and towns, #72/#73)
@@ -1008,8 +1020,15 @@ Source: grill round 12 (R12), Q25, Q77, Q79.
 - **Free Trader standing (Q77):** lowers the fee by up to 5%. (How that scales by tier is below.)
 - **One board per hub (Q79):** each hub has its own market board, with regional prices (hauler trade routes).
 
-**Not decided:** how the fee reduction scales with Free Trader tier; whether the 5% is percentage points off the 10% fee
-or 5% of it (Q77 says "by up to 5%"); how a buyer is charged; whether a listed item is held out of the stash while up.
+**First pass (TM draft, 2026-11-27)**, for the owner to tune after playtesting:
+
+- **Fee by Free Trader tier:** the 5% in Q77 is read as percentage points off the 10% fee, at Honored. The seller's fee
+  is: Unknown 10%, Known 9%, Trusted 8%, Respected 7%, Honored 5%. The fee is rounded up to a whole credit, at least
+  1 cr, and is charged when the listing sells (an expired listing costs nothing).
+- **Buyer:** the buyer pays the listed price and no fee, so the fee is the only sink on a sale.
+- **Listed items:** a listed item leaves the stash while it is up (held by the board) and returns to the stash on
+  expiry or cancel. The server holds it and settles the sale; no client decides the price or the transfer.
+- **Standing from trade:** see Factions and standing (Free Traders).
 
 ### Regional goods and NPC prices (Planned, not built, except the NPC prices; epic #74)
 
@@ -1021,8 +1040,26 @@ Source: grill Q27, Q80, Q81.
   artifacts. Each is cheap where it is produced and dear elsewhere.
 - **Price dips (Q81):** heavy selling dips a good's local price; it recovers over a few hours.
 
-**Not decided:** which place produces which good; the price numbers and the size of a dip; whether the regional goods
-are carried in the ship hold (Q79 mentions hauler trade routes only).
+**First pass (TM draft, 2026-11-27)**, for the owner to tune after playtesting:
+
+- **Base price and producer:** each good has a base price. Where it is produced it sells for 70% of base; everywhere
+  else it costs 130% of base.
+
+  | Good | Base | Produced at |
+  | --- | --- | --- |
+  | Fuel cells | 25 cr | Central hub |
+  | Ore | 40 cr | Lawless town (and a mining colony, if Q84 adds one) |
+  | Medical supplies | 60 cr | Friendly town |
+  | Alien artifacts | 400 cr | Lawless town |
+
+- **Buying and selling:** an NPC sells a regional good at the local price and buys it at 90% of the local price. This is
+  an exception to Q27's 40%: the 40% floor applies to loot items, and a trade good bought at 70% and sold elsewhere at
+  130% x 90% = 117% of base gives a hauler about a 67% margin on a full route. The 10% spread plus dips keep it from
+  being free money.
+- **Dips (Q81):** each unit sold drops that good's local price by 2% of base, to a floor of 50% of base; it recovers
+  at 10% of base per hour, so a full dip heals in about 5 hours ("a few hours").
+- **Carried in the ship hold:** yes. Regional goods are ordinary stackable hold items (ore and fuel cells 1x1, medical
+  supplies 1x1, an alien artifact 2x2), so the hold size is the hauler's cargo limit and losing the ship loses them.
 
 ### EA place list (Planned, not built; epics #72 hub, #73 towns)
 
@@ -1048,7 +1085,12 @@ Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints be
 - **Rare blueprints (#397):** they come only from the locked loot room (Blueprints below; this replaces Q62's rare
   sources, grill round 28).
 
-**Not decided:** what a ship crafting module can make (already Open under Crafting); module recipes and costs.
+**Ship crafting module, first pass (TM draft, 2026-11-27):** it makes only the five consumable recipes of the hub
+workbench (see Crafting): ammo, bandage, medkit, frag and the alloy medkits. It cannot make weapon attachments or ship
+modules; those stay at the hub workbench, so blueprints keep their reason to go home. It uses the same recipes and costs as
+the workbench, and takes its scrap and alloy from the ship's hold.
+
+**Not decided:** recipes and costs for the parts themselves (hold expander, fuel tank, shielded hold, bounty tracker).
 
 ### Reputation (witness-based, no morality meter)
 
@@ -1072,7 +1114,7 @@ Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints be
 
 Source: grill Q58, Q59, Q67, Q70, Q75. Nothing here is built.
 
-The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping remain undecided (#1).
+The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping have first-pass values below (TM draft, 2026-11-27), not yet in code.
 
 - **Three factions (Q58):** the Authority (polices safe sectors, refuses docking to Wanted players), Free Traders (hubs,
   contracts) and Pirate clans (lawless sectors, fences).
@@ -1095,9 +1137,24 @@ The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/
 
   The starter shuttle is free for everyone (Q67).
 
-**Not decided** (do not guess; these stay with issue #1): which unlock sits at which tier (Q70 names only the three
-unlocking tiers); the standing points a contract or trade earns, and the tier thresholds; how much a rival loses
-("slightly", Q70); the size of the cheaper-docking discount (Q67); how the 15% discount scales by tier (Q59).
+**First pass (TM draft, 2026-11-27)**, for the owner to tune after playtesting. These fill the numbers that used to
+stay with #1:
+
+- **Tier thresholds (Q70):** standing points per faction: Unknown 0, Known 100, Trusted 500, Respected 1500, Honored
+  4000. At the contract rewards (Contracts section, +40 to +100 each) Known takes about 2-3 contracts and Honored
+  about 60-80.
+- **Standing per action:** a contract gives the standing in the Contracts table. An NPC pirate kill in a raid or
+  in space gives the Authority +5 (clans get nothing from it). For Free Traders, each sale on the market board gives +1
+  per 100 cr of sale price, at most +10 per sale. Standing stays business-only (Q58).
+- **Rival loss (Q70, "slightly"):** the rival of the faction you gain with loses 10% of the points you gained, rounded
+  down, never below 0. Free Traders have no rival.
+- **Unlock tier (Q70, Q67):** Trusted: the blueprint (armor for the Authority, hold expander for Free Traders,
+  suppressor for the Pirate clans). Respected: the ship (gunship, hauler, interceptor). Honored: the module or perk
+  (bounty tracker, free docking, shielded hold).
+- **Price discount (Q59, up to 15%):** Unknown 0%, Known 3%, Trusted 6%, Respected 10%, Honored 15%, on that
+  faction's trader and ship prices.
+- **Cheaper docking (Q67):** Free Trader tier takes this off the docking fee at any dock: Unknown 0%, Known 10%,
+  Trusted 25%, Respected 50%, Honored 100% (free).
 
 ### Player bounties and Wanted (Planned, not built; epic #75, with #70)
 
@@ -1131,7 +1188,19 @@ Source: grill Q45, Q47, Q76, Q78, rounds 4-5.
 - **Player card (grill round 18, Q46):** keep the player card uncluttered. Show at most one highlight (e.g. the best solo
   feat), with full records behind a click.
 
-**Not decided:** reward amounts and standing per contract; board refresh timing; whether Q46's solo bonus (about +25%
+**Rewards, first pass (TM draft, 2026-11-27):** credits per contract; standing is in the Factions section.
+
+| Kind | Credits | Standing |
+| --- | --- | --- |
+| Fetch | 150 | +40 |
+| Kill, NPC pirate | 250 | +50 |
+| Kill, boss | 600 | +100 |
+| Timed delivery (hauler) | 300 | +60 |
+| Bounty | the bounty amount | +40 |
+
+Standing goes to the faction that posted the contract. A party splits credits and gets full standing (Q78).
+
+**Not decided:** board refresh timing; whether Q46's solo bonus (about +25%
 credits and XP, round 18) still applies alongside Q78's split; whether Q45's "contraband haul pays more" survives now that
 smuggling is post-EA.
 
@@ -1146,8 +1215,15 @@ Source: grill Q68, Q69, Q73.
 - **Hold ownership (Q69):** the hold belongs to the ship owner. Each crew member gets a locked hold tab that the owner
   cannot take from.
 
-**Not decided:** how large a crew member's hold tab is; what "skippable" looks like in play (Q73 gives only the word);
-whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal gear").
+**First pass (TM draft, 2026-11-27):**
+
+- **Crew hold tab:** a fixed 4x3 grid (12 cells) per crew member, in addition to the ship's hold, so it never shrinks the
+  owner's hold. It stays locked to its crew member (Q69).
+- **Shot-down pod:** the victim's personal gear drops as lootable loot at the pod's wreck, so the hunter can take it; it
+  is not destroyed. Attachments stay on a dropped gun (Q71). This matches Q68's "costs personal gear" and keeps hunting
+  worth something. The server spawns the drop and decides who loots it.
+
+**Not decided:** what "skippable" looks like in play (Q73 gives only the word).
 
 ### Crew
 
@@ -1162,7 +1238,8 @@ whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal g
 - **Decided (slice 1, #126):** five recipes, below.
   - 2 scrap -> 60 ammo; 2 scrap -> 1 bandage; 3 bandage + 1 scrap -> 1 medkit; 3 scrap -> 1 frag; 1 alien alloy -> 3 medkits.
   - **Decided (grill Q61):** parts are weapon attachments (done, #380) and ship modules, both made from blueprints.
-  - **Open:** what a ship crafting module can make.
+  - **First pass (TM draft, 2026-11-27):** the ship crafting module makes only these five consumable recipes (see
+    Crafted parts); attachments and ship modules need the hub workbench.
 
 ### Progression
 
@@ -1277,7 +1354,7 @@ whether a shot-down pod's gear drops or is destroyed (Q68 says "costs personal g
 
 ### Open
 
-- Crafting needs fleshing out (above).
+- Crafting beyond the first-pass ship module rule needs fleshing out (above).
 - Player bounties are in EA (grill Q57, Q63; see Player bounties and Wanted); the player-pirate career is only
   named, not designed.
 - Everything not written here is undecided; ask the owner before filling gaps.
