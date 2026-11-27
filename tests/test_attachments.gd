@@ -45,11 +45,11 @@ func _initialize() -> void:
 	await test_no_durability()
 	test_trader_and_blueprints()
 	test_loot_rolls()
-	test_sell_and_salvage_refuse_a_fitted_gun()
+	test_sell_and_salvage_a_fitted_gun()
 	await test_bag_boxes_follow_the_gun_in_focus()
 	await test_bag_gestures_start_the_raid_swap()
 	await test_stash_gestures_are_instant()
-	await test_fitted_gun_sell_and_salvage_say_why()
+	await test_fitted_gun_sell_and_salvage_show_combined_value()
 	await test_trader_rows_fit_the_screen()
 	_cleanup()
 	Profile.current = null
@@ -833,20 +833,33 @@ func test_loot_rolls() -> void:
 	check(bare, "mob and scavenger guns never spawn with attachments, nor do their bodies hold any")
 
 
-func test_sell_and_salvage_refuse_a_fitted_gun() -> void:
+func test_sell_and_salvage_a_fitted_gun() -> void:
 	var p := Profile.new()
-	var rifle := with(&"rifle", [&"scope"])
+	var bare := stack(&"rifle")
+	var rifle := with(&"rifle", [&"scope", &"ext_mag"])
+	check(Profile.sell_price(rifle) == Profile.sell_price(bare) + 100 + Profile.sell_price(stack(&"ext_mag")),
+			"a fitted gun's price is the gun plus each attachment at 40%")
 	p.stash.auto_place(rifle)
 	var credits := p.credits
-	check(p.sell(rifle) == 0 and rifle.owner_inventory == p.stash and p.credits == credits, "the trader refuses a gun with an attachment")
-	check(Workbench.salvage_status(p, rifle) == Workbench.HAS_ATTACHMENTS, "salvage says: remove the attachments first")
-	check(Workbench.salvage(p, rifle) == Workbench.HAS_ATTACHMENTS and rifle.owner_inventory == p.stash and Attachments.key(rifle) == "scope",
-			"salvage refuses it and nothing changes")
-	check(p.detach(rifle, Attachments.OPTIC), "once removed")
-	check(p.sell(rifle) > 0, "the bare rifle sells")
-	var scope: ItemStack = p.stash.items().filter(func(s: ItemStack) -> bool: return s.def.id == &"scope")[0]
-	credits = p.credits
-	check(p.sell(scope) == 100 and p.credits == credits + 100, "an attachment sells at 40% (100 of 250)")
+	var price := Profile.sell_price(rifle)
+	check(p.sell(rifle) == price and rifle.owner_inventory == null and p.credits == credits + price,
+			"the trader buys a fitted gun with its attachments in one sale")
+	# salvage: the gun's salvage plus each attachment's own
+	var q := Profile.new()
+	var gun := with(&"rifle", [&"scope", &"ext_mag"])
+	var expect := {}
+	for stk: ItemStack in [stack(&"rifle"), stack(&"scope"), stack(&"ext_mag")]:
+		for pair in Workbench.salvage_yield(stk):
+			expect[pair[0]] = int(expect.get(pair[0], 0)) + int(pair[1])
+	var got := {}
+	for pair in Workbench.salvage_yield(gun):
+		got[pair[0]] = int(got.get(pair[0], 0)) + int(pair[1])
+	check(got == expect and Workbench.salvage_yield(gun).size() == expect.size(), "salvage yield is gun + attachments, merged (%s vs %s)" % [got, expect])
+	q.stash.auto_place(gun)
+	check(Workbench.salvage_status(q, gun) == Workbench.OK, "a fitted gun can be salvaged")
+	check(Workbench.salvage(q, gun) == Workbench.OK and gun.owner_inventory == null, "and it salvages, attachments included")
+	for m in expect:
+		check(q.stash.count_of(m) == expect[m], "stash holds the salvaged %s (%d)" % [m, expect[m]])
 	var ext := stack(&"ext_mag")
 	p.stash.auto_place(ext)
 	check(Workbench.salvage_yield(ext) == [[&"scrap", 3]], "an extended mag salvages through its recipe: 3 of 7 scrap (%s)" % [Workbench.salvage_yield(ext)])
@@ -1064,30 +1077,34 @@ func test_stash_gestures_are_instant() -> void:
 	Profile.current = null
 
 
-func test_fitted_gun_sell_and_salvage_say_why() -> void:
+func test_fitted_gun_sell_and_salvage_show_combined_value() -> void:
 	var screen := stash_screen()
 	await process_frame
 	var p := screen.profile
 	clear(p.stash)
 	var rifle := with(&"rifle", [&"scope"])
 	p.stash.auto_place(rifle)
+	var price := Profile.sell_price(rifle)
 	screen.set_trader_open(true)
+	check(screen.sell_label(rifle) == str(price) and price == Profile.sell_price(stack(&"rifle")) + 100,
+			"the grid cell shows the combined price, attachments included")
 	var credits := p.credits
 	screen.on_item_clicked(rifle, false)
-	check(p.credits == credits and rifle.owner_inventory == p.stash and screen._notice.text == "Remove attachments first",
-			"the trader sell path says: Remove attachments first (%s)" % screen._notice.text)
-	check(screen.sell_label(rifle) == "ATT", "the grid cell shows ATT, not a price, while the trader is open")
+	check(p.credits == credits + price and rifle.owner_inventory == null, "clicking sells the fitted gun with its attachments")
 	screen.set_trader_open(false)
+	var gun := with(&"rifle", [&"scope"])
+	p.stash.auto_place(gun)
 	var wb: WorkbenchPanel = screen._workbench
 	wb.set_salvage_mode(true)
 	var row := -1
 	for i in wb._entries.size():
-		if wb._entries[i].get("salvage") == rifle:
+		if wb._entries[i].get("salvage") == gun:
 			row = i
-	check(row >= 0 and wb.row(row).disabled and wb.row(row).text.contains("Remove attachments first"),
-			"the Workbench salvage row for a fitted gun is disabled and says why (%s)" % [wb.row(row).text if row >= 0 else "no row"])
-	p.detach(rifle, Attachments.OPTIC)
-	check(not wb.row(row).disabled and not wb.row(row).text.contains("Remove"), "once the scope is off the row is live again")
+	check(row >= 0 and not wb.row(row).disabled and not wb.row(row).text.contains("Remove"),
+			"the Workbench salvage row for a fitted gun is live (%s)" % [wb.row(row).text if row >= 0 else "no row"])
+	var scope_yield: Array = Workbench.salvage_yield(stack(&"scope"))
+	check(row >= 0 and Workbench.salvage_yield(gun) != Workbench.salvage_yield(stack(&"rifle")) and not scope_yield.is_empty(),
+			"the row's preview includes the attachment's salvage")
 	screen.free()
 	Profile.current = null
 

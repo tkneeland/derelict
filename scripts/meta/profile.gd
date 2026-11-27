@@ -698,13 +698,16 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 
 
 ## Credits the trader pays for a stack: 40% of its total value, rounded down once per stack (#100). Worn gear (#99) pays
-## in proportion to its durability over the item's original max.
+## in proportion to its durability over the item's original max. A fitted gun (#687) also pays each mounted attachment at
+## its own 40% (rounded down per attachment); attachments never wear.
 static func sell_price(stack: ItemStack) -> int:
 	if stack.scav: # #420: scav issue sells for nothing
 		return 0
 	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)
 	if stack.def.has_durability(): # worn items sell for less (#99)
 		total = floori(total * float(stack.durability) / stack.def.max_durability)
+	for d: ItemDef in stack.attachments.values():
+		total += d.value * SELL_PERCENT / 100
 	return total
 
 
@@ -751,10 +754,10 @@ static func buy_price(item_id: StringName) -> int:
 
 
 ## Sells a whole stack from the stash or the pouch. Returns the credits paid, 0 (and no change) if the stack is
-## not in either, or is a gun with anything mounted (#380: remove the attachments first).
+## not in either. A gun's mounted attachments are sold with it (#687).
 func sell(stack: ItemStack) -> int:
 	var src := stack.owner_inventory
-	if src == null or (src != stash and src != pouch) or not stack.attachments.is_empty():
+	if src == null or (src != stash and src != pouch):
 		return 0
 	var price := sell_price(stack)
 	src.remove(stack)
