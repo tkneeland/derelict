@@ -25,6 +25,7 @@ that contradicts it.
 - **Self-direct.** Always be doing the next useful thing. Nobody should have to ask "anything else you should be doing?"
 - **Finish known gaps.** A fix with known remaining gaps is not done: finish them, don't list them as caveats or follow-ups. User-visible polish gaps count as bugs.
 - **Script repeatable work.** Deterministic, repeated steps become zero-token scripts in `tools/agents/`. Use the existing ones (`hive-ship.sh`, `hive-automerge.sh`, `hive-dupe-check.sh`, ...) before hand-rolling their jobs.
+- **Hive changes start in claude-hive.** Never hand-edit `tools/agents/`: change claude-hive and install it with `install.sh`. `tools/agents/hive-drift.sh` checks a game against its `tools/agents/MANIFEST` (CI runs it on every PR).
 - **Supervise your daemons.** A dead listener, watcher or automerger gets restarted by the machine itself, never discovered by a dev asking.
 - **Every Discord report becomes a ticket**, bugs and feature requests alike (rule 18). Each message is handled on its own.
 - **Ticket-maker switch:** check `hive-ticketmaker.sh` before any proactive ticket-making. While it's off, tickets only come from devs, users, review bugs and CI.
