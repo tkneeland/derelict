@@ -9,8 +9,9 @@ const SPACE_SCENE := "res://scenes/space_map.tscn"
 
 const FUEL_COLOR := Color(0.3, 0.8, 1.0)
 const LOW_FUEL_COLOR := Color(0.9, 0.15, 0.15)
-## How long the first-undock hint stays up (#203).
-const UNDOCK_HINT_SECONDS := 12.0
+## First-undock flight prompts (#693, folding in the #203 hint): one at a time, each gone when you do it or after this.
+const UNDOCK_HINT_SECONDS := 8.0
+const FLIGHT_STEPS: Array[StringName] = [&"fly", &"map", &"dock"]
 const UNDOCK_HINT_Y := 120.0
 ## Pirates (#161): the ENGINES STALLED text sits below the undock hint; the shield and hull bars share the fuel row.
 const STALL_TEXT_Y := 140.0
@@ -61,6 +62,8 @@ var _undock_hint: PanelContainer
 var _undock_hint_text: Label
 var _undock_hint_left := 0.0
 var _undock_hint_active := false
+## Which of FLIGHT_STEPS is on screen.
+var _flight_step := 0
 var _flight_label: Label
 ## The looping synth pad (#330), on the Ambience bus (which feeds SFX, so the SFX volume and ambience_volume scale it).
 const PAD := &"space_pad"
@@ -79,8 +82,8 @@ func _on_device_changed(_device: int) -> void:
 	_refresh_flight_label()
 	if _ok_button != null:
 		_ok_button.text = InputGlyphs.fill("Continue ({interact})")
-	if _undock_hint_active and _undock_hint_text != null: # the first-undock hint re-words while it is on screen
-		_undock_hint_text.text = undock_hint_text()
+	if _undock_hint_active and _undock_hint_text != null: # the first-undock prompt re-words while it is on screen
+		_undock_hint_text.text = flight_step_text(FLIGHT_STEPS[_flight_step], ship.scheme)
 		_center_undock_hint()
 
 
@@ -123,16 +126,36 @@ func _exit_tree() -> void:
 	Sfx.loop_stop(PAD)
 
 
-## The first-undock hint (#203): shown once after the tutorial, naming the derelicts to fly to, then saved in the profile.
+## The first-undock flight prompts (#693, with the #203 derelict hint as the map step): shown once on the first undock
+## after the guided raid (Profile.flight_prompts_pending; old saves never set it), then the profile clears the flag.
 func _maybe_show_undock_hint() -> void:
 	var profile := Profile.get_current()
-	if not profile.tutorial_done or profile.undock_hint_seen:
+	if not profile.tutorial_done or not profile.flight_prompts_pending or profile.undock_hint_seen:
 		return
-	_undock_hint_text.text = undock_hint_text()
+	_undock_hint_active = true
+	_show_flight_step(0)
+
+
+func _show_flight_step(i: int) -> void:
+	_flight_step = i
+	_undock_hint_text.text = flight_step_text(FLIGHT_STEPS[i], ship.scheme)
 	_undock_hint.visible = true
 	_center_undock_hint()
 	_undock_hint_left = UNDOCK_HINT_SECONDS
-	_undock_hint_active = true
+
+
+## The current prompt is done (you did it, or its time ran out): the next one, or the end of the sequence.
+func _advance_flight_prompt() -> void:
+	if _flight_step + 1 < FLIGHT_STEPS.size():
+		_show_flight_step(_flight_step + 1)
+		return
+	_end_flight_prompts()
+
+
+func _end_flight_prompts() -> void:
+	_undock_hint.visible = false
+	_undock_hint_active = false
+	Profile.get_current().mark_undock_hint_seen()
 
 
 ## Centred in the band no edge marker can reach (markers hug the edges and stack at most 3 deep inward).
@@ -140,23 +163,44 @@ func _center_undock_hint() -> void:
 	_undock_hint.position = Vector2(roundf((640.0 - _undock_hint.get_combined_minimum_size().x) * 0.5), UNDOCK_HINT_Y)
 
 
-## The hint hides while the sector map or the tow screen covers the HUD, and its clock stops with it. It counts as
-## seen (and is saved) only after it has been on screen for its full time, so it is never lost unread.
+## The prompt hides while the sector map or the tow screen covers the HUD, and its clock stops with it. Doing what it
+## says (thrust, open the map) ends it early. The sequence is saved as seen only once it has run to its end, so it is
+## never lost unread.
 func _tick_undock_hint(delta: float) -> void:
 	if not _undock_hint_active:
 		return
 	_undock_hint.visible = not _nav_map.visible and not _tow_panel.visible
 	if not _undock_hint.visible:
 		return
+	if FLIGHT_STEPS[_flight_step] == &"fly" and delta > 0.0 and _flight_input_active():
+		_advance_flight_prompt()
+		return
 	_undock_hint_left -= delta
 	if _undock_hint_left <= 0.0:
-		_undock_hint.visible = false
-		_undock_hint_active = false
-		Profile.get_current().mark_undock_hint_seen()
+		_advance_flight_prompt()
+
+
+func _flight_input_active() -> bool:
+	for a in ["move_up", "move_left", "move_right", "jet_up", "jet_down", "jet_left", "jet_right"]:
+		if Input.get_action_strength(a) > 0.0:
+			return true
+	return false
 
 
 static func undock_hint_text() -> String:
 	return "Raids are at the derelicts:\n%s\nFollow the edge arrows. %s: sector map." % [" and ".join(NavInfo.derelict_titles()), InputGlyphs.label(&"sector_map")]
+
+
+## One flight prompt's text for the active device (thrust and steer by hull scheme; the map step is the #203 hint).
+static func flight_step_text(step: StringName, scheme: StringName) -> String:
+	match step:
+		&"fly":
+			if scheme == ShipData.SCHEME_FOUR_JET:
+				return InputGlyphs.fill("Fire the jets to fly\n{jets}: thrust and steer")
+			return InputGlyphs.fill("Fly your ship\n{move_up}: thrust    {move}: turn")
+		&"dock":
+			return InputGlyphs.fill("Fly close to a derelict\nthen {interact}: dock and start a raid")
+	return undock_hint_text()
 
 
 func _build_hud() -> void:
@@ -440,6 +484,8 @@ func toggle_flight_assist() -> void:
 
 func open_sector_map() -> void:
 	_nav_map.open(ship.position, ship.heading, ship.fuel, ship.waypoint)
+	if _undock_hint_active and FLIGHT_STEPS[_flight_step] == &"map":
+		_advance_flight_prompt() # opening the map is what that prompt asks for
 	_tick_undock_hint(0.0) # hides the hint now, not next frame
 
 
@@ -480,6 +526,8 @@ func dock() -> bool:
 	if d == null or not combat.can_dock():
 		return false
 	docked.emit(d.id)
+	if _undock_hint_active:
+		_end_flight_prompts() # docking is what the last prompt teaches: done
 	ship.last_dock = d.id
 	if ship.waypoint == d.id: # arrived: the waypoint is done
 		ship.waypoint = &""

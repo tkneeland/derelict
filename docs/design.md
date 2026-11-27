@@ -1357,6 +1357,13 @@ Source: grill Q68, Q69, Q73.
   death) shows one gold line under the help line: sell loot at the Trader, the loadout is what you take on a raid,
   Undock to find raids. `Profile.hub_hint_pending` is set when the guided raid ends and cleared (and saved) the moment
   the line shows, so it is one time only. Saves from before it, and the debug F8 skip, never set it.
+- **Flight prompts on the first undock (#693, H6 of #84; folds in the #203 undock hint):** the first time in space after
+  the guided raid shows three prompts, one at a time in `SpaceMap`, in the same hint panel: thrust and steer (by hull
+  scheme), the sector map with the derelicts to fly to (the old #203 hint, no longer shown on its own), then fly close to
+  a derelict and dock. Each goes when you do it (thrust, open the map, dock) or after 8 s (its clock stops while the
+  map or tow screen covers the HUD). Buttons follow the active device (`InputGlyphs`). `Profile.flight_prompts_pending`
+  is set when the guided raid ends (with the hub hint) and cleared, and saved, when the sequence ends, so it is one
+  time only. Saves from before it, and the debug F8 skip, never set it: old saves past the tutorial do not see it.
 
 ### Wipes
 
