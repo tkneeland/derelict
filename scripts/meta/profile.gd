@@ -101,6 +101,9 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## "The tutorial is over" line on the guided raid's result screen (#692): true once shown. Saves from before it load as
+## tutorial_done (never shown to a player already past the tutorial); a brand-new profile has it pending. Replay does not reset it.
+var tutorial_over_seen := true
 ## The one-time flight prompts on the first undock (#693) are waiting. Set when the guided raid ends (not on a debug
 ## skip), cleared when they have run. Missing in older saves = false, so they never see them.
 var flight_prompts_pending := false
@@ -141,6 +144,7 @@ static func load_profile(from_path := "") -> Profile:
 	var p := Profile.new()
 	p.path = from_path
 	p.tutorial_done = false # a new player: the first raid is the guided one (#103)
+	p.tutorial_over_seen = false # and its result screen says the tutorial is over (#692)
 	if not FileAccess.file_exists(src):
 		# Runs on every platform, matters on Windows: its rename removes the target before moving, so a crash between
 		# the two leaves just the complete `.tmp`. Recover that one; any other missing file is a new player.
@@ -238,6 +242,8 @@ static func from_dict(data: Dictionary) -> Profile:
 				break
 			loaded.last_rooms.append(str(id))
 	loaded.tutorial_done = bool(data.get("tutorial_done", true)) # missing in saves from before #103 = done
+	# #692: missing in saves from before it. Past the tutorial = already seen; still in it = the line is still due.
+	loaded.tutorial_over_seen = bool(data.get("tutorial_over_seen", loaded.tutorial_done))
 	var seen = data.get("tutorial_seen", [])
 	if typeof(seen) == TYPE_ARRAY:
 		for id in seen:
@@ -287,6 +293,7 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"tutorial_over_seen": tutorial_over_seen,
 		"flight_prompts_pending": flight_prompts_pending,
 		"hub_hint_pending": hub_hint_pending,
 		"extracts": extracts,
@@ -439,6 +446,12 @@ func mark_hub_hint_shown() -> void:
 func mark_undock_hint_seen() -> void:
 	undock_hint_seen = true
 	flight_prompts_pending = false
+	save()
+
+
+## The result screen's "tutorial is over" line (#692) has been shown: never again. Saves at once.
+func mark_tutorial_over_seen() -> void:
+	tutorial_over_seen = true
 	save()
 
 
