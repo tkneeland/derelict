@@ -447,8 +447,6 @@ func on_item_clicked(stack: ItemStack, shift: bool) -> void:
 		if paid > 0:
 			_toast("Sold %s for %d" % [stack.def.name, paid])
 			_update_credits()
-		elif not stack.attachments.is_empty(): # #380: Profile.sell refuses a fitted gun; say why
-			_toast("Remove attachments first")
 		return
 	profile.quick_move(stack, shift)
 
@@ -716,10 +714,8 @@ func set_trader_open(on: bool) -> void:
 			g.queue_redraw() # sell prices show only while the trader is open
 
 
-## The total credits the trader pays for `stack`, as shown on its grid cell while selling.
+## The total credits the trader pays for `stack` (its mounted attachments included, #687), as shown on its grid cell while selling.
 func sell_label(stack: ItemStack) -> String:
-	if not stack.attachments.is_empty():
-		return "ATT" # #380: a fitted gun can't be sold until its attachments are off
 	return str(Profile.sell_price(stack))
 
 

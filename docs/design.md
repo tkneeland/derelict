@@ -685,8 +685,12 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   `Profile.detach(gun, slot)`) on any profile grid, and saves. A removed attachment goes to the gun's own grid, else the
   stash. Like crafting, these are not networked; a client mirror never calls them.
 - **No durability** (Q74): attachments never wear; only guns and armor do.
-- **Sell and salvage.** The trader and the workbench refuse a gun with anything mounted ("remove attachments first",
-  `Workbench.HAS_ATTACHMENTS`). Attachments themselves sell at 40% and salvage through their recipe (3, 4 and 6 scrap).
+- **Sell and salvage.** A gun is sold or salvaged **with its attachments** (#687, the owner overriding #380 O4: no
+  "remove attachments first" step). The trader pays the gun plus each mounted attachment at the attachment's own 40%
+  (`Profile.sell_price`, rounded down per attachment), in one sale. The workbench returns the gun's salvage plus each
+  attachment's own salvage recipe (3, 4 and 6 scrap), merged per material, so salvage never gives more than the parts are
+  worth (`Workbench.salvage_yield`). The stash price label and the salvage row preview show the combined value. Online
+  the server prices and applies it (the sell intent), the client never decides the value.
 - **Sources** (Q65): raid loot (each crate rolls a 4% chance, each vault crate and the captain's body 20%, from
   `LootTable.ATTACHMENTS` weighted extended mag 3, scope 2, suppressor 1, the fill's last roll (after a vault crate's blueprint
   roll) so every earlier seeded roll is unchanged; mob and scavenger guns never carry any), the three rare blueprints (Blueprints below) and
@@ -714,9 +718,8 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   armor box, left of the pouch, Down to the exit). A on a filled box removes instantly; A on an attachment in a grid
   mounts it on the gun in focus, as shift-click does (one that fits no gun in focus moves as before). The bag hints
   gain "attach" ("drop on gun: attach", pad "pouch/attach"); the stash hints gain "On gun: attach" (keyboard) and
-  "move, wear, attach" (pad). **A fitted gun can't be sold or salvaged:** the trader
-  sell path toasts "Remove attachments first" and the grid cell shows ATT instead of a price; the Workbench salvage row is
-  disabled and reads "Remove attachments first" (`Workbench.HAS_ATTACHMENTS`). The trader's 11 stock rows use a 19 px
+  "move, wear, attach" (pad). **A fitted gun sells and salvages with its attachments (#687):**
+  the grid cell shows the combined price and the Workbench salvage row lists the combined yield. The trader's 11 stock rows use a 19 px
   pitch and the repair section lists 3 rows, so everything stays on the 640x360 screen.
 
 ## Risk and progression

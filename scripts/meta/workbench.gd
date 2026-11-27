@@ -118,8 +118,6 @@ const ALIEN_ITEMS: Array[StringName] = []
 ## Reasons a salvage is refused (plus FULL when the materials do not fit).
 const NOT_SALVAGEABLE_REASON := &"not_salvageable"
 const NOT_IN_STASH := &"not_in_stash"
-## A gun with anything mounted (#380): remove the attachments first, so salvage never eats one.
-const HAS_ATTACHMENTS := &"has_attachments"
 
 
 ## The first recipe that makes an item, built-in ones before blueprint ones; {} when none does. Every recipe counts, learned
@@ -135,8 +133,26 @@ static func recipe_for(id: StringName) -> Dictionary:
 	return {}
 
 
-## What salvaging a stack yields: [material id, count] pairs (empty = nothing; the item can't be salvaged).
+## What salvaging a stack yields: [material id, count] pairs (empty = nothing; the item can't be salvaged). A fitted gun
+## (#687) yields its own salvage plus each mounted attachment's own, so salvage never gives more than the parts are worth.
 static func salvage_yield(stack: ItemStack) -> Array:
+	var out := _bare_yield(stack)
+	if out.is_empty():
+		return out
+	for d: ItemDef in stack.attachments.values():
+		for pair in _bare_yield(ItemStack.new(d, 1)):
+			var merged := false
+			for o in out:
+				if o[0] == pair[0]:
+					o[1] += pair[1]
+					merged = true
+			if not merged:
+				out.append(pair)
+	return out
+
+
+## The yield of the stack itself, ignoring anything mounted on it.
+static func _bare_yield(stack: ItemStack) -> Array:
 	var id := stack.def.id
 	if stack.scav or id in NOT_SALVAGEABLE or Blueprints.is_blueprint(id): # scav issue is not salvageable (#420)
 		return []
@@ -161,7 +177,7 @@ static func can_salvage(stack: ItemStack) -> bool:
 ## True when the panel must ask before salvaging this stack: worth more than SALVAGE_CONFIRM_VALUE, or a rolled armor
 ## perk (a cheap perked piece is still good gear). A gun's loaded rounds are lost, as when it is sold.
 static func needs_confirm(stack: ItemStack) -> bool:
-	return stack.def.value * stack.count > SALVAGE_CONFIRM_VALUE or stack.perk != &""
+	return stack.def.value * stack.count + stack.attachment_value() > SALVAGE_CONFIRM_VALUE or stack.perk != &""
 
 
 ## Stash stacks that can be salvaged, in stash order.
@@ -173,13 +189,11 @@ static func salvageable(profile: Profile) -> Array[ItemStack]:
 	return out
 
 
-## OK, or why this stack can't be salvaged now: NOT_IN_STASH, HAS_ATTACHMENTS (#380), NOT_SALVAGEABLE_REASON, or FULL
+## OK, or why this stack can't be salvaged now: NOT_IN_STASH, NOT_SALVAGEABLE_REASON, or FULL
 ## (the materials won't fit even with the item's cells freed). Changes nothing.
 static func salvage_status(profile: Profile, stack: ItemStack) -> StringName:
 	if stack == null or stack.owner_inventory != profile.stash:
 		return NOT_IN_STASH
-	if not stack.attachments.is_empty():
-		return HAS_ATTACHMENTS
 	var y := salvage_yield(stack)
 	if y.is_empty():
 		return NOT_SALVAGEABLE_REASON
