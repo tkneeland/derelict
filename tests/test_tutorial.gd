@@ -42,6 +42,7 @@ func _initialize() -> void:
 	await test_the_guided_raid_ends_into_normal_flow()
 	await test_debug_skip_is_gated()
 	await test_stash_screen_replays_the_tutorial()
+	await test_hub_hint_shows_once_after_the_guided_raid()
 	_cleanup()
 	Profile.current = null
 	print("tutorial tests: %d checks, %d failed" % [_checks, _failures])
@@ -517,3 +518,64 @@ func test_stash_screen_replays_the_tutorial() -> void:
 			raid.queue_free()
 	screen.queue_free()
 	await frames(2)
+
+
+func _hub_hints(screen: StashScreen) -> Array:
+	return screen.get_children().filter(func(n: Node) -> bool: return n is Label and n.text == StashScreen.HUB_HINT)
+
+
+func _open_stash() -> StashScreen:
+	var screen: StashScreen = load("res://scenes/stash_screen.tscn").instantiate()
+	root.add_child(screen)
+	return screen
+
+
+## #691: the guided raid queues a one-time stash hint; it shows once, survives no reload, and old saves never get it.
+func test_hub_hint_shows_once_after_the_guided_raid() -> void:
+	var p := new_player_profile()
+	p.finish_tutorial(true) # the guided raid ended
+	check(Profile.load_profile().hub_hint_pending, "the hint is pending after the guided raid, and saved")
+	Profile.current = Profile.load_profile()
+	var screen := _open_stash()
+	await process_frame
+	var hints := _hub_hints(screen)
+	check(hints.size() == 1, "the first hub visit after the guided raid shows the hint")
+	if hints.size() == 1:
+		var l: Label = hints[0]
+		var w := l.get_combined_minimum_size().x
+		var r := Rect2(l.position, l.get_combined_minimum_size())
+		check(r.end.x <= 640.0, "the hint fits the 640 px viewport (%d px wide)" % int(w))
+		var hit := ""
+		for b in screen.get_children().filter(func(n: Node) -> bool: return n is Button and n.visible):
+			if r.intersects(Rect2(b.position, b.size)):
+				hit += " " + (b as Button).text
+		check(hit == "", "the hint rect %s clears every visible button (hits:%s)" % [r, hit])
+	check(not Profile.load_profile().hub_hint_pending, "showing it clears the flag in the save")
+	screen.queue_free()
+	await process_frame
+	Profile.current = Profile.load_profile() # save/load
+	screen = _open_stash()
+	await process_frame
+	check(_hub_hints(screen).is_empty(), "it does not show again after save/load")
+	screen.queue_free()
+	await process_frame
+	# an old save: past the tutorial, no hub_hint_pending key
+	var old := new_player_profile()
+	old.finish_tutorial()
+	var f := FileAccess.open(TMP, FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(f.get_as_text())
+	f.close()
+	data.erase("hub_hint_pending")
+	f = FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+	Profile.current = Profile.load_profile()
+	screen = _open_stash()
+	await process_frame
+	check(_hub_hints(screen).is_empty(), "an old save past the tutorial never sees it")
+	screen.queue_free()
+	await process_frame
+	# a debug skip is not a played guided raid
+	var q := new_player_profile()
+	q.finish_tutorial()
+	check(not q.hub_hint_pending, "finishing without the guided raid (debug skip) does not queue it")

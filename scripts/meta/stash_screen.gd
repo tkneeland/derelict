@@ -9,6 +9,8 @@ extends Control
 const CELL := 20
 const LOADOUT_HINT := "Guns in your loadout are the guns you raid with."
 const MAIN_SCENE := "res://scenes/main.tscn"
+## One-time hint on the first hub visit after the guided raid (#691). Short enough to end well left of the tab at x 470.
+const HUB_HINT := "Sell loot at the Trader.  Your loadout is your raid kit.  Undock to find raids."
 ## Small dim hint (#186): Esc opens the menu, which has Quit to desktop.
 const ESC_HINT := "{menu}: menu" # {menu} = Esc / the pad Menu button (#152)
 const KBM_HELP := "Click: hold  Right-click: half  Shift: move  Ctrl: pouch  On gun: attach  {ui_accept}: raid" # #179, #380
@@ -48,6 +50,7 @@ var _xp_bar: ProgressBar
 ## Hover tooltip (#115): shown by the grids and armor slots; a pad cursor calls show_tip / hide_tip the same way.
 var _tip: ItemTooltip
 var _help: Label
+var _hub_hint: Label
 var quit_btn: Button
 ## The Esc menu (#108); the Quit button (#186) goes through its quit_to_desktop, and tests swap in a spy.
 var pause_menu: PauseMenu
@@ -78,6 +81,10 @@ func _ready() -> void:
 	_add_attachment_boxes()
 	_help = _label(help_text(true, InputDevice.is_pad()), Vector2(12, 8))
 	_help.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	if profile.hub_hint_pending:
+		_hub_hint = _label(HUB_HINT, Vector2(12, 20))
+		_hub_hint.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+		profile.mark_hub_hint_shown()
 	_notice = _label("", Vector2(250, 250))
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	if not ShipState.last_notice.is_empty(): # the hub dock's refuel result (#160)

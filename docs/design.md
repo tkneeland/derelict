@@ -1337,6 +1337,10 @@ Source: grill Q68, Q69, Q73.
   after 8 s, and is saved in the profile (`tutorial_seen`) the moment it shows, so it never shows twice. Extracting
   or dying ends the tutorial (normal raids from then on). The stash screen's "Replay tutorial" button resets it and
   starts the guided raid again. Debug builds can skip it with F8 (the raid restarts as a normal one).
+- **Hub hint after the guided raid (#691, H2 of #84):** the first stash screen after the guided raid ends (extract or
+  death) shows one gold line under the help line: sell loot at the Trader, the loadout is what you take on a raid,
+  Undock to find raids. `Profile.hub_hint_pending` is set when the guided raid ends and cleared (and saved) the moment
+  the line shows, so it is one time only. Saves from before it, and the debug F8 skip, never set it.
 
 ### Wipes
 

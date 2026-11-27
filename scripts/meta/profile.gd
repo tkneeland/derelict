@@ -87,6 +87,9 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## The one-time hub hint after the guided raid (#691) is waiting to show. Set when the guided raid ends (not on a debug
+## skip), cleared the moment the stash screen shows it. Missing in older saves = false, so they never see it.
+var hub_hint_pending := false
 ## Successful extracts per derelict dock id (#414, planet card slice); death and MIA never count. Missing in older saves = {}.
 var extracts := {}
 ## Explicit save path for this instance (#155: the server stores each player's profile at its own file). Empty = the
@@ -199,6 +202,7 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
 	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
+	loaded.hub_hint_pending = bool(data.get("hub_hint_pending", false))
 	var counts = data.get("extracts", {})
 	if typeof(counts) == TYPE_DICTIONARY:
 		for id in counts:
@@ -258,6 +262,7 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"hub_hint_pending": hub_hint_pending,
 		"extracts": extracts,
 		"learned": Array(learned),
 		"scav_ready_at": scav_ready_at,
@@ -324,9 +329,18 @@ func mark_prompt_seen(id: StringName) -> void:
 	save()
 
 
-## The guided raid is over (extract, death or a debug skip): normal raids from now on.
-func finish_tutorial() -> void:
+## The guided raid is over (extract, death or a debug skip): normal raids from now on. `hub_hint` queues the one-time
+## stash hint (#691); only a played guided raid asks for it.
+func finish_tutorial(hub_hint := false) -> void:
+	if hub_hint and not tutorial_done:
+		hub_hint_pending = true
 	tutorial_done = true
+	save()
+
+
+## The hub hint was shown: never again. Saves at once.
+func mark_hub_hint_shown() -> void:
+	hub_hint_pending = false
 	save()
 
 
