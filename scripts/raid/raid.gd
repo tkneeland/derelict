@@ -437,6 +437,8 @@ func _on_run_ended(r: RaidRun) -> void:
 		MouseCapture.release() # result screen is not gameplay: show the OS cursor (#55)
 		_show_result()
 		ended.emit(r.outcome)
+		if summary != null:
+			summary.reconcile_local(Profile.get_current()) # the owner has banked the extract: overflow opens the reconcile step (#689)
 	run_ended.emit(r)
 
 

@@ -146,8 +146,10 @@ func test_overflow_stays_in_loadout() -> void:
 		p.stash.auto_place(stack(&"alien_alloy"))
 	p.loadout.place(stack(&"rifle"), Vector2i(0, 0))
 	p.apply_extract()
-	check(count_id(p.loadout, &"rifle") == 1, "item that does not fit stays in the loadout")
+	check(count_id(p.loadout, &"rifle") == 1, "item that does not fit stays in the loadout until reconciled (#689)")
 	check(count_id(p.stash, &"rifle") == 0, "overflow item is not in the stash")
+	check(p.overflow_pending and p.overflow_items().size() == 1, "overflow is detected: pending, one overflow stack (#689)")
+	check(Profile.load_profile().overflow_pending, "the pending flag is saved (#689)")
 
 
 func test_free_kit_when_no_gun() -> void:

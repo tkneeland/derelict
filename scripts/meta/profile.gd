@@ -79,6 +79,9 @@ var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
 var xp := 0
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
+## An extract left items that did not fit the stash in the loadout/pouch (#689). Saved, so a quit or disconnect mid-reconcile
+## cannot carry them into a raid: resolve_abandoned_raid leaves them behind. Cleared once the last overflow item is kept or dropped.
+var overflow_pending := false
 var hold := Inventory.new(HOLD_SIZE.x, HOLD_SIZE.y)
 ## True while a pirate boarding fight is running: quitting mid-boarding resolves as a lost boarding (#161).
 var boarding_in_progress := false
@@ -211,6 +214,7 @@ static func from_dict(data: Dictionary) -> Profile:
 	loaded.xp = clampi(_read_int(data.get("xp"), 0), 0, MAX_XP) # missing in older v2 and v1 files = 0
 	loaded.battery_charge = clampf(_read_float(data.get("battery"), 1.0), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
+	loaded.overflow_pending = data.get("overflow_pending", false) == true # missing in older files = false (#689)
 	# hold and boarding flag are missing in older files and pushes (#161): empty and false. data.get("hold", []) never
 	# data.get("hold"): _read_grid rejects a non-array and the whole profile would be discarded.
 	if not _read_grid(loaded.hold, data.get("hold", [])):
@@ -275,6 +279,7 @@ func to_dict() -> Dictionary:
 		"stash_tier": stash_tier,
 		"xp": xp,
 		"raid_in_progress": raid_in_progress,
+		"overflow_pending": overflow_pending,
 		"armor": _write_armor(armor),
 		"last_rooms": Array(last_rooms),
 		"tutorial_done": tutorial_done,
@@ -523,8 +528,10 @@ func extract_count(id: StringName) -> int:
 	return int(extracts.get(str(id), 0))
 
 
-## Extract: everything in the raid inventory and the pouch goes to the stash. Leftovers stay put. `dock_id` is the
-## derelict the raid was started from (#414): its extract count goes up by 1; empty (guided or debug start) counts nowhere.
+## Extract: everything in the raid inventory and the pouch goes to the stash. What does not fit stays in the loadout/pouch
+## and sets `overflow_pending` (#689): the raid result screen reconciles it (keep_overflow / discard_item / settle_overflow)
+## before the player can go on. `dock_id` is the derelict the raid was started from (#414): its extract count goes up by 1;
+## empty (guided or debug start) counts nowhere.
 func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") -> void:
 	_adopt(raid_inventory)
 	if dock_id != &"":
@@ -532,6 +539,59 @@ func apply_extract(raid_inventory: Inventory = null, dock_id: StringName = &"") 
 	raid_in_progress = false
 	_move_all(loadout, stash)
 	_move_all(pouch, stash)
+	overflow_pending = not overflow_items().is_empty()
+	save()
+
+
+## The stacks an extract could not fit into the stash (loadout, then pouch); empty when nothing is pending (#689).
+func overflow_items() -> Array[ItemStack]:
+	var out := loadout.items()
+	out.append_array(pouch.items())
+	return out
+
+
+## Reconcile step: take one overflow stack into the stash (it fits as a whole, or nothing changes). Saves. False when no
+## overflow is pending, the stack is not an overflow stack, or the stash has no room for it.
+func keep_overflow(stack: ItemStack) -> bool:
+	if not overflow_pending or stack == null or (stack.owner_inventory != loadout and stack.owner_inventory != pouch):
+		return false
+	var before := stack.count
+	var placed := stash.auto_place(stack)
+	if not placed and stack.count == before:
+		return false # nothing moved
+	_finish_overflow_step()
+	return placed
+
+
+## Reconcile step: leave one stack behind for good, from the stash (to make room) or the overflow. Saves. False when no
+## overflow is pending or the stack is in neither.
+func discard_item(stack: ItemStack) -> bool:
+	if not overflow_pending or stack == null:
+		return false
+	var src := stack.owner_inventory
+	if src != stash and src != loadout and src != pouch:
+		return false
+	src.remove(stack)
+	_finish_overflow_step()
+	return true
+
+
+## Reconcile step: leave every remaining overflow stack behind. Returns how many were dropped. Saves.
+func settle_overflow() -> int:
+	if not overflow_pending:
+		return 0 # the loadout and pouch are the player's own kit unless an extract overflowed
+	var n := 0
+	for s in overflow_items():
+		s.owner_inventory.remove(s)
+		n += 1
+	overflow_pending = false
+	save()
+	return n
+
+
+func _finish_overflow_step() -> void:
+	if overflow_items().is_empty():
+		overflow_pending = false
 	save()
 
 
@@ -649,6 +709,7 @@ static func hold_loss_notice(lost: Array) -> String:
 ## Next-launch check: a raid still marked in progress was quit, so it counts as a death (loadout lost,
 ## pouch kept). Returns true if one was resolved.
 func resolve_abandoned_raid() -> bool:
+	settle_overflow() # an extract's reconcile never finished (quit, disconnect): what did not fit is left behind (#689)
 	abandoned_loss = []
 	abandoned_hold_loss = []
 	if boarding_in_progress: # quitting mid-boarding is a lost boarding, never a dodge (#161)
