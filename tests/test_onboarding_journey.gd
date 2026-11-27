@@ -120,7 +120,7 @@ func test_first_session_journey() -> void:
 	if space == null:
 		return
 	check(space._undock_hint.visible, "4: the first-undock hint is showing")
-	check(not Profile.get_current().undock_hint_seen, "4: the hint is not yet marked seen (it saves after 12 s)")
+	check(not Profile.get_current().undock_hint_seen, "4: the hint is not yet marked seen (it saves when the sequence ends)")
 	var d := Sector.dock_by_id(&"derelict_a")
 	check(d != null, "5: the derelict_a dock exists")
 	if d == null:

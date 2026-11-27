@@ -30,6 +30,8 @@ func _initialize() -> void:
 	await test_sector_map_lists_every_dock()
 	await test_first_undock_hint_shows_once_and_is_saved()
 	await test_undock_hint_rewords_on_device_change()
+	await test_flight_prompts_sequence()
+	await test_flight_prompts_once_saved_and_old_saves()
 	await test_hint_survives_the_map_and_tow_screen()
 	await test_pad_opens_and_closes_the_sector_map()
 	test_old_save_without_the_flag_loads_unseen()
@@ -57,6 +59,7 @@ func test_undock_hint_rewords_on_device_change() -> void:
 	InputDevice.current = InputDevice.KBM
 	var m := make_space(true, false)
 	await process_frame
+	m._advance_flight_prompt() # past the thrust prompt, to the map one
 	check(m._undock_hint.visible and m._undock_hint_text.text.contains("M: sector map"), "the undock hint names the map key on keyboard")
 	var b := InputEventJoypadButton.new()
 	b.button_index = JOY_BUTTON_A
@@ -80,6 +83,7 @@ func make_space(tutorial_done := true, seen := true) -> SpaceMap:
 	Profile.current = Profile.new()
 	Profile.current.tutorial_done = tutorial_done
 	Profile.current.undock_hint_seen = seen
+	Profile.current.flight_prompts_pending = tutorial_done # what finish_tutorial(true) sets (#693)
 	var m: SpaceMap = SPACE.instantiate()
 	m.scene_changer = func(path: String) -> void: _went = path
 	root.add_child(m)
@@ -283,14 +287,16 @@ func saved_seen() -> bool:
 func test_first_undock_hint_shows_once_and_is_saved() -> void:
 	var m := make_space(true, false)
 	await process_frame
-	check(m._undock_hint.visible, "the first time in space after the tutorial shows the hint")
+	check(m._undock_hint.visible, "the first time in space after the tutorial shows a prompt")
+	m._advance_flight_prompt()
 	for title in NavInfo.derelict_titles():
-		check(m._undock_hint_text.text.contains(title), "the hint names '%s'" % title)
-	check(not saved_seen(), "it is not saved as seen while it is still unread")
+		check(m._undock_hint_text.text.contains(title), "the map prompt names '%s'" % title)
+	check(not saved_seen(), "it is not saved as seen while the sequence is unfinished")
 	m._physics_process(SpaceMap.UNDOCK_HINT_SECONDS - 1.0)
 	check(m._undock_hint.visible and not saved_seen(), "still up, still unsaved, just before its time is out")
-	m._physics_process(1.5)
-	check(not m._undock_hint.visible, "the hint goes away after its time on screen")
+	m._physics_process(1.5) # map step done, dock step up
+	m._physics_process(SpaceMap.UNDOCK_HINT_SECONDS + 0.5)
+	check(not m._undock_hint.visible, "the sequence goes away after its time on screen")
 	check(saved_seen(), "now it is saved in the profile as seen")
 	await finish(m)
 	var second := make_space(true, saved_seen())
@@ -301,6 +307,50 @@ func test_first_undock_hint_shows_once_and_is_saved() -> void:
 	await process_frame
 	check(not pending._undock_hint.visible, "it waits for the tutorial to be done")
 	await finish(pending)
+
+
+func test_flight_prompts_sequence() -> void:
+	var m := make_space(true, false)
+	await process_frame
+	check(m._undock_hint.visible and m._undock_hint_text.text.contains("thrust"), "1: thrust and steer first")
+	m._physics_process(SpaceMap.UNDOCK_HINT_SECONDS + 0.1)
+	check(m._undock_hint.visible and m._undock_hint_text.text.contains("sector map"), "2: then the map, one at a time")
+	m._unhandled_input(action_event(&"sector_map")) # doing it ends it
+	m._unhandled_input(action_event(&"sector_map"))
+	m._physics_process(0.1)
+	check(m._undock_hint.visible and m._undock_hint_text.text.contains("dock"), "3: then approaching and docking")
+	check(not saved_seen(), "still unsaved before the last one")
+	var d := Sector.dock_by_id(&"derelict_a")
+	m.ship.place(d.position, 0.0)
+	check(m.dock(), "docking works")
+	check(not m._undock_hint.visible and saved_seen(), "docking ends the sequence and saves it")
+	await finish(m)
+
+
+func test_flight_prompts_once_saved_and_old_saves() -> void:
+	var p := Profile.new()
+	p.tutorial_done = false
+	p.finish_tutorial(true) # the guided raid played out
+	check(p.flight_prompts_pending, "the guided raid arms the flight prompts")
+	var back := Profile.from_dict(p.to_dict())
+	check(back.flight_prompts_pending, "armed survives save/load")
+	back.mark_undock_hint_seen()
+	check(not Profile.from_dict(back.to_dict()).flight_prompts_pending, "shown once: not armed after save/load")
+	var skip := Profile.new()
+	skip.tutorial_done = false
+	skip.finish_tutorial()
+	check(not skip.flight_prompts_pending, "a debug skip never arms it")
+	var old := Profile.from_dict({"version": 1, "tutorial_done": true, "stash": [], "loadout": [], "pouch": []})
+	check(old != null and not old.flight_prompts_pending, "an old save past the tutorial is not armed")
+	var m := make_space(true, false)
+	Profile.current.flight_prompts_pending = false
+	m.queue_free()
+	await process_frame
+	var o: SpaceMap = SPACE.instantiate()
+	root.add_child(o)
+	await process_frame
+	check(not o._undock_hint.visible, "an old save past the tutorial sees no flight prompts")
+	await finish(o)
 
 
 func test_hint_survives_the_map_and_tow_screen() -> void:
@@ -321,7 +371,8 @@ func test_hint_survives_the_map_and_tow_screen() -> void:
 	o._physics_process(SpaceMap.UNDOCK_HINT_SECONDS * 2.0)
 	check(not o._undock_hint.visible and not saved_seen(), "the tow screen hides it without using it up either")
 	o._close_tow_panel()
-	o._physics_process(SpaceMap.UNDOCK_HINT_SECONDS + 1.0)
+	for i in SpaceMap.FLIGHT_STEPS.size():
+		o._physics_process(SpaceMap.UNDOCK_HINT_SECONDS + 1.0)
 	check(not o._undock_hint.visible and saved_seen(), "once it has had its full time it goes and is saved")
 	await finish(o)
 
@@ -373,8 +424,20 @@ func test_hint_and_map_labels_fit() -> void:
 	await process_frame
 	var r := Rect2(m._undock_hint.position, m._undock_hint.get_combined_minimum_size())
 	check(VIEW.encloses(r), "the undock hint panel (%s) sits inside the viewport" % [r])
-	for line in SpaceMap.undock_hint_text().split("\n"):
-		check(NavInfo.text_width(line) + 16.0 <= 640.0, "hint line '%s' is %d px" % [line, NavInfo.text_width(line)])
+	for step in SpaceMap.FLIGHT_STEPS:
+		for scheme in [ShipData.SCHEME_FOUR_JET, ShipData.SCHEME_ROTATE_THRUST]:
+			for pad in [false, true]:
+				InputDevice.current = InputDevice.PAD if pad else InputDevice.KBM
+				m._show_flight_step(SpaceMap.FLIGHT_STEPS.find(step))
+				m._undock_hint_text.text = SpaceMap.flight_step_text(step, scheme)
+				m._center_undock_hint()
+				var pr := Rect2(m._undock_hint.position, m._undock_hint.get_combined_minimum_size())
+				check(VIEW.encloses(pr) and pr.size.y >= 21.0, "prompt %s/%s/%s panel %s fits" % [step, scheme, pad, pr])
+				check(not m._undock_hint_text.text.contains("?"), "prompt %s has every glyph: %s" % [step, m._undock_hint_text.text])
+				for line in m._undock_hint_text.text.split("\n"):
+					check(NavInfo.text_width(line) + 16.0 <= 640.0, "hint line '%s' is %d px" % [line, NavInfo.text_width(line)])
+	InputDevice.current = InputDevice.KBM
+	m._show_flight_step(0)
 	m._unhandled_input(action_event(&"sector_map"))
 	var map: NavMap = m._nav_map
 	var ok := true

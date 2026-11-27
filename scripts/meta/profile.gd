@@ -98,6 +98,9 @@ var battery_charge := 1.0
 var ship := {}
 ## Overworld first-undock hint (#203): true once the "fly to the derelicts" hint has been shown. Missing in older saves = false.
 var undock_hint_seen := false
+## The one-time flight prompts on the first undock (#693) are waiting. Set when the guided raid ends (not on a debug
+## skip), cleared when they have run. Missing in older saves = false, so they never see them.
+var flight_prompts_pending := false
 ## The one-time hub hint after the guided raid (#691) is waiting to show. Set when the guided raid ends (not on a debug
 ## skip), cleared the moment the stash screen shows it. Missing in older saves = false, so they never see it.
 var hub_hint_pending := false
@@ -217,6 +220,7 @@ static func from_dict(data: Dictionary) -> Profile:
 	if typeof(ship_data) == TYPE_DICTIONARY:
 		loaded.ship = ship_data
 	loaded.undock_hint_seen = bool(data.get("undock_hint_seen", false))
+	loaded.flight_prompts_pending = bool(data.get("flight_prompts_pending", false))
 	loaded.hub_hint_pending = bool(data.get("hub_hint_pending", false))
 	var counts = data.get("extracts", {})
 	if typeof(counts) == TYPE_DICTIONARY:
@@ -278,6 +282,7 @@ func to_dict() -> Dictionary:
 		"battery": battery_charge,
 		"ship": ship,
 		"undock_hint_seen": undock_hint_seen,
+		"flight_prompts_pending": flight_prompts_pending,
 		"hub_hint_pending": hub_hint_pending,
 		"extracts": extracts,
 		"learned": Array(learned),
@@ -414,6 +419,7 @@ func mark_prompt_seen(id: StringName) -> void:
 func finish_tutorial(hub_hint := false) -> void:
 	if hub_hint and not tutorial_done:
 		hub_hint_pending = true
+		flight_prompts_pending = true
 	tutorial_done = true
 	save()
 
@@ -427,6 +433,7 @@ func mark_hub_hint_shown() -> void:
 ## The first-undock hint (#203) has been shown: never again. Saves at once.
 func mark_undock_hint_seen() -> void:
 	undock_hint_seen = true
+	flight_prompts_pending = false
 	save()
 
 
