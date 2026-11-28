@@ -1025,7 +1025,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   the EA sink list, the owner may zero these fees without touching anything else.
 - **Economy scale (reference for the first-pass numbers below):** a full tank of fuel is 100 cr (`ShipState.FUEL_PRICE`
   is 1 cr per unit); the pistol costs 200 cr, the SMG 450 and the rifle 700; alien alloy is worth 600; the trader buys
-  at 40% of value; the stash upgrade tiers cost 1000, 2500 and 5000 cr plus 5, 10 and 20 alien alloy (#688).
+  at 40% of value; the stash upgrade tiers cost 1000, 2500 and 5000 cr plus 3, 6 and 10 alien alloy (#688, cut on #710).
 - Market board, regional goods, the EA place list and crafted parts: see the sections below (grill Q77-Q84).
 
 ### Market board (Planned, not built; epic #74, boards live at hubs and towns, #72/#73)

@@ -18,6 +18,7 @@ func _initialize() -> void:
 	test_purchase_in_order()
 	test_refusals()
 	test_alloy_split_over_stacks()
+	test_alloy_cost_edges()
 	test_save_load_and_old_save()
 	test_server_bounds_and_intent()
 	await test_stash_screen()
@@ -102,7 +103,7 @@ func test_refusals() -> void:
 	p = _rich(2500, 10) # enough for tier 2 but not bought in order: tier 1 comes first and costs only tier 1
 	var c0 := p.credits
 	check(p.upgrade_stash() and p.stash_tier == 1 and c0 - p.credits == 1000, "an upgrade is always the NEXT tier, at its own price")
-	check(not p.upgrade_stash() and p.stash_tier == 1, "tier 2 is refused with 1500 cr and 7 alloy left")
+	check(not p.upgrade_stash() and p.stash_tier == 1 and p.stash.count_of(&"alien_alloy") == 7, "tier 2 is refused with 1500 cr and 7 alloy left")
 	p = _rich(99999, 99)
 	p.read_only = true
 	check(not p.upgrade_stash() and p.stash_tier == 0, "a client mirror never upgrades")
@@ -117,6 +118,19 @@ func test_alloy_split_over_stacks() -> void:
 		p.stash.auto_place(ItemStack.new(def, 1))
 	check(p.stash.count_of(&"alien_alloy") == 4 and p.upgrade_stash() and p.stash.count_of(&"alien_alloy") == 1,
 		"alloy is taken from the stash's stacks, one short")
+
+
+## Each tier takes exactly its alloy (3/6/10, #710): one short is refused, the exact amount buys it and leaves none.
+func test_alloy_cost_edges() -> void:
+	var p := _rich(99999, 0)
+	var need := [3, 6, 10]
+	for i in 3:
+		_top_up(p, need[i] - 1)
+		check(p.stash.count_of(&"alien_alloy") == need[i] - 1 and not p.upgrade_stash() and p.stash_tier == i
+			and p.stash_upgrade_block().contains("1 more alloy"), "tier %d is refused with %d alloy" % [i + 1, need[i] - 1])
+		_top_up(p, need[i])
+		check(p.upgrade_stash() and p.stash_tier == i + 1 and p.stash.count_of(&"alien_alloy") == 0,
+			"tier %d buys with exactly %d alloy" % [i + 1, need[i]])
 
 
 func test_save_load_and_old_save() -> void:
