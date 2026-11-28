@@ -1047,7 +1047,7 @@ Source: grill round 12 (R12), Q25, Q77, Q79.
   expiry or cancel. The server holds it and settles the sale; no client decides the price or the transfer.
 - **Standing from trade:** see Factions and standing (Free Traders).
 
-### Regional goods and NPC prices (Planned, not built, except the NPC prices; epic #74)
+### Regional goods and NPC prices (Pure rules built #705; trading UI, server dip state and items planned; epic #74)
 
 Source: grill Q27, Q80, Q81.
 
