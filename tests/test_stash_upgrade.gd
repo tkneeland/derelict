@@ -74,17 +74,17 @@ func test_sizes() -> void:
 
 
 func test_purchase_in_order() -> void:
-	var p := _rich(8500, 5) # alien alloy is 2x2 and does not stack: 5 fit now, the rest comes with each bigger stash
-	var costs := [[1000, 5, 10], [2500, 10, 12], [5000, 20, 14]]
+	var p := _rich(8500, 3) # alien alloy is 2x2 and does not stack: 3 fit now, the rest comes with each bigger stash
+	var costs := [[1000, 3, 10], [2500, 6, 12], [5000, 10, 14]]
 	for i in 3:
-		_top_up(p, [5, 10, 20][i])
+		_top_up(p, [3, 6, 10][i])
 		var c0 := p.credits
 		var a0 := p.stash.count_of(&"alien_alloy")
 		check(p.stash_upgrade_block() == "" and p.upgrade_stash(), "tier %d is bought" % (i + 1))
 		check(c0 - p.credits == costs[i][0] and a0 - p.stash.count_of(&"alien_alloy") == costs[i][1],
 			"tier %d charges exactly %d cr and %d alloy" % [i + 1, costs[i][0], costs[i][1]])
 		check(p.stash_tier == i + 1 and p.stash.height == costs[i][2] and p.stash.width == 10, "the grid is now 10x%d" % costs[i][2])
-	check(p.credits == 0 and p.stash.count_of(&"alien_alloy") == 0, "all three tiers cost 8500 cr and 35 alloy in total")
+	check(p.credits == 0 and p.stash.count_of(&"alien_alloy") == 0, "all three tiers cost 8500 cr and 19 alloy in total")
 	check(p.next_stash_upgrade().is_empty() and not p.upgrade_stash() and p.stash_upgrade_block() != "", "no tier 4")
 
 
@@ -92,8 +92,8 @@ func test_refusals() -> void:
 	var p := _rich(999, 5)
 	check(not p.upgrade_stash() and p.stash_tier == 0 and p.credits == 999 and p.stash.count_of(&"alien_alloy") == 5
 		and p.stash_upgrade_block().contains("1 more cr"), "short of credits: refused, nothing charged, reason names it")
-	p = _rich(5000, 4)
-	check(not p.upgrade_stash() and p.stash_tier == 0 and p.credits == 5000 and p.stash.count_of(&"alien_alloy") == 4
+	p = _rich(5000, 2)
+	check(not p.upgrade_stash() and p.stash_tier == 0 and p.credits == 5000 and p.stash.count_of(&"alien_alloy") == 2
 		and p.stash_upgrade_block().contains("1 more alloy"), "short of alloy: refused, reason names it")
 	p = _rich(5000, 0)
 	var held := _stack(&"alien_alloy", 20)
@@ -102,7 +102,7 @@ func test_refusals() -> void:
 	p = _rich(2500, 10) # enough for tier 2 but not bought in order: tier 1 comes first and costs only tier 1
 	var c0 := p.credits
 	check(p.upgrade_stash() and p.stash_tier == 1 and c0 - p.credits == 1000, "an upgrade is always the NEXT tier, at its own price")
-	check(not p.upgrade_stash() and p.stash_tier == 1, "tier 2 is refused with 1500 cr and 5 alloy left")
+	check(not p.upgrade_stash() and p.stash_tier == 1, "tier 2 is refused with 1500 cr and 7 alloy left")
 	p = _rich(99999, 99)
 	p.read_only = true
 	check(not p.upgrade_stash() and p.stash_tier == 0, "a client mirror never upgrades")
@@ -113,9 +113,9 @@ func test_alloy_split_over_stacks() -> void:
 	p.volatile = true
 	p.credits = 1000
 	var def := ItemRegistry.get_def(&"alien_alloy")
-	for i in 6: # alien alloy does not stack: six separate stacks, five are taken
+	for i in 4: # alien alloy does not stack: four separate stacks, three are taken
 		p.stash.auto_place(ItemStack.new(def, 1))
-	check(p.stash.count_of(&"alien_alloy") == 6 and p.upgrade_stash() and p.stash.count_of(&"alien_alloy") == 1,
+	check(p.stash.count_of(&"alien_alloy") == 4 and p.upgrade_stash() and p.stash.count_of(&"alien_alloy") == 1,
 		"alloy is taken from the stash's stacks, one short")
 
 
@@ -148,7 +148,7 @@ func test_save_load_and_old_save() -> void:
 
 func test_server_bounds_and_intent() -> void:
 	var s := NetServer.new(null)
-	var p := _rich(1000, 5)
+	var p := _rich(1000, 3)
 	s.add_peer(7, null, true, p)
 	var peer: NetServer.Peer = s.peers[7]
 	peer.in_raid = false
@@ -179,12 +179,12 @@ func test_server_bounds_and_intent() -> void:
 
 
 func test_stash_screen() -> void:
-	Profile.current = _rich(1000, 5)
+	Profile.current = _rich(1000, 3)
 	var s := StashScreen.new()
 	root.add_child(s)
 	await process_frame
 	var prof := Profile.current
-	check(s._upgrade_btn.text.contains("10x10") and s._upgrade_btn.text.contains("1000") and s._upgrade_btn.text.contains("5")
+	check(s._upgrade_btn.text.contains("10x10") and s._upgrade_btn.text.contains("1000") and s._upgrade_btn.text.contains("3")
 		and not s._upgrade_btn.disabled and s._upgrade_why.text == "", "the button shows the next tier and its cost, enabled")
 	var grid: StashScreen.GridView = s._pad_nav[0]
 	check(grid.inv == prof.stash and grid.size == Vector2(200, 160) and grid.visible_rows() == 8, "the 10x8 stash shows all 8 rows")
@@ -192,7 +192,7 @@ func test_stash_screen() -> void:
 	check(prof.stash_tier == 1 and prof.credits == 0 and grid.size == Vector2(200, 160) and grid.scroll == 0
 		and prof.stash.height == 10, "pressing buys it; the grid is 10x10 and scrolls inside the same 160 px view")
 	check(s._upgrade_btn.disabled and s._upgrade_btn.text.contains("10x12") and s._upgrade_btn.text.contains("2500")
-		and s._upgrade_why.text.contains("2500 more cr") and s._upgrade_why.text.contains("10 more alloy"),
+		and s._upgrade_why.text.contains("2500 more cr") and s._upgrade_why.text.contains("6 more alloy"),
 		"now disabled with its reason: the next cost shows and the shortfall is named")
 	# Scrolling: wheel and cell mapping.
 	grid.scroll_by(5)
