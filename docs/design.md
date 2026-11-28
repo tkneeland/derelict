@@ -1017,7 +1017,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
 - **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades (1000, 2500 and 5000 cr, plus alien
   alloy; see Stash upgrades under Risk and progression). No insurance in EA (grill Q22);
-  insurance and bribes come later. **Docking fees** are a small extra sink, first pass (TM draft, 2026-11-27): the
+  insurance and bribes come later. **Docking fees** are a small extra sink, first pass (TM draft, 2026-11-27; the pure rules are built in
+  `scripts/meta/docking_fees.gd`, #703, with no UI, save or Sector wiring yet): the
   friendly town charges 20 cr per dock, the lawless town 30 cr, and the hub and home docks are free. Free Traders get
   cheaper docking (grill Q67); the discount by tier is under Factions and standing. Because Q25 leaves docking out of
   the EA sink list, the owner may zero these fees without touching anything else.
@@ -1171,7 +1172,8 @@ stay with #1:
 - **Price discount (Q59, up to 15%):** Unknown 0%, Known 3%, Trusted 6%, Respected 10%, Honored 15%, on that
   faction's trader and ship prices.
 - **Cheaper docking (Q67):** Free Trader tier takes this off the docking fee at any dock: Unknown 0%, Known 10%,
-  Trusted 25%, Respected 50%, Honored 100% (free).
+  Trusted 25%, Respected 50%, Honored 100% (free). The discounted fee rounds up to a whole credit. Pure rules built
+  (`DockingFees.fee`, #703); not yet charged anywhere.
 
 ### Player bounties and Wanted (Planned, not built; epic #75, with #70)
 
