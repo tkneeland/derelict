@@ -13,6 +13,9 @@ extends RefCounted
 
 ## The seller pays this percent of the price as a fee (grill R12; credit sink).
 const FEE_PERCENT := 10
+## Seller's fee percent by Free Trader tier, indexed by Factions.Tier (Q77 first pass: Unknown 10, Known 9, Trusted 8,
+## Respected 7, Honored 5).
+const FEE_PERCENT_BY_TIER: Array[int] = [10, 9, 8, 7, 5]
 ## Most listings one seller may have up at once.
 const MAX_LISTINGS := 10
 ## A listing expires this long after it was listed and goes back to the stash (grill Q77).
@@ -38,6 +41,20 @@ static func list(board: Array, seller: String, item_id: String, count: int, pric
 ## Seller's fee: ceil(price * 10%), in integers; never negative.
 static func fee(listing: Dictionary) -> int:
 	return maxi(0, (int(listing.get("price", 0)) * FEE_PERCENT + 99) / 100)
+
+
+## Seller's fee at the seller's Free Trader tier (a Factions.Tier value): ceil(price * percent / 100) in integers, at
+## least 1 cr for any positive price, 0 for price <= 0. An out-of-range tier counts as Unknown. The seller pays; the
+## buyer pays no fee. The fee is charged when the listing sells, not on listing or expiry (settlement is later server
+## work; this is the pure rule only).
+static func fee_for_tier(listing: Dictionary, free_trader_tier: int) -> int:
+	var price := int(listing.get("price", 0))
+	if price <= 0:
+		return 0
+	var percent := FEE_PERCENT_BY_TIER[0]
+	if free_trader_tier >= 0 and free_trader_tier < FEE_PERCENT_BY_TIER.size():
+		percent = FEE_PERCENT_BY_TIER[free_trader_tier]
+	return maxi(1, (price * percent + 99) / 100)
 
 
 ## True once the listing has been up EXPIRY_SEC.

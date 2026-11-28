@@ -12,6 +12,7 @@ func _initialize() -> void:
 	test_list_refusals()
 	test_ids_unique()
 	test_fee()
+	test_fee_for_tier()
 	test_expiry_boundary()
 	test_take_expired()
 	test_count_for()
@@ -76,6 +77,29 @@ func test_fee() -> void:
 	_check(MarketBoard.fee(_listing(100)) == 10, "100 -> 10")
 	_check(MarketBoard.fee(_listing(0)) == 0, "0 -> 0")
 	_check(MarketBoard.fee(_listing(-50)) == 0, "negative price never gives a negative fee")
+
+
+func test_fee_for_tier() -> void:
+	# Expected fees are worked by hand: ceil(price * percent / 100).
+	# Tiers: Unknown 10%, Known 9%, Trusted 8%, Respected 7%, Honored 5%.
+	var expected := {
+		1: [1, 1, 1, 1, 1],
+		9: [1, 1, 1, 1, 1],
+		100: [10, 9, 8, 7, 5],
+		1234: [124, 112, 99, 87, 62],
+	}
+	for price in expected:
+		for tier in 5:
+			var got := MarketBoard.fee_for_tier(_listing(price), tier)
+			_check(got == expected[price][tier], "tier %d price %d -> %d (got %d)" % [tier, price, expected[price][tier], got])
+	_check(MarketBoard.fee_for_tier(_listing(1), Factions.Tier.HONORED) == 1, "min 1 cr at Honored")
+	_check(MarketBoard.fee_for_tier(_listing(0), Factions.Tier.UNKNOWN) == 0, "price 0 -> 0")
+	_check(MarketBoard.fee_for_tier(_listing(-50), Factions.Tier.HONORED) == 0, "negative price -> 0")
+	_check(MarketBoard.fee_for_tier({}, Factions.Tier.KNOWN) == 0, "empty listing -> 0")
+	_check(MarketBoard.fee_for_tier(_listing(1234), -1) == 124, "tier -1 behaves as Unknown")
+	_check(MarketBoard.fee_for_tier(_listing(1234), 5) == 124, "tier 5 behaves as Unknown")
+	_check(MarketBoard.fee_for_tier(_listing(1234), 99) == 124, "tier 99 behaves as Unknown")
+	_check(MarketBoard.fee(_listing(1234)) == 124 and MarketBoard.fee(_listing(15)) == 2, "one-argument fee unchanged")
 
 
 func test_expiry_boundary() -> void:
