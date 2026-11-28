@@ -32,9 +32,9 @@ const STASH_BASE_SIZE := Vector2i(10, 8)
 ## Stash upgrade tiers (#688), bought in order at the stash screen: each adds `rows`, costs credits and alien alloy
 ## (taken from the stash). Tier N is bought from tier N - 1; 10x8 -> 10x10 -> 10x12 -> 10x14.
 const STASH_UPGRADES: Array[Dictionary] = [
-	{"rows": 2, "credits": 1000, "alloy": 5},
-	{"rows": 2, "credits": 2500, "alloy": 10},
-	{"rows": 2, "credits": 5000, "alloy": 20},
+	{"rows": 2, "credits": 1000, "alloy": 3},
+	{"rows": 2, "credits": 2500, "alloy": 6},
+	{"rows": 2, "credits": 5000, "alloy": 10},
 ]
 const STASH_UPGRADE_ITEM := &"alien_alloy"
 const LOADOUT_SIZE := Vector2i(10, 6) # same as the raid inventory Main creates for the player

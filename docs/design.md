@@ -725,7 +725,7 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
 ## Risk and progression
 
 - **Stash upgrades (#688, grill Q25/Q29):** the stash starts at 10x8 and has three paid tiers of +2 rows, bought in
-  order: tier 1 to 10x10 for 1000 cr + 5 alien alloy, tier 2 to 10x12 for 2500 cr + 10, tier 3 to 10x14 for 5000 cr + 20.
+  order: tier 1 to 10x10 for 1000 cr + 3 alien alloy, tier 2 to 10x12 for 2500 cr + 6, tier 3 to 10x14 for 5000 cr + 10.
   The alloy is taken from the stash itself (not the loadout or pouch). The button sits under the stash grid on the
   stash screen (the home station's screen), shows the next tier's size and cost, and is disabled with a reason line
   ("Need 400 more cr and 3 more alloy") while credits or alloy are short; a pad reaches it from the stash grid's
@@ -734,7 +734,8 @@ slot (`ItemDef.attach_slot`). Every number lives in one table, `Attachments.DEFS
   no fields): the server validates, charges and resizes, and the stash-cell bounds check in `NetIntent.decode` uses the
   player's server-side tier, never a size the client names. The stash screen shows at most 8 rows of the stash and
   scrolls (mouse wheel, pad cursor) beyond that, so the screen layout stays inside 640x360 at 10x14. Alien alloy
-  does not stack and takes a 2x2 cell block, so the 20 alloy of tier 3 fill 80 of the 120 cells a 10x12 stash has.
+  does not stack and takes a 2x2 cell block, so the 10 alloy of tier 3 fill 40 of the 120 cells a 10x12 stash has (cut
+  from 5/10/20 on #710: 20 alloy filled 80 of those 120 cells).
 
 - **Persistence (local, #33)**: `Profile` (`scripts/meta/profile.gd`) holds the **stash** (10x8 at tier 0, up to 10x14 with paid upgrades, see Stash upgrades below), **loadout** (10x6, the
   raid inventory) and **secure pouch** (2x2), all `Inventory` grids, saved to `user://profile.json` with `version: 2` (v1 files migrate on load, keeping the stash, and gain the starting credits).
@@ -1015,7 +1016,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
 - Prices drift by planet and by supply.
 - Trader and XP already have tickets: #44 (trader), #53 (XP).
 - **Durability:** light durability on guns (#99) and armor (#14). Trader repairs cost credits and slowly lower max durability (5% of the original per repair, floor 50%).
-- **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades (1000, 2500 and 5000 cr, plus alien
+- **Credit sinks (EA, grill Q25):** market fee, repairs, fuel and stash upgrades (1000, 2500 and 5000 cr, plus 3, 6 and 10 alien
   alloy; see Stash upgrades under Risk and progression). No insurance in EA (grill Q22);
   insurance and bribes come later. **Docking fees** are a small extra sink, first pass (TM draft, 2026-11-27; the pure rules are built in
   `scripts/meta/docking_fees.gd`, #703, with no UI, save or Sector wiring yet): the
@@ -1024,7 +1025,7 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   the EA sink list, the owner may zero these fees without touching anything else.
 - **Economy scale (reference for the first-pass numbers below):** a full tank of fuel is 100 cr (`ShipState.FUEL_PRICE`
   is 1 cr per unit); the pistol costs 200 cr, the SMG 450 and the rifle 700; alien alloy is worth 600; the trader buys
-  at 40% of value; the stash upgrade tiers cost 1000, 2500 and 5000 cr plus 5, 10 and 20 alien alloy (#688).
+  at 40% of value; the stash upgrade tiers cost 1000, 2500 and 5000 cr plus 3, 6 and 10 alien alloy (#688, cut on #710).
 - Market board, regional goods, the EA place list and crafted parts: see the sections below (grill Q77-Q84).
 
 ### Market board (Planned, not built; epic #74, boards live at hubs and towns, #72/#73)
