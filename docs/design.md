@@ -1041,7 +1041,8 @@ Source: grill round 12 (R12), Q25, Q77, Q79.
 
 - **Fee by Free Trader tier:** the 5% in Q77 is read as percentage points off the 10% fee, at Honored. The seller's fee
   is: Unknown 10%, Known 9%, Trusted 8%, Respected 7%, Honored 5%. The fee is rounded up to a whole credit, at least
-  1 cr, and is charged when the listing sells (an expired listing costs nothing).
+  1 cr, and is charged when the listing sells (an expired listing costs nothing). The table and the fee rule are in code: `MarketBoard.fee_for_tier(listing, tier)` and
+  `MarketBoard.FEE_PERCENT_BY_TIER` (#704); wiring it into a sale is later server work.
 - **Buyer:** the buyer pays the listed price and no fee, so the fee is the only sink on a sale.
 - **Listed items:** a listed item leaves the stash while it is up (held by the board) and returns to the stash on
   expiry or cancel. The server holds it and settles the sale; no client decides the price or the transfer.
