@@ -946,6 +946,8 @@ it without asking the owner. Tone: gritty, scary raids and scrappy, funny towns.
   standing discount applies (3% to 15%). It is bought at the home hangar and moves into it, owned by that player. One ship
   is active at a time. Trading a ship in pays 40% of its price (Q27). Losing the ship gives the free shuttle (Ships above).
   The server validates standing and credits and charges; no client decides the purchase.
+  The pure price, standing gate and trade-in rules are built in `scripts/overworld/ship_prices.gd` (#707); buying, UI and
+  hangar wiring are not.
 - Module ideas: crafting, passenger cabin, solar, fuel efficiency, shielded hold (hides contraband).
 
 ### Fuel
