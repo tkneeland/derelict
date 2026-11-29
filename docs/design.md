@@ -1050,7 +1050,7 @@ Source: grill round 12 (R12), Q25, Q77, Q79.
   expiry or cancel. The server holds it and settles the sale; no client decides the price or the transfer.
 - **Standing from trade:** see Factions and standing (Free Traders).
 
-### Regional goods and NPC prices (Planned, not built, except the NPC prices; epic #74)
+### Regional goods and NPC prices (Pure rules built #705; trading UI, server dip state and items planned; epic #74)
 
 Source: grill Q27, Q80, Q81.
 
@@ -1078,6 +1078,7 @@ Source: grill Q27, Q80, Q81.
   being free money.
 - **Dips (Q81):** each unit sold drops that good's local price by 2% of base, to a floor of 50% of base; it recovers
   at 10% of base per hour, so a full dip heals in about 5 hours ("a few hours").
+- **Built (#705):** the pure rules above live in `scripts/meta/regional_goods.gd` (`RegionalGoods`: `local_price`, `buy_price` rounded up, `sell_price` rounded down, `dip_after_sale`, `dip_recovered`; integer credits, min 1). Not built: any UI, the server-held dip state, and the items.
 - **Carried in the ship hold:** yes. Regional goods are ordinary stackable hold items (ore and fuel cells 1x1, medical
   supplies 1x1, an alien artifact 2x2), so the hold size is the hauler's cargo limit and losing the ship loses them.
 
