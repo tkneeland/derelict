@@ -1135,7 +1135,7 @@ the workbench, and takes its scrap and alloy from the ship's hold.
 
 Source: grill Q58, Q59, Q67, Q70, Q75. Nothing here is built.
 
-The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping have first-pass values below (TM draft, 2026-11-27), not yet in code.
+The decided data (factions, tiers, rivals, unlock table) lives in `scripts/meta/factions.gd`; standing points, tier thresholds and the tier-to-unlock mapping have first-pass values below (TM draft, 2026-11-27). The pure rules for points, tiers, discount, rival loss and market-sale standing are built in `scripts/meta/standing.gd` (#706); nothing calls them yet.
 
 - **Three factions (Q58):** the Authority (polices safe sectors, refuses docking to Wanted players), Free Traders (hubs,
   contracts) and Pirate clans (lawless sectors, fences).
