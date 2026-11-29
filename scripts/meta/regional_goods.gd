@@ -8,7 +8,8 @@ const PRODUCER_PCT := 70
 const ELSEWHERE_PCT := 130
 const SELL_PCT := 90  # the NPC buys at this share of the local price
 const DIP_PER_UNIT := 0.02  # of base, per unit sold
-const MAX_DIP := 0.5  # price floor is 50% of base
+const MAX_DIP := 0.5  # a full dip heals in 5 h at RECOVER_PER_HOUR
+const PRICE_FLOOR_PERMILLE := 500  # local price floor: 50% of base
 const RECOVER_PER_HOUR := 0.1  # of base
 const HOUR_SEC := 3600.0
 
@@ -32,6 +33,7 @@ static func _milli(good: StringName, place: int, dip: float) -> int:
 	var g: Dictionary = GOODS[good]
 	var pct := PRODUCER_PCT if g["place"] == place else ELSEWHERE_PCT
 	var permille := roundi(pct * 10.0 - clampf(dip, 0.0, MAX_DIP) * 1000.0)
+	permille = maxi(permille, PRICE_FLOOR_PERMILLE)  # design.md Q81: a dip never takes the price below 50% of base
 	return int(g["base"]) * permille
 
 
