@@ -1111,7 +1111,8 @@ Source: grill Q61; blueprint sourcing is the built #397 text under Blueprints be
 **Ship crafting module, first pass (TM draft, 2026-11-27):** it makes only the five consumable recipes of the hub
 workbench (see Crafting): ammo, bandage, medkit, frag and the alloy medkits. It cannot make weapon attachments or ship
 modules; those stay at the hub workbench, so blueprints keep their reason to go home. It uses the same recipes and costs as
-the workbench, and takes its scrap and alloy from the ship's hold.
+the workbench, and takes its scrap and alloy from the ship's hold. The pure rules are built (#722,
+`scripts/meta/ship_crafting.gd`); the module's UI and install flow are not.
 
 **Not decided:** recipes and costs for the parts themselves (hold expander, fuel tank, shielded hold, bounty tracker).
 
