@@ -112,7 +112,7 @@ const SALVAGE_PERCENT := 50
 ## Salvaging asks to confirm first when the stack is worth more than this many credits (value x count, worn or not).
 const SALVAGE_CONFIRM_VALUE := 150
 ## Never salvaged: the materials themselves (no loop), and key or quest items. Blueprints are excluded by Blueprints.
-const NOT_SALVAGEABLE: Array[StringName] = [&"scrap", &"alien_alloy", &"captain_id"]
+const NOT_SALVAGEABLE: Array[StringName] = [&"scrap", &"alien_alloy", &"captain_id", &"fuel_cells", &"ore", &"medical_supplies", &"alien_artifacts"]
 ## Items with no recipe that are alien: their value table yields alien alloy, not scrap. None exist yet beyond the alloy.
 const ALIEN_ITEMS: Array[StringName] = []
 ## Reasons a salvage is refused (plus FULL when the materials do not fit).

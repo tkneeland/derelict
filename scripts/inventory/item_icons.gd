@@ -75,7 +75,8 @@ static func has_icon(id: StringName) -> bool:
 
 const ICON_IDS: Array[StringName] = [&"ammo", &"bandage", &"medkit", &"frag", &"pistol", &"smg", &"rifle", &"alien_alloy",
 		&"scrap", &"battery", &"captain_id", &"cap", &"helmet", &"vest", &"plate", &"pants", &"greaves", &"runners", &"combat_boots",
-		&"ext_mag", &"scope", &"suppressor"]
+		&"ext_mag", &"scope", &"suppressor",
+		&"fuel_cells", &"ore", &"medical_supplies", &"alien_artifacts"]
 
 
 ## A filled rect in icon units (0..16), origin at the icon's top-left.
@@ -146,6 +147,16 @@ static func _draw_id(id: StringName) -> void:
 			_r(2, 5, 7, 6, BLUE); _r(9, 8, 5, 3, BLUE); _r(1, 11, 14, 2, WHITE); _r(4, 6, 4, 1, WHITE); _r(2, 5, 3, 1, WHITE)
 		&"combat_boots":
 			_r(2, 2, 6, 9, BROWN); _r(2, 9, 12, 3, BROWN); _r(1, 12, 14, 2, BLACK); _r(4, 4, 3, 1, BRASS); _r(4, 6, 3, 1, BRASS)
+		# Regional goods (#721): ship-hold trade goods.
+		&"fuel_cells": # a squat canister with a glowing core
+			_r(5, 1, 6, 2, STEEL); _r(3, 3, 10, 11, DARK); _r(5, 5, 6, 7, Color(0.25, 0.8, 0.4)); _r(7, 6, 2, 5, WHITE); _r(3, 13, 10, 1, BLACK)
+		&"ore": # a lumpy rock with brass flecks
+			_r(4, 3, 8, 2, BROWN); _r(2, 5, 12, 8, BROWN); _r(4, 13, 8, 1, DARK); _r(4, 6, 2, 2, BRASS); _r(9, 9, 2, 2, BRASS); _r(7, 5, 2, 1, STEEL)
+		&"medical_supplies": # a small pouch with a red cross
+			_r(3, 3, 10, 11, WHITE); _r(3, 3, 10, 2, STEEL); _r(7, 6, 2, 6, RED); _r(5, 8, 6, 2, RED)
+		&"alien_artifacts": # a glowing teal relic, drawn over the whole 2x2 footprint
+			_r(7, 0, 2, 2, TEAL); _r(5, 2, 6, 2, TEAL); _r(3, 4, 10, 8, Color(0.2, 0.7, 0.65)); _r(5, 12, 6, 2, Color(0.15, 0.5, 0.5))
+			_r(7, 14, 2, 2, Color(0.15, 0.5, 0.5)); _r(6, 5, 2, 5, WHITE); _r(9, 7, 2, 3, BRASS)
 		# Weapon attachments (#380).
 		&"ext_mag": # a long curved box magazine with rounds showing at the top
 			_r(5, 1, 6, 3, DARK); _r(5, 4, 7, 5, DARK); _r(6, 9, 7, 6, DARK); _r(6, 4, 4, 9, STEEL); _r(6, 1, 4, 1, BRASS)
