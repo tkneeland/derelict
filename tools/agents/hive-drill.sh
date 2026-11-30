@@ -15,7 +15,7 @@
 #   quiet       the owner is outside their active hours: inside DRILL_QUIET_START..DRILL_QUIET_END (hive.conf), else the QUIET_START..
 #               QUIET_END of the OWNER account (hive.conf OWNER, else this account), read in that account's TZ (the hive's ET)
 #   not busy    no live worker (hive_live_agents: a worktree on an open issue branch written to in the last 30 min) = nobody mid-PR
-#   not throttled  $HIVE_STATE/throttled absent (hive-throttle.sh, #179)
+#   not throttled  $HIVE_ACCT_STATE/throttled absent (hive-throttle.sh, #179)
 #   DRILL=0 in hive.conf or the environment turns the whole schedule off (manual `run` still works).
 # A drill is three parts, all in THIS FILE (rule 31: a new incident fix adds a drill by adding one block, see "THE DRILL SET"):
 #   inject   break the thing                       drill_<name>_inject
@@ -23,8 +23,8 @@
 #   cleanup  put it back; ALWAYS runs (EXIT/INT/TERM trap), even after a failed inject, a failed check or a kill   drill_<name>_cleanup
 #   plus drill_<name>_skip (set SKIP_WHY when the drill cannot run here: it is then recorded as a skip, never a failure),
 #   drill_<name>_deadline (seconds) and drill_<name>_what (one line).
-# Results: every result is a line in $HIVE_STATE/drill.log; a pass or a fail also goes to the Hive log (hive-msg.sh send INFO, hub chat);
-# skips stay local (they would be noise every week on a machine without the target). $HIVE_STATE/drill-last is key=value, one per line:
+# Results: every result is a line in $HIVE_ACCT_STATE/drill.log; a pass or a fail also goes to the Hive log (hive-msg.sh send INFO, hub chat);
+# skips stay local (they would be noise every week on a machine without the target). $HIVE_ACCT_STATE/drill-last is key=value, one per line:
 #   drill=<name> result=pass|fail|skip at=<epoch> iso=<ISO UTC> secs=<n> week=<n> account=<handle> detail=<text> ticket=<url|none|...>
 # (after a multi-drill run: the first failure, else the last result). The beacon carries drill=fail while it says result=fail, and the
 # hub health light's `drills` hook reads the same file. A fail files ONE ticket in TOOL_REPO labelled critical, else high, else p1 (the
@@ -36,7 +36,7 @@ _s=${BASH_SOURCE[0]:-$0}; case $_s in */*) _s=${_s%/*};; *) _s=.;; esac
 : "${TOOL_REPO:=tkneeland/claude-hive}" "${DRILL_POLL_SECS:=5}"
 NAME=${HIVE_SLUG#*__}
 SCREEN=${HIVE_DRILL_SCREEN:-screen}; PSC=${HIVE_DRILL_PS:-ps}; KILL=${HIVE_DRILL_KILL:-kill}
-DRILL_LAST=$HIVE_STATE/drill-last; DRILL_LOG=$HIVE_STATE/drill.log; DRILL_WEEKF=$HIVE_STATE/.drill-week
+DRILL_LAST=$HIVE_ACCT_STATE/drill-last; DRILL_LOG=$HIVE_ACCT_STATE/drill.log; DRILL_WEEKF=$HIVE_ACCT_STATE/.drill-week
 now() { echo "${HIVE_NOW:-$(date +%s)}"; }
 isint() { case ${1:-} in ''|*[!0-9]*) return 1;; esac; return 0; }
 dlog() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >> "$DRILL_LOG" 2>/dev/null; }
@@ -130,16 +130,51 @@ drill_automerge_inject() { screen_inject; }
 drill_automerge_check() { screen_healed; }
 drill_automerge_cleanup() { [ -n "${OLDSIG:-}" ] || return 0; screen_healed || watchdog_once; }
 
-# --- hubblock: block the hub link for 5 minutes (a flag file the hub transport of hive-msg.sh honours, #135); a send must still get
-# through on the ntfy fallback. Skips cleanly until hive-msg.sh has a hub transport (it advertises it with the marker HIVE_MSG_HUB_TRANSPORT).
-drill_hubblock_what() { echo "block the hub link for 5 min (\$HIVE_STATE/hub-blocked); a message must still go out over ntfy"; }
+# --- hubblock: block the hub link for up to 5 minutes (the marker $HIVE_STATE/hub-blocked, honoured by hub_send in hive-msg.sh, #135); a send
+# must still get through on the ntfy fallback, and once the marker is gone the next send must go through the hub again. Proof comes from
+# two files hive-msg.sh writes: .msg-hub-blocked-hits (a send skipped the hub because of the marker) and .msg-hub-ok (the id of the last
+# message the hub took). Skips when the hub link is already down (nothing to prove). ntfy 429 backoff or a spent budget (send exit 3, 4)
+# is not a failure: the hub was skipped and the message is held back by the quota, not lost. Any other send failure is: it was lost.
+hubblock_sweep() {   # a marker older than 10 min is a crashed drill's: remove it (hive-msg.sh does the same on every send)
+  [ -f "$HIVE_STATE/hub-blocked" ] || return 0
+  [ -z "$(find "$HIVE_STATE/hub-blocked" -mmin +10 2>/dev/null)" ] || rm -f "$HIVE_STATE/hub-blocked"
+}
+hubblock_link_up() {   # the runner's own words, in real time: "up <epoch>" written within 30 s (the same rule as hive-msg.sh)
+  local st="" at=""; { read -r st at; } 2>/dev/null < "$HIVE_STATE/hub-link"; at=${at//$'\r'/}
+  [ "$st" = up ] && isint "$at" && [ $(( $(date -u +%s) - at )) -le 30 ]
+}
+hubblock_hits() { local n=0; [ -f "$HIVE_STATE/.msg-hub-blocked-hits" ] && n=$(wc -l < "$HIVE_STATE/.msg-hub-blocked-hits" | tr -d ' \r'); echo "${n:-0}"; }
+hubblock_ok() { local i=""; { read -r i; } 2>/dev/null < "$HIVE_STATE/.msg-hub-ok"; echo "${i//$'\r'/}"; }
+drill_hubblock_what() { echo "block the hub link for 5 min (\$HIVE_STATE/hub-blocked); a message must go out over ntfy, and over the hub again once it is lifted"; }
 drill_hubblock_deadline() { echo 300; }
 drill_hubblock_skip() {
-  grep -q HIVE_MSG_HUB_TRANSPORT "$HIVE_DIR/hive-msg.sh" 2>/dev/null || { SKIP_WHY="skipped: needs #135"; return; }
-  [ -f "$HIVE_STATE/msg.conf" ] || SKIP_WHY="skipped: no channel configured (hive-msg.sh init)"
+  hubblock_sweep
+  grep -q hub-blocked "$HIVE_DIR/hive-msg.sh" 2>/dev/null || { SKIP_WHY="skipped: needs #135 (hive-msg.sh has no hub-blocked switch)"; return; }
+  [ -f "$HIVE_STATE/msg.conf" ] || { SKIP_WHY="skipped: no channel configured (hive-msg.sh init)"; return; }
+  [ -f "$HIVE_STATE/hub-link" ] || { SKIP_WHY="skipped: no hub runner on this machine"; return; }
+  case ${HIVE_MSG_TRANSPORT:-$(sed -n 's/^HIVE_MSG_TRANSPORT=//p' "$HIVE_STATE/msg.conf" 2>/dev/null | tail -n 1 | tr -d '\r')} in ntfy) SKIP_WHY="skipped: the hub is not used (HIVE_MSG_TRANSPORT=ntfy)"; return;; esac
+  hubblock_link_up || SKIP_WHY="skipped: the hub link is already down"
 }
-drill_hubblock_inject() { echo $(( $(now) + 300 )) > "$HIVE_STATE/hub-blocked"; }
-drill_hubblock_check() { bash "$HIVE_DIR/hive-msg.sh" send INFO "drill: hub link blocked, probing the ntfy fallback" >/dev/null 2>&1; }
+drill_hubblock_inject() {
+  HB_PHASE=1; HB_OK0=$(hubblock_ok)
+  : > "$HIVE_STATE/.msg-hub-blocked-hits"
+  date -u +%s > "$HIVE_STATE/hub-blocked"
+}
+drill_hubblock_check() {   # called once, then final: a definitive answer sets CHECK_FATAL so the run stops polling (no ntfy spam)
+  local rc
+  if [ "${HB_PHASE:-1}" = 1 ]; then
+    bash "$HIVE_DIR/hive-msg.sh" send INFO "drill: hub link blocked, probing the ntfy fallback" >/dev/null 2>&1; rc=$?
+    CHECK_FATAL=1
+    [ "$(hubblock_hits)" -ge 1 ] || { CHECK_WHY="the send ignored the hub-blocked marker"; return 1; }
+    case $rc in 0|3|4) ;; *) CHECK_WHY="blocked hub, and ntfy did not carry the message (send exit $rc)"; return 1;; esac
+    rm -f "$HIVE_STATE/hub-blocked"; HB_PHASE=2
+  fi
+  if hubblock_link_up; then
+    bash "$HIVE_DIR/hive-msg.sh" send INFO "drill: hub link restored, probing the hub path" >/dev/null 2>&1
+    [ "$(hubblock_ok)" != "$HB_OK0" ] || { CHECK_WHY="the marker is gone and the hub link is up, but the next send did not go through the hub"; return 1; }
+  fi
+  CHECK_FATAL=""; return 0
+}
 drill_hubblock_cleanup() { rm -f "$HIVE_STATE/hub-blocked"; }
 
 # --- lock: a pidfile naming a dead process must be taken over by hive_pidlock (the supervisors' lock), never block a start forever
@@ -197,7 +232,7 @@ schedule_check() {
   t=$(now); wk=$(week_of "$t") || { echo "not due: cannot read the date"; return 1; }
   [ -r "$DRILL_WEEKF" ] && read -r done_wk < "$DRILL_WEEKF"
   [ "$done_wk" = "$wk" ] && { echo "not due: already ran this week (week $wk)"; return 1; }
-  [ -f "$HIVE_STATE/throttled" ] && { echo "not due: this machine is throttled"; return 1; }
+  [ -f "$HIVE_ACCT_STATE/throttled" ] && { echo "not due: this machine is throttled"; return 1; }
   rotation_pos
   [ -n "$R_POS" ] && [ "$R_N" -gt 0 ] && [ $(( wk % R_N )) = "$R_POS" ] || { echo "not due: not this machine's turn (week $wk, turn of position $(( wk % ${R_N:-1} )) of ${R_N:-0})"; return 1; }
   quiet_now "$t" || { echo "not due: inside the owner's active hours"; return 1; }
@@ -218,7 +253,7 @@ cleanup_cur() {   # the EXIT/INT/TERM trap: the running drill's cleanup, once
 # one_drill <name>: sets D_RESULT (pass|fail|skip), D_DETAIL, D_SECS
 one_drill() {
   local d=$1 dl start deadline_at healed=0 out
-  D_RESULT=fail; D_DETAIL=""; D_SECS=0; T_NAMES=""; OLDSIG=""
+  D_RESULT=fail; D_DETAIL=""; D_SECS=0; T_NAMES=""; OLDSIG=""; CHECK_WHY=""; CHECK_FATAL=""
   SKIP_WHY=""; drill_"$d"_skip
   if [ -n "$SKIP_WHY" ]; then D_RESULT=skip; D_DETAIL=$SKIP_WHY; return 0; fi
   dl=$(deadline_of "$d"); start=$SECONDS
@@ -231,10 +266,11 @@ one_drill() {
     while :; do
       if drill_"$d"_check >/dev/null 2>&1; then healed=1; break; fi
       [ "$SECONDS" -ge "$deadline_at" ] && break
+      [ -n "$CHECK_FATAL" ] && break   # a check that has its final answer (and must not be repeated) says so
       sleep "$DRILL_POLL_SECS"
     done
     if [ $healed = 1 ]; then D_RESULT=pass; D_DETAIL="healed in $(( SECONDS - start ))s (deadline ${dl}s)"
-    else D_DETAIL="not healed within ${dl}s"; fi
+    else D_DETAIL="not healed within ${dl}s${CHECK_WHY:+: $CHECK_WHY}"; fi
   fi
   cleanup_cur
   D_SECS=$(( SECONDS - start ))
@@ -340,13 +376,14 @@ retry_check() {
     echo "$t $st" > "$cf"
   fi
   [ "$st" = CLOSED ] || return 1
-  [ -f "$HIVE_STATE/throttled" ] && return 1
+  [ -f "$HIVE_ACCT_STATE/throttled" ] && return 1
   quiet_now "$t" || return 1
   [ -n "$(hive_live_agents)" ] && return 1
   echo "retry $d"
 }
 cmd_tick() {
   local out d
+  hubblock_sweep   # a crashed hubblock drill's marker never outlives 10 min, even on a machine where the drill never runs again
   if out=$(retry_check); then d=${out#retry }; rm -f "$HIVE_STATE/.drill-ticket-check"; dlog "retry $d: its ticket is closed"
     ( exec </dev/null >/dev/null 2>&1; bash "$HIVE_DIR/hive-drill.sh" run "$d" ) &
     disown $! 2>/dev/null; return 0; fi

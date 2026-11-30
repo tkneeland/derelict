@@ -104,9 +104,12 @@ fi
 # BEACON_STALE_SECS). Ticks reach the hub over the voice runner's socket (free) and come back in peer-ticks.txt; the hub's own
 # verdict comes back in hub-tm.txt, which hive-succession.sh adopts while it is under TM_RELAY_FRESH_SECS (10 min) old.
 # Without a fresh relay a healthy account sends a channel TICK at most every TM_TICK_CHANNEL_SECS (20 min). See hive.md
-# "TM liveness". It replaces the runner-presence rule (#129: a connected runner is not a working TM loop) and the silent-holder
+# "TM liveness". #214: the holder also sends a channel TICK every TM_TICK_HOLDER_SECS (25 min) with a fresh relay, so a machine that lost
+# its hub relay still sees a live higher lease; and a machine whose relay went stale keeps the previous holder while it is eligible
+# (the "incumbent" fact). #215: TM_SHORT_PASS_MAX passes in a row under TM_SHORT_PASS_SECS (hive-at-headless.sh) drop the tick.
+# It replaces the runner-presence rule (#129: a connected runner is not a working TM loop) and the silent-holder
 # ASK rule (#154: ticks stop long before anyone ASKs).
-: "${TM_LEASE_SECS:=1800}" "${TM_HEARD_SECS:=$BEACON_STALE_SECS}" "${TM_RELAY_FRESH_SECS:=600}" "${TM_TICK_CHANNEL_SECS:=1200}"
+: "${TM_LEASE_SECS:=1800}" "${TM_HEARD_SECS:=$BEACON_STALE_SECS}" "${TM_RELAY_FRESH_SECS:=600}" "${TM_TICK_CHANNEL_SECS:=1200}" "${TM_TICK_HOLDER_SECS:=1500}" "${TM_SHORT_PASS_MAX:=3}" "${TM_SHORT_PASS_SECS:=60}" "${TM_CRASH_STALE_SECS:=3600}"
 # HIVE_HELLO_GATE_SECS (60 min) is the one HELLO cadence: hive-msg.sh heartbeat and hello, the headless wrapper and the keepalive
 # all send through it.
 : "${HIVE_HELLO_GATE_SECS:=3600}"
@@ -182,6 +185,48 @@ hive_legacy_import() {
 }
 if [ -z "${HIVE_STATE_DIR:-}" ] && [ ! -e "$HIVE_STATE" ] && [ -n "${LEGACY_STATE:-}" ]; then hive_legacy_import; fi
 [ -d "$HIVE_STATE" ] || mkdir -p "$HIVE_STATE"; export HIVE_STATE ROOT HIVE_SLUG
+# ---- account state, keyed studio-wide (issue #198) --------------------------------------------------------------------
+# $HIVE_STATE is per repo AND account. Files that describe the ACCOUNT or the MACHINE (the usage snapshot, pace tuning and
+# history, the AT/MT mode, the self-throttle flag and its timers, the weekly drill result) live once per account in
+# $HIVE_ACCT_STATE = ~/.claude/hive/_account/<handle>/, whatever repo's script reads them. Everything else (msg.conf,
+# discord.conf, outbox, ticketmaker, watcher cursors, hub inbox, id ledgers, pids) stays in $HIVE_STATE.
+# Tests: HIVE_STATE_DIR alone makes HIVE_ACCT_STATE the same dir (no split); HIVE_ACCT_STATE_DIR forces a separate one.
+# Copy-only migration (never a move, so a running old-version script, an in-flight claim or a cursor keeps working at the old
+# path): the first run copies, per file, the NEWEST copy across every repo of this account (~/.claude/hive/*/<handle>/) into the
+# new dir, then drops $HIVE_ACCT_STATE/.migrated. Every later run is the read-through: a file still missing in the new dir is
+# copied from this repo's old path, and the usage snapshot (one writer overwriting it) is re-copied when the old path is newer
+# (an old-version statusline). The throttle flag and timers are never read through after the migration: a stale old copy in
+# another repo must not re-throttle a machine that cleared. Files are written to the new path only. bash 3.2 / Git Bash safe
+# (builtins only on the hot path, no mv -n, no cp -n).
+HIVE_STATE_ROOT=${HIVE_STATE_ROOT:-$HOME/.claude/hive}
+HIVE_ACCT_STATE=${HIVE_ACCT_STATE_DIR:-${HIVE_STATE_DIR:-$HIVE_STATE_ROOT/_account/$HIVE_ACCOUNT}}
+HIVE_ACCT_FILES="usage-snapshot.json pace-tuning.conf pace-windows.csv pace-log.csv .pace-window at-mode drill-last drill.log .drill-week"
+HIVE_ACCT_FLAGS="throttled .throttle-since .throttle-pinged .throttle-healthy throttle.log"
+hive_acct_copy() { local t=$2.tmp.$$; cp -p "$1" "$t" 2>/dev/null && chmod 600 "$t" 2>/dev/null; mv -f "$t" "$2" 2>/dev/null || { rm -f "$t"; return 1; }; }
+hive_acct_sync() {
+  [ "$HIVE_ACCT_STATE" != "$HIVE_STATE" ] || return 0
+  [ -d "$HIVE_ACCT_STATE" ] || mkdir -p "$HIVE_ACCT_STATE" 2>/dev/null || return 0
+  local f o n best c=0
+  if [ ! -e "$HIVE_ACCT_STATE/.migrated" ]; then
+    for f in $HIVE_ACCT_FILES $HIVE_ACCT_FLAGS; do
+      n=$HIVE_ACCT_STATE/$f; [ -e "$n" ] && continue; best=""
+      for o in "$HIVE_STATE/$f" "$HIVE_STATE_ROOT"/*/"$HIVE_ACCOUNT/$f"; do
+        [ -f "$o" ] && [ "$o" != "$n" ] || continue
+        if [ -z "$best" ] || [ "$o" -nt "$best" ]; then best=$o; fi
+      done
+      [ -n "$best" ] && hive_acct_copy "$best" "$n" && c=$((c + 1))
+    done
+    : > "$HIVE_ACCT_STATE/.migrated" 2>/dev/null && [ $c -gt 0 ] && echo "hive-env: copied $c account state files (newest across repos; kept in place) -> $HIVE_ACCT_STATE" >&2
+    return 0
+  fi
+  for f in $HIVE_ACCT_FILES; do
+    o=$HIVE_STATE/$f; n=$HIVE_ACCT_STATE/$f
+    [ -f "$o" ] || continue
+    if [ ! -e "$n" ] || { [ "$f" = usage-snapshot.json ] && [ "$o" -nt "$n" ]; }; then hive_acct_copy "$o" "$n"; fi
+  done
+  return 0
+}
+hive_acct_sync; export HIVE_ACCT_STATE
 HIVE_OUTBOX=$HIVE_STATE/outbox.log
 
 # ---- accounts and the triagemaster role -----------------------------------------------------------------
@@ -213,6 +258,15 @@ hive_peers() {
 # hive_triagemaster: the holder hive-succession.sh last wrote, else the top of the queue (hive_queue_top)
 hive_triagemaster() { cat "$HIVE_STATE/triagemaster" 2>/dev/null || hive_queue_top; }
 # an account that is out never acts as the triagemaster, even before succession has moved the role on
+# One definition of "untriaged" (#205), shared by hive-triage-watch.sh (the UNTRIAGED wake) and hive-tm-check.sh (check 6), so the
+# two can never disagree and wake-loop again. An open issue (not a PR, not in the skip list) is untriaged when it has no priority
+# label (critical, high, medium, low, or the old p1/p2/p3 until #132 retires them) or no assignee (hive.md rules 4-5: every ticket
+# gets a priority and an owner from the triagemaster). HIVE_PRIORITY_ERE is the one place the label set lives.
+HIVE_PRIORITY_ERE='^(critical|high|medium|low|p[123])$'
+# hive_untriaged <issues-json-array> [skip-numbers, space separated]: the untriaged issue numbers, one per line.
+hive_untriaged() {
+  printf '%s' "$1" | jq -r --arg skip "${2:-}" --arg pre "$HIVE_PRIORITY_ERE" '($skip|split(" ")|map(select(length>0)|tonumber)) as $s | .[] | select(.pull_request==null and (.number|IN($s[])|not)) | select(((.labels|map(.name)|map(test($pre))|any)|not) or ((.assignees|length)==0)) | .number' 2>/dev/null
+}
 hive_is_triagemaster() { [ "$SINGLE_ACCOUNT" = 1 ] || { [ "$(hive_triagemaster)" = "$HIVE_ACCOUNT" ] && ! hive_is_out; }; }
 [ "$SINGLE_ACCOUNT" = 1 ] && { hive_peers() { :; }; hive_triagemaster() { echo "$HIVE_ACCOUNT"; }; }
 
@@ -516,12 +570,13 @@ hive_tm_stop() {
   if hive_dev_throttled "$1"; then [ "${v_free:-0}" -gt 0 ] || v_free=-1; return 0; fi
   v_free=0; return 1
 }
-# hive_tm_facts [except]: the facts hive-tm-liveness.sh decides on, one per line: now, the live takeover, then one "acct" line per
+# hive_tm_facts [except]: (TM_INCUMBENT, when set, adds the incumbent fact, #214) the facts hive-tm-liveness.sh decides on, one per line: now, the live takeover, then one "acct" line per
 # account that is in, queue order (hive_queue): heard (hive_tm_heard), tick (hive_tm_tick_of), stop (hive_tm_stop). An account
 # named in [except] is left out (hive-succession.sh's partition rule asks "who would hold it without me?"). Throttling is not a
 # fact here: a throttled machine (#179) stops ticking (hive-tm-tick.sh), and the hub cannot see a peer's throttle either.
 hive_tm_facts() {
   local h hd tk to; echo "now $(date +%s)"
+  [ -n "${TM_INCUMBENT:-}" ] && echo "incumbent $TM_INCUMBENT"
   to=$(hive_tm_takeover) && { set -- "${1:-}" $to; echo "takeover $2 $4 $3"; }
   for h in $(hive_queue); do
     [ "$h" = "${1:-}" ] && continue
@@ -578,7 +633,7 @@ hive_is_out() {
 # local at-mode file says MT (the pre-studio switch, kept for games without a studio).
 hive_mt() {
   if hive_studio_on; then hive_is_out; return; fi
-  local m=""; [ -f "$HIVE_STATE/at-mode" ] && read -r m < "$HIVE_STATE/at-mode"
+  local m=""; [ -f "$HIVE_ACCT_STATE/at-mode" ] && read -r m < "$HIVE_ACCT_STATE/at-mode"
   [ "${m%$'\r'}" = MT ]
 }
 # hive_queue: the triagemaster queue, one handle per line, best first. With a studio file: its listed accounts that are in
@@ -609,8 +664,8 @@ hive_limits "$HIVE_ACCOUNT"; FIVE_H_STOP_USED=$l_5h MIN_WEEKLY_REMAINING_FOR_TIC
 hive_studio_settings
 
 # ---- budget, pace ----------------------------------------------------------------------------------------
-hive_weekly_used()  { jq -r '.rate_limits.seven_day.used_percentage // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
-hive_weekly_reset() { jq -r '.rate_limits.seven_day.resets_at // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
+hive_weekly_used()  { jq -r '.rate_limits.seven_day.used_percentage // 0 | floor' "$HIVE_ACCT_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
+hive_weekly_reset() { jq -r '.rate_limits.seven_day.resets_at // 0 | floor' "$HIVE_ACCT_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
 # hive_budget_ok: 0 when this account may start work: under its own weekly stop (the hub's, MIN_WEEKLY_REMAINING_FOR_TICKETS)
 # or inside the last RESET_GRACE_HOURS before the weekly reset, and never at 100% before the reset (hive_weekly_stopped)
 hive_budget_ok() { ! hive_weekly_stopped "$(hive_weekly_used)" "$(hive_weekly_reset)" "$MIN_WEEKLY_REMAINING_FOR_TICKETS"; }
@@ -641,8 +696,8 @@ hive_live_agents() {   # optional $1: the open issue numbers (space separated) w
   esac
   return 0
 }
-hive_five_h_used() { jq -r '.rate_limits.five_hour.used_percentage // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
-hive_five_h_reset() { jq -r '.rate_limits.five_hour.resets_at // 0 | floor' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
+hive_five_h_used() { jq -r '.rate_limits.five_hour.used_percentage // 0 | floor' "$HIVE_ACCT_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
+hive_five_h_reset() { jq -r '.rate_limits.five_hour.resets_at // 0 | floor' "$HIVE_ACCT_STATE/usage-snapshot.json" 2>/dev/null || echo 0; }
 # hive_pace_now: sets p_state (AHEAD | ON_PACE | BEHIND | BURN | UNKNOWN, hive-pace.sh state), p_max (the effective max workers,
 # hive-pace.sh max) and p_floor (the capacity of the floor of one: 1 when no hard stop or throttle applies, whether or not work is
 # ready, so the triagemaster still sees idle slots and files tickets; hive-pace.sh floor adds the ready-work test) from the pace governor, loaded as a library in a subshell (no second bash). Anything unreadable:
@@ -678,7 +733,7 @@ _kt_collect() { local e k; [ "${_kt_n:-0}" -lt "$_KT_MAX" ] || return 0; _kt_n=$
   if [ -e /proc/self/ppid ]; then for e in $2; do [ "${e#*:}" = "$1" ] && _kt_collect "${e%:*}" "$2"; done
   else for k in $(pgrep -P "$1" 2>/dev/null); do _kt_collect "$k" "$2"; done; fi; return 0; }
 hive_usage_stale() {
-  local m; m=$(hive_mtime "$HIVE_STATE/usage-snapshot.json") || return 1
+  local m; m=$(hive_mtime "$HIVE_ACCT_STATE/usage-snapshot.json") || return 1
   [ $(( $(date +%s) - m )) -gt $(( USAGE_STALE_HOURS * 3600 )) ]
 }
 # hive_worker_target: how many workers this account may run now. 0 while it is switched out in the hub (hive_is_out), at its
@@ -762,6 +817,59 @@ hive_review_pass_ok() {
   by=$(gh api "repos/$1/issues/$2/events" --paginate --jq '.[] | select(.event == "labeled" and .label.name == "review-passed") | .actor.login' 2>/dev/null | tail -1)
   [ -n "$author" ] && [ -n "$by" ] || return 1
   [ "$by" != "$author" ] || { [ "$author" = "${HIVE_ACCOUNT:-}" ] && hive_review_findings_posted "$1" "$2"; }
+}
+# hive_review_fresh <slug> <pr> <head-sha>: rule 12, the review covers the head being merged. 0 only when the latest
+# review-passed label event is not older than the head commit's committer date (the TM order path's rule, hive-tm-state.sh
+# `order merge`). Fails closed: either read failing or coming back empty is 1. Private mode (local marker) and
+# REQUIRE_REVIEW_PASS=0 have nothing to compare. A push after the review makes the head newer, so it needs a fresh review.
+hive_review_fresh() {
+  [ "$PRIVATE" != 1 ] && [ "${REQUIRE_REVIEW_PASS:-1}" = 1 ] || return 0
+  local cd_ lab
+  cd_=$(gh api "repos/$1/commits/$3" --jq .commit.committer.date 2>/dev/null)
+  lab=$(gh api "repos/$1/issues/$2/events" --paginate --jq '.[] | select(.event == "labeled" and .label.name == "review-passed") | .created_at' 2>/dev/null | tail -n 1)
+  [ -n "$cd_" ] && [ -n "$lab" ] || return 1
+  [[ $lab > $cd_ || $lab == "$cd_" ]]
+}
+# hive_pr_gate <slug> <pr> [ticket]: the one merge gate of hive-automerge.sh and hive-automerge-stack.sh. 0 = merge it.
+# Otherwise 1 with HIVE_GATE_KIND (skip | held) and HIVE_GATE_WHY set. On success HIVE_GATE_SHA is the head the gates
+# judged: pass it to hive_merge_pr. Every read fails closed (an error, an empty answer or an unreadable list is a skip,
+# never a pass). Gates, in order: open and mergeable; review-blocked; review-passed and fresh for the head (rule 12);
+# conflict-risk of the PR or its ticket (rule 6) and review-pass provenance; hive files edited without hive-install
+# (held; not in private mode); CI (an empty check list passes only with REQUIRE_CI=0). Labels come from the one PR read
+# (private mode keeps its local markers).
+hive_pr_gate() {
+  local pj files states
+  HIVE_GATE_SHA=; HIVE_GATE_KIND=skip; HIVE_GATE_WHY=
+  pj=$(gh pr view "$2" -R "$1" --json state,isDraft,headRefOid,mergeable,labels,statusCheckRollup 2>/dev/null) \
+    && printf '%s' "$pj" | jq -e 'type == "object" and (.headRefOid | type == "string" and length > 0) and has("labels")' >/dev/null 2>&1 \
+    || { HIVE_GATE_WHY="cannot read the PR"; return 1; }
+  printf '%s' "$pj" | jq -e '.state == "OPEN" and (.isDraft | not) and .mergeable == "MERGEABLE"' >/dev/null || { HIVE_GATE_WHY="not open, ready and mergeable"; return 1; }
+  HIVE_GATE_SHA=$(printf '%s' "$pj" | jq -r .headRefOid)
+  if [ "$PRIVATE" = 1 ]; then
+    if hive_review_blocked "$1" "$2"; then HIVE_GATE_WHY="review-blocked"; return 1; fi
+  else
+    printf '%s' "$pj" | jq -e '[.labels[].name] | index("review-blocked") == null' >/dev/null || { HIVE_GATE_WHY="review-blocked"; return 1; }
+    [ "${REQUIRE_REVIEW_PASS:-1}" != 1 ] || printf '%s' "$pj" | jq -e '[.labels[].name] | index("review-passed") != null' >/dev/null || { HIVE_GATE_WHY="no review-passed"; return 1; }
+  fi
+  if [ "$PRIVATE" = 1 ] && ! hive_review_passed "$1" "$2"; then HIVE_GATE_WHY="no review-passed"; return 1; fi
+  if ! hive_review_fresh "$1" "$2" "$HIVE_GATE_SHA"; then HIVE_GATE_WHY="review-passed does not cover head ${HIVE_GATE_SHA:0:8} (pushed after review, or unreadable)"; return 1; fi
+  if hive_merge_gated "$1" "$2" ${3:+"$3"}; then HIVE_GATE_WHY="conflict-risk: the triagemaster merges it"; return 1; fi
+  if ! hive_review_pass_ok "$1" "$2" ${3:+"$3"}; then HIVE_GATE_WHY="review-passed has no valid provenance"; return 1; fi
+  if [ "$PRIVATE" != 1 ] && ! printf '%s' "$pj" | jq -e '[.labels[].name] | index("hive-install") != null' >/dev/null; then
+    files=$(gh api "repos/$1/pulls/$2/files" --paginate --jq '.[].filename' 2>/dev/null) && [ -n "$files" ] || { HIVE_GATE_WHY="cannot read the PR's files"; return 1; }
+    if printf '%s\n' "$files" | grep -Ev '^tools/agents/accounts/' | grep -Eq '^(tools/agents/|docs/agents/(hive|hive-debrief|discord)\.md$)'; then
+      HIVE_GATE_KIND=held; HIVE_GATE_WHY="edits hive files (make the change in claude-hive and re-install)"; return 1
+    fi
+  fi
+  states=$(printf '%s' "$pj" | jq -r '.statusCheckRollup[]? | (.conclusion // .state // "") | if . == "" then "none" else . end')
+  if [ -z "$states" ]; then [ "${REQUIRE_CI:-1}" = 0 ] || { HIVE_GATE_WHY="no CI checks"; return 1; }
+  elif printf '%s\n' "$states" | grep -qv '^\(SUCCESS\|SKIPPED\|NEUTRAL\)$'; then HIVE_GATE_WHY="CI not green"; return 1; fi
+  return 0
+}
+# hive_merge_pr <slug> <pr>: merge the head hive_pr_gate judged; GitHub refuses it when a push landed since.
+hive_merge_pr() {
+  [ -n "${HIVE_GATE_SHA:-}" ] || return 1
+  gh pr merge "$2" -R "$1" "$(hive_merge_flag)" --match-head-commit "$HIVE_GATE_SHA" --delete-branch >/dev/null 2>&1
 }
 # hive_review_findings_posted <slug> <pr>: 0 when the PR has a comment whose first line is HIVE_REVIEW_MARKER (the audit trail).
 hive_review_findings_posted() {
@@ -872,7 +980,7 @@ hive_pidunlock() { [ "$(tr -d '\r ' 2>/dev/null < "$1")" = "$$" ] && rm -f "$1";
 hive_beacon() {
   local line rest ts e w p7 r7; b_pace=""; b_age=999999; b_p5=""; b_r5=""; b_used=""; b_reset=""; b_at=""
   if [ "$1" = "$HIVE_ACCOUNT" ]; then
-    local snap=$HIVE_STATE/usage-snapshot.json; [ -s "$snap" ] || return 0
+    local snap=$HIVE_ACCT_STATE/usage-snapshot.json; [ -s "$snap" ] || return 0
     e=$(hive_mtime "$snap") || return 0
     rest=$(jq -r '"\(.rate_limits.five_hour.used_percentage // "?"|if type=="number" then floor else . end)% \(.rate_limits.seven_day.used_percentage // "?"|if type=="number" then floor else . end)% \(.rate_limits.seven_day.resets_at // 0|floor|todate) r5=\(.rate_limits.five_hour.resets_at // 0|floor|todate)"' "$snap" 2>/dev/null) || return 0
   else
@@ -988,7 +1096,7 @@ hive_channel_fresh() {
 # transcript_path (Windows backslashes normalised). Empty when unknown.
 hive_claude_at() {
   local tp pd f m best=0
-  tp=$(jq -r '.transcript_path // empty' "$HIVE_STATE/usage-snapshot.json" 2>/dev/null | tr '\\' / | tr -d '\r'); [ -n "$tp" ] || return 0
+  tp=$(jq -r '.transcript_path // empty' "$HIVE_ACCT_STATE/usage-snapshot.json" 2>/dev/null | tr '\\' / | tr -d '\r'); [ -n "$tp" ] || return 0
   pd=$(dirname "$(dirname "$tp")"); [ -d "$pd" ] || return 0
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -1123,6 +1231,17 @@ hive_ticket_in_progress() {
 hive_checkout_idle() {
   [ "$(git -C "$1" branch --show-current 2>/dev/null)" = "${2:-$MAIN_BRANCH}" ] || return 1
   [ -z "$(git -C "$1" status --porcelain --untracked-files=no 2>/dev/null)" ]
+}
+# hive_tm_crashloop (#215): 0 while the headless wrapper reports TM_SHORT_PASS_MAX or more passes in a row that ended in under
+# TM_SHORT_PASS_SECS (.tm-pass-short, written by hive-at-headless.sh) and the record is under TM_CRASH_STALE_SECS old; sets tm_crash_n
+# (0 otherwise). A wrapper that is gone leaves a stale record, which stops counting after an hour.
+hive_tm_crashloop() {
+  local n=0; tm_crash_n=0
+  [ -f "$HIVE_STATE/.tm-pass-short" ] || return 1
+  { read -r n; } 2>/dev/null < "$HIVE_STATE/.tm-pass-short"; n=${n//[!0-9]/}
+  [ "${n:-0}" -ge "$TM_SHORT_PASS_MAX" ] || return 1
+  [ "$(hive_file_age "$HIVE_STATE/.tm-pass-short")" -lt "$TM_CRASH_STALE_SECS" ] || return 1
+  tm_crash_n=$n; return 0
 }
 # hive_tm_paused: the headless TM session is deliberately held (hive-at-headless.sh's at-headless.pause)
 hive_tm_paused() { [ -f "${HIVE_PAUSE_FILE:-$HOME/.claude/hive/at-headless.pause}" ]; }

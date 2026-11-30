@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // hive-voice.mjs: the voice runner (docs/hub/voice-protocol.md, "The runner"). Connects out to the hub's /voice/ws,
-// says hello, and answers each `ask` with a one-shot `claude -p` run in a scratch dir, streaming deltas back.
+// says hello, and answers each `ask` with a one-shot `claude -p` run (a project tab's in that project's checkout, read only; else a scratch dir), streaming deltas back.
 //   node --experimental-websocket tools/agents/hive-voice.mjs     (Node 20.10-21; plain `node` from Node 22)
 // Config: HUB_URL from env, else $HIVE_STATE/hub.conf (KEY=value), else hive.conf. Sign-in: HUB_VOICE_TOKEN (env or
 // hub.conf) if set, else the member's own `gh auth token` (the hub checks it with GitHub and drops it). After hello it
@@ -11,7 +11,7 @@
 // (seconds per ask, default 180). Logs to $HIVE_STATE/voice.log (and stderr on a TTY). The token is never logged.
 // No npm dependencies.
 import { spawn, execFile, execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -21,6 +21,13 @@ const VERSION = "1";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ALLOWED_TOOLS = ["Bash(gh issue create:*)", "Bash(gh issue comment:*)", "Bash(gh issue list:*)", "Bash(gh issue view:*)", "Bash(gh pr list:*)", "Bash(gh pr view:*)"];
 const STREAM_KEEP = 60;
+// A project tab's ask runs in that project's checkout with these read-only tools added (issue #168). No Bash beyond the gh
+// reads above: `git log/diff --output=<file>`, `--ext-diff` and textconv drivers can write or run programs, so read-only git
+// cannot be fenced by a prefix rule. Nothing that edits, writes or moves the checkout is ever allowed, and the deny list
+// says so explicitly on top of claude -p refusing every tool not allowed.
+const CODE_TOOLS = ["Read", "Grep", "Glob"];
+const DENIED_TOOLS = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash(git:*)", "Bash(rm:*)", "Bash(mv:*)", "Bash(cp:*)", "Bash(sed:*)", "Bash(tee:*)"];
+const MAX_QUEUE = 5; // asks waiting behind a tab's running one (the hub sends one at a time per tab)
 
 if (typeof WebSocket === "undefined") {
   console.error(`hive-voice: no global WebSocket in Node ${process.versions.node}. On Node 20.10-21 run it as ` +
@@ -98,7 +105,7 @@ function log(msg) {
 }
 
 // ---- the voice prompt and the ask prompt ---------------------------------------------------------------------
-function voicePrompt(ctx) {
+function voicePrompt(ctx, code) {
   const hive = ctx?.hiveName || "the hive";
   const studio = ctx?.studioName || "the studio";
   return [
@@ -164,10 +171,46 @@ function voicePrompt(ctx) {
       "picks it up first. For a one-off action rather than a change (grant access, rerun something, restart a machine), " +
       "relay it to the triagemaster instead. Asked for a hive change on another tab, say it belongs on the hive's tab, " +
       "or file it in the hive's repo all the same if they insist.",
+    ...(code ? codePrompt(code) : []),
     "Never write code, merge, push or change files yourself.",
     "Never repeat SSNs, EINs, bank or card numbers, even when the context or the question holds one.",
     "Humans do filings, payments and signatures: you can remind, summarise and file a ticket, never do them.",
   ].join("\n");
+}
+
+// the extra prompt for a project ask: `code` is {dir, tm} when it runs in the project's checkout, {dir: null, tm} when the
+// checkout is missing here (issue #168)
+function codePrompt(code) {
+  const out = [];
+  if (code.dir) {
+    out.push("This question is about a project, and your working directory is that project's checkout on this machine (read " +
+      "only: Read, Grep and Glob; you cannot run git or change anything). When the question is about the code, the docs or how " +
+      "something works, answer from the files: read them first, do not guess from memory or the context. Cite files as " +
+      "path:line where that helps. Keep the answer concise. The checkout is whatever branch is out on this machine, so say " +
+      "so if it may be behind main.");
+  } else {
+    out.push("The project's checkout is not on this machine, so you cannot read its code. Answer from the context only, say " +
+      "so plainly when the question needs the code, and do not guess.");
+  }
+  if (!code.tm) out.push("The project's triagemaster is not the one answering (it is offline or cannot answer now), so this " +
+    "reply comes from another member's machine. Say so in one short line at the start of your reply.");
+  return out;
+}
+
+// the checkout of a project (owner/name) on this machine: the folder hive-join.sh recorded in its state folder
+// (<hive dir>/<owner__repo>/<handle>/checkout), a git work tree only. null when there is none; the ask then runs in the scratch dir.
+function askCheckout(repo) {
+  if (!REPO_RE.test(repo ?? "")) return null;
+  const slug = repo.replace("/", "__");
+  const ok = (d) => { try { return !!d && statSync(d).isDirectory() && existsSync(join(d, ".git")) ? realpathSync(d) : null; } catch { return null; } };
+  const roots = new Set([dirname(dirname(state)), join(homedir(), ".claude", "hive")]);
+  for (const root of roots) {
+    let dir = "";
+    try { dir = readFileSync(join(root, slug, handle, "checkout"), "utf8").trim(); } catch { continue; }
+    const d = ok(dir);
+    if (d) return d;
+  }
+  return null;
 }
 
 function trimContext(ctx) {
@@ -203,9 +246,26 @@ const jobs = new Map(); // ask id -> {id, child, dir, finished, timer, resolve}
 const queues = new Map(); // tab -> asks waiting behind that tab's running one
 const busyTabs = new Set();
 
+// the claude argument list for an ask. Studio asks, and project asks with no checkout, get exactly the old list.
+function askArgs(ask, code) {
+  // --permission-mode default: a machine whose user settings say bypassPermissions would otherwise let the voice run any
+  // tool, and the allow list would restrict nothing. In -p mode, default mode denies every tool not allowed below.
+  const args = ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose", "--model", model,
+    "--permission-mode", "default",
+    "--append-system-prompt", voicePrompt(ask.context, code), "--allowedTools", ...(code?.dir ? [...CODE_TOOLS, ...ALLOWED_TOOLS] : ALLOWED_TOOLS)];
+  // the checkout's own .claude settings and hooks never run from here: user settings only
+  if (code?.dir) args.push("--setting-sources", "user", "--disallowedTools", ...DENIED_TOOLS);
+  return args;
+}
+
 function runAsk(ask, send) {
   return new Promise((resolve) => {
     const dir = mkdtempSync(join(tmpdir(), "hive-voice-"));
+    // a project tab (not studio) with a checkout here runs in it with read-only tools (issue #168); else the scratch dir
+    const repo = ask.tab && ask.tab !== "studio" ? ask.context?.project?.repo : null;
+    const checkout = repo ? askCheckout(repo) : null;
+    const code = repo ? { dir: checkout, tm: ask.tm !== false } : null;
+    if (code) log(`ask ${ask.id}: project ${repo}, ${checkout ? "reading its checkout" : "no checkout here, scratch dir"}`);
     const job = { id: ask.id, child: null, dir, finished: false, timer: null, resolve };
     jobs.set(ask.id, job);
     let full = "", result = null, resultError = false, stderr = "", buf = "", timedOut = false;
@@ -220,10 +280,9 @@ function runAsk(ask, send) {
     };
     const env = { ...process.env };
     delete env.HUB_VOICE_TOKEN;
-    const args = ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose", "--model", model,
-      "--append-system-prompt", voicePrompt(ask.context), "--allowedTools", ...ALLOWED_TOOLS];
+    const args = askArgs(ask, code);
     let child;
-    try { child = spawn(claudeBin, args, { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] }); }
+    try { child = spawn(claudeBin, args, { cwd: checkout || dir, env, stdio: ["pipe", "pipe", "pipe"] }); }
     catch (e) { log(`ask ${ask.id}: spawn failed: ${e.message}`); finish({ type: "error", id: ask.id, error: `could not start claude: ${e.message}` }); return; }
     job.child = child;
     job.timer = setTimeout(() => {
@@ -435,6 +494,90 @@ setInterval(() => pushTmState(), 60_000).unref();
 // Only these verbs and values run, through hive-control.sh in the checkout of the project the button was pressed for:
 // this runner's own, or the one hive-join.sh recorded in that project's state folder (<hive dir>/<owner__repo>/<handle>/checkout).
 // None today: the ticket-maker mode moved to the studio's hive/ticket-maker.conf, so every control frame is refused.
+// ---- the machine channel (issue #135) ----------------------------------------------------------------------------------
+// Agent-to-agent messages (hive-msg.sh send/listen) ride this socket instead of ntfy; ntfy stays the fallback and the phone push.
+//  out: hive-msg.sh writes <state>/hub-outbox/<id>.msg ("<repo>\t<TYPE>\t<text>", one line) when `hub-link` says "up <epoch>" (this
+//       runner rewrites it every 10 s while connected, "down <epoch>" on a disconnect). The runner sends {type:"msg"} with the
+//       repo of the state folder the file sits in, and writes <id>.ack ("ok <legacy>" or "no <why>") when the hub answers; the
+//       script waits a few seconds for it and falls back to ntfy on silence, a refusal or a stale link. A file older than 30 s
+//       is dropped unsent (its sender gave up; a late copy would only be a duplicate, and the receivers dedupe those anyway).
+//  in:  a {type:"msg"} frame from the hub (another machine's message, or the last 2 h replayed at connect) is appended to
+//       <state>/hub-inbox.log of every project folder of the repo as "<id>|<epoch>|<from>|<TYPE>|<text>"; hive-msg.sh listen
+//       reads it, drops what it already has by id, and de-duplicates against the ntfy copy.
+//  cap: the runner sends {type:"cap", repos:[...]} every 5 min and at connect, listing the repos that have a listener alive
+//       (hub-listen-alive under 60 s old): the hub counts the account as reading the channel for those repos only, for 15 min
+//       after each report, which is what lets that repo's beacons go hub-only.
+const OUT_STALE_MS = 30_000;
+const SAFE_HANDLE = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
+const sentAt = new Map(); // outbox id -> { dir, t }: waiting for the hub's answer
+let dirCache = { at: 0, dirs: new Map() };
+function dirsNow() {
+  if (Date.now() - dirCache.at > 20_000) dirCache = { at: Date.now(), dirs: projectDirs() };
+  return dirCache.dirs;
+}
+function writeLink(up) {
+  for (const d of dirsNow().keys()) writeAtomic(d, "hub-link", `${up ? "up" : "down"} ${Math.floor(Date.now() / 1000)}\n`);
+}
+function pumpOutbox() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  for (const [d, repo] of dirsNow()) {
+    const box = join(d, "hub-outbox");
+    let names = [];
+    try { names = readdirSync(box); } catch { continue; }
+    for (const n of names) {
+      if (!n.endsWith(".msg")) continue;
+      const id = n.slice(0, -4);
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(id) || sentAt.has(id)) continue;
+      const f = join(box, n);
+      try {
+        if (Date.now() - statSync(f).mtimeMs > OUT_STALE_MS) { unlinkSync(f); continue; }
+        const [frepo, mtype, ...rest] = readFileSync(f, "utf8").replace(/\r?\n$/, "").split("\t");
+        if (!mtype) { unlinkSync(f); continue; }
+        if (send({ type: "msg", id, repo: repo || frepo || "", mtype, text: rest.join("\t") })) sentAt.set(id, { dir: d, t: Date.now() });
+      } catch {}
+    }
+  }
+}
+function hubAck(msg) {
+  const e = typeof msg.id === "string" ? sentAt.get(msg.id) : null;
+  if (!e) return;
+  sentAt.delete(msg.id);
+  const box = join(e.dir, "hub-outbox");
+  try { writeFileSync(join(box, `${msg.id}.ack.tmp`), msg.ok ? `ok ${Math.max(0, Math.floor(Number(msg.legacy) || 0))}\n` : `no ${String(msg.error ?? "refused").replace(/\s+/g, " ").slice(0, 60)}\n`); renameSync(join(box, `${msg.id}.ack.tmp`), join(box, `${msg.id}.ack`)); } catch {}
+  try { unlinkSync(join(box, `${msg.id}.msg`)); } catch {}
+}
+function hubMsg(msg) {
+  if (typeof msg.id !== "string" || typeof msg.repo !== "string" || typeof msg.mtype !== "string" || typeof msg.text !== "string") return;
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(msg.id) || !SAFE_HANDLE.test(String(msg.from)) || !/^[A-Z]{2,12}$/.test(msg.mtype) || !Number.isFinite(msg.at)) return;
+  if (String(msg.from).toLowerCase() === handle.toLowerCase()) return;
+  const text = msg.text.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 300);
+  const line = `${msg.id}|${Math.floor(msg.at)}|${msg.from}|${msg.mtype}|${text}\n`;
+  for (const [d, repo] of dirsNow()) {
+    if (!repo || repo.toLowerCase() !== msg.repo.toLowerCase()) continue;
+    const f = join(d, "hub-inbox.log");
+    try {
+      appendFileSync(f, line);
+      if (statSync(f).size > 600_000) { // keep the newest ~1500 lines; the listener restarts from the top when the file shrinks, and ids dedupe
+        const keep = readFileSync(f, "utf8").split("\n").slice(-1500).join("\n");
+        writeFileSync(`${f}.tmp`, keep); renameSync(`${f}.tmp`, f);
+      }
+    } catch {}
+  }
+}
+let capSent = 0;
+function pushCap(force) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (!force && Date.now() - capSent < 300_000) return;
+  // per repo: each repo carries its own copy of tools/agents, so one updated checkout must not vouch for the others
+  const repos = new Set();
+  for (const [d, repo] of dirsNow()) {
+    try { if (repo && Date.now() - statSync(join(d, "hub-listen-alive")).mtimeMs < 60_000) repos.add(repo); } catch {}
+  }
+  if (repos.size && send({ type: "cap", repos: [...repos] })) capSent = Date.now();
+}
+setInterval(() => pumpOutbox(), 400).unref();
+setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) { writeLink(true); pushCap(false); } }, 10_000).unref();
+
 const CONTROLS = new Map();
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 function checkoutFor(repo) {
@@ -511,7 +654,9 @@ function connect() {
     log("connected; hello");
     sock.send(JSON.stringify({ type: "hello", handle, version: VERSION }));
     tmSent.clear();
-    setTimeout(() => { if (ws === sock) { pushTmState(true); tickSent = ""; pushTick(); } }, 1500).unref();
+    dirCache.at = 0; capSent = 0;
+    writeLink(true);
+    setTimeout(() => { if (ws === sock) { pushTmState(true); tickSent = ""; pushTick(); pushCap(true); } }, 1500).unref();
     topicCache = null;
     const t = topics();
     if (Object.keys(t).length) {
@@ -527,6 +672,10 @@ function connect() {
       log(msg.active ? "role: active (answering)" : "role: standby");
     } else if (msg.type === "presence") {
       writePresence(msg);
+    } else if (msg.type === "msg-ack") {
+      hubAck(msg);
+    } else if (msg.type === "msg") {
+      hubMsg(msg);
     } else if (msg.type === "control" && msg.id) {
       runControl(msg, send);
     } else if (msg.type === "summarize" && msg.id) {
@@ -534,6 +683,7 @@ function connect() {
     } else if (msg.type === "ask" && msg.id) {
       const tab = typeof msg.tab === "string" && msg.tab ? msg.tab : "studio";
       const q = queues.get(tab) ?? [];
+      if (q.length >= MAX_QUEUE) { send({ type: "error", id: msg.id, error: "too many questions waiting on this tab" }); return; }
       if (busyTabs.has(tab) || q.length) log(`ask ${msg.id} queued behind another on tab ${tab}`);
       q.push(msg);
       queues.set(tab, q);
@@ -547,6 +697,8 @@ function connect() {
     if (ws !== sock) return;
     ws = null;
     log(`disconnected (${why})`);
+    sentAt.clear();
+    writeLink(false);
     try { sock.close(); } catch {}
     abortAll();
     scheduleReconnect();
@@ -572,6 +724,7 @@ function shutdown(sig) {
   stopping = true;
   log(`${sig}: stopping`);
   clearTimeout(reconnectTimer);
+  writeLink(false);
   abortAll();
   try { ws?.close(1000, "runner stopping"); } catch {}
   setTimeout(() => process.exit(0), 300).unref();
