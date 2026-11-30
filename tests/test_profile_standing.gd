@@ -36,7 +36,17 @@ func _initialize() -> void:
 	q.add_standing(99, 10)
 	check(q.standing_points(99) == 0, "unknown faction ignored")
 
-	var back := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	var cap := Profile.new()
+	cap.standing[P] = Profile.MAX_STANDING
+	cap.add_standing(A, 9000000000000)
+	check(cap.standing_points(A) == Profile.MAX_STANDING, "gain capped at MAX_STANDING")
+	check(cap.standing_points(P) == Profile.MAX_STANDING - Standing.rival_loss(Profile.MAX_STANDING), "rival loss uses the capped gain")
+	var ro := Profile.new()
+	ro.read_only = true
+	ro.add_standing(A, 100)
+	check(ro.standing_points(A) == 0, "read-only mirror ignores add_standing")
+
+	var back :=Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
 	check(back != null and back.standing_points(A) == p.standing_points(A) and back.standing_points(P) == 0, "round-trip keeps points")
 
 	var d := Profile.new().to_dict()

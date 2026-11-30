@@ -561,9 +561,10 @@ func standing_tier(faction: int) -> int:
 ## Standing.rival_loss(gained), floored at 0. Held to MAX_STANDING. Does not save (the caller saves); a client mirror
 ## and an unknown faction change nothing.
 func add_standing(faction: int, gained: int) -> void:
-	if read_only or faction < 0 or faction >= standing.size():
+	if read_only or faction < 0 or faction >= standing.size() or gained <= 0:
 		return
-	standing[faction] = mini(Standing.apply_gain(standing[faction], mini(gained, MAX_STANDING)), MAX_STANDING)
+	gained = mini(gained, MAX_STANDING)
+	standing[faction] = mini(Standing.apply_gain(standing[faction], gained), MAX_STANDING)
 	var rival := Factions.rival_of(faction)
 	if rival >= 0:
 		standing[rival] = Standing.apply_loss(standing[rival], Standing.rival_loss(gained))
