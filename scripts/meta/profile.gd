@@ -898,6 +898,8 @@ func quick_move(stack: ItemStack, to_pouch := false) -> bool:
 static func sell_price(stack: ItemStack) -> int:
 	if stack.scav: # #420: scav issue sells for nothing
 		return 0
+	if RegionalGoods.GOODS.has(stack.def.id): # #721: trade goods are priced by RegionalGoods, not the 40% floor
+		return 0
 	var total := stack.def.value * stack.count * SELL_PERCENT / 100 # rounded down once for the whole stack (#100)
 	if stack.def.has_durability(): # worn items sell for less (#99)
 		total = floori(total * float(stack.durability) / stack.def.max_durability)
@@ -952,7 +954,7 @@ static func buy_price(item_id: StringName) -> int:
 ## not in either. A gun's mounted attachments are sold with it (#687).
 func sell(stack: ItemStack) -> int:
 	var src := stack.owner_inventory
-	if src == null or (src != stash and src != pouch):
+	if src == null or (src != stash and src != pouch) or RegionalGoods.GOODS.has(stack.def.id): # trade goods stay put (#721)
 		return 0
 	var price := sell_price(stack)
 	src.remove(stack)
