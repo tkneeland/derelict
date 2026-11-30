@@ -49,6 +49,9 @@ const SCAV_COOLDOWN := 900.0
 ## corrupt or hand-edited save from growing the profile without bound. (ProfileStore.MAX_AVOID_ROOMS is 64 for the union.)
 const MAX_LAST_ROOMS := 64
 const MAX_TUTORIAL_SEEN := 64
+## Sanity bound on stored standing points per faction (#720), not a designed cap: same as MAX_XP. A corrupt or
+## hand-edited save is clamped to 0..MAX_STANDING on load; add_standing holds the same bound.
+const MAX_STANDING := MAX_XP
 ## Scalars read from a save are clamped to this magnitude before int() so a huge float cannot overflow.
 const _SANE_LIMIT := 1.0e15
 
@@ -77,6 +80,9 @@ var scav_ready_at := 0.0
 var now_fn: Callable = func() -> float: return Time.get_unix_time_from_system()
 ## Account XP, saved with the profile (missing in older saves = 0). No level cap (#158); only the MAX_XP sanity bound applies.
 var xp := 0
+## Standing points per faction (#720, Standing rules #706): index = Factions.Faction. Saved as "standing"; a missing key
+## (old save) is all 0. Server-owned: only add_standing changes it, never a client-supplied value. Never decays.
+var standing: Array[int] = [0, 0, 0]
 ## True from the moment a raid scene starts until its result is saved. Still set at boot = the raid was quit.
 var raid_in_progress := false
 ## An extract left items that did not fit the stash in the loadout/pouch (#689). Saved, so a quit or disconnect mid-reconcile
@@ -216,6 +222,10 @@ static func from_dict(data: Dictionary) -> Profile:
 	# v1 files have no credits: migrate with the starting balance. v2 stores them.
 	loaded.credits = STARTING_CREDITS if int(data["version"]) == 1 else maxi(_read_int(data.get("credits"), STARTING_CREDITS), 0)
 	loaded.xp = clampi(_read_int(data.get("xp"), 0), 0, MAX_XP) # missing in older v2 and v1 files = 0
+	var st = data.get("standing", [])
+	if typeof(st) == TYPE_ARRAY:
+		for i in mini(st.size(), loaded.standing.size()):
+			loaded.standing[i] = clampi(_read_int(st[i], 0), 0, MAX_STANDING) # non-number or negative = 0 (#720)
 	loaded.battery_charge = clampf(_read_float(data.get("battery"), 1.0), 0.0, 1.0) # missing in older files = full (#143)
 	loaded.raid_in_progress = bool(data.get("raid_in_progress", false)) # missing in older v1 files = false
 	loaded.overflow_pending = data.get("overflow_pending", false) == true # missing in older files = false (#689)
@@ -284,6 +294,7 @@ func to_dict() -> Dictionary:
 		"credits": credits,
 		"stash_tier": stash_tier,
 		"xp": xp,
+		"standing": Array(standing),
 		"raid_in_progress": raid_in_progress,
 		"overflow_pending": overflow_pending,
 		"armor": _write_armor(armor),
@@ -534,6 +545,29 @@ func award_xp(amount: int) -> int:
 	xp = clampi(xp + clampi(amount, 0, MAX_XP), 0, MAX_XP)
 	save()
 	return level() - before
+
+
+## Standing points with `faction` (Factions.Faction); 0 for an unknown faction (#720).
+func standing_points(faction: int) -> int:
+	return standing[faction] if faction >= 0 and faction < standing.size() else 0
+
+
+## Standing tier (Factions.Tier) with `faction`, from its points via Standing.tier_for_points (#720).
+func standing_tier(faction: int) -> int:
+	return Standing.tier_for_points(standing_points(faction))
+
+
+## Server-side only (#720): `faction` gains `gained` points (negative counts as 0) and its rival, if any, loses
+## Standing.rival_loss(gained), floored at 0. Held to MAX_STANDING. Does not save (the caller saves); a client mirror
+## and an unknown faction change nothing.
+func add_standing(faction: int, gained: int) -> void:
+	if read_only or faction < 0 or faction >= standing.size() or gained <= 0:
+		return
+	gained = mini(gained, MAX_STANDING)
+	standing[faction] = mini(Standing.apply_gain(standing[faction], gained), MAX_STANDING)
+	var rival := Factions.rival_of(faction)
+	if rival >= 0:
+		standing[rival] = Standing.apply_loss(standing[rival], Standing.rival_loss(gained))
 
 
 ## Successful extracts from derelict `id` (#414).
