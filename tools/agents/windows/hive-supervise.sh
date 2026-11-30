@@ -28,6 +28,14 @@ status() {  # status <state> [line]
 backoff() {
   local d; d=$(bash "$HIVE_DIR/hive-throttle.sh" crash "$KIND" 2>/dev/null); case $d in ''|*[!0-9]*) d=0;; esac
   [ "$d" -gt 0 ] || return 0
+  # issue #219: $HIVE_STATE/backoff-<kind> = "<since> <until>" (epoch s) for hive-beacon.sh (bo=), which the hub turns into amber/red.
+  # `since` carries over from the previous wait while this one starts within 2 min of its end, so a crash loop reads as ONE episode;
+  # the marker lapses by itself 2 min after `until` (no cleanup, nothing to leave behind when a supervisor is killed).
+  local n since os="" ou=""; n=$(date +%s); since=$n
+  [ -r "$HIVE_STATE/backoff-$KIND" ] && read -r os ou < "$HIVE_STATE/backoff-$KIND"
+  case $os$ou in *[!0-9]*) os=""; ou="";; esac
+  [ -n "$os" ] && [ -n "$ou" ] && [ $(( n - ou )) -le 120 ] && since=$os
+  echo "$since $(( n + d ))" > "$HIVE_STATE/backoff-$KIND"
   status backoff "$KIND restarting too fast; waiting ${d}s"; sleep "$d" & wait $!
 }
 KIND=${1:-}
@@ -61,7 +69,7 @@ case $KIND in
   beacon)
     [ "$SINGLE_ACCOUNT" = 1 ] && { echo "single-account mode: no beacon" >&2; exit 0; }
     while true; do
-      snap=$HIVE_STATE/usage-snapshot.json
+      snap=$HIVE_ACCT_STATE/usage-snapshot.json
       [ $(( $(date +%s) - $(hive_mtime "$snap" 2>/dev/null || echo 0) )) -ge 300 ] && bash "$HIVE_DIR/hive-usage.sh" --no-beacon
       if bash "$HIVE_DIR/hive-beacon.sh"; then status ok; else status failed "see beacon.log"; fi
       sleep 300
