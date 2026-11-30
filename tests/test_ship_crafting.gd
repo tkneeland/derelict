@@ -19,6 +19,7 @@ func _initialize() -> void:
 	test_full_hold_changes_nothing()
 	test_mid_output_failure_rolls_back()
 	test_blueprint_recipe_not_craftable()
+	test_read_only_refuses_craft()
 	_cleanup()
 	print("ship crafting tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -157,6 +158,18 @@ func test_mid_output_failure_rolls_back() -> void:
 	ShipCrafting.craft(q, ShipCrafting.recipes()[0])
 	ShipCrafting.fail_output_at = -1
 	check(ShipCrafting.have(q, &"ammo") == 30 and ShipCrafting.have(q, &"scrap") == 2, "merged ammo and scrap restored")
+
+
+func test_read_only_refuses_craft() -> void:
+	var p := profile_at_level(5)
+	put(p.hold, &"scrap", 5)
+	var recipe: Dictionary = ShipCrafting.recipes()[0]
+	p.read_only = true
+	var before := snapshot(p)
+	check(ShipCrafting.craft(p, recipe) == ShipCrafting.READ_ONLY, "read_only profile: craft refused")
+	check(snapshot(p) == before, "read_only: hold unchanged")
+	p.read_only = false
+	check(ShipCrafting.craft(p, recipe) == ShipCrafting.OK, "normal profile still crafts")
 
 
 func test_blueprint_recipe_not_craftable() -> void:

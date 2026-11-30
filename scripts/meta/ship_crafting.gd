@@ -9,6 +9,7 @@ const OK := Workbench.OK
 const LOCKED := Workbench.LOCKED
 const MISSING := Workbench.MISSING
 const FULL := Workbench.FULL
+const READ_ONLY := Workbench.READ_ONLY
 ## Returned for a recipe this module does not make (a blueprint recipe such as an attachment). Changes nothing.
 const UNAVAILABLE := &"unavailable"
 
@@ -62,6 +63,8 @@ static func status(profile: Profile, recipe: Dictionary) -> StringName:
 ## Crafts a recipe: removes exactly its inputs from the hold, adds the output there and saves the profile once. Atomic:
 ## OK on success, otherwise the reason (see status) with the hold exactly as it was.
 static func craft(profile: Profile, recipe: Dictionary) -> StringName:
+	if profile.read_only: # a client mirror never decides what is consumed or yielded
+		return READ_ONLY
 	var st := status(profile, recipe)
 	if st != OK:
 		return st

@@ -14,6 +14,7 @@ func _initialize() -> void:
 	test_recipes_balance()
 	test_craft_removes_inputs_adds_output_and_survives_save()
 	test_missing_inputs()
+	test_read_only_refuses_craft()
 	test_unlock_levels()
 	test_stash_only_inputs()
 	test_full_stash_refuses_and_changes_nothing()
@@ -110,6 +111,17 @@ func test_craft_removes_inputs_adds_output_and_survives_save() -> void:
 	check(count(p, &"frag") == 1, "unrelated item untouched")
 	var q := Profile.load_profile()
 	check(count(q, &"scrap") == 1 and count(q, &"bandage") == 1 and count(q, &"frag") == 1, "result survives save and load")
+
+
+func test_read_only_refuses_craft() -> void:
+	var p := profile_at_level(3)
+	add(p, &"scrap", 5)
+	var recipe: Dictionary = Workbench.RECIPES[0]
+	p.read_only = true
+	check(Workbench.craft(p, recipe) == Workbench.READ_ONLY, "read_only profile: craft refused")
+	check(count(p, &"scrap") == 5 and count(p, &"ammo") == 0, "read_only: stash unchanged")
+	p.read_only = false
+	check(Workbench.craft(p, recipe) == Workbench.OK and count(p, &"scrap") == 3, "normal profile still crafts")
 
 
 func test_missing_inputs() -> void:
