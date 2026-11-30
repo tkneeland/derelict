@@ -18,6 +18,7 @@ const OK := &"ok"
 const LOCKED := &"locked"
 const MISSING := &"missing"
 const FULL := &"full"
+const READ_ONLY := &"read_only"
 
 
 ## The recipes the profile can craft: the five built-in ones, then each learned blueprint's (#378), in blueprint table order.
@@ -85,6 +86,8 @@ static var fail_output_at := -1
 ## Crafts a recipe: removes exactly its inputs from the stash, adds the output and saves the profile. Atomic: returns
 ## OK on success, otherwise the reason (see status) with the stash exactly as it was.
 static func craft(profile: Profile, recipe: Dictionary) -> StringName:
+	if profile.read_only: # a client mirror never decides what is consumed or yielded
+		return READ_ONLY
 	var st := status(profile, recipe)
 	if st != OK:
 		return st
