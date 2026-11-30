@@ -13,6 +13,8 @@ const RIVAL_LOSS_PERCENT := 10
 ## Market sale standing: +1 per this many credits, at most MARKET_SALE_MAX per sale.
 const MARKET_SALE_CR_PER_POINT := 100
 const MARKET_SALE_MAX := 10
+## NPC pirate kill: the Authority gains this much standing (#728).
+const PIRATE_KILL_AUTHORITY := 5
 
 
 ## The tier for a points total. Negative points count as 0.
@@ -64,3 +66,11 @@ static func market_sale_standing(sale_price: int) -> int:
 		return 0
 	@warning_ignore("integer_division")
 	return mini(MARKET_SALE_MAX, sale_price / MARKET_SALE_CR_PER_POINT)
+
+
+## Standing from an NPC pirate kill (raid or space): the Authority gains PIRATE_KILL_AUTHORITY, no other faction gets
+## anything. The rival loss is not applied here; callers use rival_loss (10% of 5 rounds down to 0).
+static func pirate_kill_standing(faction: int) -> int:
+	if faction == Factions.Faction.AUTHORITY:
+		return PIRATE_KILL_AUTHORITY
+	return 0

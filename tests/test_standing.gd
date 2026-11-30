@@ -13,6 +13,7 @@ func _initialize() -> void:
 	test_rival_loss()
 	test_apply()
 	test_market_sale()
+	test_pirate_kill()
 	test_clamping()
 	print("standing tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -75,6 +76,16 @@ func test_market_sale() -> void:
 	_check(Standing.market_sale_standing(1000) == 10, "1000 cr -> 10")
 	_check(Standing.market_sale_standing(5000) == 10, "5000 cr capped at 10")
 	_check(Standing.market_sale_standing(0) == 0 and Standing.market_sale_standing(-100) == 0, "never negative")
+
+
+func test_pirate_kill() -> void:
+	var F := Factions.Faction
+	_check(Standing.PIRATE_KILL_AUTHORITY == 5, "pirate kill constant is 5")
+	_check(Standing.pirate_kill_standing(F.AUTHORITY) == 5, "pirate kill: Authority +5")
+	_check(Standing.pirate_kill_standing(F.FREE_TRADERS) == 0, "pirate kill: Free Traders 0")
+	_check(Standing.pirate_kill_standing(F.PIRATES) == 0, "pirate kill: Pirates 0")
+	_check(Standing.pirate_kill_standing(99) == 0 and Standing.pirate_kill_standing(-1) == 0, "pirate kill: unknown faction 0")
+	_check(Standing.rival_loss(Standing.pirate_kill_standing(F.AUTHORITY)) == 0, "composed rival loss for Pirates is 0")
 
 
 func test_clamping() -> void:
