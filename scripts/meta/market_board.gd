@@ -63,7 +63,7 @@ static func fee_for_tier(listing: Dictionary, free_trader_tier: int) -> int:
 ## No state, no clock; server code only.
 static func settle(listing: Dictionary, seller_free_trader_tier: int) -> Dictionary:
 	var buyer_pays := maxi(0, int(listing.get("price", 0)))
-	var sale_fee := mini(buyer_pays, fee_for_tier(listing, seller_free_trader_tier))
+	var sale_fee := mini(buyer_pays, fee_for_tier({"price": buyer_pays}, seller_free_trader_tier))
 	return {
 		"buyer_pays": buyer_pays,
 		"fee": sale_fee,
