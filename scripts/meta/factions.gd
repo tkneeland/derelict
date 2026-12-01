@@ -3,7 +3,8 @@ extends RefCounted
 ## Faction data (#535, epic #75). Data only: no state, no save, no UI, no networking.
 ## DECIDED (grill Q58, Q67, Q70): three factions, five tiers, the Authority/Pirates rivalry and the unlock table.
 ## DECIDED (design.md, Q70, Q67): unlock tier by kind: blueprint = Trusted, ship = Respected, module or perk = Honored.
-## NOT DECIDED (#1): standing points, tier thresholds, rival loss size and discount sizes. Do not add those here.
+## FIRST PASS (design.md "Factions and standing", TM draft 2026-11-27): standing points, tier thresholds, rival loss
+## and discount sizes are decided and live in standing.gd (#706), not here: this file stays data only.
 
 enum Faction { AUTHORITY, FREE_TRADERS, PIRATES }
 enum Tier { UNKNOWN, KNOWN, TRUSTED, RESPECTED, HONORED }
