@@ -13,6 +13,7 @@ func _initialize() -> void:
 	test_ids_unique()
 	test_fee()
 	test_fee_for_tier()
+	test_settle()
 	test_expiry_boundary()
 	test_take_expired()
 	test_count_for()
@@ -100,6 +101,21 @@ func test_fee_for_tier() -> void:
 	_check(MarketBoard.fee_for_tier(_listing(1234), 5) == 124, "tier 5 behaves as Unknown")
 	_check(MarketBoard.fee_for_tier(_listing(1234), 99) == 124, "tier 99 behaves as Unknown")
 	_check(MarketBoard.fee(_listing(1234)) == 124 and MarketBoard.fee(_listing(15)) == 2, "one-argument fee unchanged")
+
+
+func test_settle() -> void:
+	var r := MarketBoard.settle(_listing(1000, 0), 0)
+	_check(r["buyer_pays"] == 1000 and r["fee"] == 100 and r["seller_receives"] == 900, "1000 cr at Unknown: 100 fee, 900 net")
+	_check(r["seller_standing"] == 10, "1000 cr sale gives +10 standing")
+	_check(MarketBoard.settle(_listing(1000, 0), 4)["fee"] == 50, "1000 cr at Honored: fee 50")
+	r = MarketBoard.settle(_listing(10, 0), 0)
+	_check(r["fee"] == 1 and r["seller_receives"] == 9 and r["seller_standing"] == 0, "10 cr at Unknown: min fee 1, 9 net, 0 standing")
+	_check(MarketBoard.settle(_listing(1000, 0), 99)["fee"] == 100, "high tier counts as Unknown")
+	_check(MarketBoard.settle(_listing(1000, 0), -1)["fee"] == 100, "negative tier counts as Unknown")
+	r = MarketBoard.settle(_listing(1, 0), 0)
+	_check(r["fee"] <= r["buyer_pays"] and r["seller_receives"] >= 0, "fee never exceeds buyer_pays")
+	r = MarketBoard.settle({}, 0)
+	_check(r["buyer_pays"] == 0 and r["fee"] == 0 and r["seller_receives"] == 0 and r["seller_standing"] == 0, "{} settles to zeros")
 
 
 func test_expiry_boundary() -> void:

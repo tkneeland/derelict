@@ -57,6 +57,21 @@ static func fee_for_tier(listing: Dictionary, free_trader_tier: int) -> int:
 	return maxi(1, (price * percent + 99) / 100)
 
 
+## Pure sale result for a listing that sold (#740): `{buyer_pays, fee, seller_receives, seller_standing}`. The buyer
+## pays only the listed price; the seller pays `fee_for_tier` (never more than the price) and gains
+## `Standing.market_sale_standing(buyer_pays)`. An out-of-range tier counts as Unknown; a bad row settles to all zeros.
+## No state, no clock; server code only.
+static func settle(listing: Dictionary, seller_free_trader_tier: int) -> Dictionary:
+	var buyer_pays := maxi(0, int(listing.get("price", 0)))
+	var sale_fee := mini(buyer_pays, fee_for_tier({"price": buyer_pays}, seller_free_trader_tier))
+	return {
+		"buyer_pays": buyer_pays,
+		"fee": sale_fee,
+		"seller_receives": buyer_pays - sale_fee,
+		"seller_standing": Standing.market_sale_standing(buyer_pays),
+	}
+
+
 ## True once the listing has been up EXPIRY_SEC.
 static func expired(listing: Dictionary, now: int) -> bool:
 	if not listing.has("listed_at"):
