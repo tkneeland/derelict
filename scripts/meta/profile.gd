@@ -584,6 +584,23 @@ func charge_dock_fee(place: int) -> int:
 	return fee
 
 
+## Server-side only (#739, part of #76): pays one completed contract to this player, solo path (a party is paid through
+## ContractRewards.split). Looks up ContractRewards.base_reward(kind, target, bounty_amount); when it is ok, adds its
+## credits and gives `faction` (Factions.Faction, the posting faction) its standing via add_standing, which applies the
+## rival loss. Returns the reward dict {ok, credits, standing}. An unknown or post-EA kind, a KILL with an unknown target,
+## an unknown faction or a read-only client mirror changes nothing and returns ok: false. Does not save (the caller saves).
+func apply_contract_reward(kind: int, faction: int, target: StringName = &"", bounty_amount: int = 0) -> Dictionary:
+	var none := {"ok": false, "credits": 0, "standing": 0}
+	if read_only or faction < 0 or faction >= standing.size():
+		return none
+	var reward := ContractRewards.base_reward(kind, target, bounty_amount)
+	if not reward.get("ok", false):
+		return none
+	credits += int(reward.credits)
+	add_standing(faction, int(reward.standing))
+	return reward
+
+
 ## Successful extracts from derelict `id` (#414).
 func extract_count(id: StringName) -> int:
 	return int(extracts.get(str(id), 0))
