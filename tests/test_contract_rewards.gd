@@ -7,6 +7,8 @@ var _checks := 0
 
 
 func _initialize() -> void:
+	test_base_rewards()
+	test_base_unknown()
 	test_solo()
 	test_two_members()
 	test_three_members()
@@ -31,6 +33,33 @@ func _credits_sum(r: Dictionary) -> int:
 	for id in r:
 		total += int(r[id]["credits"])
 	return total
+
+
+func _r(kind: int, target: StringName = &"", amount: int = 0) -> Array:
+	var r := ContractRewards.base_reward(kind, target, amount)
+	return [r["ok"], r["credits"], r["standing"]]
+
+
+func test_base_rewards() -> void:
+	_check(_r(ContractKinds.Kind.FETCH) == [true, 150, 40], "fetch 150/+40")
+	_check(_r(ContractKinds.Kind.KILL, &"npc_pirate") == [true, 250, 50], "kill npc pirate 250/+50")
+	_check(_r(ContractKinds.Kind.KILL, &"boss") == [true, 600, 100], "kill boss 600/+100")
+	_check(_r(ContractKinds.Kind.TIMED_DELIVERY) == [true, 300, 60], "timed delivery 300/+60")
+	_check(_r(ContractKinds.Kind.BOUNTY, &"", 1234) == [true, 1234, 40], "bounty pays its amount, +40")
+	_check(_r(ContractKinds.Kind.BOUNTY, &"", -5) == [true, 0, 40], "negative bounty clamps to 0 credits")
+	_check(_r(ContractKinds.Kind.FETCH, &"boss", 999) == [true, 150, 40], "target and amount ignored for fetch")
+	for t in ContractKinds.kill_targets():
+		_check(ContractRewards.base_reward(ContractKinds.Kind.KILL, t)["ok"], "every kill target has a reward")
+
+
+func test_base_unknown() -> void:
+	var none := [false, 0, 0]
+	_check(_r(999) == none, "unknown kind is zero/error")
+	_check(_r(-1) == none, "negative kind is zero/error")
+	_check(_r(ContractKinds.Kind.SMUGGLING) == none, "smuggling (post-EA) is zero/error")
+	_check(_r(ContractKinds.Kind.PASSENGER) == none, "passenger (post-EA) is zero/error")
+	_check(_r(ContractKinds.Kind.KILL) == none, "kill with no target is zero/error")
+	_check(_r(ContractKinds.Kind.KILL, &"rat") == none, "kill with unknown target is zero/error")
 
 
 func test_solo() -> void:
