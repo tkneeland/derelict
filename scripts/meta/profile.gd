@@ -570,6 +570,20 @@ func add_standing(faction: int, gained: int) -> void:
 		standing[rival] = Standing.apply_loss(standing[rival], Standing.rival_loss(gained))
 
 
+## Server-side only (#738, part of #74): charges the docking fee for `place` (Places.Place) from `credits`, using the
+## Free Trader tier via DockingFees.fee. Returns the credits charged (0 for a free dock), or -1 and charges nothing when
+## credits are short or this is a read-only client mirror (the caller refuses the dock). Takes no client-supplied amount.
+## Does not save (the caller saves).
+func charge_dock_fee(place: int) -> int:
+	if read_only:
+		return -1
+	var fee := DockingFees.fee(place, standing_tier(Factions.Faction.FREE_TRADERS))
+	if fee > credits:
+		return -1
+	credits = maxi(0, credits - fee)
+	return fee
+
+
 ## Successful extracts from derelict `id` (#414).
 func extract_count(id: StringName) -> int:
 	return int(extracts.get(str(id), 0))
