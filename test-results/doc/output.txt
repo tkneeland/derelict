@@ -1,7 +1,0 @@
-HEAD 89610ef, 2026-11-23T03:19:10Z
-$ grep -n -i "monoton" scripts/meta/alliances.gd
-6:## `now` must be monotonic: seconds on one fixed server clock that never goes backwards. A backwards `now` would
-$ git diff --stat 0c5f8f5 HEAD -- . ":!test-results"
- scripts/meta/alliances.gd | 15 +++++++++------
- tests/test_alliances.gd   | 35 +++++++++++++++++++++++++++++++++++
- 2 files changed, 44 insertions(+), 6 deletions(-)
