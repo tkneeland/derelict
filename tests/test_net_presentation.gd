@@ -257,8 +257,8 @@ func scenario_feedback() -> void:
 	check(hit and CombatFeedback.hit_marker_active() and _ended(id) != NetEvent.BULLET_DESPAWN,
 		"A's own bullet ending in B gave A a hit marker (bullet %d ended with kind %d)" % [id, _ended(id)])
 	# The server applies the damage on the tick the bullet ends; wait on that, not on the client's marker (#749).
-	await H.wait(func() -> bool: return av_b.hp < av_b.max_hp, "the server to hurt B", 3.0)
-	check(av_b.hp < av_b.max_hp, "fixture: the server did hurt B (hp %.0f)" % av_b.hp)
+	var hurt: bool = await H.wait(func() -> bool: return av_b.hp < av_b.max_hp, "the server to hurt B", 3.0)
+	check(hurt and av_b.hp < av_b.max_hp, "fixture: the server did hurt B (hp %.0f)" % av_b.hp)
 	CombatFeedback.reset()
 	await H.ticks(20)
 	# A's bullet into the floor: BULLET_HIT too, but no marker.
