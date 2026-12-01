@@ -87,3 +87,21 @@ func test_unknown() -> void:
 		_check(not ShipPrices.can_buy(&"nope", tier), "unknown not buyable at tier %d" % tier)
 	_check(ShipPrices.buy_price(&"nope", Factions.Tier.HONORED) == 0, "unknown buy price 0")
 	_check(ShipPrices.trade_in(&"nope") == 0, "unknown trade-in 0")
+
+
+func test_purchase() -> void:
+	var r := ShipPrices.purchase(ShipData.HAULER, Factions.Tier.RESPECTED, 5000)
+	_check(r.ok and r.price == 4500 and r.credits_after == 500 and r.reason == &"", "hauler at Respected with 5000 ok")
+	r = ShipPrices.purchase(ShipData.HAULER, Factions.Tier.TRUSTED, 99999)
+	_check(not r.ok and r.reason == &"standing" and r.credits_after == 99999, "hauler at Trusted: standing")
+	r = ShipPrices.purchase(ShipData.HAULER, Factions.Tier.HONORED, 4000)
+	_check(not r.ok and r.reason == &"credits" and r.price == 4250 and r.credits_after == 4000, "hauler Honored 4000: credits")
+	r = ShipPrices.purchase(ShipData.HAULER, Factions.Tier.HONORED, 4250)
+	_check(r.ok and r.credits_after == 0, "exact credits ok")
+	for tier in 5:
+		r = ShipPrices.purchase(ShipData.STARTER, tier, 0)
+		_check(r.ok and r.price == 0 and r.credits_after == 0, "starter free at tier %d" % tier)
+	r = ShipPrices.purchase(&"nope", Factions.Tier.HONORED, 99999)
+	_check(not r.ok and r.reason == &"unknown_ship", "unknown id: unknown_ship")
+	r = ShipPrices.purchase(ShipData.GUNSHIP, Factions.Tier.KNOWN, 0)
+	_check(r.reason == &"standing", "standing is checked before credits")

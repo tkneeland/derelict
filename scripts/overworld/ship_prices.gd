@@ -66,3 +66,21 @@ static func buy_price(ship_id: StringName, tier: int) -> int:
 ## Trade-in value: 40% of the base price, rounded down.
 static func trade_in(ship_id: StringName) -> int:
 	return base_price(ship_id) * TRADE_IN_PERCENT / 100
+
+
+## Server-side purchase check in one call: unknown id, then standing, then credits. Returns
+## {ok: bool, price: int, reason: StringName, credits_after: int}. reason is &"" on success, else &"unknown_ship",
+## &"standing" or &"credits". Pure: charges nothing; the caller supplies the server-known tier and credits, never a
+## client price. On failure credits_after equals the input credits.
+static func purchase(ship_id: StringName, tier: int, credits: int) -> Dictionary:
+	var price := buy_price(ship_id, tier)
+	var reason := &""
+	if ship_id != ShipData.STARTER and required_faction(ship_id) < 0:
+		reason = &"unknown_ship"
+	elif not can_buy(ship_id, tier):
+		reason = &"standing"
+	elif credits < price:
+		reason = &"credits"
+	if reason != &"":
+		return {"ok": false, "price": price, "reason": reason, "credits_after": credits}
+	return {"ok": true, "price": price, "reason": &"", "credits_after": credits - price}
