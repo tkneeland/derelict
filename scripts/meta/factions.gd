@@ -2,8 +2,8 @@ class_name Factions
 extends RefCounted
 ## Faction data (#535, epic #75). Data only: no state, no save, no UI, no networking.
 ## DECIDED (grill Q58, Q67, Q70): three factions, five tiers, the Authority/Pirates rivalry and the unlock table.
-## NOT DECIDED (#1): standing points, tier thresholds, rival loss size, discount sizes, and which unlock sits at which
-## tier. Do not add those here.
+## DECIDED (design.md, Q70, Q67): unlock tier by kind: blueprint = Trusted, ship = Respected, module or perk = Honored.
+## NOT DECIDED (#1): standing points, tier thresholds, rival loss size and discount sizes. Do not add those here.
 
 enum Faction { AUTHORITY, FREE_TRADERS, PIRATES }
 enum Tier { UNKNOWN, KNOWN, TRUSTED, RESPECTED, HONORED }
@@ -45,3 +45,27 @@ static func unlocks(f: int) -> Array[StringName]:
 			return [&"interceptor", &"shielded_hold", &"suppressor_blueprint"]
 		_:
 			return []
+
+
+## Tier at which an unlock id opens for faction f: blueprints Trusted, ships Respected, modules/perks Honored.
+## -1 when the id is not one of that faction's unlocks.
+static func unlock_tier(f: int, unlock_id: StringName) -> int:
+	if not unlocks(f).has(unlock_id):
+		return -1
+	match unlock_id:
+		&"armor_blueprint", &"hold_expander_blueprint", &"suppressor_blueprint":
+			return Tier.TRUSTED
+		&"gunship", &"hauler", &"interceptor":
+			return Tier.RESPECTED
+		_:
+			return Tier.HONORED
+
+
+## Unlock ids of faction f open at `tier` (unlock tier <= tier), in unlocks(f) order. Out-of-range tier clamps.
+static func unlocked_ids(f: int, tier: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var t := clampi(tier, Tier.UNKNOWN, Tier.HONORED)
+	for id in unlocks(f):
+		if unlock_tier(f, id) <= t:
+			out.append(id)
+	return out

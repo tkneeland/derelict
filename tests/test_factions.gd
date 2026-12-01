@@ -13,6 +13,7 @@ func _initialize() -> void:
 	test_unlocks()
 	test_ship_unlocks_resolve()
 	test_unlock_tiers()
+	test_unlock_tier_mapping()
 	print("factions tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -74,3 +75,26 @@ func test_ship_unlocks_resolve() -> void:
 
 func test_unlock_tiers() -> void:
 	check(Factions.UNLOCK_TIERS == [Factions.Tier.TRUSTED, Factions.Tier.RESPECTED, Factions.Tier.HONORED], "UNLOCK_TIERS")
+
+
+func test_unlock_tier_mapping() -> void:
+	var T := Factions.Tier
+	var want := {
+		&"armor_blueprint": T.TRUSTED, &"hold_expander_blueprint": T.TRUSTED, &"suppressor_blueprint": T.TRUSTED,
+		&"gunship": T.RESPECTED, &"hauler": T.RESPECTED, &"interceptor": T.RESPECTED,
+		&"bounty_tracker": T.HONORED, &"cheaper_docking": T.HONORED, &"shielded_hold": T.HONORED,
+	}
+	for f in Factions.Faction.values():
+		for id in Factions.unlocks(f):
+			check(Factions.unlock_tier(f, id) == want[id], "unlock_tier " + String(id))
+	check(Factions.unlock_tier(Factions.Faction.AUTHORITY, &"hauler") == -1, "cross-faction id is -1")
+	check(Factions.unlock_tier(99, &"gunship") == -1, "unknown faction is -1")
+	for f in Factions.Faction.values():
+		check(Factions.unlocked_ids(f, T.UNKNOWN).is_empty(), "Unknown unlocks nothing")
+		check(Factions.unlocked_ids(f, T.KNOWN).is_empty(), "Known unlocks nothing")
+		check(Factions.unlocked_ids(f, T.HONORED) == Factions.unlocks(f), "Honored unlocks all, in order")
+		check(Factions.unlocked_ids(f, 99) == Factions.unlocks(f), "high tier clamps")
+		check(Factions.unlocked_ids(f, -5).is_empty(), "low tier clamps")
+	check(Factions.unlocked_ids(Factions.Faction.AUTHORITY, T.TRUSTED) == [&"armor_blueprint"], "Authority Trusted")
+	check(Factions.unlocked_ids(Factions.Faction.AUTHORITY, T.RESPECTED) == [&"gunship", &"armor_blueprint"], "Authority Respected order")
+	check(Factions.unlocked_ids(99, T.HONORED).is_empty(), "unknown faction empty")
