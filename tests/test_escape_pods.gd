@@ -12,6 +12,9 @@ func _initialize() -> void:
 	test_can_skip()
 	test_owner_cannot_take_from_crew_tab()
 	test_tab_access()
+	test_crew_tab_size()
+	test_crew_tab_extra_cells()
+	test_shot_down_gear_drops_at_wreck()
 	print("escape pods tests: %d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -55,3 +58,26 @@ func test_tab_access() -> void:
 	_check(EscapePods.can_access_tab("crew", "crew", "owner"), "tab owner can access own tab")
 	_check(not EscapePods.can_access_tab("owner", "crew", "owner"), "ship owner cannot access a crew tab")
 	_check(not EscapePods.can_access_tab("stranger", "crew", "owner"), "stranger cannot access a crew tab")
+
+
+func test_crew_tab_size() -> void:
+	_check(EscapePods.CREW_TAB_COLS == 4 and EscapePods.CREW_TAB_ROWS == 3, "crew tab is a 4x3 grid")
+	_check(EscapePods.CREW_TAB_CELLS == 12, "crew tab has 12 cells")
+
+
+func test_crew_tab_extra_cells() -> void:
+	_check(EscapePods.crew_tab_extra_cells(0) == 0, "no crew adds no cells")
+	_check(EscapePods.crew_tab_extra_cells(1) == 12, "one crew member adds one 12-cell tab")
+	_check(EscapePods.crew_tab_extra_cells(3) == 36, "three crew members add three tabs")
+	_check(EscapePods.crew_tab_extra_cells(-2) == 0, "negative crew count adds no cells")
+
+
+func test_shot_down_gear_drops_at_wreck() -> void:
+	_check(EscapePods.outcome(true, true)["gear_drops_at_wreck"] == true, "lawless + shot down drops gear at the wreck")
+	_check(EscapePods.outcome(true, false)["gear_drops_at_wreck"] == false, "lawless + survived drops nothing")
+	_check(EscapePods.outcome(false, false)["gear_drops_at_wreck"] == false, "safe + survived drops nothing")
+	_check(EscapePods.outcome(false, true)["gear_drops_at_wreck"] == false, "safe + shot down drops nothing")
+	for lawless in [true, false]:
+		for hit in [true, false]:
+			var o := EscapePods.outcome(lawless, hit)
+			_check(o["gear_drops_at_wreck"] == not o["keeps_gear"], "gear drops exactly when it is not kept")
