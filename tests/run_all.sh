@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the whole headless test suite: one import, then every tests/test_*.gd and tests/test_*.sh in C-locale sorted order.
-# Adding a test file needs no other edit (hive.conf's TEST_CMD just calls this script).
+# Adding a test file needs no other edit.
 #  - Keeps going past a failing file, so one run reports every failure.
 #  - A file fails on a non-zero exit OR any "SCRIPT ERROR|Parse Error|FAIL:" line in its output
 #    (Godot exits 0 on a parse error, so the output is grepped).
