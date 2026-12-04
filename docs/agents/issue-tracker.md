@@ -112,9 +112,9 @@ this document.
 
 ## Readiness
 
-Ready to plan: Open issue labelled epic or needs-plan with a clear problem and outcome, and no needs-info (hive.md rule 14)
+Ready to plan: Open issue labelled epic or needs-plan with a clear problem and outcome, and no needs-info
 
-Ready to implement: Open issue labelled ready-for-agent with a priority label; epics and needs-plan tickets first get a plan (hive.md rule 14)
+Ready to implement: Open issue labelled ready-for-agent with a priority label; epics and needs-plan tickets first get a plan
 
 Available to claim: ready-for-agent, unassigned, no [CLAIM] from another account, no needs-info or review-blocked label, and every 'blocked by' / Depends on: issue closed
 

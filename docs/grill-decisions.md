@@ -1,6 +1,6 @@
 # Owner grill decisions
 
-Every design decision settled in grill sessions with the owner, in order. Later rounds override earlier ones. Agents: check this file and docs/design.md before asking the owner a design question. Each round is added here right after the owner answers it (rule in docs/agents/hive.md). Rounds 19-26 (2026-11-17) are not yet folded into design.md.
+Every design decision settled in grill sessions with the owner, in order. Later rounds override earlier ones. Agents: check this file and docs/design.md before asking the owner a design question. Each round is added here right after the owner answers it. Rounds 19-26 (2026-11-17) are not yet folded into design.md.
 
 
 These are the grill decisions from 2026-11-12. **Raid feel comes first.** The overworld is a planned epic behind it, with room-chunk maps (#35) as its prerequisite.
